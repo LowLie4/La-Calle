@@ -21,7 +21,11 @@
 
   <main>
     <section class="escena">
-      <canvas id="calle" aria-label="Vista de la calle con tu restaurante"></canvas>
+      <div class="barra-escena">
+        <button id="cambiar-vista" class="boton principal"></button>
+        <div id="estado-edicion" class="estado-edicion" aria-live="polite"></div>
+      </div>
+      <canvas id="calle" aria-label="Vista de tu restaurante"></canvas>
       <ul id="registro" class="registro" aria-live="polite"></ul>
     </section>
 
@@ -32,7 +36,7 @@
   </main>
 
   <footer class="pie">
-    <span id="version"></span> · Teclas 1–6: pestañas · Todo es ficticio y original.
+    <span id="version"></span> · Teclas 1–5: pestañas · E: entrar o salir del local · Todo es ficticio y original.
   </footer>
 
   <dialog id="ausencia">

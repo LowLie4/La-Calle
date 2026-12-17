@@ -4,7 +4,7 @@ export const T = {
   titulo: 'La Calle',
   nombrePorDefecto: 'El Rincón de la Esquina',
   pestanas: {
-    cocina: 'Cocina', sala: 'Sala', personal: 'Personal', menu: 'Menú', fachada: 'Fachada', local: 'Local',
+    mobiliario: 'Mobiliario', personal: 'Personal', menu: 'Menú', fachada: 'Fachada', local: 'Local',
   },
   franjas: {
     noche: '🌙 Noche', desayuno: '☕ Desayunos', entrehoras: '🕐 Entre horas',

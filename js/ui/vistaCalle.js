@@ -253,7 +253,7 @@ export function crearVistaCalle(canvas) {
     }
 
     // Terraza.
-    for (let k = 0; k < Math.min(n.terraza, 4); k++) {
+    for (let k = 0; k < Math.min(e.terrazaMesas, 4); k++) {
       const tx = vx + 40 + k * 130;
       ctx.fillStyle = '#7a5a3a';
       ctx.fillRect(tx + 28, ACERA + 4, 4, 52);

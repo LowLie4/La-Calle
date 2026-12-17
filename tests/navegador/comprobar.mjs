@@ -15,6 +15,23 @@ const ESCALA = Number(process.env.ESCALA || 1);
 mkdirSync('capturas', { recursive: true });
 
 
+/** Hace clic en el centro de una casilla del plano del interior. */
+async function clicEnCasilla(pagina, zona, x, y) {
+  const punto = await pagina.evaluate(async ([zona, x, y]) => {
+    const { geometria } = await import('/js/ui/vistaInterior.js');
+    const { zonasDelLocal } = await import('/js/sim/plano.js');
+    const local = window.laCalle.estado().locales[0];
+    const g = geometria(zonasDelLocal(local));
+    const r = document.getElementById('calle').getBoundingClientRect();
+    return {
+      x: r.left + ((g.x0 + (x + 0.5) * g.t) / 1600) * r.width,
+      y: r.top + ((g[zona] + (y + 0.5) * g.t) / 900) * r.height,
+    };
+  }, [zona, x, y]);
+  await pagina.mouse.move(punto.x, punto.y);
+  await pagina.mouse.click(punto.x, punto.y);
+}
+
 /** Modifica la partida guardada y recarga, evitando que el guardado al salir pise el cambio. */
 async function modificarPartida(pagina, fn) {
   await pagina.evaluate(fn);
@@ -49,40 +66,83 @@ try {
     localStorage.setItem('la-calle:partida', JSON.stringify(d));
   });
   await pagina.waitForTimeout(800);
-  await pagina.keyboard.press('2');
-  await pagina.click('button[data-accion="comprarMejora"][data-id="mesas"]');
-  let estado = await pagina.evaluate(() => window.laCalle.estado());
-  assert.equal(estado.locales[0].niveles.mesas, 1);
-  assert.match(await pagina.textContent('#registro'), /Mesas \(nivel 1\)/);
-  await pagina.keyboard.press('5');
-  for (const id of ['toldo', 'rotulo', 'luces', 'escaparate']) await pagina.click(`button[data-accion="comprarMejora"][data-id="${id}"]`);
-  await pagina.keyboard.press('2');
-  await pagina.click('button[data-accion="comprarMejora"][data-id="terraza"]');
-  await pagina.click('button[data-accion="comprarMejora"][data-id="manteles"]');
-  console.log('✔ compras');
-
-  // 3. Precio válido y no válido.
+  const estadoDe = () => pagina.evaluate(() => window.laCalle.estado());
+  // Fachada (pestaña 4).
   await pagina.keyboard.press('4');
+  for (const id of ['toldo', 'rotulo', 'luces', 'escaparate']) await pagina.click(`button[data-accion="comprarMejora"][data-id="${id}"]`);
+  console.log('✔ fachada');
+
+  // 3. Editor del interior.
+  await pagina.keyboard.press('1');
+  await pagina.keyboard.press('e');
+  await pagina.waitForTimeout(300);
+  await pagina.click('button[data-accion="elegirObjeto"][data-objeto="mesa_4"]');
+  await clicEnCasilla(pagina, 'sala', 1, 2);
+  let estado = await estadoDe();
+  let mesa = estado.locales[0].plano.objetos.find((o) => o.tipo === 'mesa_4');
+  assert.ok(mesa, 'mesa para cuatro colocada');
+  assert.deepEqual([mesa.zona, mesa.x, mesa.y, mesa.rot], ['sala', 1, 2, 0]);
+  // Colocar encima del pase falla y no cobra.
+  await pagina.keyboard.press('Escape');
+  await pagina.click('button[data-accion="elegirObjeto"][data-objeto="mesa_2"]');
+  const dineroAntes = (await estadoDe()).locales[0].dinero;
+  await clicEnCasilla(pagina, 'sala', 0, 0);
+  await pagina.waitForTimeout(100);
+  assert.match(await pagina.textContent('#aviso-flotante'), /libre/);
+  assert.equal((await estadoDe()).locales[0].dinero, dineroAntes);
+  await pagina.keyboard.press('Escape');
+  // Seleccionar, girar y guardar.
+  await clicEnCasilla(pagina, 'sala', 1, 2);
+  assert.match(await pagina.textContent('#estado-edicion'), /Mesa para cuatro/);
+  await pagina.keyboard.press('r');
+  mesa = (await estadoDe()).locales[0].plano.objetos.find((o) => o.uid === mesa.uid);
+  assert.equal(mesa.rot, 1);
+  await pagina.keyboard.press('Delete');
+  estado = await estadoDe();
+  assert.equal(estado.locales[0].almacen.mesa_4, 1);
+  // Volver a colocarla desde el almacén.
+  await pagina.click('button[data-accion="colocarAlmacen"][data-objeto="mesa_4"]');
+  await clicEnCasilla(pagina, 'sala', 0, 3);
+  estado = await estadoDe();
+  assert.equal(estado.locales[0].almacen.mesa_4, undefined);
+  // Cocina y terraza.
+  await pagina.click('button[data-accion="elegirObjeto"][data-objeto="freidora"]');
+  await clicEnCasilla(pagina, 'cocina', 2, 0);
+  await pagina.keyboard.press('Escape');
+  await pagina.click('button[data-accion="comprarMejora"][data-id="terraza"]');
+  await pagina.click('button[data-accion="elegirObjeto"][data-objeto="mesa_terraza"]');
+  await clicEnCasilla(pagina, 'terraza', 0, 0);
+  await pagina.keyboard.press('Escape');
+  await pagina.click('button[data-accion="elegirObjeto"][data-objeto="planta"]');
+  await clicEnCasilla(pagina, 'sala', 5, 3);
+  await pagina.keyboard.press('Escape');
+  estado = await estadoDe();
+  const tipos = estado.locales[0].plano.objetos.map((o) => o.tipo);
+  for (const t of ['freidora', 'mesa_terraza', 'planta']) assert.ok(tipos.includes(t), t);
+  await pagina.waitForTimeout(1500);
+  await pagina.screenshot({ path: 'capturas/2-interior.png' });
+  await pagina.keyboard.press('e');
+  console.log('✔ editor del interior');
+
+  // 4. Precio válido y no válido.
+  await pagina.keyboard.press('3');
   await pagina.fill('input[data-precio="bocadillo_tortilla"]', '5.2');
   await pagina.keyboard.press('Tab');
-  estado = await pagina.evaluate(() => window.laCalle.estado());
+  estado = await estadoDe();
   assert.equal(estado.locales[0].platos.bocadillo_tortilla.precio, 520);
   await pagina.fill('input[data-precio="bocadillo_tortilla"]', '-3');
   await pagina.keyboard.press('Tab');
   await pagina.waitForTimeout(100);
   assert.match(await pagina.textContent('#aviso-flotante'), /precio/i);
-  estado = await pagina.evaluate(() => window.laCalle.estado());
+  estado = await estadoDe();
   assert.equal(estado.locales[0].platos.bocadillo_tortilla.precio, 520);
-  await pagina.screenshot({ path: 'capturas/2-menu.png' });
   console.log('✔ precios');
 
-  // 4. Investigar una receta.
-  await pagina.keyboard.press('1');
-  await pagina.click('button[data-accion="comprarMejora"][data-id="freidora"]');
-  await pagina.keyboard.press('4');
+  // Investigar una receta (la freidora ya está colocada).
   await pagina.click('button[data-accion="investigarPlato"][data-id="croquetas_caseras"]');
-  estado = await pagina.evaluate(() => window.laCalle.estado());
+  estado = await estadoDe();
   assert.equal(estado.locales[0].platos.croquetas_caseras.desbloqueado, true);
+  await pagina.screenshot({ path: 'capturas/3-menu.png' });
   console.log('✔ investigación');
 
   // 5. Progreso sin conexión: retrasamos la partida 5 horas reales (límite 4 h).
@@ -96,7 +156,7 @@ try {
   const textoAusencia = await pagina.textContent('#ausencia');
   assert.match(textoAusencia, /5 h/);
   assert.match(textoAusencia, /cerrado 1 h/);
-  await pagina.screenshot({ path: 'capturas/3-ausencia.png' });
+  await pagina.screenshot({ path: 'capturas/4-ausencia.png' });
   await pagina.click('#ausencia button');
   console.log('✔ progreso sin conexión');
 
@@ -105,8 +165,8 @@ try {
   await pagina.waitForTimeout(7000);
   const despues = (await pagina.evaluate(() => window.laCalle.estado())).intervalo;
   assert.ok(despues > antes, 'la simulación avanza en directo');
-  await pagina.keyboard.press('6');
-  await pagina.screenshot({ path: 'capturas/4-local.png' });
+  await pagina.keyboard.press('5');
+  await pagina.screenshot({ path: 'capturas/5-local.png' });
   console.log('✔ simulación en directo');
 
   // 7. Partida guardada corrupta: se empieza de cero sin errores.
@@ -129,17 +189,49 @@ try {
   await pn.waitForTimeout(500);
   await modificarPartida(pn, () => {
     const d = JSON.parse(localStorage.getItem('la-calle:partida'));
-    Object.assign(d.estado.locales[0].niveles, { mesas: 8, toldo: 3, rotulo: 5, luces: 4, escaparate: 1, terraza: 2, manteles: 1 });
+    Object.assign(d.estado.locales[0].niveles, { toldo: 3, rotulo: 5, luces: 4, escaparate: 1, manteles: 1 });
     localStorage.setItem('la-calle:partida', JSON.stringify(d));
   });
   await pn.waitForTimeout(6000);
-  await pn.screenshot({ path: 'capturas/5-noche.png' });
+  await pn.screenshot({ path: 'capturas/6-noche.png' });
+  // Mediodía con el local montado: interior lleno de comensales.
+  const mediodia = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: ESCALA });
+  await mediodia.addInitScript(() => {
+    const EPOCA = Date.UTC(2026, 0, 1);
+    const real = Date.now.bind(Date);
+    const desfase = (() => { const t = real(); const dia = Math.floor((t - EPOCA) / 1800000); return EPOCA + dia * 1800000 + 13.9 / 24 * 1800000 - t; })();
+    Date.now = () => real() + desfase;
+  });
+  const pd = await mediodia.newPage();
+  pd.on('pageerror', (e) => errores.push(`[pageerror mediodía] ${e.message}`));
+  await pd.goto(URL);
+  await pd.waitForTimeout(500);
+  await modificarPartida(pd, async () => {
+    const { autocolocar, insertarObjeto } = await import('/js/sim/plano.js');
+    const d = JSON.parse(localStorage.getItem('la-calle:partida'));
+    const l = d.estado.locales[0];
+    Object.assign(l.niveles, { ampliacion: 3, terraza: 1, camarero: 3, cocinero: 2, friegaplatos: 1, manteles: 1, toldo: 2, rotulo: 3 });
+    l.estilo = 'rustico';
+    for (const tipo of ['mesa_4', 'mesa_4', 'mesa_6', 'mesa_2', 'mesa_2', 'barra', 'planta', 'lampara', 'vitrina', 'planta',
+      'fogon', 'fogon', 'horno', 'camara', 'fregadero', 'mesa_terraza', 'mesa_terraza', 'maceta']) {
+      const p = autocolocar(l, tipo);
+      if (p) insertarObjeto(l, tipo, p.zona, p.x, p.y, p.rot);
+    }
+    localStorage.setItem('la-calle:partida', JSON.stringify(d));
+  });
+  await pd.keyboard.press('e');
+  await pd.waitForTimeout(14000);
+  await pd.screenshot({ path: 'capturas/8-interior-mediodia.png' });
+  await pd.keyboard.press('e');
+  await pd.waitForTimeout(500);
+  await pd.screenshot({ path: 'capturas/9-calle-mediodia.png' });
+
   const movil = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: ESCALA, isMobile: true });
   const pm = await movil.newPage();
   pm.on('pageerror', (e) => errores.push(`[pageerror móvil] ${e.message}`));
   await pm.goto(URL);
   await pm.waitForTimeout(1000);
-  await pm.screenshot({ path: 'capturas/6-movil.png', fullPage: true });
+  await pm.screenshot({ path: 'capturas/7-movil.png', fullPage: true });
   console.log('✔ noche y móvil');
 
   assert.deepEqual(errores, [], 'sin errores en la consola');

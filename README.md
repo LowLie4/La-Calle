@@ -4,7 +4,7 @@ Idle de gestión de restaurantes para jugar con amigos: cada jugador tiene un lo
 clientes simulados eligen dónde comer según el precio, la fama, el menú, la espera y el aspecto.
 
 **Estado: fase 1 (prototipo sin cuentas).** Un restaurante jugable con clientes simulados, dinero, mejoras,
-precios, recetas, progreso sin conexión y guardado local. El diseño completo está en
+precios, recetas, **interior montado a mano**, progreso sin conexión y guardado local. El diseño completo está en
 [`docs/superpowers/specs/2026-12-17-la-calle-design.md`](docs/superpowers/specs/2026-12-17-la-calle-design.md)
 y el plan de esta fase, en [`docs/superpowers/plans/`](docs/superpowers/plans/).
 
@@ -21,8 +21,16 @@ Después, abre `http://localhost:8000` en el navegador.
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
 - Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
   la espera, el ambiente y la fama con «comer en otra parte».
-- Compra mejoras en **Cocina**, **Sala**, **Personal** y **Fachada**, fija precios e investiga recetas en **Menú**
-  y mira qué te frena en **Local**. Teclas **1–6** para cambiar de pestaña.
+- **Entra al local** (tecla **E**) para verlo por dentro desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
+  barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano.
+  **R** gira, **M** mueve, **Supr** guarda en el almacén y **Esc** termina. Lo guardado se puede volver a colocar o
+  vender al 50 %. **Ampliar el local** hace crecer la sala y la cocina sin mover nada.
+- **La distribución cuenta**:
+  - una mesa sin camino libre desde la puerta y desde el pase de la cocina se marca en rojo y no se usa;
+  - cuanto más lejos del pase están las mesas, más tardan los camareros;
+  - con más de 0,5 plazas por casilla de sala, la gente come agobiada y baja el ambiente.
+- Contrata en **Personal**, fija precios e investiga recetas en **Menú** (las recetas piden su equipo colocado),
+  mejora la **Fachada** y mira qué te frena en **Local**. Teclas **1–5** para cambiar de pestaña.
 - Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
 - La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
 
@@ -41,11 +49,13 @@ node herramientas/codicioso.mjs 60   # bot que compra lo más barato durante 60 
 - `js/sim/`: núcleo de simulación **determinista** (JavaScript puro, sin DOM). Solo usa operaciones exactas
   (`+ − × ÷`, `sqrt`, `floor`) y un generador aleatorio repetible, para que el servidor pueda recalcular la partida.
   - `tiempo.js`: reloj común (intervalos de 5 minutos de juego = 6,25 s reales).
-  - `datos/`: perfiles de cliente, platos, mejoras y estilos. **Sus ids no se renombran nunca.**
+  - `datos/`: perfiles de cliente, platos, mejoras, objetos del plano y estilos. **Sus ids no se renombran nunca.**
+  - `plano.js`: cuadrícula del interior, colocación, acceso, distancias, agobio y autocolocación.
+  - `migraciones.js`: conversión de partidas guardadas entre versiones.
   - `local.js`, `clientes.js`, `intervalo.js`: capacidad, decisión del cliente y simulación de un intervalo.
   - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
-- `js/ui/`: interfaz (paneles, vista 2D de la calle y bucle principal).
+- `js/ui/`: interfaz (paneles, vista 2D de la calle, planta del interior con el editor y bucle principal).
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
 - `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright.

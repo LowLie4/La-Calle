@@ -6,6 +6,8 @@ import { estadisticasLocal } from '../sim/local.js';
 import { curvaEnMinuto } from '../sim/intervalo.js';
 import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PLATOS } from '../sim/datos/platos.js';
+import { OBJETOS } from '../sim/datos/objetos.js';
+import { comprobarColocacion } from '../sim/plano.js';
 import {
   EPOCA_MS, MS_POR_INTERVALO, INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, intervaloDesdeMs, diaDeIntervalo,
   franjaDeMinuto,
@@ -16,6 +18,7 @@ import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
 import { PESTANAS, renderPestana, renderPestanas, actualizarBotones } from './paneles.js';
 import { crearVistaCalle } from './vistaCalle.js';
+import { crearVistaInterior, objetoEn } from './vistaInterior.js';
 
 const UMBRAL_RESUMEN = 48; // intervalos (5 min reales): a partir de aquí se muestra «Mientras no estabas»
 const $ = (id) => document.getElementById(id);
@@ -28,9 +31,15 @@ if (!estado) {
   estado = crearEstado({ semilla, nombre: T.nombrePorDefecto, ahoraMs: Date.now() });
 }
 
-let pestana = 'cocina';
+let pestana = 'mobiliario';
 let ultimoResumen = { clientes: 0, ingresos: 0 };
 const vista = crearVistaCalle($('calle'));
+const interior = crearVistaInterior($('calle'));
+let vistaActual = 'calle'; // 'calle' | 'interior'
+// Edición del plano: modo = { tipo: 'comprar' | 'colocar' | 'mover', objeto, rot, uid? } o null.
+let modo = null;
+let seleccion = null; // uid del objeto seleccionado
+let raton = null; // casilla bajo el ratón: { zona, x, y }
 const local = () => estado.locales[estado.jugador];
 
 // ---------- Registro y avisos ----------
@@ -123,7 +132,7 @@ function renderPanel(forzar = false) {
   }
   const scroll = contenido.scrollTop;
   $('pestanas').innerHTML = renderPestanas(pestana);
-  contenido.innerHTML = renderPestana(pestana, estado);
+  contenido.innerHTML = renderPestana(pestana, estado, modo);
   contenido.scrollTop = scroll;
 }
 
@@ -145,6 +154,9 @@ function mensajeExito(accion, nuevo) {
     case 'investigarPlato': return `Nueva receta en la carta: ${PLATOS[accion.id].nombre}.`;
     case 'cambiarEstilo': return `Has redecorado el local en estilo ${ESTILOS[accion.estilo].nombre.toLowerCase()}.`;
     case 'renombrar': return `Tu restaurante ahora se llama «${l.nombre}».`;
+    case 'comprarObjeto': return `Has comprado: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
+    case 'guardarObjeto': return 'Guardado en el almacén.';
+    case 'venderObjeto': return `Has vendido: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
     default: return null;
   }
 }
@@ -175,9 +187,13 @@ $('pestanas').addEventListener('click', (ev) => {
 $('contenido').addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-accion]');
   if (!b || b.disabled) return;
-  const { accion, id, estilo } = b.dataset;
+  const { accion, id, estilo, objeto } = b.dataset;
   if (accion === 'comprarMejora' || accion === 'investigarPlato') ejecutar({ tipo: accion, id });
   else if (accion === 'cambiarEstilo') ejecutar({ tipo: accion, estilo });
+  else if (accion === 'elegirObjeto') empezarModo({ tipo: 'comprar', objeto, rot: 0 });
+  else if (accion === 'colocarAlmacen') empezarModo({ tipo: 'colocar', objeto, rot: 0 });
+  else if (accion === 'venderObjeto') ejecutar({ tipo: 'venderObjeto', objeto });
+  else if (accion === 'cancelarModo') terminarModo();
 });
 
 $('contenido').addEventListener('change', (ev) => {
@@ -195,10 +211,126 @@ $('nombre-local').addEventListener('click', () => {
   if (nombre !== null) ejecutar({ tipo: 'renombrar', nombre });
 });
 
+// ---------- Interior y editor del plano ----------
+function cambiarVista(nueva) {
+  vistaActual = nueva ?? (vistaActual === 'calle' ? 'interior' : 'calle');
+  if (vistaActual === 'calle') { modo = null; seleccion = null; }
+  actualizarEdicion();
+  renderPanel(true);
+}
+
+function empezarModo(nuevo) {
+  modo = nuevo;
+  seleccion = null;
+  if (vistaActual !== 'interior') vistaActual = 'interior';
+  actualizarEdicion();
+  renderPanel(true);
+}
+
+function terminarModo() {
+  modo = null;
+  actualizarEdicion();
+  renderPanel(true);
+}
+
+function objetoSeleccionado() {
+  return seleccion === null ? null : local().plano.objetos.find((o) => o.uid === seleccion) ?? null;
+}
+
+function girar() {
+  if (modo) { modo.rot = modo.rot ? 0 : 1; return; }
+  const o = objetoSeleccionado();
+  if (o) ejecutar({ tipo: 'moverObjeto', uid: o.uid, x: o.x, y: o.y, rot: o.rot ? 0 : 1 });
+}
+
+function moverSeleccion() {
+  const o = objetoSeleccionado();
+  if (o) empezarModo({ tipo: 'mover', objeto: o.tipo, rot: o.rot, uid: o.uid });
+}
+
+function guardarSeleccion() {
+  const o = objetoSeleccionado();
+  if (!o) return;
+  if (ejecutar({ tipo: 'guardarObjeto', uid: o.uid })) { seleccion = null; actualizarEdicion(); }
+}
+
+function actualizarEdicion() {
+  $('cambiar-vista').innerHTML = vistaActual === 'calle'
+    ? '🚪 Entrar al local <kbd>E</kbd>' : '🏙️ Salir a la calle <kbd>E</kbd>';
+  $('calle').classList.toggle('editando', Boolean(modo));
+  const el = $('estado-edicion');
+  if (vistaActual !== 'interior') { el.innerHTML = ''; return; }
+  if (modo) {
+    const nombre = OBJETOS[modo.objeto].nombre;
+    const verbo = modo.tipo === 'mover' ? 'Moviendo' : 'Colocando';
+    el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · clic para dejarlo · <kbd>R</kbd> girar · <kbd>Esc</kbd> terminar</span>`;
+    return;
+  }
+  const o = objetoSeleccionado();
+  if (o) {
+    el.innerHTML = `<b>${OBJETOS[o.tipo].nombre}</b>
+      <button class="boton secundario" data-edicion="mover">Mover <kbd>M</kbd></button>
+      <button class="boton secundario" data-edicion="girar">Girar <kbd>R</kbd></button>
+      <button class="boton secundario" data-edicion="guardar">Guardar <kbd>Supr</kbd></button>`;
+    return;
+  }
+  el.innerHTML = '<span>Haz clic en un objeto para editarlo, o compra muebles en <b>Mobiliario</b>.</span>';
+}
+
+$('cambiar-vista').addEventListener('click', () => cambiarVista());
+$('estado-edicion').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-edicion]');
+  if (!b) return;
+  if (b.dataset.edicion === 'mover') moverSeleccion();
+  else if (b.dataset.edicion === 'girar') girar();
+  else if (b.dataset.edicion === 'guardar') guardarSeleccion();
+});
+
+$('calle').addEventListener('mousemove', (ev) => {
+  raton = vistaActual === 'interior' ? interior.casillaEn(local(), ev.clientX, ev.clientY) : null;
+});
+$('calle').addEventListener('mouseleave', () => { raton = null; });
+$('calle').addEventListener('contextmenu', (ev) => {
+  if (modo) { ev.preventDefault(); terminarModo(); }
+});
+$('calle').addEventListener('click', (ev) => {
+  if (vistaActual !== 'interior') return;
+  const c = interior.casillaEn(local(), ev.clientX, ev.clientY);
+  if (!c) return;
+  if (modo) {
+    const posicion = { zona: c.zona, x: c.x, y: c.y, rot: modo.rot };
+    if (modo.tipo === 'comprar') {
+      ejecutar({ tipo: 'comprarObjeto', objeto: modo.objeto, posicion });
+    } else if (modo.tipo === 'colocar') {
+      if (ejecutar({ tipo: 'colocarObjeto', objeto: modo.objeto, ...posicion }) && !(local().almacen[modo.objeto] > 0)) terminarModo();
+    } else if (modo.tipo === 'mover') {
+      if (ejecutar({ tipo: 'moverObjeto', uid: modo.uid, x: c.x, y: c.y, rot: modo.rot })) {
+        seleccion = modo.uid;
+        modo = null;
+        actualizarEdicion();
+        renderPanel(true);
+      }
+    }
+    return;
+  }
+  const o = objetoEn(local(), c.zona, c.x, c.y);
+  seleccion = o ? o.uid : null;
+  actualizarEdicion();
+});
+
 document.addEventListener('keydown', (ev) => {
   if (ev.target instanceof HTMLInputElement || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const tecla = ev.key.toLowerCase();
   const n = Number(ev.key);
   if (n >= 1 && n <= PESTANAS.length) cambiarPestana(PESTANAS[n - 1]);
+  else if (tecla === 'e') cambiarVista();
+  else if (tecla === 'r' && vistaActual === 'interior') girar();
+  else if (tecla === 'm' && vistaActual === 'interior') moverSeleccion();
+  else if ((ev.key === 'Delete' || ev.key === 'Backspace') && vistaActual === 'interior') { ev.preventDefault(); guardarSeleccion(); }
+  else if (ev.key === 'Escape') {
+    if (modo) terminarModo();
+    else if (seleccion !== null) { seleccion = null; actualizarEdicion(); }
+  }
 });
 
 function guardarAhora() {
@@ -222,15 +354,37 @@ function fotograma() {
   const l = local();
   const stats = estadisticasLocal(l);
   const minuto = minutoActual(ahora);
-  vista.dibujar(performance.now(), {
-    minuto,
-    nombre: l.nombre,
-    niveles: l.niveles,
-    estilo: l.estilo,
-    mesas: stats.mesas,
-    ocupacion: stats.capacidad > 0 ? Math.min(1, ultimoResumen.clientes / stats.capacidad) : 0,
-    afluencia: curvaEnMinuto(Math.floor(minuto)) * Math.min(1, estado.barrio.fama / 3),
-  });
+  const ocupacion = stats.capacidad > 0 ? Math.min(1, ultimoResumen.clientes / stats.capacidad) : 0;
+  if (seleccion !== null && !objetoSeleccionado()) { seleccion = null; actualizarEdicion(); }
+  if (vistaActual === 'interior') {
+    const motivo = modo && raton
+      ? comprobarColocacion(l, modo.objeto, raton.zona, raton.x, raton.y, modo.rot, modo.uid ?? null)
+      : null;
+    interior.dibujar(performance.now(), {
+      local: l,
+      analisis: stats.analisis,
+      ocupacion,
+      manteles: l.niveles.manteles > 0,
+      cocineros: stats.cocineros,
+      camareros: Math.min(6, stats.analisis.mesas.some((m) => m.usable) ? 1 + l.niveles.camarero : 0),
+      modo,
+      raton,
+      motivo,
+      seleccion,
+      oscuridad: minuto < 7 * 60 || minuto > 21 * 60 ? 1 : 0,
+    });
+  } else {
+    vista.dibujar(performance.now(), {
+      minuto,
+      nombre: l.nombre,
+      niveles: l.niveles,
+      estilo: l.estilo,
+      mesas: stats.mesas,
+      terrazaMesas: stats.analisis.colocados.mesa_terraza ?? 0,
+      ocupacion,
+      afluencia: curvaEnMinuto(Math.floor(minuto)) * Math.min(1, estado.barrio.fama / 3),
+    });
+  }
   requestAnimationFrame(fotograma);
 }
 
@@ -238,5 +392,6 @@ $('version').textContent = `La Calle v${VERSION}`;
 if (esNueva) registrar(T.bienvenida);
 else ponerAlDia(Date.now());
 guardarAhora();
+actualizarEdicion();
 renderPanel(true);
 requestAnimationFrame(fotograma);

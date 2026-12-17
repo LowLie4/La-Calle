@@ -2,12 +2,14 @@
 import { MEJORAS, IDS_MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from '../sim/datos/platos.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
-import { costeMejora, costeEstilo, precioMaximo, PRECIO_MINIMO } from '../sim/acciones.js';
-import { estadisticasLocal, limitesCapacidad } from '../sim/local.js';
+import { OBJETOS, IDS_OBJETOS } from '../sim/datos/objetos.js';
+import { costeMejora, costeEstilo, costeObjeto, valorVenta, precioMaximo, PRECIO_MINIMO } from '../sim/acciones.js';
+import { estadisticasLocal, limitesCapacidad, cumpleRequisito } from '../sim/local.js';
+import { zonasDelLocal } from '../sim/plano.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T } from '../textos.js';
 
-export const PESTANAS = ['cocina', 'sala', 'personal', 'menu', 'fachada', 'local'];
+export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local'];
 
 const NOMBRES_FRANJA = { desayuno: 'desayuno', comida: 'comida', merienda: 'merienda', cena: 'cena' };
 
@@ -40,23 +42,86 @@ function listaMejoras(local, categoria) {
   return IDS_MEJORAS.filter((id) => MEJORAS[id].categoria === categoria).map((id) => tarjetaMejora(local, id)).join('');
 }
 
-function panelSala(local) {
+function textoEfectos(def) {
+  const e = def.efectos;
+  const partes = [];
+  if (e.plazas) partes.push(`${e.plazas} plazas`);
+  if (e.ambiente) partes.push(`+${e.ambiente} ambiente`);
+  if (e.fogones) partes.push(e.fogones === 1 ? '+1 fogón' : `+${String(e.fogones).replace('.', ',')} fogón`);
+  if (e.fregadero) partes.push('+1 fregadero');
+  if (e.camara) partes.push('+6 % calidad');
+  return partes.join(' · ');
+}
+
+function tarjetaObjeto(local, id, colocados, modo, zonaDisponible) {
+  const def = OBJETOS[id];
+  const tiene = local.poseidos[id] ?? 0;
+  const coste = costeObjeto(id, tiene);
+  const enPlano = colocados[id] ?? 0;
+  const eligiendo = modo && modo.tipo === 'comprar' && modo.objeto === id;
+  const boton = !zonaDisponible
+    ? '<button class="boton" disabled>Sin terraza</button>'
+    : eligiendo
+      ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar (Esc)</button>'
+      : `<button class="boton" data-accion="elegirObjeto" data-objeto="${id}" data-coste="${coste}" ${local.dinero < coste ? 'disabled' : ''}>Comprar · 🪙 ${formatearMonedas(coste)}</button>`;
+  return `<article class="tarjeta ${eligiendo ? 'elegida' : ''}" data-objeto="${id}">
+    <h3>${escapar(def.nombre)} <span class="nivel">${def.ancho}×${def.alto}${enPlano ? ` · tienes ${enPlano}` : ''}</span></h3>
+    <div class="acciones">${boton}</div>
+    <p>${escapar(def.descripcion)} <b>${textoEfectos(def)}</b></p>
+  </article>`;
+}
+
+function panelMobiliario(local, analisis, modo) {
+  const zonas = zonasDelLocal(local);
   const coste = costeEstilo(local);
   const estilos = Object.values(ESTILOS).map((e) => {
     if (e.id === local.estilo) return `<button class="boton secundario" disabled>✔ ${e.nombre}</button>`;
     return botonCompra(e.nombre, coste, local.dinero, { accion: 'cambiarEstilo', estilo: e.id });
   }).join('');
   const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
-  return `${listaMejoras(local, 'sala')}
+  const almacen = Object.entries(local.almacen).filter(([, n]) => n > 0).map(([id, n]) => {
+    const def = OBJETOS[id];
+    const colocando = modo && modo.tipo === 'colocar' && modo.objeto === id;
+    return `<article class="tarjeta" data-almacen="${id}">
+      <h3>${escapar(def.nombre)} <span class="nivel">× ${n}</span></h3>
+      <div class="acciones">
+        ${colocando ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar (Esc)</button>'
+          : `<button class="boton" data-accion="colocarAlmacen" data-objeto="${id}">Colocar</button>`}
+        <button class="boton secundario" data-accion="venderObjeto" data-objeto="${id}">Vender · 🪙 ${formatearMonedas(valorVenta(id, local.poseidos[id]))}</button>
+      </div>
+      <p>${textoEfectos(def)}</p>
+    </article>`;
+  }).join('');
+  const catalogo = (zona, titulo) => `<h4 class="seccion">${titulo}</h4>` + IDS_OBJETOS
+    .filter((id) => OBJETOS[id].zona === zona)
+    .map((id) => tarjetaObjeto(local, id, analisis.colocados, modo, zonas[zona].alto > 0)).join('');
+  const aviso = analisis.sinAcceso > 0
+    ? `<p class="aviso">⚠️ ${analisis.sinAcceso === 1 ? 'Hay 1 mesa' : `Hay ${analisis.sinAcceso} mesas`} sin paso desde la puerta o el pase: están en rojo y no se usan.</p>`
+    : '';
+  return `<p class="nota">Entra al local con <kbd>E</kbd>. Compra algo y haz clic en el plano para colocarlo
+      (<kbd>R</kbd> gira, <kbd>Esc</kbd> termina). Haz clic en un objeto para moverlo (<kbd>M</kbd>),
+      girarlo (<kbd>R</kbd>) o guardarlo (<kbd>Supr</kbd>).</p>
+    ${aviso}
+    ${almacen ? `<h4 class="seccion">Almacén</h4>${almacen}` : ''}
+    ${catalogo('sala', 'Sala')}
+    ${catalogo('cocina', 'Cocina')}
+    ${catalogo('terraza', 'Terraza')}
+    <h4 class="seccion">Obras</h4>${listaMejoras(local, 'obras')}
+    <h4 class="seccion">Equipo</h4>${listaMejoras(local, 'equipo')}
     <h4 class="seccion">Estilo de decoración</h4>
     <p class="nota">Ahora: <b>${ESTILOS[local.estilo].nombre}</b>, que gusta más a: ${gustan(ESTILOS[local.estilo])}.</p>
     <div class="estilos">${estilos}</div>`;
 }
 
 function requisitoTexto(p) {
-  if (!p.requiere) return 'Solo necesitas los fogones.';
-  const m = MEJORAS[p.requiere.mejora];
-  return p.requiere.nivel > 1 ? `Requiere ${m.nombre} nivel ${p.requiere.nivel}.` : `Requiere ${m.nombre}.`;
+  const r = p.requiere;
+  if (!r) return 'Solo necesitas los fogones.';
+  if (r.objeto) {
+    const nombre = OBJETOS[r.objeto].nombre.toLowerCase();
+    return r.cantidad > 1 ? `Requiere ${r.cantidad} × ${nombre} colocados.` : `Requiere ${nombre} colocado.`;
+  }
+  const m = MEJORAS[r.mejora];
+  return r.nivel > 1 ? `Requiere ${m.nombre} nivel ${r.nivel}.` : `Requiere ${m.nombre}.`;
 }
 
 function panelMenu(local, stats) {
@@ -80,7 +145,7 @@ function panelMenu(local, stats) {
   }).join('');
   const bloqueados = IDS_PLATOS.filter((id) => !local.platos[id].desbloqueado).map((id) => {
     const p = PLATOS[id];
-    const puede = !p.requiere || local.niveles[p.requiere.mejora] >= p.requiere.nivel;
+    const puede = cumpleRequisito(local, p.requiere, stats.analisis);
     const boton = puede
       ? botonCompra(T.investigar, p.investigacion, local.dinero, { accion: 'investigarPlato', id })
       : `<button class="boton" disabled>🔒 ${formatearMonedas(p.investigacion)}</button>`;
@@ -95,7 +160,8 @@ function panelMenu(local, stats) {
 }
 
 function panelLocal(estado, local, stats) {
-  const lim = limitesCapacidad(local);
+  const lim = limitesCapacidad(local, 8, stats.analisis);
+  const a = stats.analisis;
   const minimo = Math.min(lim.mesas, lim.cocina, lim.sala, lim.fregado);
   const filasLim = Object.entries(lim).map(([k, v]) =>
     `<dt>${T.limites[k]}</dt><dd class="${v === minimo ? 'cuello' : ''}">${v.toFixed(1)}${v === minimo ? ' ← te frena' : ''}</dd>`).join('');
@@ -110,9 +176,16 @@ function panelLocal(estado, local, stats) {
   return `
     <h4 class="seccion">Capacidad (clientes cada 5 minutos)</h4>
     <dl class="datos">${filasLim}</dl>
+    <h4 class="seccion">Distribución</h4>
+    <dl class="datos">
+      <dt>Mesas en uso · plazas</dt><dd>${stats.mesas} · ${stats.asientos}</dd>
+      <dt>Mesas sin paso</dt><dd class="${a.sinAcceso ? 'cuello' : ''}">${a.sinAcceso}</dd>
+      <dt>Distancia media del pase</dt><dd>${a.distanciaMedia.toFixed(1)} casillas</dd>
+      <dt>Plazas por casilla (sala)</dt><dd>${a.densidad.toFixed(2)}${a.agobio < 1 ? ` · agobio ×${a.agobio.toFixed(2)}` : ''}</dd>
+      <dt>Fogones · fregaderos</dt><dd>${String(a.fogones).replace('.', ',')} · ${a.fregaderos}</dd>
+    </dl>
     <h4 class="seccion">Tu local</h4>
     <dl class="datos">
-      <dt>Mesas · plazas</dt><dd>${stats.mesas} · ${stats.asientos}</dd>
       <dt>Calidad de la cocina</dt><dd>×${stats.calidad.toFixed(2)}</dd>
       <dt>Ambiente</dt><dd>${stats.ambiente}</dd>
       <dt>Atractivo de la fachada</dt><dd>×${stats.visibilidad.toFixed(2)}</dd>
@@ -128,12 +201,11 @@ function panelLocal(estado, local, stats) {
     ${listaMejoras(local, 'general')}`;
 }
 
-export function renderPestana(id, estado) {
+export function renderPestana(id, estado, modo = null) {
   const local = estado.locales[estado.jugador];
   const stats = estadisticasLocal(local);
   switch (id) {
-    case 'cocina': return listaMejoras(local, 'cocina');
-    case 'sala': return panelSala(local);
+    case 'mobiliario': return panelMobiliario(local, stats.analisis, modo);
     case 'personal': return listaMejoras(local, 'personal');
     case 'menu': return panelMenu(local, stats);
     case 'fachada': return listaMejoras(local, 'fachada');
