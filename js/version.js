@@ -1,7 +1,16 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.4.1',
+    fecha: '2026-12-17',
+    cambios: [
+      'Interior 3D con texturas de verdad: suelos de tarima, baldosa, barro y tatami, cocina, terraza, acera, calzada, ladrillo y enlucido con fotos PBR CC0 de ambientCG (en torno a 1 MB en total).',
+      'Calidad media: color y rugosidad; calidad alta: además relieve. Con calidad baja, mientras cargan o si fallan se siguen usando las texturas hechas por código.',
+      'Créditos y ASSETS.md con los materiales de ambientCG usados.',
+    ],
+  },
   {
     version: '0.4.0',
     fecha: '2026-12-17',

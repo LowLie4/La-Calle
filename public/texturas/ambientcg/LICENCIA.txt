@@ -1,0 +1,8 @@
+Texturas de ambientCG (https://ambientcg.com), creadas por Lennart Demes.
+Licencia: Creative Commons CC0 1.0 Universal (dominio público).
+https://creativecommons.org/publicdomain/zero/1.0/
+https://docs.ambientcg.com/license/
+
+Se descargaron en versión 1K-JPG y se redujeron a 512×512 (JPG calidad 80);
+el color de algunas se aclaró o se desaturó para que encajen con el estilo del juego.
+Cada carpeta lleva el AssetId del material en ambientCG (https://ambientcg.com/view?id=<AssetId>).

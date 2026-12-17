@@ -23,10 +23,35 @@ Qué modelo usa cada objeto del plano (`js/ui/interior3d/modelos.js`):
 - Comida en las mesas y el pase: `food_dinner`, `stew_bowl`.
 - Decoración: `lamp_standing`, `rug_rectangle_stripes_A`, `pictureframe_standing_A`.
 
+## Texturas PBR (ambientCG, CC0)
+
+Fotos de materiales de [ambientCG](https://ambientcg.com) (Lennart Demes), con licencia CC0 1.0 (dominio público).
+Se descargaron en 1K-JPG y se guardan reducidas a 512×512 (JPG calidad 80) en `public/texturas/ambientcg/<AssetId>/`:
+color y, salvo el yeso, rugosidad (`Roughness`) y relieve (`NormalGL`). A algunas se les ajustó el brillo, la
+saturación o el contraste para que encajen con los muebles de colores planos. Nota de licencia en
+`public/texturas/ambientcg/LICENCIA.txt`. Todo el directorio pesa alrededor de 1 MB.
+
+| AssetId | Uso | Origen | Licencia |
+|---|---|---|---|
+| `WoodFloor051` | Suelo de la sala, estilo taberna | https://ambientcg.com/view?id=WoodFloor051 | CC0 1.0 |
+| `Tiles107` | Suelo de la sala, estilo moderno | https://ambientcg.com/view?id=Tiles107 | CC0 1.0 |
+| `Tiles027` | Suelo de la sala, estilo rústico (barro) | https://ambientcg.com/view?id=Tiles027 | CC0 1.0 |
+| `Tatami004` | Suelo de la sala, estilo japonés | https://ambientcg.com/view?id=Tatami004 | CC0 1.0 |
+| `Tiles139` | Suelo de la cocina | https://ambientcg.com/view?id=Tiles139 | CC0 1.0 |
+| `PavingStones146` | Suelo de la terraza | https://ambientcg.com/view?id=PavingStones146 | CC0 1.0 |
+| `PavingStones136` | Acera | https://ambientcg.com/view?id=PavingStones136 | CC0 1.0 |
+| `Asphalt031` | Calzada | https://ambientcg.com/view?id=Asphalt031 | CC0 1.0 |
+| `Bricks051` | Ladrillo de la cara exterior de la fachada | https://ambientcg.com/view?id=Bricks051 | CC0 1.0 |
+| `Plaster001` | Enlucido de las paredes de la sala (teñido con el color de cada estilo) | https://ambientcg.com/view?id=Plaster001 | CC0 1.0 |
+
+Se usan con calidad media (color + rugosidad) y alta (además relieve). Con calidad baja, mientras cargan o si
+alguna falla se usan las texturas hechas por código (`js/ui/interior3d/texturas.js`).
+
 ## Hecho por código para este juego
 
 - Personajes chibi (clientes, camareros y cocineros): `js/ui/interior3d/personajes.js`.
-- Suelos, paredes, azulejos, ladrillo, acera, toldos y rótulos (texturas generadas con canvas): `js/ui/interior3d/texturas.js`.
+- Zócalos, azulejos de la cocina, toldos y rótulos (texturas generadas con canvas), y las versiones de respaldo de
+  suelos, paredes, ladrillo, acera y calzada: `js/ui/interior3d/texturas.js`.
 - Objetos sin modelo en los packs: freidora, piano y tocadiscos del rincón de música, vidrio y tartas de la vitrina,
   plantas, macetas con geranios, sombrillas, llamas y la paella.
 - Toda la vista 2D de la calle y del interior.

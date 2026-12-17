@@ -1,5 +1,7 @@
-// Texturas hechas por código (canvas 2D → CanvasTexture): suelos, paredes, azulejos y toldos.
-// No dependen de ningún archivo externo, así que siempre están disponibles.
+// Texturas de suelos, paredes, azulejos y toldos.
+// - Hechas por código (canvas 2D → CanvasTexture): no dependen de ningún archivo, así que siempre están
+//   disponibles. Se usan con calidad baja, mientras cargan las fotos o si alguna falla.
+// - Fotos PBR de ambientCG (CC0) en public/texturas/ambientcg/: color + rugosidad (+ relieve en calidad alta).
 import * as THREE from 'three';
 
 const cache = new Map();
@@ -162,12 +164,18 @@ const PAREDES = {
  * Pared interior: enlucido arriba y zócalo abajo. La textura cubre la altura completa del muro
  * (v de 0 a 1) y se repite en horizontal una vez por casilla.
  */
-export function texturaPared(estilo) {
-  return memo(`pared-${estilo}`, () => {
+export function texturaPared(estilo, conFoto = false) {
+  const yeso = conFoto ? fotos.get('yeso')?.map.image : null;
+  return memo(`pared-${estilo}-${yeso ? 'foto' : 'codigo'}`, () => {
     const [enlucido, zocalo, tipo] = PAREDES[estilo] ?? PAREDES.taberna;
     const c = lienzo(); const ctx = c.getContext('2d');
     ctx.fillStyle = enlucido; ctx.fillRect(0, 0, TAM, TAM);
-    grano(ctx, TAM, 0.06);
+    if (yeso) {
+      // Yeso de ambientCG teñido con el color del enlucido (multiplicar conserva la textura de la foto).
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(yeso, 0, 0, TAM, TAM);
+      ctx.globalCompositeOperation = 'source-over';
+    } else grano(ctx, TAM, 0.06);
     const alto = TAM * 0.38; // zócalo
     const y0 = TAM - alto;
     if (tipo === 'azulejo') {
@@ -284,4 +292,77 @@ export function texturaAzulejoCocina() {
     grano(ctx, TAM, 0.04);
     return aTextura(c);
   });
+}
+
+
+// ---------- Texturas PBR de ambientCG (CC0) ----------
+/**
+ * Materiales de ambientCG. escala: unidades del mundo (casillas) que cubre una repetición de la foto;
+ * relieve: intensidad del mapa de normales; rugosidad: multiplica el mapa de rugosidad.
+ */
+export const MATERIALES_PBR = {
+  taberna: { id: 'WoodFloor051', escala: 2, relieve: 0.6, rugosidad: 1 },
+  moderno: { id: 'Tiles107', escala: 2.5, relieve: 0.5, rugosidad: 1 },
+  rustico: { id: 'Tiles027', escala: 2.5, relieve: 0.6, rugosidad: 1 },
+  japones: { id: 'Tatami004', escala: 2, relieve: 0.5, rugosidad: 1 },
+  cocina: { id: 'Tiles139', escala: 1.5, relieve: 0.5, rugosidad: 1 },
+  terraza: { id: 'PavingStones146', escala: 1.5, relieve: 0.7, rugosidad: 1 },
+  acera: { id: 'PavingStones136', escala: 1.5, relieve: 0.6, rugosidad: 1 },
+  asfalto: { id: 'Asphalt031', escala: 2, relieve: 0.5, rugosidad: 1 },
+  ladrillo: { id: 'Bricks051', escala: 1.25, relieve: 0.8, rugosidad: 1 },
+  yeso: { id: 'Plaster001', escala: 1, sinMapas: true },
+};
+
+const fotos = new Map(); // nombre → { map, normalMap, roughnessMap, ... } ya cargados
+let carga = null;
+
+/**
+ * Carga (una sola vez) las fotos de ambientCG. Devuelve una promesa con cuántos materiales han cargado;
+ * los que fallan se quedan con la textura hecha por código.
+ */
+export function cargarTexturasPBR(base = './') {
+  if (carga) return carga;
+  const cargador = new THREE.TextureLoader();
+  const leer = (ruta, color) => cargador.loadAsync(ruta).then((t) => {
+    t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  });
+  carga = Promise.allSettled(Object.entries(MATERIALES_PBR).map(async ([nombre, def]) => {
+    const raiz = `${base}texturas/ambientcg/${def.id}/${def.id}_`;
+    const [map, normalMap, roughnessMap] = await Promise.all([
+      leer(`${raiz}Color.jpg`, true),
+      def.sinMapas ? null : leer(`${raiz}NormalGL.jpg`, false),
+      def.sinMapas ? null : leer(`${raiz}Roughness.jpg`, false),
+    ]);
+    fotos.set(nombre, { ...def, map, normalMap, roughnessMap });
+  })).then(() => fotos.size);
+  return carga;
+}
+
+/** Cuántos materiales de ambientCG están listos (sirve para la firma de la escena). */
+export const texturasPBRListas = () => fotos.size;
+
+/**
+ * Opciones de MeshStandardMaterial con la foto de ambientCG para una superficie de ancho × alto unidades,
+ * o null si no está cargada. nivel: 1 = color + rugosidad, 2 = además relieve (mapa de normales).
+ * Las texturas devueltas son copias con su propio repeat: quien las usa debe liberarlas.
+ */
+export function superficiePBR(nombre, ancho, alto, nivel) {
+  const f = fotos.get(nombre);
+  if (!f || nivel < 1) return null;
+  const copia = (t) => {
+    const c = t.clone();
+    c.repeat.set(ancho / f.escala, alto / f.escala);
+    c.needsUpdate = true;
+    return c;
+  };
+  const opciones = { map: copia(f.map), roughness: 1 };
+  if (f.roughnessMap) { opciones.roughnessMap = copia(f.roughnessMap); opciones.roughness = f.rugosidad; }
+  if (f.normalMap && nivel >= 2) {
+    opciones.normalMap = copia(f.normalMap);
+    opciones.normalScale = new THREE.Vector2(f.relieve, f.relieve);
+  }
+  return opciones;
 }
