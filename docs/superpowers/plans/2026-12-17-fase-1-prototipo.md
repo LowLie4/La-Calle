@@ -140,3 +140,27 @@
   - adelantar el reloj guardado 5 h, recargar y ver el resumen;
   - captura de pantalla.
 - [ ] Implementar, ejecutar el script de Playwright, actualizar el README y el CHANGELOG, y hacer commit y push.
+
+---
+
+## Ampliación: interior montado a mano (opción B)
+
+**Archivos:** `js/sim/datos/objetos.js` (catálogo), `js/sim/plano.js` (cuadrícula, colocación, acceso, distancias, autocolocar), `js/sim/local.js` (estadísticas desde el plano), `js/sim/acciones.js` (`comprarObjeto{tipo, posicion?}`, `colocarObjeto{tipo, zona, x, y, rot}`, `moverObjeto{uid, x, y, rot}`, `guardarObjeto{uid}`, `venderObjeto{tipo}`), `js/guardado.js` (migración v1 → v2), `js/ui/vistaInterior.js` (planta y editor), `tests/plano.test.js`.
+
+**Interfaces:**
+- `zonasDelLocal(local) -> {sala:{ancho,alto}, cocina:{ancho,alto}, terraza:{ancho,alto}}`
+- `reservadas(zonas) -> {sala:[{x,y,tipo:'puerta'|'pase'}], terraza:[{x,y,tipo:'entrada'}]}`
+- `comprobarColocacion(local, tipo, zona, x, y, rot, ignorarUid?) -> null | mensaje`
+- `analizarPlano(local) -> {mesas:[{uid, plazas, usable, distancia}], plazas, plazasSala, sinAcceso, distanciaMedia, densidad, agobio, fogones, fregaderos, camaras, colocados:{tipo:n}, ambienteObjetos}`
+- `autocolocar(local, tipo) -> {zona,x,y,rot} | null` (no deja mesas sin acceso).
+
+**Tests:**
+- colocar fuera de límites, encima de otro objeto, en una casilla reservada o en una zona equivocada falla;
+- una mesa rodeada no se usa;
+- alejar las mesas reduce la capacidad de los camareros;
+- llenar la sala baja el ambiente;
+- ampliar conserva los objetos;
+- comprar y colocar descuenta el coste creciente;
+- guardar y vender devuelve el 50 %;
+- la migración v1 → v2 conserva mesas y equipo;
+- el valor de referencia se recalcula.

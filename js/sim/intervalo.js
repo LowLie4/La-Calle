@@ -25,10 +25,13 @@ export function variacionDia(semilla, dia) {
   return 0.9 + 0.2 * crearPrng(mezclarSemilla(semilla, dia))();
 }
 
-/** Fama del barrio: crece con las mejoras de todos los locales (parte cooperativa). */
+/** Fama del barrio: crece con las mejoras y los objetos de todos los locales (parte cooperativa). */
 export function factorBarrio(locales) {
   let total = 0;
-  for (const l of locales) for (const id of IDS_MEJORAS) total += l.niveles[id];
+  for (const l of locales) {
+    for (const id of IDS_MEJORAS) total += l.niveles[id];
+    total += l.plano.objetos.length / 2;
+  }
   return 1 + total / locales.length / 40;
 }
 
@@ -81,7 +84,7 @@ export function simularIntervalo(estado) {
       enCola += local.cola[id];
       prep += local.cola[id] * pedidos[id].preparacion;
     }
-    const cap = capacidad(local, enCola > 0 ? prep / enCola : 8);
+    const cap = capacidad(local, enCola > 0 ? prep / enCola : 8, stats.analisis);
     const servidos = Math.min(enCola, cap);
     const proporcion = enCola > 0 ? servidos / enCola : 0;
 

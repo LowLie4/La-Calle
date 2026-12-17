@@ -9,37 +9,37 @@ const nuevo = () => crearEstado({ semilla: 7, nombre: 'Prueba', ahoraMs: EPOCA_M
 const local = (e) => e.locales[e.jugador];
 
 test('el coste de una mejora crece con el nivel', () => {
-  assert.equal(costeMejora('mesas', 0), 1500);
-  assert.equal(costeMejora('mesas', 1), 2250);
-  assert.equal(costeMejora('mesas', 2), 3375);
-  assert.ok(costeMejora('fogon', 5) > costeMejora('fogon', 4));
+  assert.equal(costeMejora('camarero', 0), 4000);
+  assert.equal(costeMejora('camarero', 1), 6200);
+  assert.equal(costeMejora('camarero', 2), 9610);
+  assert.ok(costeMejora('rotulo', 5) > costeMejora('rotulo', 4));
 });
 
 test('comprar sin dinero falla y no cambia nada', () => {
   const e = nuevo();
   local(e).dinero = 100;
-  const r = aplicarAccion(e, { tipo: 'comprarMejora', id: 'mesas' });
+  const r = aplicarAccion(e, { tipo: 'comprarMejora', id: 'camarero' });
   assert.equal(r.ok, false);
   assert.ok(r.error);
   assert.equal(local(e).dinero, 100);
-  assert.equal(local(e).niveles.mesas, 0);
+  assert.equal(local(e).niveles.camarero, 0);
 });
 
 test('comprar resta exactamente el coste y sube el nivel sin mutar el original', () => {
   const e = nuevo();
   local(e).dinero = 10000;
-  const r = aplicarAccion(e, { tipo: 'comprarMejora', id: 'mesas' });
+  const r = aplicarAccion(e, { tipo: 'comprarMejora', id: 'camarero' });
   assert.equal(r.ok, true);
-  assert.equal(local(r.estado).dinero, 10000 - 1500);
-  assert.equal(local(r.estado).niveles.mesas, 1);
-  assert.equal(local(e).niveles.mesas, 0);
+  assert.equal(local(r.estado).dinero, 10000 - 4000);
+  assert.equal(local(r.estado).niveles.camarero, 1);
+  assert.equal(local(e).niveles.camarero, 0);
 });
 
 test('no se puede pasar del nivel máximo', () => {
   const e = nuevo();
   local(e).dinero = 1e9;
-  local(e).niveles.freidora = MEJORAS.freidora.max;
-  const r = aplicarAccion(e, { tipo: 'comprarMejora', id: 'freidora' });
+  local(e).niveles.terraza = MEJORAS.terraza.max;
+  const r = aplicarAccion(e, { tipo: 'comprarMejora', id: 'terraza' });
   assert.equal(r.ok, false);
   assert.equal(local(e).dinero, 1e9);
 });
@@ -64,7 +64,10 @@ test('investigar exige la mejora necesaria y dinero', () => {
   const e = nuevo();
   local(e).dinero = 1e7;
   assert.equal(aplicarAccion(e, { tipo: 'investigarPlato', id: 'croquetas_caseras' }).ok, false);
-  local(e).niveles.freidora = 1;
+  // Una freidora en el almacén no basta: tiene que estar colocada.
+  local(e).almacen.freidora = 1;
+  assert.equal(aplicarAccion(e, { tipo: 'investigarPlato', id: 'croquetas_caseras' }).ok, false);
+  local(e).plano.objetos.push({ uid: 99, tipo: 'freidora', zona: 'cocina', x: 2, y: 0, rot: 0 });
   const r = aplicarAccion(e, { tipo: 'investigarPlato', id: 'croquetas_caseras' });
   assert.equal(r.ok, true);
   assert.equal(local(r.estado).platos.croquetas_caseras.desbloqueado, true);

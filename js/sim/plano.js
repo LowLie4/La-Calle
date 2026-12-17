@@ -1,0 +1,218 @@
+// Plano del local: cuadrícula por zonas, colocación de objetos y las tres reglas de la distribución
+// (acceso desde la puerta y el pase, distancia del pase a las mesas y agobio).
+import { OBJETOS, TAMANOS } from './datos/objetos.js';
+
+export const DENSIDAD_COMODA = 0.5; // plazas por casilla de sala a partir de las cuales la gente come agobiada
+// La puerta está siempre en la columna 4 de la última fila de la sala. Como la sala crece hacia la derecha
+// y hacia abajo, al ampliar la casilla de la puerta siempre cae en una fila nueva (vacía) o sigue reservada.
+export const COLUMNA_PUERTA = TAMANOS[0].ancho - 2;
+
+export function zonasDelLocal(local) {
+  const t = TAMANOS[Math.min(local.niveles.ampliacion, TAMANOS.length - 1)];
+  return {
+    cocina: { ancho: t.ancho, alto: t.cocina },
+    sala: { ancho: t.ancho, alto: t.sala },
+    terraza: { ancho: t.ancho, alto: Math.min(3, local.niveles.terraza) },
+  };
+}
+
+/** Casillas que no se pueden ocupar: la entrada, el pase de la cocina y la salida a la terraza. */
+export function reservadas(zonas) {
+  return {
+    cocina: [],
+    sala: [
+      { x: COLUMNA_PUERTA, y: zonas.sala.alto - 1, tipo: 'puerta' },
+      { x: 0, y: 0, tipo: 'pase' },
+    ],
+    terraza: zonas.terraza.alto > 0 ? [{ x: COLUMNA_PUERTA, y: 0, tipo: 'entrada' }] : [],
+  };
+}
+
+export function dimensiones(tipo, rot) {
+  const o = OBJETOS[tipo];
+  return rot ? { w: o.alto, h: o.ancho } : { w: o.ancho, h: o.alto };
+}
+
+function esReservada(lista, x, y) {
+  return lista.some((r) => r.x === x && r.y === y);
+}
+
+/** Mapa de ocupación de una zona: 0 libre, uid del objeto si está ocupada. */
+function mapaZona(local, zonas, zona, ignorarUid = null) {
+  const { ancho, alto } = zonas[zona];
+  const mapa = new Array(ancho * alto).fill(0);
+  for (const o of local.plano.objetos) {
+    if (o.zona !== zona || o.uid === ignorarUid) continue;
+    const { w, h } = dimensiones(o.tipo, o.rot);
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) {
+        const x = o.x + dx, y = o.y + dy;
+        if (x < ancho && y < alto) mapa[y * ancho + x] = o.uid;
+      }
+    }
+  }
+  return mapa;
+}
+
+/** Devuelve null si se puede colocar, o el motivo por el que no. */
+export function comprobarColocacion(local, tipo, zona, x, y, rot, ignorarUid = null) {
+  const o = OBJETOS[tipo];
+  if (!o) return 'Ese objeto no existe.';
+  if (o.zona !== zona) return `Eso va en la ${o.zona}.`;
+  const zonas = zonasDelLocal(local);
+  const z = zonas[zona];
+  if (!z || z.alto === 0) return zona === 'terraza' ? 'Aún no tienes permiso de terraza.' : 'Esa zona no existe.';
+  if (![x, y].every(Number.isInteger) || (rot !== 0 && rot !== 1)) return 'Posición no válida.';
+  const { w, h } = dimensiones(tipo, rot);
+  if (x < 0 || y < 0 || x + w > z.ancho || y + h > z.alto) return 'No cabe ahí.';
+  const mapa = mapaZona(local, zonas, zona, ignorarUid);
+  const res = reservadas(zonas)[zona];
+  for (let dy = 0; dy < h; dy++) {
+    for (let dx = 0; dx < w; dx++) {
+      if (esReservada(res, x + dx, y + dy)) return 'Esa casilla tiene que quedar libre para pasar.';
+      if (mapa[(y + dy) * z.ancho + x + dx] !== 0) return 'Ahí ya hay algo.';
+    }
+  }
+  return null;
+}
+
+/** Recorrido en anchura por las casillas libres: distancia desde el origen (−1 si no se llega). */
+function distancias(mapa, ancho, alto, ox, oy) {
+  const dist = new Array(ancho * alto).fill(-1);
+  if (mapa[oy * ancho + ox] !== 0) return dist;
+  const cola = [oy * ancho + ox];
+  dist[cola[0]] = 0;
+  for (let i = 0; i < cola.length; i++) {
+    const c = cola[i];
+    const x = c % ancho, y = (c - x) / ancho;
+    const vecinos = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
+    for (const [nx, ny] of vecinos) {
+      if (nx < 0 || ny < 0 || nx >= ancho || ny >= alto) continue;
+      const n = ny * ancho + nx;
+      if (mapa[n] !== 0 || dist[n] !== -1) continue;
+      dist[n] = dist[c] + 1;
+      cola.push(n);
+    }
+  }
+  return dist;
+}
+
+/** Mejor casilla libre junto al objeto: la más cercana al pase entre las que se alcanzan también desde la entrada. */
+function accesoObjeto(o, ancho, alto, distEntrada, distPase) {
+  const { w, h } = dimensiones(o.tipo, o.rot);
+  let mejor = -1;
+  for (let dy = -1; dy <= h; dy++) {
+    for (let dx = -1; dx <= w; dx++) {
+      const borde = (dy === -1 || dy === h) !== (dx === -1 || dx === w); // lados, sin esquinas
+      if (!borde) continue;
+      const x = o.x + dx, y = o.y + dy;
+      if (x < 0 || y < 0 || x >= ancho || y >= alto) continue;
+      const c = y * ancho + x;
+      if (distEntrada[c] < 0 || distPase[c] < 0) continue;
+      if (mejor < 0 || distPase[c] < mejor) mejor = distPase[c];
+    }
+  }
+  return mejor; // −1 si no tiene acceso
+}
+
+export function analizarPlano(local) {
+  const zonas = zonasDelLocal(local);
+  const res = reservadas(zonas);
+  const r = {
+    mesas: [], plazas: 0, plazasSala: 0, sinAcceso: 0, distanciaMedia: 0, densidad: 0, agobio: 1,
+    fogones: 0, fregaderos: 0, camaras: 0, colocados: {}, ambienteObjetos: 0,
+  };
+  const s = zonas.sala;
+  const mapaSala = mapaZona(local, zonas, 'sala');
+  const puerta = res.sala.find((c) => c.tipo === 'puerta');
+  const pase = res.sala.find((c) => c.tipo === 'pase');
+  const distPuerta = distancias(mapaSala, s.ancho, s.alto, puerta.x, puerta.y);
+  const distPase = distancias(mapaSala, s.ancho, s.alto, pase.x, pase.y);
+  const paseAPuerta = distPase[puerta.y * s.ancho + puerta.x];
+
+  let mapaTerraza = null, distTerraza = null;
+  if (zonas.terraza.alto > 0) {
+    const t = zonas.terraza;
+    const ent = res.terraza[0];
+    mapaTerraza = mapaZona(local, zonas, 'terraza');
+    distTerraza = distancias(mapaTerraza, t.ancho, t.alto, ent.x, ent.y);
+  }
+
+  let sumaDist = 0;
+  for (const o of local.plano.objetos) {
+    const def = OBJETOS[o.tipo];
+    const z = zonas[o.zona];
+    const { w, h } = dimensiones(o.tipo, o.rot);
+    if (o.x + w > z.ancho || o.y + h > z.alto) continue; // fuera del plano (no debería pasar)
+    r.colocados[o.tipo] = (r.colocados[o.tipo] ?? 0) + 1;
+    const e = def.efectos;
+    r.ambienteObjetos += e.ambiente ?? 0;
+    r.fogones += e.fogones ?? 0;
+    r.fregaderos += e.fregadero ?? 0;
+    r.camaras += e.camara ?? 0;
+    if (!e.plazas) continue;
+    let distancia = -1;
+    if (o.zona === 'sala') {
+      distancia = accesoObjeto(o, s.ancho, s.alto, distPuerta, distPase);
+    } else if (o.zona === 'terraza' && distTerraza && paseAPuerta >= 0) {
+      const d = accesoObjeto(o, zonas.terraza.ancho, zonas.terraza.alto, distTerraza, distTerraza);
+      distancia = d < 0 ? -1 : paseAPuerta + 1 + d;
+    }
+    const usable = distancia >= 0;
+    r.mesas.push({ uid: o.uid, tipo: o.tipo, plazas: e.plazas, usable, distancia });
+    if (!usable) { r.sinAcceso += 1; continue; }
+    r.plazas += e.plazas;
+    if (o.zona === 'sala') r.plazasSala += e.plazas;
+    sumaDist += distancia * e.plazas;
+  }
+  r.distanciaMedia = r.plazas > 0 ? sumaDist / r.plazas : 0;
+  r.densidad = r.plazasSala / (s.ancho * s.alto);
+  r.agobio = r.densidad <= DENSIDAD_COMODA ? 1 : Math.max(0.4, 1 - 1.2 * (r.densidad - DENSIDAD_COMODA));
+  return r;
+}
+
+/**
+ * Busca el mejor sitio para un objeto: no deja mesas sin acceso y, entre los sitios válidos, elige el que deja
+ * la menor distancia media del pase a las mesas (en empate, el primero de arriba abajo y de izquierda a derecha).
+ */
+export function autocolocar(local, tipo) {
+  const zona = OBJETOS[tipo].zona;
+  const z = zonasDelLocal(local)[zona];
+  if (!z || z.alto === 0) return null;
+  const sinAccesoAntes = analizarPlano(local).sinAcceso;
+  let mejor = null, mejorDist = Infinity;
+  for (let y = 0; y < z.alto; y++) {
+    for (let x = 0; x < z.ancho; x++) {
+      for (const rot of [0, 1]) {
+        if (comprobarColocacion(local, tipo, zona, x, y, rot) !== null) continue;
+        local.plano.objetos.push({ uid: -1, tipo, zona, x, y, rot });
+        const a = analizarPlano(local);
+        local.plano.objetos.pop();
+        const nueva = a.mesas.find((m) => m.uid === -1);
+        if (a.sinAcceso !== sinAccesoAntes || (nueva && !nueva.usable)) continue;
+        if (a.distanciaMedia < mejorDist) { mejor = { zona, x, y, rot }; mejorDist = a.distanciaMedia; }
+      }
+    }
+  }
+  return mejor;
+}
+
+/** Coloca un objeto (ya comprobado) y devuelve su uid. */
+export function insertarObjeto(local, tipo, zona, x, y, rot) {
+  const uid = local.plano.siguienteUid++;
+  local.plano.objetos.push({ uid, tipo, zona, x, y, rot });
+  return uid;
+}
+
+/** Plano inicial: dos mesas para dos, un fogón y un fregadero. */
+export function planoInicial() {
+  return {
+    siguienteUid: 5,
+    objetos: [
+      { uid: 1, tipo: 'mesa_2', zona: 'sala', x: 2, y: 1, rot: 0 },
+      { uid: 2, tipo: 'mesa_2', zona: 'sala', x: 4, y: 1, rot: 0 },
+      { uid: 3, tipo: 'fogon', zona: 'cocina', x: 1, y: 0, rot: 0 },
+      { uid: 4, tipo: 'fregadero', zona: 'cocina', x: 4, y: 0, rot: 0 },
+    ],
+  };
+}

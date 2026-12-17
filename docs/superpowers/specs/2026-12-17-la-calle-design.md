@@ -41,7 +41,7 @@ Todo es original: nombres, marcas, arte y textos.
 | Cámara (fase 3) | Diorama 3D en miniatura con cámara en raíl a lo largo de la calle, zoom y giro limitados. Interiores en corte tipo casa de muñecas. |
 | Ambientación | Barrio mediterráneo español. |
 | Economía | Dos capas: la fama del barrio (cooperativa, la suma de todos) atrae más gente y con más presupuesto; el reparto entre locales es competitivo. |
-| Control | Semiautomático: precio por plato con sugerencia, mejoras por niveles, mesas en huecos predefinidos, personal por puestos. Más adelante, un jefe de sala que ajusta precios. |
+| Control | Precio por plato con sugerencia, **interior montado a mano** (ver «Interior del local»), personal por puestos y fachada por niveles. Más adelante, un jefe de sala que ajusta precios. |
 | Acciones contra el vecino (fase 5) | 3 al día, efecto de 1 a 2 h reales, desvían como mucho un 5 % de la demanda del otro, máximo 2 recibidas al día. Ajuste por calle: desactivadas, suaves (por defecto) o normales. |
 | Jugadores por calle | De 4 a 8 locales; los bots ocupan los huecos. Calles públicas en la fase 6. |
 | Cuentas (fase 4) | Enlace mágico por correo y Discord; Google en la fase 5. |
@@ -59,6 +59,29 @@ Todo es original: nombres, marcas, arte y textos.
 - **A. 3D realista con cámara libre**: el más flexible y el más caro de producir y de ejecutar.
 - **B. 2.5D con renders**: el más bonito y ligero, pero las fachadas personalizables multiplican las capas y no se puede entrar en el local.
 - **C. Diorama 3D en miniatura (elegido)**: el efecto de miniatura hace coherentes assets de varias fuentes, la cámara en raíl limita lo que hay que modelar y rinde bien en portátiles.
+
+## Interior del local (decidido el 2026-12-17, opción B: la distribución cuenta)
+
+- **Plano en cuadrícula** con tres zonas: cocina (franja superior), sala y terraza (en la acera, bajo la puerta).
+  Al empezar: sala de 6×4 y cocina de 6×2. «Ampliar el local» añade columnas o filas hasta 14×8 (cocina hasta 4 filas);
+  el «permiso de terraza» añade hasta 3 filas de terraza. Al crecer, nada de lo colocado se mueve.
+- **Objetos** que se compran en un catálogo y se colocan con el ratón (girar con R, guardar en el almacén con Supr, mover
+  cuando quieras). Ocupan casillas y no se solapan. Lo que está en el almacén no cuenta y se puede vender al 50 %.
+  Cada unidad del mismo objeto cuesta más que la anterior.
+  - Sala: mesas de 2, 4 y 6 plazas (con sillas), tramos de barra con taburetes, decoración (planta, lámpara, vitrina, rincón de música).
+  - Cocina: fogón, fregadero, freidora, horno, cámara frigorífica, fogón de arroces. Las recetas exigen tener colocado su equipo.
+  - Terraza: mesas de terraza y macetas.
+- **Casillas reservadas**: la entrada (junto a la puerta) y el pase de la cocina no se pueden ocupar.
+- **Tres reglas**:
+  1. *Acceso*: una mesa solo se usa si una casilla libre junto a ella se puede alcanzar desde la puerta **y** desde el pase.
+     Si no, se marca en rojo y no cuenta.
+  2. *Distancia*: la distancia media (en casillas) del pase a las mesas reduce la capacidad de los camareros:
+     ×1/(1 + 0,05·max(0, distancia − 2)).
+  3. *Agobio*: si hay más de 0,5 plazas por casilla de sala, el ambiente baja: ×max(0,4, 1 − 1,2·(densidad − 0,5)).
+- **Vista**: «Entrar al local» (tecla E) cambia la calle por la planta del interior vista desde arriba, con clientes
+  sentados en las mesas reales y camareros moviéndose. En la fase 3, el mismo plano se verá en 3D en corte.
+- Las mejoras por niveles que quedan son el personal, la fachada, la batería de cocina, la mantelería,
+  la ampliación, el permiso de terraza y el encargado de noche.
 
 ## Simulación (núcleo compartido navegador / Node / Deno)
 

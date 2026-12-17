@@ -2,6 +2,9 @@
 // El servidor podrá reaplicarlas para validar la partida.
 import { MEJORAS, ESTILOS } from './datos/mejoras.js';
 import { PLATOS } from './datos/platos.js';
+import { OBJETOS } from './datos/objetos.js';
+import { comprobarColocacion, insertarObjeto } from './plano.js';
+import { cumpleRequisito } from './local.js';
 
 export function costeMejora(id, nivel) {
   const m = MEJORAS[id];
@@ -10,8 +13,22 @@ export function costeMejora(id, nivel) {
   return c;
 }
 
+/** Precio de la siguiente unidad de un objeto, sabiendo cuántas tienes ya. */
+export function costeObjeto(tipo, poseidos) {
+  const o = OBJETOS[tipo];
+  let c = o.costeBase;
+  for (let k = 0; k < poseidos; k++) c = Math.floor((c * o.crecimiento) / 100);
+  return c;
+}
+
+/** Lo que te dan por vender una unidad guardada: la mitad de lo que costó la última. */
+export function valorVenta(tipo, poseidos) {
+  return poseidos > 0 ? Math.floor(costeObjeto(tipo, poseidos - 1) / 2) : 0;
+}
+
 export function costeEstilo(local) {
-  return 5000 + 2000 * local.niveles.decoracion;
+  const decoracion = local.plano.objetos.filter((o) => (OBJETOS[o.tipo].efectos.ambiente ?? 0) > 0).length;
+  return 5000 + 1000 * decoracion;
 }
 
 export const PRECIO_MINIMO = 10;
@@ -39,7 +56,7 @@ const MANEJADORES = {
     const p = PLATOS[id];
     if (!p) return 'Ese plato no existe.';
     if (local.platos[id].desbloqueado) return 'Ya conoces esa receta.';
-    if (p.requiere && local.niveles[p.requiere.mejora] < p.requiere.nivel) return 'Te falta equipo para esta receta.';
+    if (!cumpleRequisito(local, p.requiere)) return 'Te falta equipo para esta receta.';
     if (local.dinero < p.investigacion) return 'No tienes dinero suficiente.';
     local.dinero -= p.investigacion;
     local.platos[id].desbloqueado = true;
@@ -66,6 +83,55 @@ const MANEJADORES = {
     if (local.dinero < coste) return 'No tienes dinero suficiente.';
     local.dinero -= coste;
     local.estilo = estilo;
+    return null;
+  },
+  comprarObjeto(local, { objeto: tipo, posicion }) {
+    if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
+    if (posicion) {
+      const fallo = comprobarColocacion(local, tipo, posicion.zona, posicion.x, posicion.y, posicion.rot);
+      if (fallo) return fallo;
+    }
+    const tiene = local.poseidos[tipo] ?? 0;
+    const coste = costeObjeto(tipo, tiene);
+    if (local.dinero < coste) return 'No tienes dinero suficiente.';
+    local.dinero -= coste;
+    local.poseidos[tipo] = tiene + 1;
+    if (posicion) insertarObjeto(local, tipo, posicion.zona, posicion.x, posicion.y, posicion.rot);
+    else local.almacen[tipo] = (local.almacen[tipo] ?? 0) + 1;
+    return null;
+  },
+  colocarObjeto(local, { objeto: tipo, zona, x, y, rot }) {
+    if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
+    if (!(local.almacen[tipo] > 0)) return 'No tienes ninguno guardado.';
+    const fallo = comprobarColocacion(local, tipo, zona, x, y, rot);
+    if (fallo) return fallo;
+    local.almacen[tipo] -= 1;
+    if (local.almacen[tipo] === 0) delete local.almacen[tipo];
+    insertarObjeto(local, tipo, zona, x, y, rot);
+    return null;
+  },
+  moverObjeto(local, { uid, x, y, rot }) {
+    const o = local.plano.objetos.find((obj) => obj.uid === uid);
+    if (!o) return 'Ese objeto no está en el local.';
+    const fallo = comprobarColocacion(local, o.tipo, o.zona, x, y, rot, uid);
+    if (fallo) return fallo;
+    o.x = x; o.y = y; o.rot = rot;
+    return null;
+  },
+  guardarObjeto(local, { uid }) {
+    const i = local.plano.objetos.findIndex((obj) => obj.uid === uid);
+    if (i < 0) return 'Ese objeto no está en el local.';
+    const [o] = local.plano.objetos.splice(i, 1);
+    local.almacen[o.tipo] = (local.almacen[o.tipo] ?? 0) + 1;
+    return null;
+  },
+  venderObjeto(local, { objeto: tipo }) {
+    if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
+    if (!(local.almacen[tipo] > 0)) return 'Solo se puede vender lo que está en el almacén.';
+    local.dinero += valorVenta(tipo, local.poseidos[tipo]);
+    local.poseidos[tipo] -= 1;
+    local.almacen[tipo] -= 1;
+    if (local.almacen[tipo] === 0) delete local.almacen[tipo];
     return null;
   },
   renombrar(local, { nombre }) {

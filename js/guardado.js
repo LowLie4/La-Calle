@@ -1,15 +1,20 @@
 // Guardado local de la partida. La clave nunca se renombra.
 import { VERSION_ESTADO } from './sim/estado.js';
+import { migrarEstado } from './sim/migraciones.js';
 
 export const CLAVE = 'la-calle:partida';
 
 /** Convierte datos guardados de versiones anteriores al formato actual, o null si no se puede. */
 export function migrar(datos) {
   if (!datos || typeof datos !== 'object') return null;
-  if (datos.version !== VERSION_ESTADO) return null; // aún no hay versiones anteriores
   const e = datos.estado;
   if (!e || typeof e !== 'object' || !Array.isArray(e.locales) || e.locales.length === 0) return null;
-  return e;
+  if (datos.version === VERSION_ESTADO) return e;
+  try {
+    return migrarEstado(datos.version, e);
+  } catch {
+    return null;
+  }
 }
 
 export function guardar(almacen, estado, ahoraMs) {

@@ -34,7 +34,7 @@ test('subir el precio baja la puntuación del estudiante', () => {
 test('subir la calidad sube la puntuación del gourmet', () => {
   const l = crearLocal('A');
   const antes = puntuacion(l, gourmet, 'comida');
-  l.niveles.camara = 3;
+  l.plano.objetos.push({ uid: 90, tipo: 'camara', zona: 'cocina', x: 2, y: 0, rot: 0 });
   l.niveles.jefe = 2;
   assert.ok(puntuacion(l, gourmet, 'comida') > antes);
 });
@@ -54,10 +54,15 @@ test('las cuotas suman menos de 1 y favorecen la puntuación mayor', () => {
   assert.equal(c[2], 0);
 });
 
-test('más mesas dan más capacidad', () => {
+test('más mesas dan más capacidad', async () => {
+  const { autocolocar, insertarObjeto } = await import('../js/sim/plano.js');
   const l = crearLocal('A');
   const antes = estadisticasLocal(l).asientos;
-  l.niveles.mesas = 3;
+  for (let i = 0; i < 3; i++) {
+    const p = autocolocar(l, 'mesa_2');
+    assert.ok(p, 'cabe otra mesa');
+    insertarObjeto(l, 'mesa_2', p.zona, p.x, p.y, p.rot);
+  }
   assert.equal(estadisticasLocal(l).asientos, antes + 6);
   assert.ok(estadisticasLocal(l).capacidad > 0);
 });

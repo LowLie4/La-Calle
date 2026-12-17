@@ -1,7 +1,17 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.2.0',
+    fecha: '2026-12-17',
+    cambios: [
+      'Interior montado a mano: plano en cuadrícula con cocina, sala y terraza; 16 objetos (mesas de 2, 4 y 6, barra, decoración, fogón, fregadero, freidora, horno, cámara, fogón de arroces, mesas de terraza y macetas) que se compran, colocan, mueven, giran, guardan en el almacén y venden.',
+      'La distribución cuenta: las mesas sin camino desde la puerta y el pase no se usan, la distancia del pase a las mesas frena a los camareros y llenar la sala de mesas baja el ambiente.',
+      'Ampliar el local hace crecer la sala y la cocina sin mover nada; el permiso de terraza añade filas en la acera. Las recetas piden su equipo colocado.',
+      'Migración de partidas v1 a v2: las mesas y el equipo comprados por niveles pasan a ser objetos colocados.',
+    ],
+  },
   {
     version: '0.1.0',
     fecha: '2026-12-17',

@@ -4,7 +4,7 @@ import { simularIntervalo, statsVacias } from './intervalo.js';
 import { IDS_PERFILES } from './datos/perfiles.js';
 import { intervaloDesdeMs, diaDeIntervalo } from './tiempo.js';
 
-export const VERSION_ESTADO = 1;
+export const VERSION_ESTADO = 2; // 2: interior montado a mano (plano, almacén, objetos)
 
 export function crearEstado({ semilla, nombre, ahoraMs }) {
   const intervalo = intervaloDesdeMs(ahoraMs);
