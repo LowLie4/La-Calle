@@ -1,8 +1,10 @@
-// Planta del interior vista desde arriba (provisional hasta el 3D de la fase 3) y editor del plano.
+// Planta del interior vista desde arriba. Es la vista de reserva cuando el navegador no tiene WebGL
+// (o mientras carga la vista 3D) y también sirve de editor del plano.
 // Dibuja la cocina, la sala y la terraza, los objetos, los clientes sentados, los camareros y la vista
 // previa al colocar. También traduce el ratón a casillas.
 import { OBJETOS } from '../sim/datos/objetos.js';
 import { zonasDelLocal, reservadas, dimensiones } from '../sim/plano.js';
+import { crearCamareros } from './camareros.js';
 
 const ANCHO = 1600;
 const ALTO = 900;
@@ -40,50 +42,10 @@ export function objetoEn(local, zona, x, y) {
   return null;
 }
 
-/** Camino (lista de casillas [x, y]) por casillas libres de la sala, del origen a la casilla libre más cercana a un objeto. */
-function ruta(local, zonas, origen, destino) {
-  const { ancho, alto } = zonas.sala;
-  const libre = new Array(ancho * alto).fill(true);
-  for (const o of local.plano.objetos) {
-    if (o.zona !== 'sala') continue;
-    const { w, h } = dimensiones(o.tipo, o.rot);
-    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) libre[(o.y + dy) * ancho + o.x + dx] = false;
-  }
-  const { w, h } = dimensiones(destino.tipo, destino.rot);
-  const objetivo = new Set();
-  for (let dy = -1; dy <= h; dy++) {
-    for (let dx = -1; dx <= w; dx++) {
-      if ((dy === -1 || dy === h) === (dx === -1 || dx === w)) continue;
-      const x = destino.x + dx, y = destino.y + dy;
-      if (x >= 0 && y >= 0 && x < ancho && y < alto && libre[y * ancho + x]) objetivo.add(y * ancho + x);
-    }
-  }
-  const inicio = origen.y * ancho + origen.x;
-  const padre = new Map([[inicio, -1]]);
-  const cola = [inicio];
-  for (let i = 0; i < cola.length; i++) {
-    const c = cola[i];
-    if (objetivo.has(c)) {
-      const camino = [];
-      for (let k = c; k !== -1; k = padre.get(k)) camino.unshift([k % ancho, Math.floor(k / ancho)]);
-      return camino;
-    }
-    const x = c % ancho, y = Math.floor(c / ancho);
-    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-      const n = ny * ancho + nx;
-      if (nx < 0 || ny < 0 || nx >= ancho || ny >= alto || !libre[n] || padre.has(n)) continue;
-      padre.set(n, c);
-      cola.push(n);
-    }
-  }
-  return null;
-}
-
 export function crearVistaInterior(canvas) {
   const ctx = canvas.getContext('2d');
-  let camareros = [];
+  const grupoCamareros = crearCamareros();
   let ultimo = 0;
-  let firmaPlano = '';
 
   function ajustarTamano() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -276,42 +238,6 @@ export function crearVistaInterior(canvas) {
     void def;
   }
 
-  // ---------- Camareros ----------
-  function actualizarCamareros(local, zonas, analisis, numCamareros, dt, t) {
-    const firma = JSON.stringify(local.plano.objetos) + zonas.sala.ancho + zonas.sala.alto;
-    if (firma !== firmaPlano) { firmaPlano = firma; camareros = []; }
-    const usables = analisis.mesas.filter((m) => m.usable && m.distancia >= 0)
-      .map((m) => local.plano.objetos.find((o) => o.uid === m.uid))
-      .filter((o) => o && o.zona === 'sala');
-    while (camareros.length < numCamareros) camareros.push({ camino: null, i: 0, x: 0, y: 0, pausa: Math.random() * 2, vuelta: false });
-    camareros.length = numCamareros;
-    for (const c of camareros) {
-      if (c.pausa > 0) { c.pausa -= dt; continue; }
-      if (!c.camino) {
-        if (!usables.length) continue;
-        const destino = usables[Math.floor(Math.random() * usables.length)];
-        const camino = ruta(local, zonas, { x: 0, y: 0 }, destino);
-        if (!camino) continue;
-        c.camino = camino; c.i = 0; c.vuelta = false; c.x = camino[0][0]; c.y = camino[0][1];
-      }
-      const objetivo = c.camino[c.vuelta ? c.camino.length - 1 - c.i : c.i];
-      const dx = objetivo[0] - c.x, dy = objetivo[1] - c.y;
-      const d = Math.hypot(dx, dy);
-      const paso = dt * 3.2; // casillas por segundo
-      if (d <= paso) {
-        c.x = objetivo[0]; c.y = objetivo[1];
-        c.i++;
-        if (c.i >= c.camino.length) {
-          // Al llegar a la mesa, pausa y vuelta al pase; un camino de una sola casilla no tiene vuelta.
-          if (c.vuelta || c.camino.length < 2) { c.camino = null; c.pausa = 0.5 + Math.random(); } else { c.vuelta = true; c.i = 1; c.pausa = 0.8; }
-        }
-      } else {
-        c.x += (dx / d) * paso; c.y += (dy / d) * paso;
-      }
-    }
-    void t;
-  }
-
   // ---------- Dibujo general ----------
   function dibujar(ahoraMs, d) {
     const dt = ultimo ? Math.min(0.1, (ahoraMs - ultimo) / 1000) : 0;
@@ -433,9 +359,8 @@ export function crearVistaInterior(canvas) {
     }
 
     // Camareros.
-    actualizarCamareros(local, zonas, analisis, d.camareros, dt, t);
-    for (const c of camareros) {
-      if (!c.camino && c.pausa <= 0) continue;
+    for (const c of grupoCamareros.actualizar(local, zonas, analisis, d.camareros, dt)) {
+      if (!c.visible) continue;
       const px = g.x0 + (c.x + 0.5) * t, py = g.sala + (c.y + 0.5) * t;
       ctx.fillStyle = '#1f1f1f';
       ctx.beginPath(); ctx.arc(px, py, t * 0.2, 0, Math.PI * 2); ctx.fill();

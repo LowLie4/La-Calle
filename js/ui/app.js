@@ -18,7 +18,8 @@ import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
 import { PESTANAS, renderPestana, renderPestanas, actualizarBotones } from './paneles.js';
 import { crearVistaCalle } from './vistaCalle.js';
-import { crearVistaInterior, objetoEn } from './vistaInterior.js';
+import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
+import { zonasDelLocal } from '../sim/plano.js';
 
 const UMBRAL_RESUMEN = 48; // intervalos (5 min reales): a partir de aquí se muestra «Mientras no estabas»
 const $ = (id) => document.getElementById(id);
@@ -34,7 +35,22 @@ if (!estado) {
 let pestana = 'mobiliario';
 let ultimoResumen = { clientes: 0, ingresos: 0 };
 const vista = crearVistaCalle($('calle'));
-const interior = crearVistaInterior($('calle'));
+const interior = crearVistaInterior($('calle')); // vista 2D de reserva (sin WebGL o mientras carga el 3D)
+// Vista 3D del interior: se carga aparte (three.js pesa) y, si el navegador no tiene WebGL, se queda la 2D.
+const CLAVE_CALIDAD = 'la-calle:calidad';
+let calidad = ['baja', 'media', 'alta'].includes(almacen.getItem(CLAVE_CALIDAD)) ? almacen.getItem(CLAVE_CALIDAD) : 'media';
+let vista3d = null;
+const hayWebGL = (() => {
+  try { const c = document.createElement('canvas'); return Boolean(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+})();
+(hayWebGL ? import('./interior3d/vista3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
+  try {
+    vista3d = m.crearVista3D($('interior3d'), { base: import.meta.env?.BASE_URL ?? './', calidad });
+  } catch (e) {
+    console.info('Sin WebGL: el interior se verá en 2D.', e?.message ?? e);
+  }
+  actualizarEdicion();
+}).catch((e) => console.info('No se pudo cargar la vista 3D: el interior se verá en 2D.', e?.message ?? e));
 let vistaActual = 'calle'; // 'calle' | 'interior'
 // Edición del plano: modo = { tipo: 'comprar' | 'colocar' | 'mover', objeto, rot, uid? } o null.
 let modo = null;
@@ -255,9 +271,15 @@ function guardarSeleccion() {
 }
 
 function actualizarEdicion() {
+  const en3d = vistaActual === 'interior' && Boolean(vista3d);
+  $('calle').hidden = en3d;
+  $('interior3d').hidden = !en3d;
+  $('controles-3d').hidden = !en3d;
+  $('calidad').value = calidad;
   $('cambiar-vista').innerHTML = vistaActual === 'calle'
     ? '🚪 Entrar al local <kbd>E</kbd>' : '🏙️ Salir a la calle <kbd>E</kbd>';
   $('calle').classList.toggle('editando', Boolean(modo));
+  $('interior3d').classList.toggle('editando', Boolean(modo));
   const el = $('estado-edicion');
   if (vistaActual !== 'interior') { el.innerHTML = ''; return; }
   if (modo) {
@@ -286,18 +308,18 @@ $('estado-edicion').addEventListener('click', (ev) => {
   else if (b.dataset.edicion === 'guardar') guardarSeleccion();
 });
 
-$('calle').addEventListener('mousemove', (ev) => {
-  raton = vistaActual === 'interior' ? interior.casillaEn(local(), ev.clientX, ev.clientY) : null;
-});
-$('calle').addEventListener('mouseleave', () => { raton = null; });
-$('calle').addEventListener('contextmenu', (ev) => {
-  if (modo) { ev.preventDefault(); terminarModo(); }
-});
-$('calle').addEventListener('click', (ev) => {
+/** Casilla bajo el ratón en la vista del interior que se esté usando. */
+function casillaBajo(ev) {
+  if (vistaActual !== 'interior') return null;
+  return vista3d ? vista3d.casillaEn(local(), ev.clientX, ev.clientY) : interior.casillaEn(local(), ev.clientX, ev.clientY);
+}
+
+function alHacerClic(ev) {
   if (vistaActual !== 'interior') return;
-  const c = interior.casillaEn(local(), ev.clientX, ev.clientY);
-  if (!c) return;
+  if (vista3d && ev.currentTarget.id === 'interior3d' && vista3d.ignorarClic()) return; // fue un arrastre
+  const c = casillaBajo(ev);
   if (modo) {
+    if (!c) return;
     const posicion = { zona: c.zona, x: c.x, y: c.y, rot: modo.rot };
     if (modo.tipo === 'comprar') {
       ejecutar({ tipo: 'comprarObjeto', objeto: modo.objeto, posicion });
@@ -313,19 +335,43 @@ $('calle').addEventListener('click', (ev) => {
     }
     return;
   }
-  const o = objetoEn(local(), c.zona, c.x, c.y);
+  // En 3D se elige el objeto por su forma (un mueble alto tapa casillas de detrás); si no, por la casilla.
+  const uid = vista3d && ev.currentTarget.id === 'interior3d' ? vista3d.objetoBajo(ev.clientX, ev.clientY) : null;
+  const o = uid !== null ? { uid } : c ? objetoEn(local(), c.zona, c.x, c.y) : null;
   seleccion = o ? o.uid : null;
   actualizarEdicion();
+}
+
+for (const lienzo of [$('calle'), $('interior3d')]) {
+  lienzo.addEventListener('mousemove', (ev) => { raton = casillaBajo(ev); });
+  lienzo.addEventListener('mouseleave', () => { raton = null; });
+  lienzo.addEventListener('contextmenu', (ev) => {
+    if (modo) { ev.preventDefault(); terminarModo(); }
+  });
+  lienzo.addEventListener('click', alHacerClic);
+}
+
+$('controles-3d').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-camara]');
+  if (b && vista3d) vista3d.girar(b.dataset.camara === 'izquierda' ? -1 : 1);
 });
+$('calidad').addEventListener('change', (ev) => {
+  calidad = ev.target.value;
+  try { almacen.setItem(CLAVE_CALIDAD, calidad); } catch { /* sin espacio: no pasa nada */ }
+  vista3d?.fijarCalidad(calidad);
+  ev.target.blur();
+});
+$('ver-creditos').addEventListener('click', () => $('creditos').showModal());
 
 document.addEventListener('keydown', (ev) => {
-  if (ev.target instanceof HTMLInputElement || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const tecla = ev.key.toLowerCase();
   const n = Number(ev.key);
   if (n >= 1 && n <= PESTANAS.length) cambiarPestana(PESTANAS[n - 1]);
   else if (tecla === 'e') cambiarVista();
   else if (tecla === 'r' && vistaActual === 'interior') girar();
   else if (tecla === 'm' && vistaActual === 'interior') moverSeleccion();
+  else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'interior' && vista3d) vista3d.girar(tecla === 'z' ? -1 : 1);
   else if ((ev.key === 'Delete' || ev.key === 'Backspace') && vistaActual === 'interior') { ev.preventDefault(); guardarSeleccion(); }
   else if (ev.key === 'Escape') {
     if (modo) terminarModo();
@@ -344,7 +390,19 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', guardarAhora);
 
 // Acceso de solo lectura para depurar desde la consola.
-Object.defineProperty(window, 'laCalle', { value: Object.freeze({ estado: () => structuredClone(estado) }) });
+Object.defineProperty(window, 'laCalle', {
+  value: Object.freeze({
+    estado: () => structuredClone(estado),
+    /** Centro de una casilla del interior en coordenadas de pantalla (para las pruebas automáticas). */
+    pantallaDeCasilla(zona, x, y) {
+      if (vista3d) return vista3d.pantallaDeCasilla(local(), zona, x, y);
+      const g = geometria(zonasDelLocal(local()));
+      const r = $('calle').getBoundingClientRect();
+      return { x: r.left + ((g.x0 + (x + 0.5) * g.t) / 1600) * r.width, y: r.top + ((g[zona] + (y + 0.5) * g.t) / 900) * r.height };
+    },
+    vista: () => ({ vista: vistaActual, en3d: Boolean(vista3d) && vistaActual === 'interior', ...(vista3d?.info() ?? {}) }),
+  }),
+});
 
 // ---------- Bucle ----------
 function fotograma() {
@@ -360,7 +418,7 @@ function fotograma() {
     const motivo = modo && raton
       ? comprobarColocacion(l, modo.objeto, raton.zona, raton.x, raton.y, modo.rot, modo.uid ?? null)
       : null;
-    interior.dibujar(performance.now(), {
+    (vista3d ?? interior).dibujar(performance.now(), {
       local: l,
       analisis: stats.analisis,
       ocupacion,

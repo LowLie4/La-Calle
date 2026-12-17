@@ -8,26 +8,16 @@ import assert from 'node:assert/strict';
 // Playwright viene preinstalado globalmente; require respeta NODE_PATH (import no).
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PUERTO = 8123;
+const PUERTO = 5199;
 const URL = `http://localhost:${PUERTO}/index.html`;
 const CLAVE = 'la-calle:partida';
 const ESCALA = Number(process.env.ESCALA || 1);
 mkdirSync('capturas', { recursive: true });
 
 
-/** Hace clic en el centro de una casilla del plano del interior. */
+/** Hace clic en el centro de una casilla del plano del interior (en la vista 3D o en la 2D de reserva). */
 async function clicEnCasilla(pagina, zona, x, y) {
-  const punto = await pagina.evaluate(async ([zona, x, y]) => {
-    const { geometria } = await import('/js/ui/vistaInterior.js');
-    const { zonasDelLocal } = await import('/js/sim/plano.js');
-    const local = window.laCalle.estado().locales[0];
-    const g = geometria(zonasDelLocal(local));
-    const r = document.getElementById('calle').getBoundingClientRect();
-    return {
-      x: r.left + ((g.x0 + (x + 0.5) * g.t) / 1600) * r.width,
-      y: r.top + ((g[zona] + (y + 0.5) * g.t) / 900) * r.height,
-    };
-  }, [zona, x, y]);
+  const punto = await pagina.evaluate(([zona, x, y]) => window.laCalle.pantallaDeCasilla(zona, x, y), [zona, x, y]);
   await pagina.mouse.move(punto.x, punto.y);
   await pagina.mouse.click(punto.x, punto.y);
 }
@@ -40,15 +30,23 @@ async function modificarPartida(pagina, fn) {
   await pagina.goto(URL);
 }
 
-const servidor = spawn('python3', ['-m', 'http.server', String(PUERTO)], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 800));
+// Servidor de desarrollo de Vite (resuelve «three» y sirve public/modelos).
+const servidor = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PUERTO), '--strictPort'],
+  { stdio: ['ignore', 'pipe', 'inherit'] });
+await new Promise((listo, fallo) => {
+  const t = setTimeout(() => fallo(new Error('Vite no arrancó')), 20000);
+  servidor.stdout.on('data', (d) => { if (String(d).includes('Local')) { clearTimeout(t); listo(); } });
+});
 
 const errores = [];
 const navegador = await chromium.launch();
 try {
   const contexto = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: ESCALA });
   const pagina = await contexto.newPage();
-  pagina.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errores.push(`[${m.type()}] ${m.text()}`); });
+  // «GL Driver Message … ReadPixels» lo emite el GPU por software del navegador headless al hacer capturas: no es del juego.
+  pagina.on('console', (m) => {
+    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errores.push(`[${m.type()}] ${m.text()}`);
+  });
   pagina.on('pageerror', (e) => errores.push(`[pageerror] ${e.message}`));
 
   // 1. Partida nueva.
@@ -75,6 +73,10 @@ try {
   // 3. Editor del interior.
   await pagina.keyboard.press('1');
   await pagina.keyboard.press('e');
+  // La vista 3D se carga aparte; esperamos a que esté lista y con los modelos CC0 cargados.
+  await pagina.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
+  assert.equal(await pagina.isVisible('#interior3d'), true);
+  assert.equal(await pagina.isVisible('#calle'), false);
   await pagina.waitForTimeout(300);
   await pagina.click('button[data-accion="elegirObjeto"][data-objeto="mesa_4"]');
   await clicEnCasilla(pagina, 'sala', 1, 2);
@@ -121,8 +123,24 @@ try {
   for (const t of ['freidora', 'mesa_terraza', 'planta']) assert.ok(tipos.includes(t), t);
   await pagina.waitForTimeout(1500);
   await pagina.screenshot({ path: 'capturas/2-interior.png' });
+  // Cámara: girar con X y Z, acercar con la rueda, y cambiar la calidad (se guarda aparte de la partida).
+  await pagina.keyboard.press('x');
+  await pagina.waitForTimeout(400);
+  assert.equal((await pagina.evaluate(() => window.laCalle.vista())).giro, 1);
+  await pagina.screenshot({ path: 'capturas/2b-interior-girado.png' });
+  await pagina.keyboard.press('z');
+  const centroLienzo = await pagina.evaluate(() => { const r = document.getElementById('interior3d').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await pagina.mouse.move(centroLienzo.x, centroLienzo.y);
+  await pagina.mouse.wheel(0, -400);
+  await pagina.waitForTimeout(200);
+  assert.ok((await pagina.evaluate(() => window.laCalle.vista())).zoom > 1.2, 'la rueda acerca');
+  await pagina.mouse.wheel(0, 2000);
+  await pagina.selectOption('#calidad', 'alta');
+  await pagina.waitForTimeout(500);
+  assert.equal(await pagina.evaluate(() => localStorage.getItem('la-calle:calidad')), 'alta');
+  await pagina.selectOption('#calidad', 'media');
   await pagina.keyboard.press('e');
-  console.log('✔ editor del interior');
+  console.log('✔ editor del interior (3D)');
 
   // 4. Precio válido y no válido.
   await pagina.keyboard.press('3');
@@ -194,6 +212,10 @@ try {
   });
   await pn.waitForTimeout(6000);
   await pn.screenshot({ path: 'capturas/6-noche.png' });
+  await pn.keyboard.press('e');
+  await pn.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
+  await pn.waitForTimeout(800);
+  await pn.screenshot({ path: 'capturas/6b-noche-interior.png' });
   // Mediodía con el local montado: interior lleno de comensales.
   const mediodia = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: ESCALA });
   await mediodia.addInitScript(() => {
@@ -220,6 +242,7 @@ try {
     localStorage.setItem('la-calle:partida', JSON.stringify(d));
   });
   await pd.keyboard.press('e');
+  await pd.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
   await pd.waitForTimeout(14000);
   await pd.screenshot({ path: 'capturas/8-interior-mediodia.png' });
   await pd.keyboard.press('e');

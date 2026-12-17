@@ -1,7 +1,20 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.3.0',
+    fecha: '2026-12-17',
+    cambios: [
+      'Interior en 3D: diorama isométrico con paredes recortadas, suelos y paredes según el estilo, cocina con azulejos, acera, calzada y terraza con sombrillas.',
+      'Muebles, cocina y comida con los packs CC0 de KayKit (Kay Lousberg); personajes chibi, texturas y los objetos sin modelo, hechos por código. Si un modelo no carga se usa la versión hecha por código.',
+      'Clientes sentados con su plato, camareros que llevan bandeja del pase a las mesas, cocineros con gorro junto a los fuegos y llamas cuando la cocina trabaja. De noche, luz cálida y lámparas encendidas.',
+      'Editor del plano en 3D: fantasma verde o rojo al colocar, marco amarillo en lo seleccionado, aviso rojo en las mesas sin paso y selección por la forma del objeto.',
+      'Cámara: Z y X giran 90°, la rueda acerca y arrastrar desplaza. Ajuste de gráficos (baja, media, alta) guardado en la clave la-calle:calidad.',
+      'Si el navegador no tiene WebGL, el interior se sigue viendo y editando en 2D. La vista 3D se carga aparte para que el juego arranque rápido.',
+      'Paso a Vite: npm run dev para jugar, npm run build para publicar. Ventana de créditos y ASSETS.md con las licencias.',
+    ],
+  },
   {
     version: '0.2.0',
     fecha: '2026-12-17',

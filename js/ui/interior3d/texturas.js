@@ -1,0 +1,287 @@
+// Texturas hechas por código (canvas 2D → CanvasTexture): suelos, paredes, azulejos y toldos.
+// No dependen de ningún archivo externo, así que siempre están disponibles.
+import * as THREE from 'three';
+
+const cache = new Map();
+const TAM = 256;
+
+function lienzo(tam = TAM) {
+  const c = document.createElement('canvas');
+  c.width = tam; c.height = tam;
+  return c;
+}
+
+/** Ruido suave (manchas) para que nada parezca plano. */
+function grano(ctx, tam, alfa, n = 900) {
+  for (let i = 0; i < n; i++) {
+    const v = Math.random() < 0.5 ? 0 : 255;
+    ctx.fillStyle = `rgba(${v},${v},${v},${alfa * Math.random()})`;
+    const s = 1 + Math.random() * 3;
+    ctx.fillRect(Math.random() * tam, Math.random() * tam, s, s);
+  }
+}
+
+function aTextura(canvas, repetir = true) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repetir) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; }
+  t.anisotropy = 4;
+  return t;
+}
+
+function memo(clave, fabricar) {
+  if (!cache.has(clave)) cache.set(clave, fabricar());
+  return cache.get(clave);
+}
+
+// ---------- Suelos (una baldosa de textura = 1 casilla) ----------
+function tablas(ctx, colores) {
+  const filas = 4;
+  const h = TAM / filas;
+  for (let f = 0; f < filas; f++) {
+    const desfase = (f % 2) * TAM * 0.5;
+    for (let k = -1; k < 2; k++) {
+      const x = desfase + k * TAM;
+      ctx.fillStyle = colores[(f + k + 3) % colores.length];
+      ctx.fillRect(x, f * h, TAM, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(x, f * h, 2, h);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(0, f * h, TAM, 2);
+    // vetas
+    ctx.strokeStyle = 'rgba(60,30,10,0.18)';
+    ctx.lineWidth = 1;
+    for (let v = 0; v < 4; v++) {
+      ctx.beginPath();
+      const y = f * h + 6 + Math.random() * (h - 12);
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(TAM * 0.3, y + 3, TAM * 0.6, y - 3, TAM, y + 1);
+      ctx.stroke();
+    }
+  }
+}
+
+function baldosas(ctx, n, colorA, colorB, junta) {
+  const s = TAM / n;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      ctx.fillStyle = (x + y) % 2 ? colorA : colorB;
+      ctx.fillRect(x * s, y * s, s, s);
+    }
+  }
+  ctx.strokeStyle = junta;
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= n; i++) {
+    ctx.beginPath(); ctx.moveTo(i * s, 0); ctx.lineTo(i * s, TAM); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i * s); ctx.lineTo(TAM, i * s); ctx.stroke();
+  }
+}
+
+function tatami(ctx) {
+  ctx.fillStyle = '#cdbf86';
+  ctx.fillRect(0, 0, TAM, TAM);
+  ctx.strokeStyle = 'rgba(120,100,40,0.25)';
+  for (let y = 0; y < TAM; y += 4) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(TAM, y); ctx.stroke(); }
+  ctx.fillStyle = '#3d4a3a';
+  ctx.fillRect(0, 0, TAM, 10);
+  ctx.fillRect(0, TAM - 10, TAM, 10);
+}
+
+/** Suelo de la sala según el estilo de decoración. */
+export function texturaSuelo(estilo) {
+  return memo(`suelo-${estilo}`, () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    if (estilo === 'moderno') baldosas(ctx, 2, '#dcd9d2', '#d2cfc7', '#bdb8ad');
+    else if (estilo === 'rustico') baldosas(ctx, 2, '#c27650', '#b86c47', '#8f4f33');
+    else if (estilo === 'japones') tatami(ctx);
+    else tablas(ctx, ['#9b6638', '#8e5c32', '#a56e3f', '#93603a']);
+    grano(ctx, TAM, 0.08);
+    return aTextura(c);
+  });
+}
+
+export function texturaCocina() {
+  return memo('cocina', () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    baldosas(ctx, 4, '#f1eee8', '#d9d5cc', '#b9b4aa');
+    grano(ctx, TAM, 0.05);
+    return aTextura(c);
+  });
+}
+
+export function texturaTerraza() {
+  return memo('terraza', () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    // losas de piedra irregulares
+    ctx.fillStyle = '#bdae94'; ctx.fillRect(0, 0, TAM, TAM);
+    const tonos = ['#cbbda3', '#c2b398', '#d1c4ab', '#b8a98e'];
+    const filas = [0, 90, 170, TAM];
+    for (let f = 0; f < 3; f++) {
+      let x = (f % 2) * -40;
+      while (x < TAM) {
+        const w = 70 + Math.random() * 60;
+        ctx.fillStyle = tonos[Math.floor(Math.random() * tonos.length)];
+        ctx.fillRect(x + 3, filas[f] + 3, w - 6, filas[f + 1] - filas[f] - 6);
+        x += w;
+      }
+    }
+    grano(ctx, TAM, 0.1);
+    return aTextura(c);
+  });
+}
+
+export function texturaAcera() {
+  return memo('acera', () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    baldosas(ctx, 4, '#a9a7a2', '#a3a19b', '#8d8b85');
+    grano(ctx, TAM, 0.08);
+    return aTextura(c);
+  });
+}
+
+export function texturaAsfalto() {
+  return memo('asfalto', () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    ctx.fillStyle = '#4a4a4e'; ctx.fillRect(0, 0, TAM, TAM);
+    grano(ctx, TAM, 0.18, 2500);
+    return aTextura(c);
+  });
+}
+
+// ---------- Paredes ----------
+const PAREDES = {
+  // [enlucido, zócalo, tipo de zócalo]
+  taberna: ['#efe2c8', '#2f6f8f', 'azulejo'],
+  moderno: ['#f2f0ec', '#5a5f66', 'liso'],
+  rustico: ['#e8d6b8', '#9a5a3a', 'ladrillo'],
+  japones: ['#efe8d8', '#6b4a2e', 'madera'],
+};
+
+/**
+ * Pared interior: enlucido arriba y zócalo abajo. La textura cubre la altura completa del muro
+ * (v de 0 a 1) y se repite en horizontal una vez por casilla.
+ */
+export function texturaPared(estilo) {
+  return memo(`pared-${estilo}`, () => {
+    const [enlucido, zocalo, tipo] = PAREDES[estilo] ?? PAREDES.taberna;
+    const c = lienzo(); const ctx = c.getContext('2d');
+    ctx.fillStyle = enlucido; ctx.fillRect(0, 0, TAM, TAM);
+    grano(ctx, TAM, 0.06);
+    const alto = TAM * 0.38; // zócalo
+    const y0 = TAM - alto;
+    if (tipo === 'azulejo') {
+      const s = alto / 3;
+      for (let y = 0; y < 3; y++) {
+        for (let x = 0; x < TAM / s; x++) {
+          ctx.fillStyle = '#f4efe2';
+          ctx.fillRect(x * s, y0 + y * s, s, s);
+          ctx.fillStyle = zocalo;
+          ctx.beginPath();
+          const cx = x * s + s / 2, cy = y0 + y * s + s / 2;
+          ctx.moveTo(cx, cy - s * 0.38); ctx.lineTo(cx + s * 0.38, cy); ctx.lineTo(cx, cy + s * 0.38); ctx.lineTo(cx - s * 0.38, cy);
+          ctx.fill();
+          ctx.fillStyle = '#d9a23a';
+          ctx.beginPath(); ctx.arc(cx, cy, s * 0.1, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1;
+          ctx.strokeRect(x * s, y0 + y * s, s, s);
+        }
+      }
+    } else if (tipo === 'ladrillo') {
+      const h = alto / 4;
+      for (let f = 0; f < 4; f++) {
+        for (let x = -(f % 2) * 32; x < TAM; x += 64) {
+          ctx.fillStyle = ['#a35f3d', '#95533a', '#ad6a46'][Math.floor(Math.random() * 3)];
+          ctx.fillRect(x + 2, y0 + f * h + 2, 60, h - 4);
+        }
+      }
+    } else if (tipo === 'madera') {
+      ctx.fillStyle = zocalo; ctx.fillRect(0, y0, TAM, alto);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      for (let x = 0; x < TAM; x += 32) ctx.fillRect(x, y0, 2, alto);
+    } else {
+      ctx.fillStyle = zocalo; ctx.fillRect(0, y0, TAM, alto);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(0, y0 - 4, TAM, 4); // moldura
+    return aTextura(c);
+  });
+}
+
+/** Ladrillo visto para la cara exterior de la fachada. */
+export function texturaLadrillo() {
+  return memo('ladrillo', () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    ctx.fillStyle = '#c9b8a0'; ctx.fillRect(0, 0, TAM, TAM);
+    const h = TAM / 8;
+    for (let f = 0; f < 8; f++) {
+      for (let x = -(f % 2) * 32; x < TAM; x += 64) {
+        ctx.fillStyle = ['#b5603e', '#a8573a', '#bf6c48', '#9e5236'][Math.floor(Math.random() * 4)];
+        ctx.fillRect(x + 2, f * h + 2, 60, h - 4);
+      }
+    }
+    grano(ctx, TAM, 0.08);
+    return aTextura(c);
+  });
+}
+
+/** Rayas para el toldo y las sombrillas. */
+export function texturaRayas(colorA = '#c0583a', colorB = '#f4ead6') {
+  return memo(`rayas-${colorA}-${colorB}`, () => {
+    const c = lienzo(128); const ctx = c.getContext('2d');
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? colorB : colorA;
+      ctx.fillRect(i * 16, 0, 16, 128);
+    }
+    return aTextura(c);
+  });
+}
+
+/** Rótulo plano (texto en el suelo para «PASE» y «ENTRADA»). */
+export function texturaRotulo(texto) {
+  return memo(`rotulo-${texto}`, () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, TAM, TAM);
+    ctx.setLineDash([18, 14]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(16, 16, TAM - 32, TAM - 32);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.font = `bold ${texto.length > 5 ? 40 : 52}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(texto, TAM / 2, TAM / 2);
+    return aTextura(c, false);
+  });
+}
+
+/** Signo de aviso «!» para las mesas sin paso. */
+export function texturaAviso() {
+  return memo('aviso', () => {
+    const c = lienzo(128); const ctx = c.getContext('2d');
+    ctx.fillStyle = '#c62828';
+    ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 84px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('!', 64, 70);
+    return aTextura(c, false);
+  });
+}
+
+/** Azulejo blanco tipo «metro» para las paredes de la cocina (altura completa del muro). */
+export function texturaAzulejoCocina() {
+  return memo('azulejo-cocina', () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    ctx.fillStyle = '#c9c5bc'; ctx.fillRect(0, 0, TAM, TAM);
+    const h = TAM / 12;
+    for (let f = 0; f < 12; f++) {
+      for (let x = -(f % 2) * 32; x < TAM; x += 64) {
+        ctx.fillStyle = f < 3 ? '#3f6f7f' : '#f3f1ec';
+        ctx.fillRect(x + 1.5, f * h + 1.5, 61, h - 3);
+      }
+    }
+    grano(ctx, TAM, 0.04);
+    return aTextura(c);
+  });
+}

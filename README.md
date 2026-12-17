@@ -4,24 +4,31 @@ Idle de gestión de restaurantes para jugar con amigos: cada jugador tiene un lo
 clientes simulados eligen dónde comer según el precio, la fama, el menú, la espera y el aspecto.
 
 **Estado: fase 1 (prototipo sin cuentas).** Un restaurante jugable con clientes simulados, dinero, mejoras,
-precios, recetas, **interior montado a mano**, progreso sin conexión y guardado local. El diseño completo está en
+precios, recetas, **interior montado a mano y visto en 3D**, progreso sin conexión y guardado local. El diseño completo está en
 [`docs/superpowers/specs/2026-12-17-la-calle-design.md`](docs/superpowers/specs/2026-12-17-la-calle-design.md)
 y el plan de esta fase, en [`docs/superpowers/plans/`](docs/superpowers/plans/).
 
 ## Cómo jugar
 
-Es una web estática sin compilación. Sírvela con cualquier servidor y abre `index.html`:
+Hace falta Node 20 o posterior. Instala las dependencias y arranca el servidor de desarrollo:
 
 ```bash
-python3 -m http.server 8000
+npm install
 ```
 
-Después, abre `http://localhost:8000` en el navegador.
+```bash
+npm run dev
+```
+
+Después, abre la dirección que muestra (normalmente `http://localhost:5173`). Para publicar, `npm run build`
+deja una web estática en `dist/` que funciona en cualquier subcarpeta (por ejemplo, GitHub Pages).
 
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
 - Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
   la espera, el ambiente y la fama con «comer en otra parte».
-- **Entra al local** (tecla **E**) para verlo por dentro desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
+- **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
+  **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Gráficos** eliges calidad baja,
+  media o alta (sombras, luces y cuántos clientes se dibujan). Sin WebGL, el interior se ve en 2D desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
   barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano.
   **R** gira, **M** mueve, **Supr** guarda en el almacén y **Esc** termina. Lo guardado se puede volver a colocar o
   vender al 50 %. **Ampliar el local** hace crecer la sala y la cocina sin mover nada.
@@ -36,11 +43,13 @@ Después, abre `http://localhost:8000` en el navegador.
 
 ## Desarrollo
 
-Requisitos: Node 20 o posterior. Sin dependencias.
+Requisitos: Node 20 o posterior. Dependencias: three.js (vista 3D) y Vite (servidor y compilación).
 
 ```bash
+npm run dev                      # servidor de desarrollo
 npm test                         # tests de la lógica (node --test)
-npm run navegador                # comprobación en Chromium headless con Playwright; capturas en capturas/
+npm run navegador                # comprobación en Chromium headless con Playwright (arranca Vite); capturas en capturas/
+npm run build                    # web estática en dist/
 node herramientas/codicioso.mjs 60   # bot que compra lo más barato durante 60 días, para ver el ritmo
 ```
 
@@ -55,7 +64,11 @@ node herramientas/codicioso.mjs 60   # bot que compra lo más barato durante 60 
   - `local.js`, `clientes.js`, `intervalo.js`: capacidad, decisión del cliente y simulación de un intervalo.
   - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
-- `js/ui/`: interfaz (paneles, vista 2D de la calle, planta del interior con el editor y bucle principal).
+- `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, camareros y bucle principal).
+  - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su
+    versión hecha por código (`modelos.js`), personajes chibi (`personajes.js`) y texturas generadas (`texturas.js`).
+- `public/modelos/`: modelos 3D CC0 de KayKit. Licencias y autores en [`ASSETS.md`](ASSETS.md).
+- Claves del navegador: `la-calle:partida` (partida) y `la-calle:calidad` (ajuste de gráficos). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
 - `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright.
@@ -63,7 +76,7 @@ node herramientas/codicioso.mjs 60   # bot que compra lo más barato durante 60 
 ## Próximas fases
 
 2. La calle con varios restaurantes (bots) y el reparto de clientes.
-3. Diorama 3D en miniatura con Three.js y assets libres.
+3. Diorama 3D también para la calle (el interior ya está en 3D) y más assets libres.
 4. Cuentas, calles con amigos, sincronización y validación en el servidor (Supabase).
 5. Visitas, clasificaciones, registro de la calle y eventos.
 6. Prestigio, temporadas, equilibrio y pulido.

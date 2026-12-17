@@ -32,7 +32,7 @@ button { font: inherit; }
 
 main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 1rem; padding: 1rem; }
 .escena { display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; }
-#calle {
+#calle, #interior3d {
   width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; box-shadow: var(--sombra); background: #9cc6e6;
   display: block;
 }
@@ -44,7 +44,15 @@ kbd {
   border-radius: 4px; background: #fff; color: var(--tinta);
 }
 .boton kbd { background: rgba(255,255,255,0.2); color: inherit; border-color: rgba(255,255,255,0.4); }
-#calle.editando { cursor: crosshair; }
+#calle.editando, #interior3d.editando { cursor: crosshair; }
+#interior3d { background: #2a221d; touch-action: none; }
+[hidden] { display: none !important; }
+.controles-3d { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; font-size: 0.85rem; }
+.controles-3d .boton { padding: 0.3rem 0.6rem; }
+.controles-3d select { font: inherit; padding: 0.2rem 0.3rem; border-radius: 6px; border: 1px solid var(--borde); background: #fff; }
+.enlace { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.lista-creditos { padding-left: 1.2rem; line-height: 1.5; }
+#creditos { max-width: 36rem; }
 .nota { margin: 0; font-size: 0.85rem; color: var(--gris); line-height: 1.5; }
 .tarjeta.elegida { border-color: var(--oliva); box-shadow: 0 0 0 2px var(--oliva) inset; }
 .registro {
