@@ -1,0 +1,113 @@
+// Partida en una calle con amigos. El navegador predice: aplica cada acción enseguida sobre su copia del
+// estado y la apunta en una cola con el intervalo en que se hizo. Al sincronizar manda la cola, el servidor
+// la rehace con la misma simulación y devuelve el estado bueno; aquí se vuelven a aplicar encima las acciones
+// que aún no ha visto (las hechas mientras la petición iba y volvía). Si el servidor rechaza alguna, manda él.
+import { avanzar, VERSION_ESTADO } from '../sim/estado.js';
+import { aplicarAccion } from '../sim/acciones.js';
+import { migrarEstado } from '../sim/migraciones.js';
+
+export const PREFIJO_CACHE = 'la-calle:calle:'; // + id de la calle (claves nuevas: no tocar la partida en solitario)
+export const MAX_POR_ENVIO = 60; // igual que MAX_ACCIONES del servidor
+const MAX_COLA = 500;
+const MAX_VUELTAS = 30; // peticiones seguidas como mucho mientras el servidor pone la calle al día
+
+/**
+ * calle: { id, nombre, codigo, indice }; llamar(peticion) → Promise<respuesta>; almacen: tipo localStorage.
+ */
+export function crearPartidaEnLinea({ calle, llamar, almacen }) {
+  const clave = PREFIJO_CACHE + calle.id;
+  let cola = []; // [{ intervalo, accion }]
+  let enviando = null; // promesa de la sincronización en curso
+  let ultimaSync = null; // ms de la última respuesta buena
+  let ultimoError = null;
+
+  function guardar(estado) {
+    try {
+      almacen.setItem(clave, JSON.stringify({ version: VERSION_ESTADO, guardadoEn: Date.now(), calle, estado, cola }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Estado guardado en este navegador (o null). Recupera también la cola de acciones sin enviar. */
+  function cargar() {
+    try {
+      const d = JSON.parse(almacen.getItem(clave));
+      if (!d?.estado || !Array.isArray(d.estado.locales)) return null;
+      cola = Array.isArray(d.cola) ? d.cola : [];
+      return d.version === VERSION_ESTADO ? d.estado : migrarEstado(d.version, d.estado);
+    } catch {
+      return null;
+    }
+  }
+
+  function anotar(intervalo, accion) {
+    cola.push({ intervalo, accion: structuredClone(accion) });
+    if (cola.length > MAX_COLA) cola.splice(0, cola.length - MAX_COLA);
+  }
+
+  /** Aplica las acciones de `lista` sobre `estado` como lo haría el servidor (cada una en su intervalo). */
+  function reaplicar(estado, lista) {
+    let e = estado;
+    for (const a of lista) {
+      if (a.intervalo > e.intervalo) e = avanzar(e, a.intervalo).estado;
+      const r = aplicarAccion(e, a.accion);
+      if (r.ok) e = r.estado;
+    }
+    return e;
+  }
+
+  async function unaVuelta() {
+    const enviadas = cola.slice(0, MAX_POR_ENVIO);
+    const r = await llamar({ op: 'sincronizar', calle: calle.id, acciones: enviadas });
+    if (!r?.ok) return { ok: false, error: r?.error ?? 'Error del servidor.', estadoHttp: r?.estadoHttp, sinRed: r?.sinRed };
+    const siguen = new Set(r.noProcesadas ?? []);
+    const rechazadas = (r.rechazadas ?? []).map(({ n, motivo }) => ({ accion: enviadas[n]?.accion, motivo }));
+    // Quedan en la cola las que el servidor no llegó a procesar y las hechas mientras tanto.
+    cola = [...enviadas.filter((_, n) => siguen.has(n)), ...cola.slice(enviadas.length)];
+    return { ok: true, estadoServidor: r.estado, rechazadas, pendiente: Boolean(r.pendiente) || (enviadas.length === MAX_POR_ENVIO && cola.length > 0) };
+  }
+
+  /**
+   * Manda la cola y trae el estado del servidor. Devuelve
+   * { ok, estado (ya con la cola reaplicada), rechazadas: [{ accion, motivo }] } o { ok: false, error, ... }.
+   * Si hay otra en marcha, espera a esa y hace otra después (para no perder acciones recién hechas).
+   */
+  async function sincronizar(alAvanzar = null) {
+    while (enviando) await enviando.catch(() => {});
+    const trabajo = (async () => {
+      const rechazadas = [];
+      let estadoServidor = null;
+      for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
+        const r = await unaVuelta();
+        if (!r.ok) {
+          ultimoError = r.error;
+          return { ...r, rechazadas, estado: estadoServidor ? reaplicar(estadoServidor, cola) : null };
+        }
+        estadoServidor = r.estadoServidor;
+        rechazadas.push(...r.rechazadas);
+        if (!r.pendiente) break;
+        alAvanzar?.(vuelta + 1);
+      }
+      ultimaSync = Date.now();
+      ultimoError = null;
+      return { ok: true, estado: reaplicar(estadoServidor, cola), rechazadas };
+    })();
+    enviando = trabajo;
+    try {
+      return await trabajo;
+    } finally {
+      if (enviando === trabajo) enviando = null;
+    }
+  }
+
+  return {
+    calle,
+    cargar,
+    guardar,
+    anotar,
+    sincronizar,
+    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando) }),
+  };
+}

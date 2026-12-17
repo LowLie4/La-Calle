@@ -1,0 +1,70 @@
+// Conexión real con Supabase: cuentas (enlace mágico por correo y Discord) y llamadas a la función `sync`.
+// La librería se carga solo cuando hace falta, para no hacer más pesado el juego en solitario.
+import { URL_SUPABASE, CLAVE_ANONIMA } from './config.js';
+
+let cliente = null;
+async function obtenerCliente() {
+  if (!cliente) {
+    const { createClient } = await import('@supabase/supabase-js');
+    cliente = createClient(URL_SUPABASE, CLAVE_ANONIMA, {
+      // implicit: el enlace del correo funciona aunque se abra en otro navegador.
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
+    });
+  }
+  return cliente;
+}
+
+/** Dirección a la que vuelve el jugador después de entrar: esta misma página, sin restos de otros inicios. */
+function urlVuelta() {
+  return `${location.origin}${location.pathname}`;
+}
+
+function usuarioDe(sesion) {
+  if (!sesion) return null;
+  const u = sesion.user;
+  const meta = u.user_metadata ?? {};
+  return { id: u.id, email: u.email ?? null, nombre: meta.full_name ?? meta.name ?? meta.user_name ?? u.email ?? 'Jugador' };
+}
+
+export function crearConexionSupabase() {
+  return {
+    prueba: false,
+    async sesion() {
+      const c = await obtenerCliente();
+      const { data } = await c.auth.getSession();
+      return usuarioDe(data.session);
+    },
+    async entrarConEnlace(email) {
+      const c = await obtenerCliente();
+      const { error } = await c.auth.signInWithOtp({ email, options: { emailRedirectTo: urlVuelta() } });
+      if (error) return { ok: false, error: error.message };
+      return { ok: true, mensaje: `Te hemos enviado un enlace a ${email}. Ábrelo para entrar.` };
+    },
+    async entrarConDiscord() {
+      const c = await obtenerCliente();
+      const { error } = await c.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: urlVuelta() } });
+      return error ? { ok: false, error: error.message } : { ok: true }; // si va bien, el navegador se va a Discord
+    },
+    async salir() {
+      const c = await obtenerCliente();
+      await c.auth.signOut();
+    },
+    async llamar(peticion) {
+      const c = await obtenerCliente();
+      const { data } = await c.auth.getSession();
+      if (!data.session) return { ok: false, error: 'Entra con tu cuenta en la pestaña Amigos.', estadoHttp: 401 };
+      let r;
+      try {
+        r = await fetch(`${URL_SUPABASE}/functions/v1/sync`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: CLAVE_ANONIMA, 'Content-Type': 'application/json' },
+          body: JSON.stringify(peticion),
+        });
+      } catch {
+        return { ok: false, error: 'Sin conexión con el servidor.', sinRed: true };
+      }
+      const cuerpo = await r.json().catch(() => ({ error: 'El servidor ha respondido algo raro.' }));
+      return r.ok ? cuerpo : { ...cuerpo, ok: false, estadoHttp: r.status };
+    },
+  };
+}

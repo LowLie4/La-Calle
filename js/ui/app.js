@@ -18,22 +18,51 @@ import { formatearMonedas, formatearNumero, formatearEstrellas } from '../format
 import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
 import { PESTANAS, renderPestana, renderPestanas, actualizarBotones, textoNovedad } from './paneles.js';
-import { crearVistaCalle } from './vistaCalle.js';
+import { crearVistaCalle, disposicionCalle } from './vistaCalle.js';
 import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
+import { redDisponible, modoPrueba } from '../red/config.js';
+import { obtenerConexion, vuelveDeEntrar } from '../red/conexion.js';
+import { crearPartidaEnLinea } from '../red/enLinea.js';
+import { renderAmigos } from '../red/panelAmigos.js';
 
 const UMBRAL_RESUMEN = 48; // intervalos (5 min reales): a partir de aquí se muestra «Mientras no estabas»
 const $ = (id) => document.getElementById(id);
 
 const almacen = window.localStorage;
 const versionGuardada = (() => { try { return JSON.parse(almacen.getItem(CLAVE))?.version ?? null; } catch { return null; } })();
-let estado = cargar(almacen);
+
+// ---------- ¿Solitario o calle con amigos? ----------
+const CLAVE_MODO = 'la-calle:modo'; // calle con amigos en la que se juega ({ id, nombre, codigo, indice }); sin ella, solitario
+const avisosInicio = [];
+let enLinea = null; // partida en una calle con amigos (js/red/enLinea.js)
+let estado = null;
+const calleGuardada = (() => {
+  if (!redDisponible) return null;
+  try { const c = JSON.parse(almacen.getItem(CLAVE_MODO)); return c?.id ? c : null; } catch { return null; }
+})();
+if (calleGuardada) {
+  const conexion = await obtenerConexion();
+  enLinea = crearPartidaEnLinea({ calle: calleGuardada, llamar: (p) => conexion.llamar(p), almacen });
+  estado = enLinea.cargar();
+  // La primera vez se espera al servidor (como mucho unos segundos); si no contesta, se juega con lo guardado.
+  const r = await Promise.race([enLinea.sincronizar(), new Promise((res) => setTimeout(() => res(null), 12000))]);
+  if (r?.estado) estado = r.estado;
+  for (const x of r?.rechazadas ?? []) avisosInicio.push(`⚠️ El servidor no aceptó un cambio: ${x.motivo}`);
+  if (!estado) {
+    enLinea = null;
+    avisosInicio.push(`No se pudo entrar en la calle «${calleGuardada.nombre}» (${r?.error ?? 'el servidor no responde'}). Juegas en solitario.`);
+  } else if (!r?.ok) {
+    avisosInicio.push(`Sin conexión con la calle (${r?.error ?? 'el servidor no responde'}): juegas con lo último que viste y tus cambios se enviarán luego.`);
+  }
+}
+if (!estado) estado = cargar(almacen);
 const esNueva = !estado;
 if (!estado) {
   const semilla = crypto.getRandomValues(new Uint32Array(1))[0];
   estado = crearEstado({ semilla, nombre: T.nombrePorDefecto, ahoraMs: Date.now(), bots: BOTS_POR_CALLE });
 }
-const llegaLaCalle = !esNueva && versionGuardada !== null && versionGuardada < 3;
+const llegaLaCalle = !enLinea && !esNueva && versionGuardada !== null && versionGuardada < 3;
 
 let pestana = 'mobiliario';
 let ultimoResumen = { clientes: 0, ingresos: 0 };
@@ -59,6 +88,18 @@ const hayWebGL = (() => {
   }
   actualizarEdicion();
 }).catch((e) => console.info('No se pudo cargar la vista 3D: el interior se verá en 2D.', e?.message ?? e));
+// La calle en 3D (fase 3): también aparte; sin WebGL se queda la calle en 2D.
+let calle3d = null;
+(hayWebGL ? import('./calle3d/vistaCalle3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
+  try {
+    calle3d = m.crearVistaCalle3D($('calle3d'), { base: import.meta.env?.BASE_URL ?? './', calidad });
+  } catch (e) {
+    console.info('Sin WebGL: la calle se verá en 2D.', e?.message ?? e);
+  }
+  actualizarEdicion();
+}).catch((e) => console.info('No se pudo cargar la calle en 3D: se verá en 2D.', e?.message ?? e));
+/** La vista de la calle que se está usando (3D si está lista; si no, 2D). */
+const vistaCalle = () => calle3d ?? vista;
 let vistaActual = 'calle'; // 'calle' | 'interior'
 // Edición del plano: modo = { tipo: 'comprar' | 'colocar' | 'mover', objeto, rot, uid? } o null.
 let modo = null;
@@ -92,7 +133,7 @@ function mostrarAusencia(resumen, ausenciaMs) {
   $('ausencia-cerrado').textContent = resumen.cerrados > 0
     ? T.ausenciaCerrado(textoDuracion(resumen.cerrados * MS_POR_INTERVALO), `${estadisticasLocal(local()).limiteHoras} h`)
     : '';
-  const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad).length;
+  const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad && r.local !== estado.jugador).length;
   $('ausencia-calle').textContent = nuevas > 0 ? `${T.ausenciaCalle(nuevas)} Míralas en la pestaña Calle.` : '';
   const d = $('ausencia');
   if (!d.open) d.showModal();
@@ -117,7 +158,7 @@ function contarNovedades() {
   const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad);
   if (!nuevas.length) return;
   ultimaNovedad = nuevas[nuevas.length - 1].intervalo;
-  for (const r of nuevas.slice(-4)) registrar(`🏪 ${textoNovedad(estado, r)}`);
+  for (const r of nuevas.filter((x) => x.local !== estado.jugador).slice(-4)) registrar(`🏪 ${textoNovedad(estado, r)}`);
 }
 
 function ponerAlDia(ahora) {
@@ -138,7 +179,7 @@ function ponerAlDia(ahora) {
     ultimoResumen = { clientes: r.resumen.clientes / r.resumen.intervalos, ingresos: r.resumen.ingresos };
     const clientesPorLocal = clientesHoy(estado).map((d, k) => d.clientes - (d.dia === antes[k]?.dia ? antes[k].clientes : 0));
     clientesUltimos = clientesPorLocal.map((c) => c / r.resumen.intervalos);
-    vista.alIntervalo({ clientesPorLocal, ingresos: r.resumen.ingresos, jugador: estado.jugador });
+    vistaCalle().alIntervalo({ clientesPorLocal, ingresos: r.resumen.ingresos, jugador: estado.jugador });
   }
   comprobarCambioDeDia(diaAntes);
   contarNovedades();
@@ -175,13 +216,14 @@ function renderPanel(forzar = false) {
   }
   const scroll = contenido.scrollTop;
   $('pestanas').innerHTML = renderPestanas(pestana);
-  contenido.innerHTML = renderPestana(pestana, estado, modo, localElegido);
+  contenido.innerHTML = pestana === 'amigos' ? renderAmigos(infoAmigos()) : renderPestana(pestana, estado, modo, localElegido);
   contenido.scrollTop = scroll;
 }
 
 function cambiarPestana(id) {
   if (!PESTANAS.includes(id) || id === pestana) return;
   pestana = id;
+  if (id === 'amigos') refrescarAmigos();
   $('contenido').scrollTop = 0;
   renderPanel(true);
 }
@@ -215,7 +257,11 @@ function ejecutar(accion) {
   estado = r.estado;
   const texto = mensajeExito(accion, estado);
   if (texto) registrar(texto);
-  guardar(almacen, estado, Date.now());
+  if (enLinea) {
+    enLinea.anotar(estado.intervalo, accion);
+    programarSync();
+  }
+  guardarAhora();
   renderPanel(true);
   actualizarBarra(Date.now());
   return true;
@@ -255,22 +301,30 @@ $('nombre-local').addEventListener('click', () => {
 });
 
 // ---------- La calle: elegir un local con el ratón ----------
-$('calle').addEventListener('mousemove', (ev) => {
-  localEncima = vistaActual === 'calle' ? vista.localEn(ev.clientX, ev.clientY) : null;
-  if (vistaActual === 'calle') $('calle').style.cursor = localEncima !== null ? 'pointer' : '';
-});
-$('calle').addEventListener('mouseleave', () => { localEncima = null; });
-$('calle').addEventListener('click', (ev) => {
-  if (vistaActual !== 'calle') return;
-  localElegido = vista.localEn(ev.clientX, ev.clientY);
-  if (localElegido === null) return;
-  if (pestana !== 'calle') cambiarPestana('calle'); else renderPanel(true);
-  $('contenido').querySelector('.fila-local.elegida')?.scrollIntoView({ block: 'nearest' });
+for (const lienzo of [$('calle'), $('calle3d')]) {
+  lienzo.addEventListener('mousemove', (ev) => {
+    localEncima = vistaActual === 'calle' ? vistaCalle().localEn(ev.clientX, ev.clientY) : null;
+    if (vistaActual === 'calle') lienzo.style.cursor = localEncima !== null ? 'pointer' : '';
+  });
+  lienzo.addEventListener('mouseleave', () => { localEncima = null; });
+  lienzo.addEventListener('click', (ev) => {
+    if (vistaActual !== 'calle') return;
+    if (calle3d && lienzo.id === 'calle3d' && calle3d.ignorarClic()) return; // fue un arrastre
+    localElegido = vistaCalle().localEn(ev.clientX, ev.clientY);
+    if (localElegido === null) return;
+    if (pestana !== 'calle') cambiarPestana('calle'); else renderPanel(true);
+    $('contenido').querySelector('.fila-local.elegida')?.scrollIntoView({ block: 'nearest' });
+  });
+}
+// Doble clic en tu local: entrar.
+$('calle3d').addEventListener('dblclick', (ev) => {
+  if (vistaActual === 'calle' && calle3d?.localEn(ev.clientX, ev.clientY) === estado.jugador) cambiarVista('interior');
 });
 $('contenido').addEventListener('click', (ev) => {
   const fila = ev.target.closest('.fila-local');
   if (!fila) return;
   localElegido = Number(fila.dataset.local);
+  if (vistaActual === 'calle') calle3d?.centrarEn(localElegido);
   renderPanel(true);
 });
 
@@ -319,9 +373,11 @@ function guardarSeleccion() {
 
 function actualizarEdicion() {
   const en3d = vistaActual === 'interior' && Boolean(vista3d);
-  $('calle').hidden = en3d;
+  const calleEn3d = vistaActual === 'calle' && Boolean(calle3d);
+  $('calle').hidden = en3d || calleEn3d;
   $('interior3d').hidden = !en3d;
-  $('controles-3d').hidden = !en3d;
+  $('calle3d').hidden = !calleEn3d;
+  $('controles-3d').hidden = !(en3d || calleEn3d);
   $('calidad').value = calidad;
   $('cambiar-vista').innerHTML = vistaActual === 'calle'
     ? '🚪 Entrar al local <kbd>E</kbd>' : '🏙️ Salir a la calle <kbd>E</kbd>';
@@ -400,12 +456,15 @@ for (const lienzo of [$('calle'), $('interior3d')]) {
 
 $('controles-3d').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-camara]');
-  if (b && vista3d) vista3d.girar(b.dataset.camara === 'izquierda' ? -1 : 1);
+  const sentido = b?.dataset.camara === 'izquierda' ? -1 : 1;
+  if (b && vistaActual === 'interior') vista3d?.girar(sentido);
+  else if (b) calle3d?.girar(sentido);
 });
 $('calidad').addEventListener('change', (ev) => {
   calidad = ev.target.value;
   try { almacen.setItem(CLAVE_CALIDAD, calidad); } catch { /* sin espacio: no pasa nada */ }
   vista3d?.fijarCalidad(calidad);
+  calle3d?.fijarCalidad(calidad);
   ev.target.blur();
 });
 $('ver-creditos').addEventListener('click', () => $('creditos').showModal());
@@ -419,6 +478,12 @@ document.addEventListener('keydown', (ev) => {
   else if (tecla === 'r' && vistaActual === 'interior') girar();
   else if (tecla === 'm' && vistaActual === 'interior') moverSeleccion();
   else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'interior' && vista3d) vista3d.girar(tecla === 'z' ? -1 : 1);
+  else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'calle' && calle3d) calle3d.girar(tecla === 'z' ? -1 : 1);
+  else if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || tecla === 'a' || tecla === 'd') && vistaActual === 'calle' && calle3d) {
+    ev.preventDefault();
+    calle3d.desplazar(ev.key === 'ArrowLeft' || tecla === 'a' ? -1 : 1);
+  }
+  else if ((tecla === '+' || tecla === '-') && vistaActual === 'calle' && calle3d) calle3d.acercar(tecla === '+' ? 0.85 : 1.18);
   else if ((ev.key === 'Delete' || ev.key === 'Backspace') && vistaActual === 'interior') { ev.preventDefault(); guardarSeleccion(); }
   else if (ev.key === 'Escape') {
     if (modo) terminarModo();
@@ -427,12 +492,169 @@ document.addEventListener('keydown', (ev) => {
 });
 
 function guardarAhora() {
-  guardar(almacen, estado, Date.now());
+  if (enLinea) enLinea.guardar(estado);
+  else guardar(almacen, estado, Date.now());
 }
 setInterval(guardarAhora, 10000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) guardarAhora();
-  else if (ponerAlDia(Date.now())) renderPanel();
+  else {
+    if (ponerAlDia(Date.now())) renderPanel();
+    if (enLinea) programarSync(300);
+  }
+});
+
+// ---------- Calles con amigos ----------
+const SYNC_CADA = 20000; // ms entre sincronizaciones aunque no hagas nada (para ver a los vecinos)
+let temporizadorSync = 0;
+function programarSync(ms = 1500) {
+  if (!enLinea) return;
+  clearTimeout(temporizadorSync);
+  temporizadorSync = setTimeout(sincronizarAhora, ms);
+}
+
+async function sincronizarAhora() {
+  clearTimeout(temporizadorSync);
+  if (!enLinea) return;
+  const r = await enLinea.sincronizar(() => actualizarIndicadorRed('Poniendo la calle al día…'));
+  if (r.estado) {
+    const diaAntes = diaDeIntervalo(estado.intervalo - 1);
+    estado = r.estado;
+    ponerAlDia(Date.now());
+    comprobarCambioDeDia(diaAntes);
+    contarNovedades();
+    guardarAhora();
+    renderPanel();
+  }
+  for (const x of r.rechazadas ?? []) {
+    registrar(`⚠️ El servidor no aceptó un cambio: ${x.motivo}`);
+    avisar(`El servidor no aceptó un cambio: ${x.motivo}`);
+  }
+  if (!r.ok && r.estadoHttp === 401) avisar('Entra otra vez con tu cuenta (pestaña Amigos).');
+  actualizarIndicadorRed();
+  if (pestana === 'amigos') renderPanel();
+  programarSync(SYNC_CADA);
+}
+
+function actualizarIndicadorRed(texto = null) {
+  const el = $('en-linea');
+  el.hidden = !enLinea;
+  if (!enLinea) return;
+  const i = enLinea.info();
+  el.classList.toggle('sin-red', Boolean(i.ultimoError));
+  el.textContent = texto ?? `👥 ${calleGuardada.nombre}${i.ultimoError ? ' · sin conexión' : i.pendientes ? ' · enviando…' : ''}`;
+  el.title = `Calle con amigos · código ${calleGuardada.codigo}${i.ultimoError ? ` · ${i.ultimoError}` : ''}`;
+}
+
+const amigos = { cargando: true, sesion: null, calles: null, mensaje: '', error: '', ocupado: false };
+function infoAmigos() {
+  return {
+    ...amigos,
+    prueba: modoPrueba,
+    actual: enLinea ? calleGuardada : null,
+    estadoRed: enLinea ? enLinea.info() : null,
+    nombreLocal: local().nombre,
+  };
+}
+
+async function refrescarAmigos() {
+  const conexion = await obtenerConexion();
+  if (!conexion) return;
+  try {
+    amigos.sesion = await conexion.sesion();
+    amigos.cargando = false;
+    if (pestana === 'amigos') renderPanel(true);
+    if (amigos.sesion) {
+      const r = await conexion.llamar({ op: 'calles' });
+      amigos.calles = r.ok ? r.calles : [];
+      if (!r.ok) amigos.error = r.error;
+    }
+  } catch (e) {
+    amigos.cargando = false;
+    amigos.error = `No se pudo conectar: ${e?.message ?? e}`;
+  }
+  if (pestana === 'amigos') renderPanel(true);
+}
+
+/** Cambia de partida (solitario o una calle) y recarga la página: así todo arranca limpio. */
+function jugarEn(calle) {
+  guardarAhora();
+  try {
+    if (calle) almacen.setItem(CLAVE_MODO, JSON.stringify(calle));
+    else almacen.removeItem(CLAVE_MODO);
+  } catch { /* sin espacio */ }
+  location.reload();
+}
+
+async function operacionAmigos(fn) {
+  amigos.ocupado = true;
+  amigos.mensaje = '';
+  amigos.error = '';
+  renderPanel(true);
+  try {
+    await fn(await obtenerConexion());
+  } catch (e) {
+    amigos.error = `Algo ha fallado: ${e?.message ?? e}`;
+  }
+  amigos.ocupado = false;
+  renderPanel(true);
+}
+
+/** Entra en la calle que acaba de crear o a la que se acaba de unir (guarda su estado para no esperar). */
+function entrarEnCalleNueva(r) {
+  const calle = { id: r.calle.id, nombre: r.calle.nombre, codigo: r.calle.codigo, indice: r.calle.indice };
+  crearPartidaEnLinea({ calle, llamar: async () => ({ ok: false }), almacen }).guardar(r.estado);
+  jugarEn(calle);
+}
+
+$('contenido').addEventListener('submit', (ev) => {
+  const f = ev.target.closest('form[data-amigos]');
+  if (!f) return;
+  ev.preventDefault();
+  const datos = Object.fromEntries(new FormData(f));
+  const tipo = f.dataset.amigos;
+  operacionAmigos(async (conexion) => {
+    if (tipo === 'enlace') {
+      const r = await conexion.entrarConEnlace(String(datos.email).trim());
+      if (!r.ok) { amigos.error = r.error; return; }
+      amigos.mensaje = r.mensaje ?? '';
+      if (r.entrado) await refrescarAmigos();
+    } else if (tipo === 'crear' || tipo === 'unirse') {
+      const peticion = tipo === 'crear'
+        ? { op: 'crear', nombreCalle: datos.nombreCalle, nombreLocal: datos.nombreLocal }
+        : { op: 'unirse', codigo: datos.codigo, nombreLocal: datos.nombreLocal };
+      const r = await conexion.llamar(peticion);
+      if (!r.ok) { amigos.error = r.error; return; }
+      entrarEnCalleNueva(r);
+    }
+  });
+});
+
+$('contenido').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-amigos]');
+  if (!b || b.disabled) return;
+  const tipo = b.dataset.amigos;
+  if (tipo === 'jugar') {
+    const c = amigos.calles?.find((x) => x.id === b.dataset.calle);
+    if (c) jugarEn(c);
+  } else if (tipo === 'solo') jugarEn(null);
+  else if (tipo === 'sincronizar') sincronizarAhora();
+  else if (tipo === 'copiar') {
+    navigator.clipboard?.writeText(calleGuardada.codigo).then(() => avisar('Código copiado.'), () => avisar(`Código: ${calleGuardada.codigo}`));
+  } else if (tipo === 'discord') {
+    operacionAmigos(async (conexion) => {
+      const r = await conexion.entrarConDiscord();
+      if (!r.ok) amigos.error = r.error;
+      else if (r.entrado) await refrescarAmigos();
+    });
+  } else if (tipo === 'salir') {
+    operacionAmigos(async (conexion) => {
+      await conexion.salir();
+      amigos.sesion = null;
+      amigos.calles = null;
+      if (enLinea) jugarEn(null);
+    });
+  }
 });
 window.addEventListener('pagehide', guardarAhora);
 
@@ -440,6 +662,9 @@ window.addEventListener('pagehide', guardarAhora);
 Object.defineProperty(window, 'laCalle', {
   value: Object.freeze({
     estado: () => structuredClone(estado),
+    /** Estado de la partida en línea (null en solitario). */
+    enLinea: () => (enLinea ? enLinea.info() : null),
+    sincronizar: () => (enLinea ? sincronizarAhora() : Promise.resolve()),
     /** Centro de una casilla del interior en coordenadas de pantalla (para las pruebas automáticas). */
     pantallaDeCasilla(zona, x, y) {
       if (vista3d) return vista3d.pantallaDeCasilla(local(), zona, x, y);
@@ -447,7 +672,16 @@ Object.defineProperty(window, 'laCalle', {
       const r = $('calle').getBoundingClientRect();
       return { x: r.left + ((g.x0 + (x + 0.5) * g.t) / 1600) * r.width, y: r.top + ((g[zona] + (y + 0.5) * g.t) / 900) * r.height };
     },
-    vista: () => ({ vista: vistaActual, en3d: Boolean(vista3d) && vistaActual === 'interior', ...(vista3d?.info() ?? {}) }),
+    /** Centro de la fachada de un local de la calle en coordenadas de pantalla (para las pruebas automáticas). */
+    pantallaDeLocal(indice) {
+      if (calle3d) return calle3d.pantallaDeLocal(indice);
+      const h = disposicionCalle(estado.locales.length, estado.jugador).find((x) => x.indice === indice);
+      const r = $('calle').getBoundingClientRect();
+      return h ? { x: r.left + ((h.x + h.ancho / 2) / 1600) * r.width, y: r.top + (450 / 900) * r.height } : null;
+    },
+    vista: () => (vistaActual === 'interior'
+      ? { vista: vistaActual, en3d: Boolean(vista3d), ...(vista3d?.info() ?? {}) }
+      : { vista: vistaActual, en3d: Boolean(calle3d), ...(calle3d?.info() ?? {}) }),
   }),
 });
 
@@ -479,7 +713,7 @@ function fotograma() {
       oscuridad: minuto < 7 * 60 || minuto > 21 * 60 ? 1 : 0,
     });
   } else {
-    vista.dibujar(performance.now(), {
+    vistaCalle().dibujar(performance.now(), {
       minuto,
       jugador: estado.jugador,
       elegido: localElegido,
@@ -504,12 +738,22 @@ function fotograma() {
 }
 
 $('version').textContent = `La Calle v${VERSION}`;
-if (esNueva) registrar(T.bienvenida);
+$('teclas-pestanas').textContent = `1–${PESTANAS.length}`;
+if (enLinea) {
+  registrar(`👥 Juegas en la calle «${calleGuardada.nombre}» con tus amigos. Código para invitar: ${calleGuardada.codigo}.`);
+  for (const t of avisosInicio) registrar(t);
+  ponerAlDia(Date.now());
+  programarSync(SYNC_CADA);
+} else if (esNueva) registrar(T.bienvenida);
 else {
   if (llegaLaCalle) registrar(T.llegaCalle);
   ponerAlDia(Date.now());
 }
+if (!enLinea) for (const t of avisosInicio) registrar(t);
 guardarAhora();
 actualizarEdicion();
+actualizarIndicadorRed();
 renderPanel(true);
 requestAnimationFrame(fotograma);
+// Al volver de entrar con el enlace o con Discord: abrir la pestaña Amigos (y que Supabase recoja la sesión).
+if (redDisponible && vuelveDeEntrar()) cambiarPestana('amigos');

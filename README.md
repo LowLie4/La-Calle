@@ -3,9 +3,10 @@
 Idle de gestión de restaurantes para jugar con amigos: cada jugador tiene un local en la misma calle y los
 clientes simulados eligen dónde comer según el precio, la fama, el menú, la espera y el aspecto.
 
-**Estado: fase 2 (la calle, sin cuentas).** Tu restaurante comparte calle con cinco vecinos que lleva la máquina;
-los clientes simulados se reparten entre todos. Dinero, mejoras, precios, recetas, **interior montado a mano y
-visto en 3D**, progreso sin conexión y guardado local. El diseño completo está en
+**Estado: fase 4 (calles con amigos).** Tu restaurante comparte calle con cinco vecinos que lleva la máquina;
+los clientes simulados se reparten entre todos. **Con una cuenta puedes abrir una calle e invitar a tus amigos**
+con un código: cada uno ocupa el hueco de un vecino automático y el servidor comprueba cada compra. **La calle y el interior se ven en 3D** como una maqueta, con el
+interior montado a mano. Dinero, mejoras, precios, recetas, progreso sin conexión y guardado local. El diseño completo está en
 [`docs/superpowers/specs/2026-12-17-la-calle-design.md`](docs/superpowers/specs/2026-12-17-la-calle-design.md)
 y el plan de esta fase, en [`docs/superpowers/plans/`](docs/superpowers/plans/).
 
@@ -31,6 +32,11 @@ el juego no carga el 3D, porque `three` necesita el build de Vite.)
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
 - Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
   la espera, el ambiente y la fama con «comer en otra parte».
+- **La calle en 3D**: una maqueta con los seis locales en fila, peatones que entran a comer, coches, farolas y el
+  paso del día a la noche. La cámara va en un raíl a lo largo de la acera: **←/→** (o **A/D**) o arrastrar la
+  recorren, **Z/X** la giran un poco y la rueda (o **+/−**) acerca. Las fachadas cambian con tus mejoras (rótulo,
+  toldo, guirnaldas, pizarra, terraza) y por el escaparate se ve a la gente comiendo. Clic en una fachada para ver
+  ese local en la pestaña **Calle**; doble clic en la tuya para entrar. Sin WebGL, la calle se ve en 2D.
 - **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
   **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Gráficos** eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
@@ -47,18 +53,34 @@ el juego no carga el 3D, porque `three` necesita el build de Vite.)
   más que tú (más un pequeño margen). En la pestaña **Calle** (tecla 6) ves la clasificación del día y sus novedades;
   haz clic en una fachada para ver ese local.
 - Contrata en **Personal**, fija precios e investiga recetas en **Menú** (las recetas piden su equipo colocado),
-  mejora la **Fachada** y mira qué te frena en **Local**. Teclas **1–6** para cambiar de pestaña.
+  mejora la **Fachada** y mira qué te frena en **Local**. Teclas **1–6** para cambiar de pestaña (y **7**, Amigos, si el juego en línea está activo).
 - Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
 - La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
 
+## Calles con amigos
+
+- Pestaña **Amigos** (tecla 7): entra con tu correo (te llega un enlace, sin contraseña) o con Discord.
+- **Abre una calle** y pasa el código de 6 letras a tus amigos, o **únete** con el código de otro. Cabéis hasta
+  seis: cada amigo nuevo ocupa el hueco del vecino automático que menos ha invertido y empieza de cero.
+- En cada calle llevas un restaurante nuevo; tu partida en solitario se queda como está y puedes volver a ella.
+- Tu navegador va por delante (las compras se ven al momento) y manda cada cambio con la hora en que lo hiciste.
+  El servidor lo rehace con la misma simulación: si algo no cuadra (dinero inventado, una compra imposible),
+  manda él y te avisa. Se sincroniza al momento tras cada cambio y cada 20 segundos.
+- Si nadie de la calle juega, la calle se duerme: cada local cierra al pasar su límite sin conexión.
+- Para activarlo en tu copia del juego hace falta un proyecto de Supabase: mira [`docs/supabase.md`](docs/supabase.md).
+
 ## Desarrollo
 
-Requisitos: Node 20 o posterior. Dependencias: three.js (vista 3D) y Vite (servidor y compilación).
+Requisitos: Node 20 o posterior. Dependencias: three.js (vista 3D), Vite (servidor y compilación) y
+supabase-js (cuentas; se carga solo si el juego en línea está configurado).
 
 ```bash
 npm run dev                      # servidor de desarrollo
 npm test                         # tests de la lógica (node --test)
 npm run navegador                # comprobación en Chromium headless con Playwright (arranca Vite); capturas en capturas/
+npm run navegador:amigos         # solo la parte de calles con amigos (dos jugadores con el servidor de prueba)
+npm run probar-bd                # migraciones, permisos y servidor contra un Postgres en Docker
+npm run preparar-funcion         # copia js/sim y servidor/ junto a la función Edge antes de desplegarla
 npm run build                    # web estática en dist/
 node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato durante 60 días, para ver el ritmo
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
@@ -76,21 +98,30 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
   - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
+- `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
+  con el servidor de prueba (`servidorPrueba.js`, solo en desarrollo con `?red-prueba`), la partida en línea con
+  su cola de acciones y la conciliación con el servidor (`enLinea.js`) y la pestaña Amigos (`panelAmigos.js`).
+- `servidor/`: núcleo del servidor, en JavaScript puro: `sync.js` (crear, unirse, sincronizar; rehace las acciones
+  y rechaza las que no valen) y `almacenPostgres.js` (lo guarda en Postgres).
+- `supabase/`: `migrations/` (tablas, RLS y funciones; los cambios de base de datos van siempre en migraciones nuevas),
+  `functions/sync/` (la función Edge, en Deno) y `pruebas/` (imitación de Supabase y comprobación de permisos).
 - `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, camareros y bucle principal).
+  - `calle3d/`: la calle en 3D (`vistaCalle3d.js`: edificios, cámara en raíl, peatones, coches, luz y efecto
+    maqueta) y sus texturas hechas por código (`texturasCalle.js`).
   - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su
     versión hecha por código (`modelos.js`), personajes con modelo y animaciones (`personajesModelo.js`) con los
     chibi de código de respaldo (`personajes.js`) y texturas (`texturas.js`: fotos de ambientCG con las generadas
     por código de respaldo).
 - `public/modelos/`: modelos 3D CC0 de KayKit (muebles) y de Kenney (personajes); `public/texturas/ambientcg/`:
   texturas PBR CC0 de ambientCG. Licencias y autores en [`ASSETS.md`](ASSETS.md).
-- Claves del navegador: `la-calle:partida` (partida) y `la-calle:calidad` (ajuste de gráficos). No se renombran.
+- Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
+  `la-calle:modo` (calle con amigos en la que juegas) y `la-calle:calle:<id>` (copia de cada calle con los cambios
+  aún sin enviar). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
 - `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright.
 
 ## Próximas fases
 
-3. Diorama 3D también para la calle (el interior ya está en 3D) y más assets libres.
-4. Cuentas, calles con amigos, sincronización y validación en el servidor (Supabase).
 5. Visitas, clasificaciones, registro de la calle y eventos.
 6. Prestigio, temporadas, equilibrio y pulido.

@@ -1,0 +1,21 @@
+# Una llamada a la semana a la base de datos para que Supabase no pause el proyecto gratuito por inactividad.
+name: Latido de Supabase
+
+on:
+  schedule:
+    - cron: '17 4 * * 1' # los lunes a las 04:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  latido:
+    runs-on: ubuntu-latest
+    env:
+      URL: ${{ vars.SUPABASE_URL }}
+      CLAVE: ${{ vars.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Llamar a latido()
+        run: |
+          if [ -z "$URL" ] || [ -z "$CLAVE" ]; then echo "Sin Supabase configurado: nada que hacer."; exit 0; fi
+          curl -fsS -X POST "$URL/rest/v1/rpc/latido" -H "apikey: $CLAVE" -H "Content-Type: application/json" -d '{}'

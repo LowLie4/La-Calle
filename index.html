@@ -15,6 +15,7 @@
       <span class="indicador" title="Monedas"><span aria-hidden="true">🪙</span> <b id="dinero">0</b></span>
       <span class="indicador" title="Fama: media de las valoraciones recientes"><span aria-hidden="true">⭐</span> <b id="fama">3,0</b></span>
       <span class="indicador" title="Clientes servidos hoy"><span aria-hidden="true">🧑‍🤝‍🧑</span> <b id="clientes-hoy">0</b></span>
+      <span id="en-linea" class="indicador en-linea" hidden title="Calle con amigos"></span>
       <span class="indicador reloj" title="Hora de la calle (un día dura 30 minutos reales)"><b id="reloj">Día 1 · 00:00</b> <span id="franja"></span></span>
     </div>
   </header>
@@ -38,6 +39,7 @@
       </div>
       <canvas id="calle" aria-label="Vista de tu restaurante"></canvas>
       <canvas id="interior3d" aria-label="Interior de tu restaurante en 3D" hidden></canvas>
+      <canvas id="calle3d" aria-label="La calle en 3D" hidden></canvas>
       <ul id="registro" class="registro" aria-live="polite"></ul>
     </section>
 
@@ -48,7 +50,7 @@
   </main>
 
   <footer class="pie">
-    <span id="version"></span> · Teclas 1–6: pestañas · E: entrar o salir del local · Dentro: Z/X giran, la rueda acerca y arrastrar desplaza · <button id="ver-creditos" class="enlace">Créditos</button>
+    <span id="version"></span> · Teclas <span id="teclas-pestanas">1–6</span>: pestañas · E: entrar o salir del local · Calle: ←/→ o arrastrar la recorren, Z/X giran, la rueda acerca · Dentro: Z/X giran, la rueda acerca y arrastrar desplaza · <button id="ver-creditos" class="enlace">Créditos</button>
   </footer>
 
   <dialog id="ausencia">

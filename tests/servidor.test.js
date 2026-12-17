@@ -1,0 +1,196 @@
+// Servidor de las calles con amigos (servidor/sync.js) con el almacén en memoria.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { atender, crearAlmacenMemoria, procesar, ErrorServidor, MAX_ACCIONES, nuevoCodigo, normalizarCodigo } from '../servidor/sync.js';
+import { avanzar } from '../js/sim/estado.js';
+import { aplicarAccion, costeMejora } from '../js/sim/acciones.js';
+import { EPOCA_MS, MS_POR_INTERVALO, INTERVALOS_POR_HORA_REAL } from '../js/sim/tiempo.js';
+import { limiteIntervalos } from '../js/sim/sinConexion.js';
+
+const T0 = EPOCA_MS + 400 * 24 * 3600 * 1000 + 13 * 3600 * 1000; // un día cualquiera a mediodía (hora real)
+const ms = (intervalos) => intervalos * MS_POR_INTERVALO;
+const intervaloDe = (t) => Math.floor((t - EPOCA_MS) / MS_POR_INTERVALO);
+
+async function calleNueva(almacen = crearAlmacenMemoria()) {
+  const r = await atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle Mayor', nombreLocal: 'Casa Ana' }, T0, 1234);
+  return { almacen, r, id: r.calle.id };
+}
+
+test('crear una calle: tú en el hueco 0, cinco bots y un código de invitación', async () => {
+  const { r, almacen } = await calleNueva();
+  assert.equal(r.ok, true);
+  assert.equal(r.calle.indice, 0);
+  assert.match(r.calle.codigo, /^[A-Z2-9]{6}$/);
+  assert.equal(r.estado.locales.length, 6);
+  assert.equal(r.estado.locales[0].nombre, 'Casa Ana');
+  assert.equal(r.estado.locales.filter((l) => l.bot).length, 5);
+  assert.ok(r.estado.locales[0].abiertoHasta > r.estado.intervalo);
+  assert.deepEqual(await atender(almacen, 'ana', { op: 'calles' }, T0), { ok: true, calles: [{ ...r.calle, nombre: 'Calle Mayor' }] });
+});
+
+test('unirse con el código: el amigo ocupa el hueco de un bot y empieza de cero', async () => {
+  const { almacen, r, id } = await calleNueva();
+  const t = T0 + ms(300);
+  const u = await atender(almacen, 'beto', { op: 'unirse', codigo: r.calle.codigo.toLowerCase(), nombreLocal: 'Bar Beto' }, t);
+  assert.notEqual(u.calle.indice, 0);
+  const mio = u.estado.locales[u.calle.indice];
+  assert.equal(mio.nombre, 'Bar Beto');
+  assert.equal(mio.bot, undefined);
+  assert.equal(mio.dinero, 2000);
+  assert.equal(u.estado.jugador, u.calle.indice);
+  assert.equal(u.estado.intervalo, intervaloDe(t));
+  assert.ok(u.estado.registro.some((x) => x.tipo === 'llegada' && x.local === u.calle.indice));
+  // Unirse dos veces no ocupa otro hueco.
+  const otra = await atender(almacen, 'beto', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Bar Beto' }, t);
+  assert.equal(otra.calle.indice, u.calle.indice);
+  assert.equal((await almacen.miembros(id)).length, 2);
+  await assert.rejects(atender(almacen, 'cris', { op: 'unirse', codigo: 'NOEXIS', nombreLocal: 'X' }, t), { estadoHttp: 404 });
+});
+
+test('la calle se llena: con seis personas no cabe nadie más', async () => {
+  const { almacen, r } = await calleNueva();
+  for (const u of ['b', 'c', 'd', 'e', 'f']) await atender(almacen, u, { op: 'unirse', codigo: r.calle.codigo, nombreLocal: `Local ${u}` }, T0);
+  await assert.rejects(atender(almacen, 'g', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'G' }, T0), { estadoHttp: 409 });
+});
+
+test('sincronizar: las acciones válidas se aplican y las imposibles se rechazan', async () => {
+  const { almacen, id, r } = await calleNueva();
+  const i = r.estado.intervalo;
+  const s = await atender(almacen, 'ana', {
+    op: 'sincronizar', calle: id, acciones: [
+      { intervalo: i + 1, accion: { tipo: 'comprarMejora', id: 'rotulo' } },
+      { intervalo: i + 2, accion: { tipo: 'comprarMejora', id: 'ampliacion' } }, // cuesta 200 monedas: no hay
+      { intervalo: i + 3, accion: { tipo: 'darmeDinero', cantidad: 1e9 } },
+    ],
+  }, T0 + ms(10));
+  assert.equal(s.estado.locales[0].niveles.rotulo, 1);
+  assert.equal(s.estado.locales[0].niveles.ampliacion, 0);
+  assert.deepEqual(s.rechazadas.map((x) => x.n), [1, 2]);
+  assert.match(s.rechazadas[0].motivo, /dinero/);
+  assert.equal(s.version, 2);
+  const guardadas = almacen.calles.get(id).acciones;
+  assert.deepEqual(guardadas.map((a) => a.aceptada), [true, false, false]);
+  assert.ok(s.estado.registro.some((x) => x.tipo === 'mejora' && x.id === 'rotulo' && x.local === 0), 'tus compras salen en el registro de la calle');
+});
+
+test('no se puede jugar en una calle ajena ni mandar basura', async () => {
+  const { almacen, id } = await calleNueva();
+  await assert.rejects(atender(almacen, 'intruso', { op: 'sincronizar', calle: id, acciones: [] }, T0), { estadoHttp: 403 });
+  await assert.rejects(atender(almacen, null, { op: 'calles' }, T0), { estadoHttp: 401 });
+  await assert.rejects(atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: 'x' }, T0), { estadoHttp: 400 });
+  await assert.rejects(atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [{ intervalo: 1.5, accion: { tipo: 'x' } }] }, T0), { estadoHttp: 400 });
+  const muchas = Array.from({ length: MAX_ACCIONES + 1 }, () => ({ intervalo: 1, accion: { tipo: 'renombrar', nombre: 'x' } }));
+  await assert.rejects(atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: muchas }, T0), { estadoHttp: 400 });
+  await assert.rejects(atender(almacen, 'ana', { op: 'borrarTodo' }, T0), ErrorServidor);
+  await assert.rejects(atender(almacen, 'ana', { op: 'crear', nombreCalle: '', nombreLocal: 'x' }, T0), { estadoHttp: 400 });
+});
+
+test('el servidor coincide con el navegador: mismas acciones, mismo resultado', async () => {
+  const { almacen, id, r } = await calleNueva();
+  const i = r.estado.intervalo;
+  const acciones = [
+    { intervalo: i + 5, accion: { tipo: 'comprarMejora', id: 'rotulo' } },
+    { intervalo: i + 40, accion: { tipo: 'fijarPrecio', plato: Object.keys(r.estado.locales[0].platos)[0], precio: 300 } },
+  ];
+  // El navegador: simula y aplica cada acción en su intervalo.
+  let local = r.estado;
+  for (const a of acciones) {
+    local = avanzar(local, a.intervalo).estado;
+    const x = aplicarAccion(local, a.accion);
+    assert.equal(x.ok, true, x.error);
+    local = x.estado;
+  }
+  local = avanzar(local, i + 100).estado;
+  const s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones }, EPOCA_MS + ms(i + 100));
+  const sinCierre = (e) => JSON.stringify(e.locales.map(({ abiertoHasta, ...resto }) => resto));
+  assert.equal(sinCierre(s.estado), sinCierre(local));
+});
+
+test('acciones del pasado o del futuro se aplican en el intervalo del servidor o en el de ahora', async () => {
+  const { almacen, id, r } = await calleNueva();
+  const ahora = r.estado.intervalo + 20;
+  const s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [
+    { intervalo: ahora + 5000, accion: { tipo: 'renombrar', nombre: 'Del futuro' } },
+    { intervalo: r.estado.intervalo - 9000, accion: { tipo: 'renombrar', nombre: 'Del pasado' } },
+  ] }, EPOCA_MS + ms(ahora));
+  assert.deepEqual(s.rechazadas, []);
+  assert.equal(s.estado.locales[0].nombre, 'Del futuro', 'se aplican en orden: la del pasado primero');
+  assert.equal(s.estado.intervalo, ahora, 'nunca se simula más allá de ahora');
+});
+
+test('dos jugadores a la vez: si otro guarda antes, se relee y se reintenta sin perder nada', async () => {
+  const { almacen, id, r } = await calleNueva();
+  await atender(almacen, 'beto', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Bar Beto' }, T0);
+  // El almacén falla la primera escritura de Ana (como si Beto hubiera guardado justo antes).
+  const guardarReal = almacen.guardarEstado;
+  let fallos = 1;
+  almacen.guardarEstado = async (...args) => {
+    if (fallos-- > 0) {
+      await atender({ ...almacen, guardarEstado: guardarReal }, 'beto', { op: 'sincronizar', calle: id,
+        acciones: [{ intervalo: 0, accion: { tipo: 'renombrar', nombre: 'Bar de Beto' } }] }, T0 + ms(2));
+      return false;
+    }
+    return guardarReal(...args);
+  };
+  const s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id,
+    acciones: [{ intervalo: 0, accion: { tipo: 'renombrar', nombre: 'Casa de Ana' } }] }, T0 + ms(3));
+  const beto = (await almacen.miembro(id, 'beto')).indice;
+  assert.equal(s.estado.locales[0].nombre, 'Casa de Ana');
+  assert.equal(s.estado.locales[beto].nombre, 'Bar de Beto');
+});
+
+test('el local de quien no vuelve cierra al pasar su límite; si nadie vuelve, la calle duerme', async () => {
+  const { almacen, id, r } = await calleNueva();
+  const limite = limiteIntervalos(r.estado.locales[0]);
+  const lejos = T0 + ms(limite * 3);
+  const t0 = performance.now();
+  let s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [] }, lejos);
+  while (s.pendiente) s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [] }, lejos);
+  const tiempo = performance.now() - t0;
+  assert.equal(s.estado.intervalo, intervaloDe(lejos));
+  const hoy = s.estado.locales[0].stats;
+  assert.ok(hoy.clientesTotales > 0, 'mientras estaba abierto tuvo clientes');
+  // Al volver, el local vuelve a abrir desde ahora.
+  assert.ok(s.estado.locales[0].abiertoHasta >= intervaloDe(lejos) + limite);
+  assert.ok(tiempo < 5000, `ponerse al día no tarda demasiado (${Math.round(tiempo)} ms)`);
+});
+
+test('ponerse al día va por tramos: una calle muy atrasada responde «pendiente» hasta llegar', async () => {
+  const { almacen, id, r } = await calleNueva();
+  await atender(almacen, 'beto', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Bar Beto' }, T0);
+  // Beto deja su local abierto mucho tiempo (como si tuviera un límite enorme).
+  const c = almacen.calles.get(id);
+  const beto = (await almacen.miembro(id, 'beto')).indice;
+  c.estado.locales[beto].abiertoHasta = c.estado.intervalo + 12 * INTERVALOS_POR_HORA_REAL;
+  const t = T0 + ms(12 * INTERVALOS_POR_HORA_REAL);
+  const primera = await atender(almacen, 'ana', { op: 'sincronizar', calle: id,
+    acciones: [{ intervalo: intervaloDe(t), accion: { tipo: 'renombrar', nombre: 'Ana vuelve' } }] }, t);
+  assert.equal(primera.pendiente, true);
+  assert.deepEqual(primera.noProcesadas, [0], 'la acción queda para el siguiente envío');
+  let s = primera;
+  let vueltas = 0;
+  while (s.pendiente && vueltas++ < 10) {
+    s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id,
+      acciones: [{ intervalo: intervaloDe(t), accion: { tipo: 'renombrar', nombre: 'Ana vuelve' } }] }, t);
+  }
+  assert.equal(s.pendiente, false);
+  assert.equal(s.estado.locales[0].nombre, 'Ana vuelve');
+  assert.equal(s.estado.intervalo, intervaloDe(t));
+});
+
+test('procesar respeta el presupuesto de intervalos por llamada', async () => {
+  const { r } = await calleNueva();
+  const estado = structuredClone(r.estado);
+  const presupuesto = { restante: 50 };
+  const x = procesar(estado, 0, [], estado.intervalo + 200, presupuesto);
+  assert.equal(x.pendiente, true);
+  assert.equal(x.estado.intervalo, r.estado.intervalo + 50);
+  assert.equal(presupuesto.restante, 0);
+});
+
+test('códigos de invitación: 6 letras sin confusiones y se normalizan al escribirlos', () => {
+  const c = nuevoCodigo();
+  assert.match(c, /^[A-HJ-NP-Z2-9]{6}$/);
+  assert.equal(normalizarCodigo(' ab-c 12x '), 'ABC12X');
+  assert.equal(costeMejora('rotulo', 0) > 0, true);
+});

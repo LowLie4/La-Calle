@@ -44,6 +44,14 @@ function valoracion(f, espera) {
   return Math.min(5, Math.max(1, v));
 }
 
+/**
+ * ¿Está abierto el local en el intervalo i? En una calle con amigos, el local de un jugador cierra cuando lleva
+ * más tiempo fuera que su límite sin conexión (abiertoHasta lo fija el servidor). Sin abiertoHasta, siempre abre.
+ */
+export function abierto(local, i) {
+  return local.abiertoHasta === undefined || local.abiertoHasta === null || i < local.abiertoHasta;
+}
+
 /** Simula el intervalo `estado.intervalo` y avanza al siguiente. Muta el estado. */
 export function simularIntervalo(estado) {
   const i = estado.intervalo;
@@ -64,6 +72,7 @@ export function simularIntervalo(estado) {
       local.stats.ayer = local.stats.hoy;
       local.stats.hoy = statsVacias(dia);
     }
+    if (!abierto(local, i)) return { local, cerrado: true, pedidos: {} };
     const stats = estadisticasLocal(local);
     const pedidos = {};
     for (const id of IDS_PERFILES) pedidos[id] = pedidoMedio(local, PERFILES[id], franja, stats.calidad);
@@ -80,7 +89,12 @@ export function simularIntervalo(estado) {
   }
 
   // 3. Servicio, cobro, valoraciones y fama.
-  return datos.map(({ local, stats, pedidos }) => {
+  return datos.map(({ local, stats, pedidos, cerrado }) => {
+    if (cerrado) { // cerrado: ni clientes ni sueldos; la cola se va
+      for (const id of IDS_PERFILES) local.cola[id] = 0;
+      local.espera = 0;
+      return { clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 };
+    }
     let enCola = 0, prep = 0;
     for (const id of IDS_PERFILES) {
       if (!pedidos[id]) { local.cola[id] = 0; continue; } // no hay nada para ellos: se van
