@@ -1,23 +1,30 @@
-// Estado de la partida: la calle (de momento, un solo local) y el reloj.
+// Estado de la partida: la calle (el local del jugador y los de los vecinos) y el reloj.
 import { crearLocal } from './local.js';
+import { crearBots, turnoBots } from './bots.js';
 import { simularIntervalo, statsVacias } from './intervalo.js';
 import { IDS_PERFILES } from './datos/perfiles.js';
 import { intervaloDesdeMs, diaDeIntervalo } from './tiempo.js';
 
-export const VERSION_ESTADO = 2; // 2: interior montado a mano (plano, almacén, objetos)
+export const VERSION_ESTADO = 3; // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro
 
-export function crearEstado({ semilla, nombre, ahoraMs }) {
+export function statsIniciales(intervalo) {
+  return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };
+}
+
+/** bots: cuántos vecinos lleva la máquina (el juego usa BOTS_POR_CALLE; los tests, a menudo, ninguno). */
+export function crearEstado({ semilla, nombre, ahoraMs, bots = 0 }) {
   const intervalo = intervaloDesdeMs(ahoraMs);
   const local = crearLocal(nombre);
-  local.stats = { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };
+  local.stats = statsIniciales(intervalo);
   return {
     version: VERSION_ESTADO,
     semilla: semilla >>> 0,
     intervalo, // siguiente intervalo por simular
     inicio: intervalo, // intervalo en que se abrió el local (para contar los días)
     jugador: 0,
-    locales: [local],
+    locales: [local, ...crearBots(semilla >>> 0, statsIniciales(intervalo), bots)],
     barrio: { fama: 1 },
+    registro: [], // novedades de la calle: { intervalo, local, tipo, id, nivel? }
   };
 }
 
@@ -44,6 +51,7 @@ export function avanzar(estadoEntrada, hastaIntervalo, { limiteIntervalos = Infi
     }
   }
   while (estado.intervalo < hastaIntervalo) {
+    turnoBots(estado);
     const r = simularIntervalo(estado)[estado.jugador];
     estado.intervalo += 1;
     resumen.intervalos += 1;

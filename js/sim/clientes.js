@@ -70,9 +70,10 @@ export function puntuacion(local, perfil, franja, stats = estadisticasLocal(loca
 /**
  * Reparto de la demanda entre locales y «comer en otra parte».
  * Cuota proporcional al cubo de la puntuación: premia ser mejor sin que el líder se lo lleve todo.
+ * opcionesFuera: cuántas «otras partes» compiten (una por local de la calle).
  */
-export function cuotas(puntuaciones, puntuacionFuera) {
+export function cuotas(puntuaciones, puntuacionFuera, opcionesFuera = 1) {
   const cubos = puntuaciones.map((s) => s * s * s);
-  const total = cubos.reduce((a, b) => a + b, 0) + puntuacionFuera * puntuacionFuera * puntuacionFuera;
+  const total = cubos.reduce((a, b) => a + b, 0) + opcionesFuera * puntuacionFuera * puntuacionFuera * puntuacionFuera;
   return cubos.map((c) => (total > 0 ? c / total : 0));
 }

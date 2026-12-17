@@ -3,8 +3,9 @@
 Idle de gestión de restaurantes para jugar con amigos: cada jugador tiene un local en la misma calle y los
 clientes simulados eligen dónde comer según el precio, la fama, el menú, la espera y el aspecto.
 
-**Estado: fase 1 (prototipo sin cuentas).** Un restaurante jugable con clientes simulados, dinero, mejoras,
-precios, recetas, **interior montado a mano y visto en 3D**, progreso sin conexión y guardado local. El diseño completo está en
+**Estado: fase 2 (la calle, sin cuentas).** Tu restaurante comparte calle con cinco vecinos que lleva la máquina;
+los clientes simulados se reparten entre todos. Dinero, mejoras, precios, recetas, **interior montado a mano y
+visto en 3D**, progreso sin conexión y guardado local. El diseño completo está en
 [`docs/superpowers/specs/2026-12-17-la-calle-design.md`](docs/superpowers/specs/2026-12-17-la-calle-design.md)
 y el plan de esta fase, en [`docs/superpowers/plans/`](docs/superpowers/plans/).
 
@@ -36,8 +37,13 @@ deja una web estática en `dist/` que funciona en cualquier subcarpeta (por ejem
   - una mesa sin camino libre desde la puerta y desde el pase de la cocina se marca en rojo y no se usa;
   - cuanto más lejos del pase están las mesas, más tardan los camareros;
   - con más de 0,5 plazas por casilla de sala, la gente come agobiada y baja el ambiente.
+- **La calle**: hay cinco vecinos (barato y rápido, cocina de autor, casa de comidas, para turistas y bar de tapas)
+  que compran y suben precios con las mismas reglas que tú, también mientras no juegas. Lo que gana un local lo pierde
+  otro, pero cada mejora de cualquiera sube la fama del barrio y trae más gente para todos. Los vecinos nunca invierten
+  más que tú (más un pequeño margen). En la pestaña **Calle** (tecla 6) ves la clasificación del día y sus novedades;
+  haz clic en una fachada para ver ese local.
 - Contrata en **Personal**, fija precios e investiga recetas en **Menú** (las recetas piden su equipo colocado),
-  mejora la **Fachada** y mira qué te frena en **Local**. Teclas **1–5** para cambiar de pestaña.
+  mejora la **Fachada** y mira qué te frena en **Local**. Teclas **1–6** para cambiar de pestaña.
 - Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
 - La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
 
@@ -50,7 +56,8 @@ npm run dev                      # servidor de desarrollo
 npm test                         # tests de la lógica (node --test)
 npm run navegador                # comprobación en Chromium headless con Playwright (arranca Vite); capturas en capturas/
 npm run build                    # web estática en dist/
-node herramientas/codicioso.mjs 60   # bot que compra lo más barato durante 60 días, para ver el ritmo
+node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato durante 60 días, para ver el ritmo
+node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
 ```
 
 ## Estructura
@@ -63,6 +70,7 @@ node herramientas/codicioso.mjs 60   # bot que compra lo más barato durante 60 
   - `migraciones.js`: conversión de partidas guardadas entre versiones.
   - `local.js`, `clientes.js`, `intervalo.js`: capacidad, decisión del cliente y simulación de un intervalo.
   - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
+  - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, camareros y bucle principal).
   - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su
@@ -75,7 +83,6 @@ node herramientas/codicioso.mjs 60   # bot que compra lo más barato durante 60 
 
 ## Próximas fases
 
-2. La calle con varios restaurantes (bots) y el reparto de clientes.
 3. Diorama 3D también para la calle (el interior ya está en 3D) y más assets libres.
 4. Cuentas, calles con amigos, sincronización y validación en el servidor (Supabase).
 5. Visitas, clasificaciones, registro de la calle y eventos.

@@ -70,6 +70,24 @@ try {
   for (const id of ['toldo', 'rotulo', 'luces', 'escaparate']) await pagina.click(`button[data-accion="comprarMejora"][data-id="${id}"]`);
   console.log('✔ fachada');
 
+  // La calle: seis locales, el tuyo marcado, y clic en la fachada de un vecino.
+  await pagina.keyboard.press('6');
+  assert.equal(await pagina.locator('.fila-local').count(), 6);
+  assert.equal(await pagina.locator('.fila-local.tuyo').count(), 1);
+  const fachadaVecina = await pagina.evaluate(async () => {
+    const { disposicionCalle } = await import('/js/ui/vistaCalle.js');
+    const e = window.laCalle.estado();
+    const h = disposicionCalle(e.locales.length, e.jugador).find((x) => x.indice !== e.jugador);
+    const r = document.getElementById('calle').getBoundingClientRect();
+    return { indice: h.indice, x: r.left + ((h.x + h.ancho / 2) / 1600) * r.width, y: r.top + (450 / 900) * r.height };
+  });
+  await pagina.keyboard.press('1');
+  await pagina.mouse.click(fachadaVecina.x, fachadaVecina.y);
+  assert.equal(await pagina.getAttribute('.fila-local.elegida', 'data-local'), String(fachadaVecina.indice));
+  assert.equal(await pagina.getAttribute('[data-pestana="calle"]', 'aria-selected'), 'true');
+  await pagina.screenshot({ path: 'capturas/1b-calle.png' });
+  console.log('✔ la calle');
+
   // 3. Editor del interior.
   await pagina.keyboard.press('1');
   await pagina.keyboard.press('e');

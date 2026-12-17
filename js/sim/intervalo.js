@@ -53,7 +53,10 @@ export function simularIntervalo(estado) {
 
   const barrio = factorBarrio(locales);
   estado.barrio.fama = barrio;
-  const paseantes = PASEANTES_BASE * curvaEnMinuto(minutoDelDia(i)) * barrio * variacionDia(estado.semilla, dia);
+  // Cada local trae a la calle sus propios paseantes y su propia competencia de «comer en otra parte»:
+  // si todos los locales fueran iguales, cada uno tendría los mismos clientes que solo en la calle.
+  const n = locales.length;
+  const paseantes = n * PASEANTES_BASE * curvaEnMinuto(minutoDelDia(i)) * barrio * variacionDia(estado.semilla, dia);
 
   // 1. Cada local: estadísticas y pedido medio por perfil.
   const datos = locales.map((local) => {
@@ -72,7 +75,7 @@ export function simularIntervalo(estado) {
     const demanda = (paseantes * MEZCLA_POR_FRANJA[franja][id]) / 100;
     if (demanda <= 0) continue;
     const punt = datos.map((d) => (d.pedidos[id] ? puntuacion(d.local, PERFILES[id], franja, d.stats) : 0));
-    const c = cuotas(punt, PUNTUACION_FUERA);
+    const c = cuotas(punt, PUNTUACION_FUERA, n);
     datos.forEach((d, k) => { d.local.cola[id] += demanda * c[k]; });
   }
 

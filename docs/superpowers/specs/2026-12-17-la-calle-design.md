@@ -83,6 +83,16 @@ Todo es original: nombres, marcas, arte y textos.
 - Las mejoras por niveles que quedan son el personal, la fachada, la batería de cocina, la mantelería,
   la ampliación, el permiso de terraza y el encargado de noche.
 
+## La calle (fase 2, hecha el 2026-12-17)
+
+- Calle de 6 locales: el jugador y 5 bots con estrategias distintas (`economico`, `gourmet`, `familiar`,
+  `turistico`, `tapeo`; ids estables). Deciden una vez por hora de juego dentro de la simulación, con las
+  mismas acciones que el jugador y el generador repetible, así que también juegan sin conexión.
+- Freno a la bola de nieve: un bot no invierte más que el jugador que más ha invertido (más 50 monedas).
+- Reparto: los paseantes y las opciones de «comer en otra parte» escalan con el número de locales; con locales
+  iguales, cada uno tiene los mismos clientes que solo. En el simulador (`herramientas/equilibrio.mjs`) el
+  reparto entre el primero y el último queda en torno a 1,3–1,5 veces.
+
 ## Simulación (núcleo compartido navegador / Node / Deno)
 
 - El código vive en `js/sim/`, en JavaScript puro, sin depender del DOM ni del navegador.

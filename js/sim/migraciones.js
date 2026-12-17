@@ -2,6 +2,10 @@
 import { crearLocal } from './local.js';
 import { autocolocar, insertarObjeto } from './plano.js';
 import { IDS_MEJORAS } from './datos/mejoras.js';
+import { BOTS_POR_CALLE } from './datos/bots.js';
+import { crearBots } from './bots.js';
+import { statsVacias } from './intervalo.js';
+import { diaDeIntervalo } from './tiempo.js';
 
 /** v1 → v2: las mejoras por niveles de mesas y cocina pasan a ser objetos colocados en el plano. */
 function migrarLocalV1(viejo) {
@@ -40,5 +44,17 @@ export function migrarEstado(version, estado) {
     if (e.inicio === undefined) e.inicio = e.intervalo;
     v = 2;
   }
-  return v === 2 ? e : null;
+  if (v === 2) {
+    // v2 → v3: la calle se llena con los vecinos que lleva la máquina. El local del jugador no cambia.
+    const stats = { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(e.intervalo)), ayer: null };
+    const yaHayBots = e.locales.some((l) => l.bot);
+    e = {
+      ...e,
+      version: 3,
+      locales: yaHayBots ? e.locales : [...e.locales, ...crearBots(e.semilla >>> 0, stats, BOTS_POR_CALLE)],
+      registro: e.registro ?? [],
+    };
+    v = 3;
+  }
+  return v === 3 ? e : null;
 }

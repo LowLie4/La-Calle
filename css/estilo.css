@@ -130,3 +130,16 @@ dialog h2 { margin-top: 0; font-family: Georgia, serif; }
   .panel { max-height: none; }
   .indicadores { gap: 0.8rem; }
 }
+
+/* Pestaña Calle */
+.clasificacion { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.fila-local { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem 0.6rem; border: 1px solid var(--borde); border-radius: 10px; background: #fff; cursor: pointer; }
+.fila-local.tuyo { border-color: var(--terracota, #c0583a); box-shadow: 0 0 0 1px var(--terracota, #c0583a) inset; }
+.fila-local.elegida { background: #fff7dc; border-color: #d9b25a; }
+.fila-local small { display: block; color: var(--gris); line-height: 1.4; margin-top: 0.2rem; }
+.puesto { font: 700 1.2rem Georgia, serif; min-width: 1.4rem; text-align: center; color: var(--gris); }
+.etiqueta { font-size: 0.72rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: #efe6d4; color: var(--tinta); white-space: nowrap; }
+.etiqueta.tuya { background: #c0583a; color: #fff; }
+.barra-cuota { height: 6px; background: #efe6d4; border-radius: 3px; margin-top: 0.3rem; overflow: hidden; }
+.barra-cuota span { display: block; height: 100%; background: #6b7a3a; }
+.novedades { padding-left: 1.1rem; margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--tinta); }

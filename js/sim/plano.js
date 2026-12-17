@@ -115,7 +115,35 @@ function accesoObjeto(o, ancho, alto, distEntrada, distPase) {
   return mejor; // −1 si no tiene acceso
 }
 
+// Caché del último análisis de cada local: el plano casi nunca cambia de un intervalo al siguiente y
+// analizarlo (recorridos en anchura) es lo más caro de la simulación. La huella resume todo lo que influye.
+const cacheAnalisis = new WeakMap();
+const CODIGO_ZONA = { cocina: 1, sala: 2, terraza: 3 };
+
+function huellaPlano(local) {
+  let h = Math.imul(local.niveles.ampliacion + 1, 0x9e3779b1) ^ Math.imul(local.niveles.terraza + 7, 0x85ebca6b);
+  for (const o of local.plano.objetos) {
+    const v = (((o.uid * 64 + o.x) * 64 + o.y) * 2 + o.rot) * 4 + CODIGO_ZONA[o.zona];
+    h = Math.imul(h ^ v, 0x27d4eb2f) ^ (h >>> 15);
+    h = Math.imul(h ^ o.tipo.length, 0x165667b1);
+  }
+  return `${local.plano.objetos.length}:${h}`;
+}
+
+/**
+ * Análisis del plano (mesas usables, distancias, agobio, equipo colocado). Devuelve un objeto compartido
+ * con la caché: no se debe modificar.
+ */
 export function analizarPlano(local) {
+  const huella = huellaPlano(local);
+  const guardado = cacheAnalisis.get(local);
+  if (guardado && guardado.huella === huella) return guardado.analisis;
+  const analisis = analizarPlanoSinCache(local);
+  cacheAnalisis.set(local, { huella, analisis });
+  return analisis;
+}
+
+function analizarPlanoSinCache(local) {
   const zonas = zonasDelLocal(local);
   const res = reservadas(zonas);
   const r = {

@@ -41,7 +41,7 @@ test('un almacén que falla no rompe el juego', () => {
   assert.equal(guardar(roto, crearEstado({ semilla: 1, nombre: 'x', ahoraMs: EPOCA_MS }), EPOCA_MS), false);
 });
 
-test('una partida v1 (mesas y cocina por niveles) se migra a v2 con objetos en el plano', async () => {
+test('una partida v1 (mesas y cocina por niveles) se migra con objetos en el plano y vecinos en la calle', async () => {
   const { analizarPlano } = await import('../js/sim/plano.js');
   const v1 = {
     version: 1,
@@ -57,8 +57,12 @@ test('una partida v1 (mesas y cocina por niveles) se migra a v2 con objetos en e
   const a = almacenFalso({ [CLAVE]: JSON.stringify({ version: 1, guardadoEn: 0, estado: v1 }) });
   const e = cargar(a);
   assert.ok(e);
-  assert.equal(e.version, 2);
+  assert.equal(e.version, 3);
+  assert.equal(e.locales.length, 6, 'v2 → v3 añade los cinco vecinos');
+  assert.equal(e.jugador, 0);
+  assert.deepEqual(e.registro, []);
   const l = e.locales[0];
+  assert.equal(l.bot, undefined);
   assert.equal(l.nombre, 'Casa Vieja');
   assert.equal(l.dinero, 123456);
   assert.equal(l.niveles.cocinero, 2);
@@ -71,4 +75,21 @@ test('una partida v1 (mesas y cocina por niveles) se migra a v2 con objetos en e
   assert.equal(l.poseidos.mesa_2, 5);
   assert.equal(analizarPlano(l).sinAcceso, 0);
   assert.equal(e.inicio, 1000);
+});
+
+test('una partida v2 se migra a v3: mismo local del jugador y cinco vecinos distintos', async () => {
+  const { crearEstado } = await import('../js/sim/estado.js');
+  const v2 = crearEstado({ semilla: 4, nombre: 'Casa Lola', ahoraMs: EPOCA_MS + 5e6 });
+  v2.version = 2;
+  delete v2.registro;
+  v2.locales[0].dinero = 98765;
+  const a = almacenFalso({ [CLAVE]: JSON.stringify({ version: 2, guardadoEn: 0, estado: v2 }) });
+  const e = cargar(a);
+  assert.equal(e.version, 3);
+  assert.deepEqual(e.locales[0], v2.locales[0]);
+  const bots = e.locales.slice(1);
+  assert.equal(bots.length, 5);
+  assert.equal(new Set(bots.map((b) => b.nombre)).size, 5);
+  assert.equal(new Set(bots.map((b) => b.bot.estrategia)).size, 5);
+  for (const b of bots) assert.equal(b.stats.hoy.dia, e.locales[0].stats.hoy.dia);
 });

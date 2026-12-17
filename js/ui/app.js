@@ -12,11 +12,12 @@ import {
   EPOCA_MS, MS_POR_INTERVALO, INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, intervaloDesdeMs, diaDeIntervalo,
   franjaDeMinuto,
 } from '../sim/tiempo.js';
-import { guardar, cargar } from '../guardado.js';
+import { guardar, cargar, CLAVE } from '../guardado.js';
+import { BOTS_POR_CALLE } from '../sim/datos/bots.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
-import { PESTANAS, renderPestana, renderPestanas, actualizarBotones } from './paneles.js';
+import { PESTANAS, renderPestana, renderPestanas, actualizarBotones, textoNovedad } from './paneles.js';
 import { crearVistaCalle } from './vistaCalle.js';
 import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
@@ -25,15 +26,22 @@ const UMBRAL_RESUMEN = 48; // intervalos (5 min reales): a partir de aquí se mu
 const $ = (id) => document.getElementById(id);
 
 const almacen = window.localStorage;
+const versionGuardada = (() => { try { return JSON.parse(almacen.getItem(CLAVE))?.version ?? null; } catch { return null; } })();
 let estado = cargar(almacen);
 const esNueva = !estado;
 if (!estado) {
   const semilla = crypto.getRandomValues(new Uint32Array(1))[0];
-  estado = crearEstado({ semilla, nombre: T.nombrePorDefecto, ahoraMs: Date.now() });
+  estado = crearEstado({ semilla, nombre: T.nombrePorDefecto, ahoraMs: Date.now(), bots: BOTS_POR_CALLE });
 }
+const llegaLaCalle = !esNueva && versionGuardada !== null && versionGuardada < 3;
 
 let pestana = 'mobiliario';
 let ultimoResumen = { clientes: 0, ingresos: 0 };
+let clientesUltimos = []; // clientes por intervalo de cada local en el último tramo simulado (para dibujar)
+let localElegido = null; // local de la calle elegido con el ratón
+let localEncima = null;
+// Novedades de los vecinos ya contadas: las del registro con intervalo mayor son nuevas.
+let ultimaNovedad = estado.registro.reduce((m, r) => Math.max(m, r.intervalo), -1);
 const vista = crearVistaCalle($('calle'));
 const interior = crearVistaInterior($('calle')); // vista 2D de reserva (sin WebGL o mientras carga el 3D)
 // Vista 3D del interior: se carga aparte (three.js pesa) y, si el navegador no tiene WebGL, se queda la 2D.
@@ -84,6 +92,8 @@ function mostrarAusencia(resumen, ausenciaMs) {
   $('ausencia-cerrado').textContent = resumen.cerrados > 0
     ? T.ausenciaCerrado(textoDuracion(resumen.cerrados * MS_POR_INTERVALO), `${estadisticasLocal(local()).limiteHoras} h`)
     : '';
+  const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad).length;
+  $('ausencia-calle').textContent = nuevas > 0 ? `${T.ausenciaCalle(nuevas)} Míralas en la pestaña Calle.` : '';
   const d = $('ausencia');
   if (!d.open) d.showModal();
 }
@@ -98,6 +108,18 @@ function comprobarCambioDeDia(diaAntes) {
   }
 }
 
+function clientesHoy(e) {
+  return e.locales.map((l) => ({ dia: l.stats.hoy.dia, clientes: l.stats.hoy.clientes }));
+}
+
+/** Apunta en el registro las novedades de los vecinos que aún no se habían contado (como mucho, las 4 últimas). */
+function contarNovedades() {
+  const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad);
+  if (!nuevas.length) return;
+  ultimaNovedad = nuevas[nuevas.length - 1].intervalo;
+  for (const r of nuevas.slice(-4)) registrar(`🏪 ${textoNovedad(estado, r)}`);
+}
+
 function ponerAlDia(ahora) {
   const objetivo = intervaloDesdeMs(ahora);
   const faltan = objetivo - estado.intervalo;
@@ -108,13 +130,18 @@ function ponerAlDia(ahora) {
     estado = r.estado;
     mostrarAusencia(r.resumen, r.ausenciaMs);
     ultimoResumen = { clientes: 0, ingresos: 0 };
+    clientesUltimos = [];
   } else {
+    const antes = clientesHoy(estado);
     const r = avanzar(estado, objetivo);
     estado = r.estado;
     ultimoResumen = { clientes: r.resumen.clientes / r.resumen.intervalos, ingresos: r.resumen.ingresos };
-    vista.alIntervalo(ultimoResumen);
+    const clientesPorLocal = clientesHoy(estado).map((d, k) => d.clientes - (d.dia === antes[k]?.dia ? antes[k].clientes : 0));
+    clientesUltimos = clientesPorLocal.map((c) => c / r.resumen.intervalos);
+    vista.alIntervalo({ clientesPorLocal, ingresos: r.resumen.ingresos, jugador: estado.jugador });
   }
   comprobarCambioDeDia(diaAntes);
+  contarNovedades();
   return true;
 }
 
@@ -148,7 +175,7 @@ function renderPanel(forzar = false) {
   }
   const scroll = contenido.scrollTop;
   $('pestanas').innerHTML = renderPestanas(pestana);
-  contenido.innerHTML = renderPestana(pestana, estado, modo);
+  contenido.innerHTML = renderPestana(pestana, estado, modo, localElegido);
   contenido.scrollTop = scroll;
 }
 
@@ -227,10 +254,30 @@ $('nombre-local').addEventListener('click', () => {
   if (nombre !== null) ejecutar({ tipo: 'renombrar', nombre });
 });
 
+// ---------- La calle: elegir un local con el ratón ----------
+$('calle').addEventListener('mousemove', (ev) => {
+  localEncima = vistaActual === 'calle' ? vista.localEn(ev.clientX, ev.clientY) : null;
+  if (vistaActual === 'calle') $('calle').style.cursor = localEncima !== null ? 'pointer' : '';
+});
+$('calle').addEventListener('mouseleave', () => { localEncima = null; });
+$('calle').addEventListener('click', (ev) => {
+  if (vistaActual !== 'calle') return;
+  localElegido = vista.localEn(ev.clientX, ev.clientY);
+  if (localElegido === null) return;
+  if (pestana !== 'calle') cambiarPestana('calle'); else renderPanel(true);
+  $('contenido').querySelector('.fila-local.elegida')?.scrollIntoView({ block: 'nearest' });
+});
+$('contenido').addEventListener('click', (ev) => {
+  const fila = ev.target.closest('.fila-local');
+  if (!fila) return;
+  localElegido = Number(fila.dataset.local);
+  renderPanel(true);
+});
+
 // ---------- Interior y editor del plano ----------
 function cambiarVista(nueva) {
   vistaActual = nueva ?? (vistaActual === 'calle' ? 'interior' : 'calle');
-  if (vistaActual === 'calle') { modo = null; seleccion = null; }
+  if (vistaActual === 'calle') { modo = null; seleccion = null; } else { $('calle').style.cursor = ''; }
   actualizarEdicion();
   renderPanel(true);
 }
@@ -434,13 +481,23 @@ function fotograma() {
   } else {
     vista.dibujar(performance.now(), {
       minuto,
-      nombre: l.nombre,
-      niveles: l.niveles,
-      estilo: l.estilo,
-      mesas: stats.mesas,
-      terrazaMesas: stats.analisis.colocados.mesa_terraza ?? 0,
-      ocupacion,
+      jugador: estado.jugador,
+      elegido: localElegido,
+      encima: localEncima,
       afluencia: curvaEnMinuto(Math.floor(minuto)) * Math.min(1, estado.barrio.fama / 3),
+      locales: estado.locales.map((x, k) => {
+        const s = k === estado.jugador ? stats : estadisticasLocal(x);
+        const c = k === estado.jugador ? ultimoResumen.clientes : (clientesUltimos[k] ?? 0);
+        return {
+          nombre: x.nombre,
+          niveles: x.niveles,
+          estilo: x.estilo,
+          mesas: s.mesas,
+          terrazaMesas: s.analisis.colocados.mesa_terraza ?? 0,
+          ocupacion: s.capacidad > 0 ? Math.min(1, c / s.capacidad) : 0,
+          esJugador: k === estado.jugador,
+        };
+      }),
     });
   }
   requestAnimationFrame(fotograma);
@@ -448,7 +505,10 @@ function fotograma() {
 
 $('version').textContent = `La Calle v${VERSION}`;
 if (esNueva) registrar(T.bienvenida);
-else ponerAlDia(Date.now());
+else {
+  if (llegaLaCalle) registrar(T.llegaCalle);
+  ponerAlDia(Date.now());
+}
 guardarAhora();
 actualizarEdicion();
 renderPanel(true);

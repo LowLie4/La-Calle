@@ -1,7 +1,20 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.4.0',
+    fecha: '2026-12-17',
+    cambios: [
+      'La calle: tu local comparte acera con cinco vecinos que lleva la máquina, cada uno con su estrategia (barato y rápido, cocina de autor, casa de comidas, para turistas y bar de tapas), su estilo y sus precios.',
+      'Los vecinos compran con las mismas reglas que tú y también mientras no juegas. Nunca invierten más que tú (más un pequeño margen): la calle crece a tu ritmo, sin escaparse ni quedarse dormida.',
+      'Reparto de clientes entre todos los locales: cada local trae sus paseantes y su «comer en otra parte», así que con locales iguales cada uno tiene los mismos clientes que estando solo, y ser mejor que el vecino te da más.',
+      'Pestaña Calle (tecla 6): clasificación del día con cuota de clientes, fama, precio medio y plazas; fama del barrio; novedades de los vecinos. También salen en el registro y en «Mientras no estabas».',
+      'Vista de la calle con las seis fachadas (la tuya en el centro); clic en una fachada para verla en la pestaña Calle.',
+      'Partidas v2 → v3: se añaden los vecinos sin tocar tu local. Simulador de equilibrio por terminal: herramientas/equilibrio.mjs.',
+      'Más rápido: el análisis del plano se guarda en caché; ponerse al día tras 24 h con la calle llena tarda en torno a un segundo.',
+    ],
+  },
   {
     version: '0.3.0',
     fecha: '2026-12-17',

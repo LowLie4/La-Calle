@@ -8,8 +8,9 @@ import { estadisticasLocal, limitesCapacidad, cumpleRequisito } from '../sim/loc
 import { zonasDelLocal } from '../sim/plano.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T } from '../textos.js';
+import { ESTRATEGIAS } from '../sim/datos/bots.js';
 
-export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local'];
+export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle'];
 
 const NOMBRES_FRANJA = { desayuno: 'desayuno', comida: 'comida', merienda: 'merienda', cena: 'cena' };
 
@@ -201,7 +202,61 @@ function panelLocal(estado, local, stats) {
     ${listaMejoras(local, 'general')}`;
 }
 
-export function renderPestana(id, estado, modo = null) {
+/** Texto de una novedad de la calle (lo que ha hecho un vecino). */
+export function textoNovedad(estado, r) {
+  const nombre = estado.locales[r.local]?.nombre ?? 'Un vecino';
+  if (r.tipo === 'mejora') {
+    const m = MEJORAS[r.id];
+    if (r.id === 'ampliacion') return `${nombre} ha ampliado el local.`;
+    if (r.id === 'terraza') return `${nombre} saca más mesas a la acera.`;
+    if (m.categoria === 'personal' && r.id !== 'jefe') return `${nombre} ha contratado: ${m.nombre.toLowerCase()} (ya tiene ${r.nivel}).`;
+    return `${nombre} ha mejorado: ${m.nombre.toLowerCase()} (nivel ${r.nivel}).`;
+  }
+  if (r.tipo === 'receta') return `${nombre} estrena receta: ${PLATOS[r.id].nombre.toLowerCase()}.`;
+  if (r.tipo === 'objeto') return `${nombre} ha comprado: ${OBJETOS[r.id].nombre.toLowerCase()}.`;
+  return `${nombre} ha hecho cambios.`;
+}
+
+function precioMedio(local) {
+  const activos = IDS_PLATOS.filter((id) => local.platos[id].desbloqueado && local.platos[id].activo);
+  if (!activos.length) return 0;
+  return activos.reduce((a, id) => a + local.platos[id].precio, 0) / activos.length;
+}
+
+function panelCalle(estado, elegido) {
+  const filas = estado.locales.map((l, k) => ({ l, k, hoy: l.stats.hoy.clientes, ayer: l.stats.ayer?.clientes ?? 0 }));
+  const total = filas.reduce((a, f) => a + f.hoy, 0);
+  filas.sort((a, b) => b.hoy - a.hoy || b.l.fama - a.l.fama);
+  const lista = filas.map((f, puesto) => {
+    const tuyo = f.k === estado.jugador;
+    const etiqueta = tuyo ? '<span class="etiqueta tuya">Tú</span>'
+      : `<span class="etiqueta" title="${escapar(ESTRATEGIAS[f.l.bot?.estrategia]?.descripcion ?? '')}">${escapar(ESTRATEGIAS[f.l.bot?.estrategia]?.nombre ?? 'Vecino')}</span>`;
+    const cuota = total > 0 ? Math.round((100 * f.hoy) / total) : 0;
+    const plazas = estadisticasLocal(f.l).asientos;
+    return `<li class="fila-local${tuyo ? ' tuyo' : ''}${elegido === f.k ? ' elegida' : ''}" data-local="${f.k}">
+      <span class="puesto">${puesto + 1}</span>
+      <div>
+        <b>${escapar(f.l.nombre)}</b> ${etiqueta}
+        <div class="barra-cuota" title="${cuota} % de los clientes de la calle hoy"><span style="width:${cuota}%"></span></div>
+        <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
+          · precio medio 🪙 ${formatearMonedas(Math.round(precioMedio(f.l)))} · ${plazas} plazas · estilo ${ESTILOS[f.l.estilo]?.nombre.toLowerCase() ?? ''}</small>
+      </div>
+    </li>`;
+  }).join('');
+  const novedades = estado.registro.slice(-10).reverse()
+    .map((r) => `<li>${escapar(textoNovedad(estado, r))}</li>`).join('') || '<li>Todavía nada: la calle acaba de abrir.</li>';
+  return `
+    <p class="nota">Los clientes eligen entre todos los locales de la calle por precio, calidad, espera, ambiente y fama.
+      Lo que gana un local lo pierde otro, pero cada mejora de cualquiera sube la <b>fama del barrio</b> y trae más gente para todos.
+      Haz clic en una fachada para ver ese local aquí.</p>
+    <dl class="datos"><dt>Fama del barrio</dt><dd>×${estado.barrio.fama.toFixed(2).replace('.', ',')} paseantes</dd></dl>
+    <h4 class="seccion">Hoy en la calle</h4>
+    <ol class="clasificacion">${lista}</ol>
+    <h4 class="seccion">Novedades de los vecinos</h4>
+    <ul class="novedades">${novedades}</ul>`;
+}
+
+export function renderPestana(id, estado, modo = null, elegido = null) {
   const local = estado.locales[estado.jugador];
   const stats = estadisticasLocal(local);
   switch (id) {
@@ -210,6 +265,7 @@ export function renderPestana(id, estado, modo = null) {
     case 'menu': return panelMenu(local, stats);
     case 'fachada': return listaMejoras(local, 'fachada');
     case 'local': return panelLocal(estado, local, stats);
+    case 'calle': return panelCalle(estado, elegido);
     default: return '';
   }
 }

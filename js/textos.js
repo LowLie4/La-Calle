@@ -4,7 +4,7 @@ export const T = {
   titulo: 'La Calle',
   nombrePorDefecto: 'El Rincón de la Esquina',
   pestanas: {
-    mobiliario: 'Mobiliario', personal: 'Personal', menu: 'Menú', fachada: 'Fachada', local: 'Local',
+    mobiliario: 'Mobiliario', personal: 'Personal', menu: 'Menú', fachada: 'Fachada', local: 'Local', calle: 'Calle',
   },
   franjas: {
     noche: '🌙 Noche', desayuno: '☕ Desayunos', entrehoras: '🕐 Entre horas',
@@ -22,7 +22,9 @@ export const T = {
   seguir: '¡A trabajar!',
   nuevoDia: (dia, clientes, monedas, estrellas) =>
     `Cierre del día ${dia}: ${clientes} clientes, ${monedas} monedas de beneficio, ${estrellas} ⭐ de media.`,
-  bienvenida: 'Has abierto un local pequeño y destartalado: 2 mesas, un fogón y 3 platos. ¡A por la calle!',
+  bienvenida: 'Has abierto un local pequeño y destartalado: 2 mesas, un fogón y 3 platos. En la calle hay otros cinco restaurantes: ¡a por ellos!',
+  llegaCalle: 'Ahora tu local comparte calle con cinco vecinos. Mira la pestaña Calle (tecla 6) para ver cómo os repartís los clientes.',
+  ausenciaCalle: (n) => (n === 1 ? 'En la calle ha habido 1 novedad.' : `En la calle ha habido ${n} novedades.`),
 };
 
 export function textoDuracion(ms) {

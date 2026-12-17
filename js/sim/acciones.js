@@ -142,6 +142,16 @@ const MANEJADORES = {
   },
 };
 
+/**
+ * Aplica una acción directamente sobre un local (lo muta). Devuelve null si va bien o el motivo del fallo.
+ * La usan los bots dentro de la simulación, donde clonar toda la calle en cada compra sería caro.
+ */
+export function aplicarEnLocal(local, accion) {
+  const manejador = accion && Object.hasOwn(MANEJADORES, accion.tipo) ? MANEJADORES[accion.tipo] : null;
+  if (!manejador) return 'Acción desconocida.';
+  return manejador(local, accion);
+}
+
 export function aplicarAccion(estado, accion, indiceLocal = estado.jugador) {
   const manejador = accion && Object.hasOwn(MANEJADORES, accion.tipo) ? MANEJADORES[accion.tipo] : null;
   if (!manejador) return error('Acción desconocida.');
