@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 // Playwright viene preinstalado globalmente; require respeta NODE_PATH (import no).
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PUERTO = 5199;
+const PUERTO = Number(process.env.PUERTO || 5199); // cambia el puerto para lanzar varias comprobaciones a la vez
 const URL = `http://localhost:${PUERTO}/index.html`;
 const CLAVE = 'la-calle:partida';
 const ESCALA = Number(process.env.ESCALA || 1);
