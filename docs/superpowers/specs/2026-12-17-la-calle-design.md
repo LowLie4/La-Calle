@@ -93,6 +93,15 @@ Todo es original: nombres, marcas, arte y textos.
   iguales, cada uno tiene los mismos clientes que solo. En el simulador (`herramientas/equilibrio.mjs`) el
   reparto entre el primero y el último queda en torno a 1,3–1,5 veces.
 
+## La calle en 3D (fase 3, hecha el 2026-12-17)
+
+- Maqueta con three.js en `js/ui/calle3d/`, cargada aparte como el interior; sin WebGL se usa la calle 2D.
+- Edificios y fachadas hechos por código: la planta baja refleja las mejoras de fachada, la terraza y la ocupación
+  (comensales tras el escaparate); los pisos de encima son decorado estable (sin `Math.random` en la forma).
+- Cámara en raíl a lo largo de la acera con giro (±25°) y zoom limitados; la luz sigue al reloj común.
+- Efecto maqueta (tilt-shift) por un pase de posprocesado propio en calidad media y alta.
+- Pendiente de fases siguientes: luz precalculada en Blender y personajes MakeHuman (se usan los de Kenney, CC0).
+
 ## Simulación (núcleo compartido navegador / Node / Deno)
 
 - El código vive en `js/sim/`, en JavaScript puro, sin depender del DOM ni del navegador.

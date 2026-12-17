@@ -1,0 +1,1060 @@
+// La calle en 3D: diorama en miniatura con los seis locales en fila, la cámara en un raíl a lo largo de la
+// acera (zoom y giro limitados), peatones, coches, farolas, día y noche y un efecto de maqueta (tilt-shift).
+// Es decorado: lo que se ve sale del estado (mejoras de fachada, mesas, ocupación), pero no decide nada.
+// Unidades: 1 = una casilla del plano. x crece a lo largo de la calle; las fachadas están en z = 0 y la
+// calzada hacia +z (donde está la cámara).
+import * as THREE from 'three';
+import { disposicionCalle } from '../vistaCalle.js';
+import { cargarModelos, construirObjeto } from '../interior3d/modelos.js';
+import { cargarPersonajes, personajesListos, crearPersonajeModelo } from '../interior3d/personajesModelo.js';
+import { sentar, animarAndar, animarComensal } from '../interior3d/personajes.js';
+import {
+  texturaAcera, texturaAsfalto, texturaLadrillo, texturaRayas, cargarTexturasPBR, texturasPBRListas, superficiePBR,
+} from '../interior3d/texturas.js';
+import {
+  texturaRotuloLocal, texturaForja, texturaVentana, texturaPersianaMetalica, texturaPizarra, texturaCartel,
+  texturaEtiqueta, crearEtiqueta, texturaCebra,
+} from './texturasCalle.js';
+import { formatearMonedas } from '../../formato.js';
+
+const ALTO_PB = 2.0; // planta baja (el restaurante)
+const ALTO_PISO = 1.3; // pisos de viviendas
+const FONDO = 4; // fondo de los edificios
+const MURO = 0.3; // grosor de la fachada de la planta baja
+const ACERA = 2.6; // ancho de la acera de los locales
+const CALZADA = 4.2;
+const ACERA_ENFRENTE = 1.8;
+const ANCHO_JUGADOR = 6.4;
+const ANCHO_VECINO = 5;
+const ANCHO_ESQUINA = 6;
+const ELEVACION = 0.6; // radianes (~34°)
+const GIRO_MAX = 0.45;
+const DIST_MIN = 9;
+const DIST_MAX = 34;
+
+export const CALIDADES_CALLE = {
+  // farolas: cuántas farolas dan luz de verdad (PointLight) de noche; las demás solo brillan.
+  // maqueta: efecto tilt-shift; modelos: personajes con modelo (si no, muñecos sencillos de dos piezas).
+  baja: { pixeles: 1, sombras: false, mapa: 0, farolas: 0, peatones: 10, coches: 1, maqueta: false, fotos: 0, modelos: false },
+  media: { pixeles: 1.5, sombras: true, mapa: 1024, farolas: 3, peatones: 24, coches: 3, maqueta: true, fotos: 1, modelos: true },
+  alta: { pixeles: 2, sombras: true, mapa: 2048, farolas: 6, peatones: 40, coches: 4, maqueta: true, fotos: 2, modelos: true },
+};
+
+const ESTILOS = {
+  taberna: { pared: '#dcc6a0', madera: '#6b3f22', rotulo: '#7a4a24', sala: '#f0dcb8' },
+  moderno: { pared: '#e6e7e3', madera: '#2f3a40', rotulo: '#2f3a40', sala: '#eef0ee' },
+  rustico: { pared: '#c8a27a', madera: '#5a4030', rotulo: '#4f3b2a', sala: '#ead2ae' },
+  japones: { pared: '#efe6d8', madera: '#8a2f2a', rotulo: '#8a2f2a', sala: '#f2e8d2' },
+};
+const PAREDES_ALTAS = ['#e9d9bb', '#d8b59a', '#e4cfa8', '#cdb79a', '#eadfca', '#d9c2a2', '#e2c9b0', '#d6c3a8'];
+const PERSIANAS = ['#5a6b3a', '#2f5d8a', '#7a4a24', '#3f6e4e', '#8a5a3a'];
+const COLORES_TOLDO = [['#c0583a', '#f3ead8'], ['#3f6e4e', '#f3ead8'], ['#d9a23a', '#f3ead8'], ['#2f5d8a', '#f3ead8'], ['#8a2f5a', '#f6e6ee'], ['#1f1f1f', '#d9b25a']];
+const COLORES_COCHE = ['#c0583a', '#2f5d8a', '#e9e4da', '#3f6e4e', '#d9a23a', '#4a4a50'];
+const ROPA = ['#4a6fa5', '#c0583a', '#6b7a3a', '#8a5a9a', '#d9a23a', '#3a8a8a', '#7a4a24', '#a53a4a'];
+const PIEL = ['#f1c9a5', '#e0ac85', '#c68a62', '#8d5a3b', '#f5d6bd'];
+
+// Cielo y luz según el minuto del día (como la calle en 2D).
+const CIELO = [
+  [0, '#0b1633'], [300, '#0b1633'], [390, '#f4a259'], [480, '#8fc1e3'],
+  [1080, '#8fc1e3'], [1200, '#f08a4b'], [1290, '#2a2350'], [1440, '#0b1633'],
+];
+const LUZ = [[0, 0], [330, 0], [450, 1], [1110, 1], [1260, 0], [1440, 0]];
+
+function interpolar(tabla, x) {
+  for (let i = 0; i < tabla.length - 1; i++) {
+    const [x0, a] = tabla[i];
+    const [x1, b] = tabla[i + 1];
+    if (x >= x0 && x <= x1) {
+      const t = x1 === x0 ? 0 : (x - x0) / (x1 - x0);
+      if (typeof a === 'number') return a + (b - a) * t;
+      return new THREE.Color(a).lerp(new THREE.Color(b), t);
+    }
+  }
+  const u = tabla[tabla.length - 1][1];
+  return typeof u === 'number' ? u : new THREE.Color(u);
+}
+
+/** Número pseudoaleatorio estable a partir de un entero (decorado: no afecta a la simulación). */
+function hash(n) {
+  let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
+
+/**
+ * Posición de cada local a lo largo de la calle (el tuyo en el centro, como en la vista 2D).
+ * Devuelve [{ indice, x0, ancho }] de izquierda a derecha.
+ */
+export function disposicionCalle3D(numLocales, jugador) {
+  let x = 0;
+  return disposicionCalle(numLocales, jugador).map(({ indice }) => {
+    const ancho = indice === jugador ? ANCHO_JUGADOR : ANCHO_VECINO;
+    const r = { indice, x0: x, ancho };
+    x += ancho;
+    return r;
+  });
+}
+
+// ---------- Muñecos sencillos (calidad baja o mientras cargan los modelos) ----------
+const geoPeon = {
+  cuerpo: new THREE.CapsuleGeometry(0.1, 0.24, 3, 8),
+  cabeza: new THREE.SphereGeometry(0.11, 10, 8),
+};
+const matsPeon = new Map();
+function matPeon(color) {
+  if (!matsPeon.has(color)) matsPeon.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+  return matsPeon.get(color);
+}
+function crearPeon(semilla) {
+  const g = new THREE.Group();
+  const cuerpo = new THREE.Group();
+  const tronco = new THREE.Mesh(geoPeon.cuerpo, matPeon(ROPA[semilla % ROPA.length]));
+  tronco.position.y = 0.27;
+  const cabeza = new THREE.Mesh(geoPeon.cabeza, matPeon(PIEL[(semilla >> 3) % PIEL.length]));
+  cabeza.position.y = 0.55;
+  tronco.castShadow = true;
+  cuerpo.add(tronco, cabeza);
+  g.add(cuerpo);
+  g.userData = { peon: true, cuerpo, fase: (semilla % 100) / 16 };
+  return g;
+}
+
+/** Lanza un error si el navegador no puede crear un contexto WebGL. */
+export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {}) {
+  const ajustes = () => CALIDADES_CALLE[calidad] ?? CALIDADES_CALLE.media;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.info.autoReset = false; // se cuentan juntas las dos pasadas (escena y efecto maqueta)
+
+  const escena = new THREE.Scene();
+  escena.fog = new THREE.Fog('#8fc1e3', 40, 95);
+  escena.background = new THREE.Color('#8fc1e3');
+
+  // ---------- Luces ----------
+  const hemi = new THREE.HemisphereLight('#fff4e0', '#6a5444', 1.2);
+  escena.add(hemi);
+  const sol = new THREE.DirectionalLight('#fff1d6', 2.2);
+  sol.shadow.bias = -0.0004;
+  sol.shadow.normalBias = 0.03;
+  escena.add(sol, sol.target);
+  let lucesFarola = [];
+
+  // ---------- Cámara en raíl ----------
+  const camara = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 160);
+  const deseo = { x: 0, giro: 0.2, distancia: 25 };
+  const actual = { x: 0, giro: 0.2, distancia: 25 };
+  let raiL = { x0: 0, x1: 1 };
+  let centrado = false;
+  const objetivo = new THREE.Vector3();
+
+  function colocarCamara(dt) {
+    const k = dt > 0 ? Math.min(1, dt * 8) : 1;
+    actual.x += (deseo.x - actual.x) * k;
+    actual.giro += (deseo.giro - actual.giro) * k;
+    actual.distancia += (deseo.distancia - actual.distancia) * k;
+    objetivo.set(actual.x, 1.6, 0.6);
+    const d = actual.distancia;
+    camara.position.set(
+      objetivo.x + Math.sin(actual.giro) * Math.cos(ELEVACION) * d,
+      objetivo.y + Math.sin(ELEVACION) * d,
+      objetivo.z + Math.cos(actual.giro) * Math.cos(ELEVACION) * d,
+    );
+    camara.lookAt(objetivo);
+    camara.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    camara.updateProjectionMatrix();
+    camara.updateMatrixWorld();
+  }
+
+  function limitar() {
+    deseo.x = Math.min(raiL.x1, Math.max(raiL.x0, deseo.x));
+    deseo.giro = Math.min(GIRO_MAX, Math.max(-GIRO_MAX, deseo.giro));
+    deseo.distancia = Math.min(DIST_MAX, Math.max(DIST_MIN, deseo.distancia));
+  }
+
+  // ---------- Efecto maqueta (tilt-shift) ----------
+  let destino = null; // WebGLRenderTarget cuando el efecto está activo
+  const escenaPase = new THREE.Scene();
+  const camaraPase = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const matMaqueta = new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: { value: null },
+      resolucion: { value: new THREE.Vector2(1, 1) },
+      foco: { value: 0.45 },
+      banda: { value: 0.14 },
+      fuerza: { value: 6 },
+    },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform vec2 resolucion;
+      uniform float foco, banda, fuerza;
+      varying vec2 vUv;
+      void main() {
+        float d = max(0.0, abs(vUv.y - foco) - banda);
+        float radio = min(1.0, d * 3.0) * fuerza;
+        vec4 suma = vec4(0.0);
+        for (int i = 0; i < 16; i++) {
+          float f = float(i);
+          float a = f * 2.39996;
+          float r = sqrt((f + 0.5) / 16.0) * radio;
+          suma += texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * r / resolucion);
+        }
+        vec4 c = suma / 16.0;
+        float gris = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+        c.rgb = mix(vec3(gris), c.rgb, 1.12); // un poco más de color: parece una maqueta
+        gl_FragColor = vec4(c.rgb, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    depthTest: false,
+    depthWrite: false,
+  });
+  escenaPase.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matMaqueta));
+
+  function ajustarTamano() {
+    const a = ajustes();
+    const pr = Math.min(window.devicePixelRatio || 1, a.pixeles);
+    const w = Math.max(1, Math.round(canvas.clientWidth));
+    const h = Math.max(1, Math.round(canvas.clientHeight));
+    if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
+    const tam = renderer.getSize(new THREE.Vector2());
+    if (tam.x !== w || tam.y !== h) renderer.setSize(w, h, false);
+    if (a.maqueta) {
+      const pw = Math.round(w * pr), ph = Math.round(h * pr);
+      if (!destino) destino = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: 4 });
+      else if (destino.width !== pw || destino.height !== ph) destino.setSize(pw, ph);
+      matMaqueta.uniforms.resolucion.value.set(pw, ph);
+    } else if (destino) {
+      destino.dispose();
+      destino = null;
+    }
+  }
+
+  function aplicarCalidad() {
+    const a = ajustes();
+    renderer.shadowMap.enabled = a.sombras;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    sol.castShadow = a.sombras;
+    if (a.sombras) {
+      sol.shadow.mapSize.set(a.mapa, a.mapa);
+      sol.shadow.radius = a.mapa >= 2048 ? 3 : 1.5;
+      sol.shadow.map?.dispose();
+      sol.shadow.map = null;
+    }
+    if (a.fotos) cargarTexturasPBR(base);
+    for (const l of lucesFarola) escena.remove(l);
+    lucesFarola = [];
+    for (let i = 0; i < a.farolas; i++) {
+      const l = new THREE.PointLight('#ffcf8a', 0, 7, 1.4);
+      escena.add(l);
+      lucesFarola.push(l);
+    }
+    escena.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.needsUpdate = true; });
+    firma = '';
+  }
+
+  // ---------- Construcción ----------
+  let grupo = new THREE.Group();
+  escena.add(grupo);
+  let desechables = [];
+  let firma = '';
+  let modelosListos = false;
+  let conModelos = false;
+  let edificios = []; // [{ indice, x0, ancho, alto, caja, puerta, comensales: [], mesasTerraza }]
+  let farolas = []; // posiciones de las farolas (para mover las luces de verdad)
+  let nocturnos = []; // [{ material, intensidad }] cuya emisión depende de la noche
+  let ventanasEncendibles = []; // [{ malla, umbral }] ventanas de viviendas que se encienden de noche
+  let estrella = null;
+
+  cargarModelos(base).then((n) => { modelosListos = n > 0; firma = ''; });
+  cargarPersonajes(base).then(() => { firma = ''; });
+
+  function mat(opciones) {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.85, ...opciones });
+    desechables.push(m);
+    return m;
+  }
+  function textura(fabrica, rx, ry) {
+    const t = fabrica.clone();
+    t.repeat.set(rx, ry);
+    t.needsUpdate = true;
+    desechables.push(t);
+    return t;
+  }
+  /** Material de una superficie: foto de ambientCG si está y la calidad la usa; si no, la de código. */
+  function superficie(nombre, ancho, alto, fabrica, rx, ry, extra = {}) {
+    const pbr = superficiePBR(nombre, ancho, alto, ajustes().fotos);
+    if (!pbr) return mat({ map: textura(fabrica, rx, ry), ...extra });
+    for (const t of [pbr.map, pbr.normalMap, pbr.roughnessMap]) if (t) desechables.push(t);
+    return mat({ ...pbr, ...extra });
+  }
+  /** Material de pared con la foto del enlucido teñida, o color liso. */
+  function pared(color, ancho, alto) {
+    const pbr = superficiePBR('yeso', ancho, alto, ajustes().fotos);
+    if (!pbr) return mat({ color });
+    desechables.push(pbr.map);
+    return mat({ ...pbr, color });
+  }
+  function nocturno(material, intensidad) {
+    nocturnos.push({ material, intensidad });
+    return material;
+  }
+
+  function caja(ancho, alto, fondo, material, x, y, z, { sombra = true, padre = grupo } = {}) {
+    const g = new THREE.BoxGeometry(ancho, alto, fondo);
+    desechables.push(g);
+    const m = new THREE.Mesh(g, material);
+    m.position.set(x, y, z);
+    m.castShadow = sombra;
+    m.receiveShadow = true;
+    padre.add(m);
+    return m;
+  }
+  function plano(ancho, alto, material, x, y, z, { rotX = 0, rotY = 0, padre = grupo } = {}) {
+    const g = new THREE.PlaneGeometry(ancho, alto);
+    desechables.push(g);
+    const m = new THREE.Mesh(g, material);
+    m.position.set(x, y, z);
+    m.rotation.set(rotX, rotY, 0);
+    m.receiveShadow = true;
+    padre.add(m);
+    return m;
+  }
+  function suelo(x0, z0, ancho, fondo, material, y = 0) {
+    return plano(ancho, fondo, material, x0 + ancho / 2, y, z0 + fondo / 2, { rotX: -Math.PI / 2 });
+  }
+  /** Cuadrilátero entre cuatro puntos (para toldos inclinados). */
+  function cuadrilatero(a, b, c, d, material) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...d], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2));
+    g.setIndex([0, 2, 1, 1, 2, 3]);
+    g.computeVertexNormals();
+    desechables.push(g);
+    const m = new THREE.Mesh(g, material);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    grupo.add(m);
+    return m;
+  }
+
+  function gente(tipo, semilla) {
+    if (conModelos) {
+      const p = crearPersonajeModelo(tipo, semilla);
+      p.traverse((o) => { if (o.isMesh) o.castShadow = ajustes().sombras && calidad === 'alta'; });
+      return p;
+    }
+    return crearPeon(semilla);
+  }
+  function sentarGente(p, altura) {
+    if (p.userData.peon) p.userData.cuerpo.position.y = altura - 0.2;
+    else sentar(p, altura);
+  }
+
+  /** Pisos de viviendas encima de un bajo (fachada con ventanas, persianas y balcones). */
+  function pisos(x0, ancho, numPisos, color, semilla) {
+    const alto = numPisos * ALTO_PISO;
+    const cuerpo = caja(ancho, alto, FONDO, [pared(color, FONDO, alto), pared(color, FONDO, alto), mat({ color: '#9a8a7a' }),
+      mat({ color: '#8a7a6a' }), pared(color, ancho, alto), mat({ color })], x0 + ancho / 2, ALTO_PB + alto / 2, -FONDO / 2);
+    cuerpo.castShadow = true;
+    // Cornisa y pretil.
+    caja(ancho + 0.08, 0.14, 0.32, mat({ color: '#efe6d6' }), x0 + ancho / 2, ALTO_PB + alto + 0.07, 0.02);
+    caja(ancho, 0.1, 0.16, mat({ color: '#efe6d6' }), x0 + ancho / 2, ALTO_PB + 0.05, 0.04);
+    // Ventanas.
+    const columnas = Math.max(1, Math.floor(ancho / 1.55));
+    const paso = ancho / columnas;
+    const persiana = mat({ color: PERSIANAS[semilla % PERSIANAS.length], roughness: 0.7 });
+    const forja = mat({ map: texturaForja(), transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, color: '#ffffff' });
+    const losa = mat({ color: '#d9d0c2' });
+    const apagada = mat({ map: texturaVentana(false), roughness: 0.3 });
+    const encendida = nocturno(mat({ map: texturaVentana(true), emissive: '#ffffff', emissiveMap: texturaVentana(true), roughness: 0.4 }), 0.9);
+    for (let f = 0; f < numPisos; f++) {
+      const y = ALTO_PB + f * ALTO_PISO + 0.62;
+      for (let c = 0; c < columnas; c++) {
+        const x = x0 + c * paso + paso / 2;
+        const v = plano(0.5, 0.78, apagada, x, y, 0.012);
+        const umbral = hash(semilla * 131 + f * 17 + c * 7);
+        ventanasEncendibles.push({ malla: v, umbral, apagada, encendida });
+        caja(0.17, 0.74, 0.04, persiana, x - 0.36, y, 0.03, { sombra: false });
+        caja(0.17, 0.74, 0.04, persiana, x + 0.36, y, 0.03, { sombra: false });
+        if (hash(semilla * 7 + f * 3 + c) < 0.7) { // balcón de forja
+          caja(0.86, 0.05, 0.34, losa, x, y - 0.41, 0.17);
+          plano(0.84, 0.32, forja, x, y - 0.24, 0.34);
+          plano(0.32, 0.32, forja, x - 0.42, y - 0.24, 0.17, { rotY: Math.PI / 2 });
+          plano(0.32, 0.32, forja, x + 0.42, y - 0.24, 0.17, { rotY: Math.PI / 2 });
+          if (hash(semilla + f * 11 + c * 5) < 0.45) { // macetas con flores
+            caja(0.14, 0.12, 0.12, mat({ color: '#b5643a' }), x - 0.2, y - 0.33, 0.24, { sombra: false });
+            caja(0.16, 0.1, 0.14, mat({ color: hash(c + f) < 0.5 ? '#d9455a' : '#e9a23a' }), x - 0.2, y - 0.22, 0.24, { sombra: false });
+          }
+        }
+      }
+    }
+    // Cosas en la azotea.
+    const techo = ALTO_PB + alto;
+    if (hash(semilla * 3) < 0.6) caja(0.4, 0.5, 0.4, mat({ color: '#b5643a' }), x0 + ancho * 0.25, techo + 0.25, -1.2);
+    if (hash(semilla * 5) < 0.5) {
+      const g = new THREE.CylinderGeometry(0.3, 0.3, 0.6, 12);
+      desechables.push(g);
+      const d = new THREE.Mesh(g, mat({ color: '#d0d0cc' }));
+      d.position.set(x0 + ancho * 0.7, techo + 0.3, -2.2);
+      d.castShadow = true;
+      grupo.add(d);
+    }
+    if (hash(semilla * 9) < 0.5) caja(0.03, 0.9, 0.03, mat({ color: '#444' }), x0 + ancho * 0.55, techo + 0.45, -0.8, { sombra: false });
+    return techo;
+  }
+
+  /** Planta baja de un restaurante con escaparate, puerta, rótulo, toldo, luces, pizarra y terraza. */
+  function construirLocal(e, h) {
+    const est = ESTILOS[e.estilo] ?? ESTILOS.taberna;
+    const n = e.niveles;
+    const { x0, ancho: w } = h;
+    const xVentana0 = x0 + 0.35;
+    const xVentana1 = x0 + w * 0.64;
+    const xPuerta = x0 + w * 0.81;
+    const yVentana0 = 0.34;
+    const yVentana1 = 1.38;
+    const anchoV = xVentana1 - xVentana0;
+    const paredPB = pared(est.pared, w, ALTO_PB);
+    const madera = mat({ color: est.madera, roughness: 0.6 });
+
+    // Fachada por piezas (alrededor del escaparate y la puerta).
+    const piezas = [
+      [x0, xVentana0, 0, ALTO_PB], // pilar izquierdo
+      [xVentana1, xPuerta - 0.45, 0, ALTO_PB], // entre escaparate y puerta
+      [xPuerta + 0.45, x0 + w, 0, ALTO_PB], // pilar derecho
+      [xVentana0, xVentana1, 0, yVentana0], // zócalo bajo el escaparate
+      [xVentana0, xVentana1, yVentana1, ALTO_PB], // dintel
+      [xPuerta - 0.45, xPuerta + 0.45, 1.4, ALTO_PB], // sobre la puerta
+    ];
+    for (const [a, b, y0, y1] of piezas) {
+      if (b - a < 0.01) continue;
+      caja(b - a, y1 - y0, MURO, paredPB, (a + b) / 2, (y0 + y1) / 2, -MURO / 2);
+    }
+    // Zócalo de madera o piedra.
+    caja(w, 0.22, 0.05, madera, x0 + w / 2, 0.11, 0.025, { sombra: false });
+    // Marco del escaparate.
+    for (const [ancho, alto, x, y] of [
+      [anchoV + 0.1, 0.07, (xVentana0 + xVentana1) / 2, yVentana0], [anchoV + 0.1, 0.07, (xVentana0 + xVentana1) / 2, yVentana1],
+      [0.07, yVentana1 - yVentana0, xVentana0, (yVentana0 + yVentana1) / 2], [0.07, yVentana1 - yVentana0, xVentana1, (yVentana0 + yVentana1) / 2],
+    ]) caja(ancho, alto, 0.08, madera, x, y, 0.01, { sombra: false });
+
+    // Sala vista desde la calle (casa de muñecas): una caja con las caras hacia dentro.
+    const fondoSala = 1.5;
+    const suelaSala = yVentana0 - 0.05; // suelo de la sala (algo por debajo del escaparate)
+    const altoSala = yVentana1 - suelaSala + 0.3;
+    const sala = new THREE.BoxGeometry(anchoV, altoSala, fondoSala);
+    desechables.push(sala);
+    const matSala = nocturno(mat({ color: est.sala, emissive: '#ffb060', emissiveIntensity: 0, side: THREE.BackSide }), 0.55);
+    const salaM = new THREE.Mesh(sala, matSala);
+    salaM.position.set((xVentana0 + xVentana1) / 2, suelaSala + altoSala / 2, -MURO - fondoSala / 2 + 0.01);
+    salaM.receiveShadow = true;
+    grupo.add(salaM);
+    // Cristal.
+    plano(anchoV, yVentana1 - yVentana0, mat({ color: '#bcd6e6', transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false }),
+      (xVentana0 + xVentana1) / 2, (yVentana0 + yVentana1) / 2, -0.05);
+    // Mesas con comensales detrás del cristal.
+    const comensales = [];
+    const nMesas = Math.max(1, Math.min(e.mesas || 1, Math.floor(anchoV / 1.0)));
+    const matMesa = mat({ color: n.manteles > 0 ? '#fbfaf6' : '#8a5a34' });
+    for (let i = 0; i < nMesas; i++) {
+      const mx = xVentana0 + (anchoV / nMesas) * (i + 0.5);
+      const mz = -MURO - 0.6;
+      caja(0.42, 0.04, 0.42, matMesa, mx, suelaSala + 0.38, mz, { sombra: false });
+      caja(0.05, 0.36, 0.05, mat({ color: '#4a3020' }), mx, suelaSala + 0.18, mz, { sombra: false });
+      for (const lado of [-1, 1]) {
+        const p = gente('cliente', h.indice * 31 + i * 2 + (lado > 0 ? 1 : 0));
+        p.position.set(mx + lado * 0.32, suelaSala, mz);
+        p.rotation.y = lado > 0 ? -Math.PI / 2 : Math.PI / 2;
+        sentarGente(p, 0.2);
+        p.visible = false;
+        grupo.add(p);
+        comensales.push(p);
+      }
+      // Lámpara colgante.
+      const bombilla = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 2));
+      desechables.push(bombilla.geometry);
+      bombilla.position.set(mx, yVentana1 - 0.08, mz);
+      grupo.add(bombilla);
+    }
+
+    // Puerta.
+    caja(0.9, 1.4, MURO * 0.5, madera, xPuerta, 0.7, -MURO * 0.75);
+    plano(0.5, 0.55, nocturno(mat({ color: '#c9b48a', emissive: '#ffb060' }), 0.8), xPuerta, 1.02, -MURO * 0.5 + 0.005);
+    caja(0.06, 0.06, 0.06, mat({ color: '#d9b25a', metalness: 0.6, roughness: 0.3 }), xPuerta + 0.3, 0.62, -MURO * 0.5 + 0.03, { sombra: false });
+    if (e.estilo === 'japones') { // cortina noren
+      const noren = mat({ color: '#2d3b6a', side: THREE.DoubleSide });
+      for (let k = 0; k < 3; k++) plano(0.27, 0.45, noren, xPuerta - 0.29 + k * 0.29, 1.18, 0.02);
+    }
+    // Escalón.
+    caja(1.0, 0.06, 0.3, mat({ color: '#b8ad9a' }), xPuerta, 0.03, 0.15, { sombra: false });
+
+    // Rótulo.
+    const fondo = est.rotulo;
+    const texRotulo = texturaRotuloLocal(e.nombre, fondo, n.rotulo);
+    const brilloRotulo = n.rotulo > 0 ? 0.35 + n.rotulo * 0.12 : 0.12;
+    const matRotulo = nocturno(mat({ map: texRotulo, emissive: '#ffffff', emissiveMap: texRotulo, roughness: 0.6 }), brilloRotulo);
+    const anchoRotulo = w - 0.5;
+    caja(anchoRotulo + 0.08, 0.5, 0.06, madera, x0 + w / 2, ALTO_PB - 0.29, 0.03, { sombra: false });
+    plano(anchoRotulo, 0.44, matRotulo, x0 + w / 2, ALTO_PB - 0.29, 0.065);
+
+    // Toldo sobre el escaparate.
+    if (n.toldo > 0) {
+      const [c1, c2] = COLORES_TOLDO[(Math.min(n.toldo, COLORES_TOLDO.length) - 1 + h.indice) % COLORES_TOLDO.length];
+      const salida = 0.75 + n.toldo * 0.04;
+      const t = textura(texturaRayas(c1, c2), Math.max(2, Math.round(anchoV / 0.5)) / 8, 1);
+      const lona = mat({ map: t, side: THREE.DoubleSide, roughness: 0.9 });
+      const a = xVentana0 - 0.15, b = xVentana1 + 0.15, yA = yVentana1 + 0.12, yB = yVentana1 - 0.18;
+      cuadrilatero([a, yA, 0.02], [b, yA, 0.02], [a, yB, salida], [b, yB, salida], lona);
+      cuadrilatero([a, yB, salida], [b, yB, salida], [a, yB - 0.13, salida + 0.01], [b, yB - 0.13, salida + 0.01], lona);
+    }
+
+    // Guirnalda de luces.
+    if (n.luces > 0) {
+      const bombillas = Math.round(w * (1.6 + n.luces * 0.4));
+      const geo = new THREE.SphereGeometry(0.035, 6, 4);
+      desechables.push(geo);
+      const matB = nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 3);
+      const inst = new THREE.InstancedMesh(geo, matB, bombillas + 1);
+      const m4 = new THREE.Matrix4();
+      for (let k = 0; k <= bombillas; k++) {
+        const t = k / bombillas;
+        const tramo = (t * 3) % 1;
+        m4.makeTranslation(x0 + 0.1 + (w - 0.2) * t, ALTO_PB + 0.06 - 0.12 * Math.sin(Math.PI * tramo), 0.12);
+        inst.setMatrixAt(k, m4);
+      }
+      grupo.add(inst);
+    }
+
+    // Pizarra del menú en la acera.
+    if (n.escaparate > 0) {
+      const tabla = mat({ map: texturaPizarra() });
+      const bx = Math.min(x0 + w - 0.35, xPuerta + 0.75);
+      for (const s of [-1, 1]) {
+        const p = plano(0.4, 0.55, tabla, bx, 0.27, 0.6 + s * 0.09, { rotX: s * -0.3, rotY: s > 0 ? 0 : Math.PI });
+        p.castShadow = true;
+      }
+    }
+
+    // Terraza con sombrillas en la acera.
+    const mesasTerraza = [];
+    const maxTerraza = Math.max(0, Math.floor((anchoV + 0.4) / 2.1));
+    for (let k = 0; k < Math.min(e.terrazaMesas, maxTerraza); k++) {
+      const c = construirObjeto('mesa_terraza', { estilo: e.estilo });
+      const tx = xVentana0 + 0.9 + k * 2.1;
+      c.grupo.position.set(tx, 0, 1.45);
+      c.grupo.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      grupo.add(c.grupo);
+      for (const s of c.asientos.slice(0, 2)) {
+        const p = gente('cliente', h.indice * 53 + k * 5 + mesasTerraza.length);
+        p.position.set(tx + s.x, 0, 1.45 + s.z);
+        p.rotation.y = s.angulo;
+        sentarGente(p, s.altura);
+        p.visible = false;
+        grupo.add(p);
+        mesasTerraza.push(p);
+      }
+    }
+
+    const numPisos = 1 + ((h.indice * 5 + 1) % 3 === 0 ? 0 : 1);
+    const techo = pisos(x0, w, numPisos, PAREDES_ALTAS[h.indice % PAREDES_ALTAS.length], h.indice + 1);
+
+    // Caja invisible para saber qué local hay bajo el ratón.
+    const g = new THREE.BoxGeometry(w, techo, FONDO + 1.2);
+    desechables.push(g);
+    const zona = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ visible: false }));
+    desechables.push(zona.material);
+    zona.position.set(x0 + w / 2, techo / 2, -FONDO / 2 + 0.6);
+    zona.userData.indice = h.indice;
+    grupo.add(zona);
+
+    return { ...h, techo, zona, puerta: xPuerta, comensales, mesasTerraza, ocupacion: 0 };
+  }
+
+  /** Edificio de esquina sin restaurante (bajo cerrado con persiana metálica). */
+  function construirEsquina(x0, semilla, cartel) {
+    const w = ANCHO_ESQUINA;
+    const piedra = pared('#d9cbb4', w, ALTO_PB);
+    caja(w, ALTO_PB, FONDO, piedra, x0 + w / 2, ALTO_PB / 2, -FONDO / 2);
+    const persiana = mat({ map: textura(texturaPersianaMetalica(), 2, 1.2) });
+    plano(w * 0.55, 1.2, persiana, x0 + w * 0.35, 0.62, 0.012);
+    caja(0.8, 1.25, 0.08, mat({ color: '#5a4030' }), x0 + w * 0.82, 0.62, 0.0);
+    if (cartel) plano(0.9, 0.34, mat({ map: texturaCartel(cartel) }), x0 + w * 0.35, 0.85, 0.02);
+    pisos(x0, w, 2 + (semilla % 2), semilla % 2 ? '#e1cfb0' : '#d4b89c', semilla);
+  }
+
+  function construirFarola(x, z) {
+    const hierro = mat({ color: '#2b2b2b', roughness: 0.5, metalness: 0.4 });
+    const poste = new THREE.CylinderGeometry(0.045, 0.06, 2.4, 8);
+    desechables.push(poste);
+    const m = new THREE.Mesh(poste, hierro);
+    m.position.set(x, 1.2, z);
+    m.castShadow = true;
+    grupo.add(m);
+    caja(0.04, 0.04, 0.4, hierro, x, 2.35, z - 0.18, { sombra: false });
+    const farol = nocturno(mat({ color: '#fff1c0', emissive: '#ffcf8a' }), 2.5);
+    caja(0.16, 0.22, 0.16, farol, x, 2.22, z - 0.36, { sombra: false });
+    caja(0.22, 0.05, 0.22, hierro, x, 2.35, z - 0.36, { sombra: false });
+    farolas.push(new THREE.Vector3(x, 2.1, z - 0.36));
+  }
+
+  function construirArbol(x, z, semilla) {
+    const tronco = new THREE.CylinderGeometry(0.06, 0.09, 1.1, 7);
+    desechables.push(tronco);
+    const t = new THREE.Mesh(tronco, mat({ color: '#6b4a2e' }));
+    t.position.set(x, 0.55, z);
+    t.castShadow = true;
+    grupo.add(t);
+    const copa = new THREE.IcosahedronGeometry(0.62 + hash(semilla) * 0.2, 1);
+    desechables.push(copa);
+    const c = new THREE.Mesh(copa, mat({ color: ['#4f7a3a', '#5d8a41', '#3f6e3a'][semilla % 3], flatShading: true }));
+    c.position.set(x, 1.45, z);
+    c.castShadow = true;
+    grupo.add(c);
+    caja(0.6, 0.06, 0.6, mat({ color: '#8a7a64' }), x, 0.03, z, { sombra: false }); // alcorque
+  }
+
+  function construir(e) {
+    escena.remove(grupo);
+    for (const x of desechables) x.dispose();
+    desechables = [];
+    nocturnos = [];
+    ventanasEncendibles = [];
+    farolas = [];
+    grupo = new THREE.Group();
+    escena.add(grupo);
+    estrella = null;
+    conModelos = ajustes().modelos && personajesListos();
+
+    const huecos = disposicionCalle3D(e.locales.length, e.jugador);
+    const x0 = huecos[0].x0, x1 = huecos[huecos.length - 1].x0 + huecos[huecos.length - 1].ancho;
+    const largo = x1 - x0 + 2 * ANCHO_ESQUINA + 60;
+    const xa = x0 - ANCHO_ESQUINA - 30;
+
+    // Suelo: acera, bordillo, calzada, acera de enfrente y lo que hay más allá.
+    suelo(xa, ACERA + CALZADA + ACERA_ENFRENTE, largo, 30, mat({ color: '#6f8a5a' }), -0.02);
+    suelo(xa, -FONDO - 20, largo, 20, mat({ color: '#9a8f80' }), -0.02);
+    suelo(xa, -0.02, largo, ACERA + 0.02, superficie('acera', largo, ACERA, texturaAcera(), largo / 2, ACERA / 2), 0.0);
+    caja(largo, 0.08, 0.14, mat({ color: '#b8ad9a' }), xa + largo / 2, 0.04, ACERA - 0.07, { sombra: false });
+    suelo(xa, ACERA, largo, CALZADA, superficie('asfalto', largo, CALZADA, texturaAsfalto(), largo / 3, CALZADA / 3), -0.01);
+    caja(largo, 0.08, 0.14, mat({ color: '#b8ad9a' }), xa + largo / 2, 0.04, ACERA + CALZADA + 0.07, { sombra: false });
+    suelo(xa, ACERA + CALZADA, largo, ACERA_ENFRENTE,
+      superficie('acera', largo, ACERA_ENFRENTE, texturaAcera(), largo / 2, ACERA_ENFRENTE / 2), 0.0);
+    // Línea discontinua y paso de cebra delante de tu local.
+    const raya = mat({ color: '#f2efe6' });
+    for (let x = xa + 1; x < xa + largo; x += 2.4) suelo(x, ACERA + CALZADA / 2 - 0.05, 1.2, 0.1, raya, 0.005);
+    const tuyo = huecos.find((h) => h.indice === e.jugador);
+    if (tuyo) {
+      const cebra = mat({ map: textura(texturaCebra(), 1, (CALZADA - 0.3) / 2), transparent: true, depthWrite: false });
+      suelo(tuyo.x0 + tuyo.ancho * 0.81 - 0.8, ACERA + 0.15, 1.6, CALZADA - 0.3, cebra, 0.006);
+    }
+
+    edificios = huecos.map((h) => construirLocal(e.locales[h.indice], h));
+    construirEsquina(x0 - ANCHO_ESQUINA, 9, 'SE ALQUILA');
+    construirEsquina(x1, 10, null);
+    // Más edificios al fondo de cada lado (se pierden en la niebla).
+    for (const [xx, s] of [[x0 - 2 * ANCHO_ESQUINA, 11], [x1 + ANCHO_ESQUINA, 12]]) construirEsquina(xx, s, null);
+
+    // Farolas en las medianeras (no delante de tu puerta) y árboles enfrente.
+    for (let k = 0; k <= huecos.length; k++) {
+      const x = k < huecos.length ? huecos[k].x0 : x1;
+      construirFarola(x, ACERA - 0.3);
+    }
+    for (let x = x0 - ANCHO_ESQUINA + 1.5, i = 0; x < x1 + ANCHO_ESQUINA; x += 5.6, i++) {
+      construirArbol(x, ACERA + CALZADA + 0.9, i);
+    }
+
+    // Marca «★ Tu local».
+    if (tuyo) {
+      const { textura: t, aspecto } = texturaEtiqueta('★ Tu local');
+      const sm = new THREE.SpriteMaterial({ map: t, depthTest: false, fog: false });
+      desechables.push(sm);
+      estrella = new THREE.Sprite(sm);
+      estrella.scale.set(0.5 * aspecto, 0.5, 1);
+      const ed = edificios.find((x) => x.indice === e.jugador);
+      estrella.position.set(tuyo.x0 + tuyo.ancho / 2, ed.techo + 0.55, 0.3);
+      estrella.renderOrder = 20;
+      grupo.add(estrella);
+    }
+
+    // Raíl de la cámara.
+    raiL = { x0: x0 + 2, x1: x1 - 2 };
+    if (!centrado && tuyo) {
+      deseo.x = tuyo.x0 + tuyo.ancho / 2;
+      actual.x = deseo.x;
+      centrado = true;
+    }
+    limitar();
+
+    // Sol: cubre la parte de la calle que se ve.
+    const r = 20;
+    Object.assign(sol.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 70 });
+    sol.shadow.camera.updateProjectionMatrix();
+  }
+
+  // ---------- Resaltado del local elegido o bajo el ratón ----------
+  const marcas = {};
+  for (const [clave, color] of [['elegido', '#ffd54a'], ['encima', '#ffffff']]) {
+    const g = new THREE.PlaneGeometry(1, 1);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.renderOrder = 4;
+    m.visible = false;
+    escena.add(m);
+    marcas[clave] = m;
+  }
+
+  // ---------- Peatones, clientes y coches ----------
+  let peatones = []; // { p, x, z, v, destino, entrando }
+  const pendientes = new Map(); // índice de local → clientes que van a entrar
+  let popups = [];
+  let coches = [];
+  let semillaPeaton = 1;
+
+  /** Media anchura (en x) de lo que ve la cámara a la altura de la acera, más un margen. */
+  function mediaVista() {
+    return Math.tan((camara.fov * Math.PI) / 360) * actual.distancia * camara.aspect + 2;
+  }
+
+  function nuevoPeaton(destino = null, dentroDeLaVista = false) {
+    const a = ajustes();
+    const vista = mediaVista();
+    const izquierda = Math.random() < 0.5;
+    const x = dentroDeLaVista ? actual.x + (Math.random() * 2 - 1) * vista : actual.x + (izquierda ? -vista : vista);
+    const p = gente('cliente', semillaPeaton++);
+    const z = 0.55 + Math.random() * (ACERA - 1.0);
+    p.position.set(x, 0, z);
+    grupo.add(p);
+    const v = (izquierda ? 1 : -1) * (0.9 + Math.random() * 0.45);
+    p.rotation.y = v > 0 ? Math.PI / 2 : -Math.PI / 2;
+    const pe = { p, x, z, v, destino, entrando: 0, limite: vista + 3 };
+    if (peatones.length < a.peatones + 12) peatones.push(pe);
+    else grupo.remove(p);
+    return pe;
+  }
+
+  function actualizarPeatones(dt, t, afluencia) {
+    const a = ajustes();
+    const objetivoN = Math.round(3 + (a.peatones - 3) * afluencia);
+    const paseando = peatones.filter((x) => x.destino === null).length;
+    if (!peatones.length && objetivoN > 0) for (let i = 0; i < objetivoN; i++) nuevoPeaton(null, true); // la acera ya tiene gente
+    else if (paseando < objetivoN && Math.random() < dt * 2.5) nuevoPeaton();
+    for (const [indice, n] of pendientes) {
+      if (n < 1) continue;
+      const ed = edificios.find((x) => x.indice === indice);
+      if (!ed) { pendientes.delete(indice); continue; }
+      pendientes.set(indice, n - 1);
+      const libre = peatones.find((x) => x.destino === null && Math.abs(x.x - ed.puerta) < 8 && Math.sign(ed.puerta - x.x) === Math.sign(x.v));
+      if (libre) libre.destino = ed.puerta;
+      else nuevoPeaton(ed.puerta);
+    }
+    for (const pe of peatones) {
+      const { p } = pe;
+      if (pe.destino !== null) {
+        const dx = pe.destino - pe.x, dz = 0.3 - pe.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.12) {
+          pe.entrando += dt * 2.5; // se mete en el local (se encoge hacia la puerta)
+          p.scale.setScalar(Math.max(0.01, 1 - pe.entrando));
+        } else {
+          pe.x += (dx / d) * 1.1 * dt;
+          pe.z += (dz / d) * 1.1 * dt;
+          p.rotation.y = Math.atan2(dx, dz);
+        }
+      } else {
+        pe.x += pe.v * dt;
+      }
+      p.position.set(pe.x, 0, pe.z);
+      if (p.userData.peon) p.userData.cuerpo.position.y = Math.abs(Math.sin((t + p.userData.fase) * 9)) * 0.03;
+      else animarAndar(p, t);
+    }
+    const fuera = (pe) => pe.entrando >= 1 || Math.abs(pe.x - actual.x) > mediaVista() + 5;
+    for (const pe of peatones) if (fuera(pe)) grupo.remove(pe.p);
+    peatones = peatones.filter((pe) => !fuera(pe));
+
+    for (const pu of popups) {
+      pu.vida -= dt;
+      pu.sprite.position.y += dt * 0.5;
+      pu.sprite.material.opacity = Math.min(1, pu.vida);
+    }
+    for (const pu of popups.filter((x) => x.vida <= 0)) {
+      escena.remove(pu.sprite);
+      pu.sprite.material.map.dispose();
+      pu.sprite.material.dispose();
+    }
+    popups = popups.filter((x) => x.vida > 0);
+  }
+
+  function crearCoche(semilla) {
+    const g = new THREE.Group();
+    const color = COLORES_COCHE[semilla % COLORES_COCHE.length];
+    const pintura = mat({ color, roughness: 0.35, metalness: 0.3 });
+    const cristal = mat({ color: '#2d3a48', roughness: 0.2 });
+    caja(1.5, 0.32, 0.72, pintura, 0, 0.3, 0, { padre: g });
+    caja(0.8, 0.26, 0.64, cristal, -0.1, 0.58, 0, { padre: g });
+    caja(0.74, 0.04, 0.6, pintura, -0.1, 0.72, 0, { padre: g });
+    const rueda = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 12);
+    desechables.push(rueda);
+    const goma = mat({ color: '#1d1d1d' });
+    for (const [x, z] of [[-0.48, 0.36], [0.48, 0.36], [-0.48, -0.36], [0.48, -0.36]]) {
+      const r = new THREE.Mesh(rueda, goma);
+      r.rotation.x = Math.PI / 2;
+      r.position.set(x, 0.15, z);
+      g.add(r);
+    }
+    const faro = nocturno(mat({ color: '#fff6d8', emissive: '#fff1c0' }), 3);
+    caja(0.04, 0.08, 0.16, faro, 0.76, 0.34, 0.22, { padre: g, sombra: false });
+    caja(0.04, 0.08, 0.16, faro, 0.76, 0.34, -0.22, { padre: g, sombra: false });
+    caja(0.04, 0.08, 0.14, mat({ color: '#a0201a', emissive: '#a0201a', emissiveIntensity: 0.6 }), -0.76, 0.34, 0.24, { padre: g, sombra: false });
+    caja(0.04, 0.08, 0.14, mat({ color: '#a0201a', emissive: '#a0201a', emissiveIntensity: 0.6 }), -0.76, 0.34, -0.24, { padre: g, sombra: false });
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    grupo.add(g);
+    return g;
+  }
+
+  function actualizarCoches(dt, afluencia) {
+    const a = ajustes();
+    const objetivoN = Math.max(1, Math.round(a.coches * (0.3 + 0.7 * afluencia)));
+    if (coches.length < objetivoN && Math.random() < dt * 0.4) {
+      const sentido = Math.random() < 0.5 ? 1 : -1;
+      const g = crearCoche(Math.floor(Math.random() * 1000));
+      const x = actual.x - sentido * (mediaVista() + 3);
+      const z = sentido > 0 ? ACERA + 1.05 : ACERA + CALZADA - 1.05;
+      g.rotation.y = sentido > 0 ? 0 : Math.PI;
+      coches.push({ g, x, z, v: sentido * (2.6 + Math.random() * 1.2) });
+    }
+    for (const c of coches) {
+      c.x += c.v * dt;
+      c.g.position.set(c.x, 0, c.z);
+    }
+    const fuera = (c) => Math.abs(c.x - actual.x) > mediaVista() + 6;
+    for (const c of coches) if (fuera(c)) grupo.remove(c.g);
+    coches = coches.filter((c) => !fuera(c));
+  }
+
+  // ---------- Ratón: arrastrar recorre la calle; la rueda acerca ----------
+  let arrastre = null;
+  let arrastrado = false;
+  canvas.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return;
+    arrastre = { x: ev.clientX, inicioX: deseo.x, movido: false };
+  });
+  window.addEventListener('pointermove', (ev) => {
+    if (!arrastre) return;
+    const dx = ev.clientX - arrastre.x;
+    if (Math.abs(dx) > 4) arrastre.movido = true;
+    if (!arrastre.movido) return;
+    const unidadesPorPixel = (2 * Math.tan((camara.fov * Math.PI) / 360) * actual.distancia) / Math.max(1, canvas.clientHeight);
+    deseo.x = arrastre.inicioX - dx * unidadesPorPixel;
+    limitar();
+  });
+  window.addEventListener('pointerup', () => {
+    if (arrastre?.movido) arrastrado = true;
+    arrastre = null;
+  });
+  canvas.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    deseo.distancia *= 1 + Math.sign(ev.deltaY) * 0.12;
+    limitar();
+  }, { passive: false });
+
+  // ---------- Bucle ----------
+  let ultimo = 0;
+  let escenaActual = null;
+  const raycaster = new THREE.Raycaster();
+
+  function firmaDe(e) {
+    const a = ajustes();
+    return [calidad, e.jugador, modelosListos, a.modelos && personajesListos(), texturasPBRListas(),
+      ...e.locales.map((l) => [l.nombre, l.estilo, l.niveles.rotulo, l.niveles.toldo, l.niveles.escaparate, l.niveles.luces,
+        l.niveles.manteles > 0, l.mesas, l.terrazaMesas].join(','))].join('|');
+  }
+
+  function iluminar(minuto) {
+    const luz = interpolar(LUZ, minuto);
+    const noche = 1 - luz;
+    const cielo = interpolar(CIELO, minuto);
+    escena.background.copy(cielo);
+    escena.fog.color.copy(cielo);
+    hemi.intensity = 0.35 + 0.95 * luz;
+    hemi.color.copy(new THREE.Color('#9fb6e8').lerp(new THREE.Color('#fff4e0'), luz));
+    // El sol sale por la izquierda de la calle y se pone por la derecha; de noche, una luna fría.
+    const a = Math.min(1, Math.max(0, (minuto - 360) / 900)) * Math.PI;
+    if (luz > 0.02) {
+      sol.position.set(objetivo.x - Math.cos(a) * 14, 4 + Math.sin(a) * 12, objetivo.z + 9);
+      sol.color.copy(new THREE.Color('#ffb070').lerp(new THREE.Color('#fff1d6'), Math.min(1, Math.sin(a) * 2)));
+      sol.intensity = 0.3 + 2.1 * luz;
+    } else {
+      sol.position.set(objetivo.x + 5, 14, objetivo.z + 8);
+      sol.color.set('#8fa8e0');
+      sol.intensity = 0.35;
+    }
+    sol.target.position.copy(objetivo);
+    for (const { material, intensidad } of nocturnos) material.emissiveIntensity = intensidad * noche;
+    for (const v of ventanasEncendibles) {
+      const m = noche > 0.4 && v.umbral < 0.45 ? v.encendida : v.apagada;
+      if (v.malla.material !== m) v.malla.material = m;
+    }
+    // Las luces de verdad van a las farolas más cercanas al centro de la vista.
+    if (lucesFarola.length) {
+      const cercanas = [...farolas].sort((p, q) => Math.abs(p.x - objetivo.x) - Math.abs(q.x - objetivo.x));
+      lucesFarola.forEach((l, i) => {
+        const f = cercanas[i];
+        if (f) l.position.copy(f);
+        l.intensity = f ? 6 * noche : 0;
+      });
+    }
+    renderer.toneMappingExposure = 1.0 + 0.25 * noche;
+    return noche;
+  }
+
+  /**
+   * escena: { minuto, afluencia, jugador, elegido, encima,
+   *           locales: [{ nombre, niveles, estilo, mesas, terrazaMesas, ocupacion, esJugador }] }
+   */
+  function dibujar(ahoraMs, e) {
+    escenaActual = e;
+    const dt = ultimo ? Math.min(0.1, (ahoraMs - ultimo) / 1000) : 0;
+    ultimo = ahoraMs;
+    const t = ahoraMs / 1000;
+    renderer.info.reset();
+    ajustarTamano();
+    const f = firmaDe(e);
+    if (f !== firma) {
+      for (const pe of peatones) grupo.remove(pe.p);
+      peatones = [];
+      coches = [];
+      construir(e);
+      firma = f;
+    }
+    colocarCamara(dt);
+    iluminar(e.minuto);
+
+    // Comensales visibles según la ocupación de cada local (solo se animan los que están cerca de la vista).
+    const rango = mediaVista() + 3;
+    for (const ed of edificios) {
+      const oc = e.locales[ed.indice]?.ocupacion ?? 0;
+      const cerca = Math.abs(ed.x0 + ed.ancho / 2 - actual.x) < rango;
+      const dentro = Math.round(ed.comensales.length * oc);
+      ed.comensales.forEach((p, i) => {
+        p.visible = i < dentro;
+        if (p.visible && cerca && !p.userData.peon) animarComensal(p, t);
+      });
+      const fuera = Math.round(ed.mesasTerraza.length * Math.min(1, oc * 1.3) * (e.minuto > 8 * 60 && e.minuto < 23 * 60 ? 1 : 0));
+      ed.mesasTerraza.forEach((p, i) => {
+        p.visible = i < fuera;
+        if (p.visible && cerca && !p.userData.peon) animarComensal(p, t);
+      });
+    }
+    actualizarPeatones(dt, t, e.afluencia);
+    actualizarCoches(dt, e.afluencia);
+
+    for (const [clave, m] of Object.entries(marcas)) {
+      const ed = e[clave] !== null && e[clave] !== undefined ? edificios.find((x) => x.indice === e[clave]) : null;
+      m.visible = Boolean(ed) && !(clave === 'encima' && e.encima === e.elegido);
+      if (!m.visible) continue;
+      m.scale.set(ed.ancho - 0.1, ACERA - 0.2, 1);
+      m.position.set(ed.x0 + ed.ancho / 2, 0.012, (ACERA - 0.2) / 2);
+      m.material.opacity = clave === 'elegido' ? 0.28 + Math.sin(t * 4) * 0.08 : 0.18;
+    }
+    if (estrella) estrella.position.y = (edificios.find((x) => x.indice === e.jugador)?.techo ?? 4) + 0.55 + Math.sin(t * 2) * 0.05;
+
+    // Sombras centradas en lo que se ve.
+    if (sol.castShadow) {
+      sol.shadow.camera.updateProjectionMatrix();
+    }
+
+    if (destino) {
+      // Efecto maqueta: enfocado a la altura del objetivo; más desenfoque cuanto más cerca.
+      const p = objetivo.clone().project(camara);
+      matMaqueta.uniforms.foco.value = Math.min(0.8, Math.max(0.2, (p.y + 1) / 2));
+      matMaqueta.uniforms.fuerza.value = (3 + 7 * (1 - (actual.distancia - DIST_MIN) / (DIST_MAX - DIST_MIN))) * renderer.getPixelRatio();
+      renderer.setRenderTarget(destino);
+      renderer.render(escena, camara);
+      renderer.setRenderTarget(null);
+      matMaqueta.uniforms.tDiffuse.value = destino.texture;
+      renderer.render(escenaPase, camaraPase);
+    } else {
+      renderer.render(escena, camara);
+    }
+  }
+
+  function rayo(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camara);
+    return raycaster;
+  }
+
+  /** Índice (en estado.locales) del local bajo el ratón, o null. */
+  function localEn(clientX, clientY) {
+    if (!edificios.length) return null;
+    const hits = rayo(clientX, clientY).intersectObjects(edificios.map((x) => x.zona), false);
+    return hits.length ? hits[0].object.userData.indice : null;
+  }
+
+  /** Centro de la fachada de un local en coordenadas de pantalla (para las pruebas automáticas). */
+  function pantallaDeLocal(indice) {
+    const ed = edificios.find((x) => x.indice === indice);
+    if (!ed) return null;
+    const p = new THREE.Vector3(ed.x0 + ed.ancho / 2, ALTO_PB + 1.2, 0.2).project(camara);
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  }
+
+  /** Llamado cuando la simulación avanza en directo (como en la calle 2D). */
+  function alIntervalo({ clientesPorLocal, ingresos, jugador }) {
+    clientesPorLocal.forEach((c, k) => pendientes.set(k, Math.min((pendientes.get(k) ?? 0) + c, 6)));
+    const ed = edificios.find((x) => x.indice === jugador);
+    if (ingresos >= 1 && ed) {
+      const { textura: tx, aspecto } = crearEtiqueta(`+${formatearMonedas(ingresos)}`, 'rgba(47,38,32,0.82)', '#ffd54a');
+      const sm = new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true, fog: false });
+      const s = new THREE.Sprite(sm);
+      s.scale.set(0.55 * aspecto, 0.55, 1);
+      s.position.set(ed.x0 + ed.ancho * (0.3 + Math.random() * 0.4), ALTO_PB + 0.3, 1.2);
+      s.renderOrder = 21;
+      escena.add(s);
+      popups.push({ sprite: s, vida: 2.6 });
+    }
+  }
+
+  function girar(sentido) { deseo.giro += sentido * 0.15; limitar(); }
+  function desplazar(sentido) { deseo.x += sentido * 1.5; limitar(); }
+  function acercar(factor) { deseo.distancia *= factor; limitar(); }
+  function centrarEn(indice) {
+    const ed = edificios.find((x) => x.indice === indice);
+    if (ed) { deseo.x = ed.x0 + ed.ancho / 2; limitar(); }
+  }
+  function fijarCalidad(nueva) {
+    if (!CALIDADES_CALLE[nueva] || nueva === calidad) return;
+    calidad = nueva;
+    aplicarCalidad();
+  }
+  function ignorarClic() {
+    const r = arrastrado;
+    arrastrado = false;
+    return r;
+  }
+  function info() {
+    return {
+      calle3d: true,
+      modelos: modelosListos,
+      personajes: conModelos,
+      calidad,
+      camaraX: Number(actual.x.toFixed(2)),
+      giro: Number(actual.giro.toFixed(2)),
+      distancia: Number(actual.distancia.toFixed(2)),
+      raiL: { ...raiL },
+      peatones: peatones.length,
+      coches: coches.length,
+      maqueta: Boolean(destino),
+      llamadas: renderer.info.render.calls,
+      triangulos: renderer.info.render.triangles,
+    };
+  }
+
+  aplicarCalidad();
+  return { dibujar, alIntervalo, localEn, pantallaDeLocal, girar, desplazar, acercar, centrarEn, fijarCalidad, ignorarClic, info, escena: () => escenaActual };
+}

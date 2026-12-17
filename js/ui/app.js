@@ -18,7 +18,7 @@ import { formatearMonedas, formatearNumero, formatearEstrellas } from '../format
 import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
 import { PESTANAS, renderPestana, renderPestanas, actualizarBotones, textoNovedad } from './paneles.js';
-import { crearVistaCalle } from './vistaCalle.js';
+import { crearVistaCalle, disposicionCalle } from './vistaCalle.js';
 import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
 
@@ -59,6 +59,18 @@ const hayWebGL = (() => {
   }
   actualizarEdicion();
 }).catch((e) => console.info('No se pudo cargar la vista 3D: el interior se verá en 2D.', e?.message ?? e));
+// La calle en 3D (fase 3): también aparte; sin WebGL se queda la calle en 2D.
+let calle3d = null;
+(hayWebGL ? import('./calle3d/vistaCalle3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
+  try {
+    calle3d = m.crearVistaCalle3D($('calle3d'), { base: import.meta.env?.BASE_URL ?? './', calidad });
+  } catch (e) {
+    console.info('Sin WebGL: la calle se verá en 2D.', e?.message ?? e);
+  }
+  actualizarEdicion();
+}).catch((e) => console.info('No se pudo cargar la calle en 3D: se verá en 2D.', e?.message ?? e));
+/** La vista de la calle que se está usando (3D si está lista; si no, 2D). */
+const vistaCalle = () => calle3d ?? vista;
 let vistaActual = 'calle'; // 'calle' | 'interior'
 // Edición del plano: modo = { tipo: 'comprar' | 'colocar' | 'mover', objeto, rot, uid? } o null.
 let modo = null;
@@ -138,7 +150,7 @@ function ponerAlDia(ahora) {
     ultimoResumen = { clientes: r.resumen.clientes / r.resumen.intervalos, ingresos: r.resumen.ingresos };
     const clientesPorLocal = clientesHoy(estado).map((d, k) => d.clientes - (d.dia === antes[k]?.dia ? antes[k].clientes : 0));
     clientesUltimos = clientesPorLocal.map((c) => c / r.resumen.intervalos);
-    vista.alIntervalo({ clientesPorLocal, ingresos: r.resumen.ingresos, jugador: estado.jugador });
+    vistaCalle().alIntervalo({ clientesPorLocal, ingresos: r.resumen.ingresos, jugador: estado.jugador });
   }
   comprobarCambioDeDia(diaAntes);
   contarNovedades();
@@ -255,22 +267,30 @@ $('nombre-local').addEventListener('click', () => {
 });
 
 // ---------- La calle: elegir un local con el ratón ----------
-$('calle').addEventListener('mousemove', (ev) => {
-  localEncima = vistaActual === 'calle' ? vista.localEn(ev.clientX, ev.clientY) : null;
-  if (vistaActual === 'calle') $('calle').style.cursor = localEncima !== null ? 'pointer' : '';
-});
-$('calle').addEventListener('mouseleave', () => { localEncima = null; });
-$('calle').addEventListener('click', (ev) => {
-  if (vistaActual !== 'calle') return;
-  localElegido = vista.localEn(ev.clientX, ev.clientY);
-  if (localElegido === null) return;
-  if (pestana !== 'calle') cambiarPestana('calle'); else renderPanel(true);
-  $('contenido').querySelector('.fila-local.elegida')?.scrollIntoView({ block: 'nearest' });
+for (const lienzo of [$('calle'), $('calle3d')]) {
+  lienzo.addEventListener('mousemove', (ev) => {
+    localEncima = vistaActual === 'calle' ? vistaCalle().localEn(ev.clientX, ev.clientY) : null;
+    if (vistaActual === 'calle') lienzo.style.cursor = localEncima !== null ? 'pointer' : '';
+  });
+  lienzo.addEventListener('mouseleave', () => { localEncima = null; });
+  lienzo.addEventListener('click', (ev) => {
+    if (vistaActual !== 'calle') return;
+    if (calle3d && lienzo.id === 'calle3d' && calle3d.ignorarClic()) return; // fue un arrastre
+    localElegido = vistaCalle().localEn(ev.clientX, ev.clientY);
+    if (localElegido === null) return;
+    if (pestana !== 'calle') cambiarPestana('calle'); else renderPanel(true);
+    $('contenido').querySelector('.fila-local.elegida')?.scrollIntoView({ block: 'nearest' });
+  });
+}
+// Doble clic en tu local: entrar.
+$('calle3d').addEventListener('dblclick', (ev) => {
+  if (vistaActual === 'calle' && calle3d?.localEn(ev.clientX, ev.clientY) === estado.jugador) cambiarVista('interior');
 });
 $('contenido').addEventListener('click', (ev) => {
   const fila = ev.target.closest('.fila-local');
   if (!fila) return;
   localElegido = Number(fila.dataset.local);
+  if (vistaActual === 'calle') calle3d?.centrarEn(localElegido);
   renderPanel(true);
 });
 
@@ -319,9 +339,11 @@ function guardarSeleccion() {
 
 function actualizarEdicion() {
   const en3d = vistaActual === 'interior' && Boolean(vista3d);
-  $('calle').hidden = en3d;
+  const calleEn3d = vistaActual === 'calle' && Boolean(calle3d);
+  $('calle').hidden = en3d || calleEn3d;
   $('interior3d').hidden = !en3d;
-  $('controles-3d').hidden = !en3d;
+  $('calle3d').hidden = !calleEn3d;
+  $('controles-3d').hidden = !(en3d || calleEn3d);
   $('calidad').value = calidad;
   $('cambiar-vista').innerHTML = vistaActual === 'calle'
     ? '🚪 Entrar al local <kbd>E</kbd>' : '🏙️ Salir a la calle <kbd>E</kbd>';
@@ -400,12 +422,15 @@ for (const lienzo of [$('calle'), $('interior3d')]) {
 
 $('controles-3d').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-camara]');
-  if (b && vista3d) vista3d.girar(b.dataset.camara === 'izquierda' ? -1 : 1);
+  const sentido = b?.dataset.camara === 'izquierda' ? -1 : 1;
+  if (b && vistaActual === 'interior') vista3d?.girar(sentido);
+  else if (b) calle3d?.girar(sentido);
 });
 $('calidad').addEventListener('change', (ev) => {
   calidad = ev.target.value;
   try { almacen.setItem(CLAVE_CALIDAD, calidad); } catch { /* sin espacio: no pasa nada */ }
   vista3d?.fijarCalidad(calidad);
+  calle3d?.fijarCalidad(calidad);
   ev.target.blur();
 });
 $('ver-creditos').addEventListener('click', () => $('creditos').showModal());
@@ -419,6 +444,12 @@ document.addEventListener('keydown', (ev) => {
   else if (tecla === 'r' && vistaActual === 'interior') girar();
   else if (tecla === 'm' && vistaActual === 'interior') moverSeleccion();
   else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'interior' && vista3d) vista3d.girar(tecla === 'z' ? -1 : 1);
+  else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'calle' && calle3d) calle3d.girar(tecla === 'z' ? -1 : 1);
+  else if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || tecla === 'a' || tecla === 'd') && vistaActual === 'calle' && calle3d) {
+    ev.preventDefault();
+    calle3d.desplazar(ev.key === 'ArrowLeft' || tecla === 'a' ? -1 : 1);
+  }
+  else if ((tecla === '+' || tecla === '-') && vistaActual === 'calle' && calle3d) calle3d.acercar(tecla === '+' ? 0.85 : 1.18);
   else if ((ev.key === 'Delete' || ev.key === 'Backspace') && vistaActual === 'interior') { ev.preventDefault(); guardarSeleccion(); }
   else if (ev.key === 'Escape') {
     if (modo) terminarModo();
@@ -447,7 +478,16 @@ Object.defineProperty(window, 'laCalle', {
       const r = $('calle').getBoundingClientRect();
       return { x: r.left + ((g.x0 + (x + 0.5) * g.t) / 1600) * r.width, y: r.top + ((g[zona] + (y + 0.5) * g.t) / 900) * r.height };
     },
-    vista: () => ({ vista: vistaActual, en3d: Boolean(vista3d) && vistaActual === 'interior', ...(vista3d?.info() ?? {}) }),
+    /** Centro de la fachada de un local de la calle en coordenadas de pantalla (para las pruebas automáticas). */
+    pantallaDeLocal(indice) {
+      if (calle3d) return calle3d.pantallaDeLocal(indice);
+      const h = disposicionCalle(estado.locales.length, estado.jugador).find((x) => x.indice === indice);
+      const r = $('calle').getBoundingClientRect();
+      return h ? { x: r.left + ((h.x + h.ancho / 2) / 1600) * r.width, y: r.top + (450 / 900) * r.height } : null;
+    },
+    vista: () => (vistaActual === 'interior'
+      ? { vista: vistaActual, en3d: Boolean(vista3d), ...(vista3d?.info() ?? {}) }
+      : { vista: vistaActual, en3d: Boolean(calle3d), ...(calle3d?.info() ?? {}) }),
   }),
 });
 
@@ -479,7 +519,7 @@ function fotograma() {
       oscuridad: minuto < 7 * 60 || minuto > 21 * 60 ? 1 : 0,
     });
   } else {
-    vista.dibujar(performance.now(), {
+    vistaCalle().dibujar(performance.now(), {
       minuto,
       jugador: estado.jugador,
       elegido: localElegido,

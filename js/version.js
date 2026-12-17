@@ -1,7 +1,19 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.4.3';
+export const VERSION = '0.5.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.5.0',
+    fecha: '2026-12-17',
+    cambios: [
+      'Fase 3: la calle en 3D. Una maqueta con los seis locales en fila (el tuyo en el centro), sus pisos con balcones de forja, azoteas, farolas, árboles, paso de cebra y coches.',
+      'Las fachadas cambian con las mejoras: rótulo con el nombre (más vistoso y luminoso con cada nivel), toldo de rayas, guirnalda de bombillas, pizarra del menú y terraza con sombrillas. Por el escaparate se ve a los clientes comiendo según lo lleno que está cada local.',
+      'Peatones que pasean y clientes que entran en cada local según la simulación; al cobrar sale el «+» encima de tu local.',
+      'Cámara en raíl a lo largo de la acera: ←/→ (o A/D) y arrastrar la recorren, Z/X la giran un poco, la rueda o +/− acercan. Elegir un local en la pestaña Calle lleva la cámara hasta él; doble clic en el tuyo para entrar.',
+      'Día y noche: el sol cruza la calle, al atardecer se encienden las farolas, los rótulos, las ventanas de las casas y las salas de los restaurantes.',
+      'Efecto maqueta (tilt-shift) en calidad media y alta. Calidad baja: sin sombras, sin efecto y muñecos sencillos. Sin WebGL, se sigue viendo la calle en 2D.',
+    ],
+  },
   {
     version: '0.4.3',
     fecha: '2026-12-17',

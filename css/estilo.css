@@ -32,7 +32,7 @@ button { font: inherit; }
 
 main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 1rem; padding: 1rem; }
 .escena { display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; }
-#calle, #interior3d {
+#calle, #interior3d, #calle3d {
   width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; box-shadow: var(--sombra); background: #9cc6e6;
   display: block;
 }
@@ -46,6 +46,7 @@ kbd {
 .boton kbd { background: rgba(255,255,255,0.2); color: inherit; border-color: rgba(255,255,255,0.4); }
 #calle.editando, #interior3d.editando { cursor: crosshair; }
 #interior3d { background: #2a221d; touch-action: none; }
+#calle3d { background: #8fc1e3; touch-action: none; cursor: grab; }
 [hidden] { display: none !important; }
 .controles-3d { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; font-size: 0.85rem; }
 .controles-3d .boton { padding: 0.3rem 0.6rem; }

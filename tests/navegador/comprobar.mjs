@@ -24,6 +24,12 @@ async function clicEnCasilla(pagina, zona, x, y) {
 
 /** Modifica la partida guardada y recarga, evitando que el guardado al salir pise el cambio. */
 async function modificarPartida(pagina, fn) {
+  // Antes de salir de la página dejamos que terminen de cargar los modelos de la calle 3D: si se corta la
+  // descarga al navegar, three.js lo apunta como error en la consola.
+  await pagina.waitForFunction(() => {
+    const v = window.laCalle?.vista();
+    return v && (v.vista !== 'calle' || (v.en3d && v.modelos && v.personajes));
+  }, null, { timeout: 20000 });
   await pagina.evaluate(fn);
   await pagina.evaluate(() => { Storage.prototype.setItem = () => {}; }); // la página vieja ya no puede guardar
   await pagina.goto('about:blank');
@@ -75,18 +81,51 @@ try {
   await pagina.keyboard.press('6');
   assert.equal(await pagina.locator('.fila-local').count(), 6);
   assert.equal(await pagina.locator('.fila-local.tuyo').count(), 1);
-  const fachadaVecina = await pagina.evaluate(async () => {
-    const { disposicionCalle } = await import('/js/ui/vistaCalle.js');
+  // La calle en 3D se carga aparte: esperamos a que esté lista (con los muebles CC0 de las terrazas).
+  await pagina.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
+  assert.equal(await pagina.isVisible('#calle3d'), true);
+  assert.equal(await pagina.isVisible('#calle'), false);
+  await pagina.waitForTimeout(800);
+  const fachadaVecina = await pagina.evaluate(() => {
     const e = window.laCalle.estado();
-    const h = disposicionCalle(e.locales.length, e.jugador).find((x) => x.indice !== e.jugador);
-    const r = document.getElementById('calle').getBoundingClientRect();
-    return { indice: h.indice, x: r.left + ((h.x + h.ancho / 2) / 1600) * r.width, y: r.top + (450 / 900) * r.height };
+    // el vecino de la izquierda o la derecha del tuyo (dentro del encuadre inicial)
+    const indice = e.jugador === 0 ? 1 : e.jugador - 1;
+    return { indice, ...window.laCalle.pantallaDeLocal(indice) };
   });
   await pagina.keyboard.press('1');
   await pagina.mouse.click(fachadaVecina.x, fachadaVecina.y);
   assert.equal(await pagina.getAttribute('.fila-local.elegida', 'data-local'), String(fachadaVecina.indice));
   assert.equal(await pagina.getAttribute('[data-pestana="calle"]', 'aria-selected'), 'true');
   await pagina.screenshot({ path: 'capturas/1b-calle.png' });
+  // Cámara de la calle: arrastrar la recorre (y no elige local), las flechas también, Z/X giran y la rueda acerca.
+  const camara = () => pagina.evaluate(() => window.laCalle.vista());
+  const c0 = await camara();
+  const caja = await pagina.locator('#calle3d').boundingBox();
+  await pagina.mouse.move(caja.x + caja.width * 0.6, caja.y + caja.height * 0.85);
+  await pagina.mouse.down();
+  await pagina.mouse.move(caja.x + caja.width * 0.3, caja.y + caja.height * 0.85, { steps: 6 });
+  await pagina.mouse.up();
+  await pagina.waitForTimeout(600);
+  const c1 = await camara();
+  assert.ok(c1.camaraX > c0.camaraX + 1, `arrastrar recorre la calle (${c0.camaraX} → ${c1.camaraX})`);
+  assert.equal(await pagina.getAttribute('.fila-local.elegida', 'data-local'), String(fachadaVecina.indice));
+  for (let i = 0; i < 30; i++) await pagina.keyboard.press('ArrowRight');
+  await pagina.waitForTimeout(800);
+  const c2 = await camara();
+  assert.ok(Math.abs(c2.camaraX - c2.raiL.x1) < 0.3, `la cámara no se sale del raíl (${c2.camaraX} / ${c2.raiL.x1})`);
+  await pagina.keyboard.press('x');
+  await pagina.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
+  await pagina.mouse.wheel(0, -300);
+  await pagina.waitForTimeout(800);
+  const c3 = await camara();
+  assert.ok(c3.giro > c2.giro && c3.distancia < c2.distancia, 'Z/X giran y la rueda acerca');
+  await pagina.screenshot({ path: 'capturas/1c-calle-girada.png' });
+  // Elegir un local en la clasificación lleva la cámara hasta él.
+  const jugador = await pagina.evaluate(() => window.laCalle.estado().jugador);
+  await pagina.click(`.fila-local[data-local="${jugador}"]`);
+  await pagina.waitForTimeout(900);
+  const c4 = await camara();
+  assert.ok(c4.camaraX < c3.camaraX, 'elegir tu local en la tabla centra la cámara en él');
   console.log('✔ la calle');
 
   // 3. Editor del interior.
@@ -96,6 +135,7 @@ try {
   await pagina.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
   assert.equal(await pagina.isVisible('#interior3d'), true);
   assert.equal(await pagina.isVisible('#calle'), false);
+  assert.equal(await pagina.isVisible('#calle3d'), false);
   await pagina.waitForTimeout(300);
   await pagina.click('button[data-accion="elegirObjeto"][data-objeto="mesa_4"]');
   await clicEnCasilla(pagina, 'sala', 1, 2);
@@ -211,6 +251,7 @@ try {
   await pagina.waitForTimeout(800);
   assert.equal(await pagina.textContent('#dinero'), '20,00');
   console.log('✔ partida corrupta');
+  await contexto.close(); // cada página pinta la calle en 3D sin parar: cerramos las que ya no se usan
 
   // 8. De noche (desplazando el reloj) y en móvil.
   const noche = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: ESCALA });
@@ -229,12 +270,14 @@ try {
     Object.assign(d.estado.locales[0].niveles, { toldo: 3, rotulo: 5, luces: 4, escaparate: 1, manteles: 1 });
     localStorage.setItem('la-calle:partida', JSON.stringify(d));
   });
+  await pn.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
   await pn.waitForTimeout(6000);
   await pn.screenshot({ path: 'capturas/6-noche.png' });
   await pn.keyboard.press('e');
   await pn.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
   await pn.waitForTimeout(800);
   await pn.screenshot({ path: 'capturas/6b-noche-interior.png' });
+  await noche.close();
   // Mediodía con el local montado: interior lleno de comensales.
   const mediodia = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: ESCALA });
   await mediodia.addInitScript(() => {
@@ -265,8 +308,9 @@ try {
   await pd.waitForTimeout(14000);
   await pd.screenshot({ path: 'capturas/8-interior-mediodia.png' });
   await pd.keyboard.press('e');
-  await pd.waitForTimeout(500);
+  await pd.waitForTimeout(2500);
   await pd.screenshot({ path: 'capturas/9-calle-mediodia.png' });
+  await mediodia.close();
 
   const movil = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: ESCALA, isMobile: true });
   const pm = await movil.newPage();
