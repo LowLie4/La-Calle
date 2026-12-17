@@ -1,0 +1,89 @@
+# La Calle
+
+Idle de gestión de restaurantes para jugar con amigos: cada jugador tiene un local en la misma calle y los
+clientes simulados eligen dónde comer según el precio, la fama, el menú, la espera y el aspecto.
+
+**Estado: fase 2 (la calle, sin cuentas).** Tu restaurante comparte calle con cinco vecinos que lleva la máquina;
+los clientes simulados se reparten entre todos. Dinero, mejoras, precios, recetas, **interior montado a mano y
+visto en 3D**, progreso sin conexión y guardado local. El diseño completo está en
+[`docs/superpowers/specs/2026-12-17-la-calle-design.md`](docs/superpowers/specs/2026-12-17-la-calle-design.md)
+y el plan de esta fase, en [`docs/superpowers/plans/`](docs/superpowers/plans/).
+
+## Cómo jugar
+
+Hace falta Node 20 o posterior. Instala las dependencias y arranca el servidor de desarrollo:
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Después, abre la dirección que muestra (normalmente `http://localhost:5173`). Para publicar, `npm run build`
+deja una web estática en `dist/` que funciona en cualquier subcarpeta (por ejemplo, GitHub Pages).
+
+- Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
+- Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
+  la espera, el ambiente y la fama con «comer en otra parte».
+- **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
+  **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Gráficos** eliges calidad baja,
+  media o alta (sombras, luces y cuántos clientes se dibujan). Sin WebGL, el interior se ve en 2D desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
+  barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano.
+  **R** gira, **M** mueve, **Supr** guarda en el almacén y **Esc** termina. Lo guardado se puede volver a colocar o
+  vender al 50 %. **Ampliar el local** hace crecer la sala y la cocina sin mover nada.
+- **La distribución cuenta**:
+  - una mesa sin camino libre desde la puerta y desde el pase de la cocina se marca en rojo y no se usa;
+  - cuanto más lejos del pase están las mesas, más tardan los camareros;
+  - con más de 0,5 plazas por casilla de sala, la gente come agobiada y baja el ambiente.
+- **La calle**: hay cinco vecinos (barato y rápido, cocina de autor, casa de comidas, para turistas y bar de tapas)
+  que compran y suben precios con las mismas reglas que tú, también mientras no juegas. Lo que gana un local lo pierde
+  otro, pero cada mejora de cualquiera sube la fama del barrio y trae más gente para todos. Los vecinos nunca invierten
+  más que tú (más un pequeño margen). En la pestaña **Calle** (tecla 6) ves la clasificación del día y sus novedades;
+  haz clic en una fachada para ver ese local.
+- Contrata en **Personal**, fija precios e investiga recetas en **Menú** (las recetas piden su equipo colocado),
+  mejora la **Fachada** y mira qué te frena en **Local**. Teclas **1–6** para cambiar de pestaña.
+- Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
+- La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
+
+## Desarrollo
+
+Requisitos: Node 20 o posterior. Dependencias: three.js (vista 3D) y Vite (servidor y compilación).
+
+```bash
+npm run dev                      # servidor de desarrollo
+npm test                         # tests de la lógica (node --test)
+npm run navegador                # comprobación en Chromium headless con Playwright (arranca Vite); capturas en capturas/
+npm run build                    # web estática en dist/
+node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato durante 60 días, para ver el ritmo
+node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
+```
+
+## Estructura
+
+- `js/sim/`: núcleo de simulación **determinista** (JavaScript puro, sin DOM). Solo usa operaciones exactas
+  (`+ − × ÷`, `sqrt`, `floor`) y un generador aleatorio repetible, para que el servidor pueda recalcular la partida.
+  - `tiempo.js`: reloj común (intervalos de 5 minutos de juego = 6,25 s reales).
+  - `datos/`: perfiles de cliente, platos, mejoras, objetos del plano y estilos. **Sus ids no se renombran nunca.**
+  - `plano.js`: cuadrícula del interior, colocación, acceso, distancias, agobio y autocolocación.
+  - `migraciones.js`: conversión de partidas guardadas entre versiones.
+  - `local.js`, `clientes.js`, `intervalo.js`: capacidad, decisión del cliente y simulación de un intervalo.
+  - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
+  - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
+- `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
+- `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, camareros y bucle principal).
+  - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su
+    versión hecha por código (`modelos.js`), personajes chibi (`personajes.js`) y texturas generadas (`texturas.js`).
+- `public/modelos/`: modelos 3D CC0 de KayKit. Licencias y autores en [`ASSETS.md`](ASSETS.md).
+- Claves del navegador: `la-calle:partida` (partida) y `la-calle:calidad` (ajuste de gráficos). No se renombran.
+- `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
+- `js/version.js`: versión y registro de cambios.
+- `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright.
+
+## Próximas fases
+
+3. Diorama 3D también para la calle (el interior ya está en 3D) y más assets libres.
+4. Cuentas, calles con amigos, sincronización y validación en el servidor (Supabase).
+5. Visitas, clasificaciones, registro de la calle y eventos.
+6. Prestigio, temporadas, equilibrio y pulido.

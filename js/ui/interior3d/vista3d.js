@@ -1,0 +1,629 @@
+// Interior del local en 3D: diorama isométrico con paredes en corte, muebles (KayKit CC0 o hechos por
+// código), personajes chibi y el editor del plano (fantasma verde/rojo, selección y avisos).
+// Una casilla del plano = 1 unidad. x crece hacia la derecha; z hacia la calle (cocina → sala → terraza).
+import * as THREE from 'three';
+import { OBJETOS } from '../../sim/datos/objetos.js';
+import { zonasDelLocal, reservadas, dimensiones } from '../../sim/plano.js';
+import { crearCamareros } from '../camareros.js';
+import { cargarModelos, construirObjeto, platoServido } from './modelos.js';
+import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal } from './personajes.js';
+import {
+  texturaSuelo, texturaCocina, texturaTerraza, texturaAcera, texturaAsfalto, texturaPared, texturaLadrillo,
+  texturaAzulejoCocina, texturaRotulo, texturaAviso,
+} from './texturas.js';
+
+const MURO = 0.25; // grosor de los muros
+const ALTO_MURO = 1.5;
+const ALTO_CORTE = 0.16; // muros recortados (los que quedan entre la cámara y el local)
+const ALTO_TABIQUE = 0.75; // tabique entre cocina y sala
+const ELEVACION = (36 * Math.PI) / 180;
+const ZOOM_MIN = 0.8;
+const ZOOM_MAX = 3;
+
+export const CALIDADES = {
+  // comensales: cuántos clientes sentados se dibujan como mucho (cada uno son unas 17 piezas).
+  baja: { pixeles: 1, sombras: false, mapa: 0, luces: 0, comensales: 30, nombre: 'Baja' },
+  media: { pixeles: 1.5, sombras: true, mapa: 1024, luces: 2, comensales: 90, nombre: 'Media' },
+  alta: { pixeles: 2, sombras: true, mapa: 2048, luces: 4, comensales: 400, nombre: 'Alta' },
+};
+
+/** Coordenada z donde empieza cada zona. */
+export function origenesZonas(zonas) {
+  const sala = zonas.cocina.alto + MURO;
+  return { cocina: 0, sala, terraza: sala + zonas.sala.alto + MURO };
+}
+
+/** Lanza un error si el navegador no puede crear un contexto WebGL. */
+export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
+  const ajustes = () => CALIDADES[calidad] ?? CALIDADES.media;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad !== 'baja', powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
+  const escena = new THREE.Scene();
+  escena.background = new THREE.Color('#2a221d');
+
+  // ---------- Luces ----------
+  const hemi = new THREE.HemisphereLight('#fff4e0', '#6a5444', 1.4);
+  escena.add(hemi);
+  const sol = new THREE.DirectionalLight('#fff1d6', 2.2);
+  sol.shadow.bias = -0.0005;
+  sol.shadow.normalBias = 0.02;
+  escena.add(sol);
+  escena.add(sol.target);
+  let lucesLampara = [];
+
+  function aplicarCalidad() {
+    const a = ajustes();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, a.pixeles));
+    renderer.shadowMap.enabled = a.sombras;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    sol.castShadow = a.sombras;
+    if (a.sombras) {
+      sol.shadow.mapSize.set(a.mapa, a.mapa);
+      sol.shadow.radius = a.mapa >= 2048 ? 3 : 1.5;
+      sol.shadow.map?.dispose();
+      sol.shadow.map = null;
+    }
+    for (const l of lucesLampara) escena.remove(l);
+    lucesLampara = [];
+    for (let i = 0; i < a.luces; i++) {
+      const l = new THREE.PointLight('#ffc878', 0, 3.2, 1.6);
+      escena.add(l);
+      lucesLampara.push(l);
+    }
+    escena.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [o.material].flat()) m.needsUpdate = true;
+    });
+    firma = ''; // fuerza la reconstrucción
+  }
+
+  // ---------- Cámara ----------
+  const camara = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  let giro = 0; // 0..3, en pasos de 90°
+  let zoom = 1;
+  const objetivo = new THREE.Vector3();
+  const centro = new THREE.Vector3();
+  let medio = { ancho: 1, alto: 1 }; // medio tamaño del encuadre con zoom 1
+  let limites = { x0: 0, x1: 1, z0: 0, z1: 1 };
+
+  function direccion() {
+    const a = Math.PI / 4 + giro * (Math.PI / 2);
+    return new THREE.Vector3(Math.sin(a) * Math.cos(ELEVACION), Math.sin(ELEVACION), Math.cos(a) * Math.cos(ELEVACION));
+  }
+
+  function colocarCamara() {
+    const d = direccion();
+    camara.position.copy(objetivo).addScaledVector(d, 40);
+    camara.up.set(0, 1, 0);
+    camara.lookAt(objetivo);
+    const aspecto = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    let h = medio.alto, w = medio.ancho;
+    if (w / h > aspecto) h = w / aspecto; else w = h * aspecto;
+    camara.left = -w; camara.right = w; camara.top = h; camara.bottom = -h;
+    camara.zoom = zoom;
+    camara.updateProjectionMatrix();
+    camara.updateMatrixWorld();
+  }
+
+  /** Ajusta el encuadre para que quepa todo el local (con zoom 1). */
+  function encuadrar() {
+    objetivo.copy(centro);
+    camara.zoom = 1;
+    camara.left = -1; camara.right = 1; camara.top = 1; camara.bottom = -1;
+    const d = direccion();
+    camara.position.copy(objetivo).addScaledVector(d, 40);
+    camara.lookAt(objetivo);
+    camara.updateMatrixWorld();
+    const inv = camara.matrixWorldInverse;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const x of [limites.x0, limites.x1]) for (const z of [limites.z0, limites.z1]) for (const y of [0, ALTO_MURO]) {
+      const p = new THREE.Vector3(x, y, z).applyMatrix4(inv);
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+    }
+    medio = { ancho: ((x1 - x0) / 2) * 1.04, alto: ((y1 - y0) / 2) * 1.08 };
+    // centrar el encuadre en la caja proyectada
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const derecha = new THREE.Vector3().setFromMatrixColumn(camara.matrixWorld, 0);
+    const arriba = new THREE.Vector3().setFromMatrixColumn(camara.matrixWorld, 1);
+    centro.addScaledVector(derecha, cx).addScaledVector(arriba, cy);
+    objetivo.copy(centro);
+    colocarCamara();
+  }
+
+  // ---------- Construcción de la escena ----------
+  let grupo = new THREE.Group();
+  escena.add(grupo);
+  let desechables = [];
+  let firma = '';
+  let objetos3d = new Map(); // uid → { grupo, asientos (mundo), alturaMesa, llamas, luz }
+  let modelosListos = false;
+  let origen = { cocina: 0, sala: 0, terraza: 0 };
+  let zonasActuales = null;
+
+  cargarModelos(base).then((n) => { modelosListos = n > 0; firma = ''; });
+
+  function textura(fabrica, rx, ry, ox = 0) {
+    const t = fabrica.clone();
+    t.repeat.set(rx, ry);
+    t.offset.set(ox, 0);
+    t.needsUpdate = true;
+    desechables.push(t);
+    return t;
+  }
+  function mat(opciones) {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.85, ...opciones });
+    desechables.push(m);
+    return m;
+  }
+
+  function suelo(x0, z0, ancho, fondo, map, y = 0) {
+    const g = new THREE.PlaneGeometry(ancho, fondo);
+    desechables.push(g);
+    const m = new THREE.Mesh(g, mat(typeof map === 'string' ? { color: map } : { map }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x0 + ancho / 2, y, z0 + fondo / 2);
+    m.receiveShadow = true;
+    grupo.add(m);
+    return m;
+  }
+
+  const TAPA = '#3a2a20';
+  /**
+   * Muro entre (x0, z0) y (x1, z1) (caja alineada con los ejes). interior: cara que da al local
+   * ('+x', '-x', '+z', '-z'); texturaInterior: textura de altura completa; exterior: color o textura.
+   */
+  function muro(x0, z0, x1, z1, alto, { interior, texturaInterior, interior2, texturaInterior2, exterior = '#8a7a6a' }) {
+    const ancho = x1 - x0, fondo = z1 - z0;
+    const largo = Math.max(ancho, fondo);
+    const g = new THREE.BoxGeometry(ancho, alto, fondo);
+    desechables.push(g);
+    const v = alto / ALTO_MURO;
+    const exteriorMat = typeof exterior === 'string' ? mat({ color: exterior }) : mat({ map: textura(exterior, largo, v) });
+    const caras = { '+x': 0, '-x': 1, '+z': 4, '-z': 5 };
+    const materiales = [exteriorMat, exteriorMat, mat({ color: TAPA }), exteriorMat, exteriorMat, exteriorMat];
+    if (interior) materiales[caras[interior]] = mat({ map: textura(texturaInterior, largo, v) });
+    if (interior2) materiales[caras[interior2]] = mat({ map: textura(texturaInterior2, largo, v) });
+    const m = new THREE.Mesh(g, materiales);
+    m.position.set(x0 + ancho / 2, alto / 2, z0 + fondo / 2);
+    m.castShadow = alto > ALTO_CORTE;
+    m.receiveShadow = true;
+    grupo.add(m);
+  }
+
+  /** ¿La cara exterior con esta normal mira hacia la cámara? Entonces el muro se recorta. */
+  function recortado(nx, nz) {
+    const d = direccion();
+    return nx * d.x + nz * d.z > 0.01;
+  }
+
+  function construir(local, d) {
+    escena.remove(grupo);
+    for (const x of desechables) x.dispose();
+    desechables = [];
+    grupo = new THREE.Group();
+    escena.add(grupo);
+    objetos3d = new Map();
+
+    const zonas = zonasDelLocal(local);
+    zonasActuales = zonas;
+    origen = origenesZonas(zonas);
+    const W = zonas.sala.ancho;
+    const finSala = origen.sala + zonas.sala.alto;
+    const finTerraza = origen.terraza + zonas.terraza.alto;
+    const estilo = local.estilo ?? 'taberna';
+
+    // Suelo exterior, acera y calzada.
+    suelo(-6, -6, W + 12, finTerraza + 14, '#2f2722', -0.02);
+    suelo(-3, origen.terraza - MURO, W + 6, zonas.terraza.alto + MURO + 1.2, textura(texturaAcera(), (W + 6) / 2, (zonas.terraza.alto + 1.45) / 2), -0.005);
+    suelo(-3, finTerraza + 1.2, W + 6, 3, textura(texturaAsfalto(), (W + 6) / 3, 1), -0.01);
+    // Suelos del local.
+    suelo(0, origen.cocina, W, zonas.cocina.alto, textura(texturaCocina(), W, zonas.cocina.alto));
+    suelo(0, origen.sala, W, zonas.sala.alto, textura(texturaSuelo(estilo), W, zonas.sala.alto));
+    if (zonas.terraza.alto > 0) {
+      suelo(0, origen.terraza, W, zonas.terraza.alto, textura(texturaTerraza(), W / 2, zonas.terraza.alto / 2), 0.002);
+    }
+    // Suelo bajo el tabique y bajo la fachada (para que no queden huecos).
+    suelo(0, zonas.cocina.alto, W, MURO, textura(texturaCocina(), W, MURO), 0.001);
+
+    // Muros.
+    const paredSala = texturaPared(estilo);
+    const azulejo = texturaAzulejoCocina();
+    const alto = (nx, nz) => (recortado(nx, nz) ? ALTO_CORTE : ALTO_MURO);
+    muro(-MURO, -MURO, W + MURO, 0, alto(0, -1), { interior: '+z', texturaInterior: azulejo });
+    // izquierda y derecha: tramo de cocina y tramo de sala
+    muro(-MURO, 0, 0, zonas.cocina.alto + MURO, alto(-1, 0), { interior: '+x', texturaInterior: azulejo });
+    muro(-MURO, origen.sala, 0, finSala + MURO, alto(-1, 0), { interior: '+x', texturaInterior: paredSala });
+    muro(W, 0, W + MURO, zonas.cocina.alto + MURO, alto(1, 0), { interior: '-x', texturaInterior: azulejo });
+    muro(W, origen.sala, W + MURO, finSala + MURO, alto(1, 0), { interior: '-x', texturaInterior: paredSala });
+    // Tabique cocina/sala con el hueco del pase en la columna 0.
+    muro(1, zonas.cocina.alto, W, origen.sala, ALTO_TABIQUE, {
+      interior: '-z', texturaInterior: azulejo, interior2: '+z', texturaInterior2: paredSala,
+    });
+    // Fachada con la puerta.
+    const res = reservadas(zonas);
+    const puerta = res.sala.find((r) => r.tipo === 'puerta');
+    const hf = alto(0, 1);
+    const ladrillo = texturaLadrillo();
+    muro(-MURO, finSala, puerta.x, finSala + MURO, hf, { interior: '-z', texturaInterior: paredSala, exterior: ladrillo });
+    muro(puerta.x + 1, finSala, W + MURO, finSala + MURO, hf, { interior: '-z', texturaInterior: paredSala, exterior: ladrillo });
+    suelo(puerta.x, finSala, 1, MURO, textura(texturaSuelo(estilo), 1, MURO), 0.001);
+
+    // Mostrador del pase con platos listos.
+    const pase = new THREE.Group();
+    const encimera = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, MURO + 0.12), mat({ color: '#8a6a4a' }));
+    desechables.push(encimera.geometry);
+    encimera.position.y = 0.25;
+    encimera.castShadow = true; encimera.receiveShadow = true;
+    pase.add(encimera);
+    for (let i = 0; i < 2; i++) {
+      const p = platoServido(i);
+      p.position.set(-0.22 + i * 0.44, 0.5, 0);
+      pase.add(p);
+    }
+    pase.position.set(0.5, 0, zonas.cocina.alto + MURO / 2);
+    grupo.add(pase);
+
+    // Rótulos en el suelo de las casillas reservadas.
+    for (const zona of ['sala', 'terraza']) {
+      for (const r of res[zona]) {
+        if (r.tipo === 'pase') continue; // el pase ya se ve por el mostrador
+        const g = new THREE.PlaneGeometry(0.9, 0.9);
+        desechables.push(g);
+        const m = new THREE.Mesh(g, mat({ map: texturaRotulo('ENTRADA'), transparent: true, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(r.x + 0.5, 0.01, origen[zona] + r.y + 0.5);
+        grupo.add(m);
+      }
+    }
+
+    // Objetos.
+    const sinAcceso = new Set(d.analisis.mesas.filter((m) => !m.usable).map((m) => m.uid));
+    for (const o of local.plano.objetos) {
+      if (d.modo?.uid === o.uid) continue; // el que se mueve se dibuja como fantasma
+      const c = construirObjeto(o.tipo, { estilo, manteles: d.manteles });
+      const { w, h } = dimensiones(o.tipo, o.rot);
+      const angulo = o.rot ? Math.PI / 2 : 0;
+      c.grupo.position.set(o.x + w / 2, 0, origen[o.zona] + o.y + h / 2);
+      c.grupo.rotation.y = angulo;
+      c.grupo.userData.uid = o.uid;
+      grupo.add(c.grupo);
+      const asientos = c.asientos.map((s) => {
+        const p = new THREE.Vector3(s.x, 0, s.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, angulo).add(c.grupo.position);
+        const haciaMesa = new THREE.Vector3(-s.x, 0, -s.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, angulo).setLength(0.24);
+        return { posicion: p, angulo: s.angulo + angulo, altura: s.altura, plato: p.clone().add(haciaMesa) };
+      });
+      const luz = c.luz ? new THREE.Vector3(c.luz.x, c.luz.y, c.luz.z).add(c.grupo.position) : null;
+      objetos3d.set(o.uid, { ...c, asientos, luz, objeto: o });
+      if (sinAcceso.has(o.uid)) marcarSinAcceso(o, w, h);
+    }
+
+    // Sol: desde arriba a la izquierda, cubriendo todo el local.
+    const cx = W / 2, cz = finTerraza / 2;
+    sol.position.set(cx - 6, 12, cz - 4);
+    sol.target.position.set(cx, 0, cz);
+    const r = Math.max(W, finTerraza) * 0.8 + 2;
+    Object.assign(sol.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 40 });
+    sol.shadow.camera.updateProjectionMatrix();
+
+    limites = { x0: -MURO, x1: W + MURO, z0: -MURO, z1: finTerraza + 0.6 };
+    centro.set(W / 2, 0, (finTerraza + 0.6 - MURO) / 2);
+  }
+
+  function marcarSinAcceso(o, w, h) {
+    const g = new THREE.PlaneGeometry(w - 0.06, h - 0.06);
+    desechables.push(g);
+    const m = new THREE.Mesh(g, mat({ color: '#c62828', transparent: true, opacity: 0.45, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(o.x + w / 2, 0.012, origen[o.zona] + o.y + h / 2);
+    grupo.add(m);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaAviso(), depthTest: false }));
+    desechables.push(s.material);
+    s.scale.setScalar(0.42);
+    s.position.set(o.x + w / 2, 1.0, origen[o.zona] + o.y + h / 2);
+    s.renderOrder = 10;
+    grupo.add(s);
+  }
+
+  // ---------- Fantasma, selección y casilla bajo el ratón ----------
+  const matFantasmaBien = new THREE.MeshStandardMaterial({ color: '#4caf50', transparent: true, opacity: 0.55, depthWrite: false });
+  const matFantasmaMal = new THREE.MeshStandardMaterial({ color: '#e53935', transparent: true, opacity: 0.55, depthWrite: false });
+  let fantasma = null;
+  let claveFantasma = '';
+  const huella = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#4caf50', transparent: true, opacity: 0.35, depthWrite: false }));
+  huella.rotation.x = -Math.PI / 2;
+  huella.renderOrder = 5;
+  escena.add(huella);
+  const marcoSeleccion = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffd54a', transparent: true, opacity: 0.5, depthWrite: false }));
+  marcoSeleccion.rotation.x = -Math.PI / 2;
+  marcoSeleccion.renderOrder = 5;
+  escena.add(marcoSeleccion);
+  const cursor = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ map: texturaRotulo(''), transparent: true, depthWrite: false }));
+  cursor.rotation.x = -Math.PI / 2;
+  cursor.renderOrder = 6;
+  escena.add(cursor);
+
+  function actualizarFantasma(local, d) {
+    huella.visible = false;
+    cursor.visible = false;
+    if (!d.modo || !d.raton) {
+      if (fantasma) fantasma.visible = false;
+      if (d.raton) {
+        cursor.visible = true;
+        cursor.position.set(d.raton.x + 0.5, 0.015, origen[d.raton.zona] + d.raton.y + 0.5);
+      }
+      return;
+    }
+    const clave = `${d.modo.objeto}|${local.estilo}|${modelosListos}|${d.manteles}`;
+    if (clave !== claveFantasma) {
+      if (fantasma) escena.remove(fantasma);
+      fantasma = construirObjeto(d.modo.objeto, { estilo: local.estilo, manteles: d.manteles }).grupo;
+      escena.add(fantasma);
+      claveFantasma = clave;
+    }
+    const matF = d.motivo ? matFantasmaMal : matFantasmaBien;
+    fantasma.traverse((o) => { if (o.isMesh) { o.material = matF; o.castShadow = false; } });
+    fantasma.visible = true;
+    const { w, h } = dimensiones(d.modo.objeto, d.modo.rot);
+    const { x, y, zona } = d.raton;
+    fantasma.position.set(x + w / 2, 0.02, origen[zona] + y + h / 2);
+    fantasma.rotation.y = d.modo.rot ? Math.PI / 2 : 0;
+    huella.visible = true;
+    huella.material.color.set(d.motivo ? '#e53935' : '#4caf50');
+    huella.scale.set(w, h, 1);
+    huella.position.set(x + w / 2, 0.014, origen[zona] + y + h / 2);
+  }
+
+  function actualizarSeleccion(local, d, t) {
+    const o = d.seleccion !== null ? local.plano.objetos.find((x) => x.uid === d.seleccion) : null;
+    marcoSeleccion.visible = Boolean(o) && !d.modo;
+    if (!marcoSeleccion.visible) return;
+    const { w, h } = dimensiones(o.tipo, o.rot);
+    marcoSeleccion.scale.set(w + 0.06, h + 0.06, 1);
+    marcoSeleccion.position.set(o.x + w / 2, 0.013, origen[o.zona] + o.y + h / 2);
+    marcoSeleccion.material.opacity = 0.35 + Math.sin(t * 5) * 0.15;
+  }
+
+  // ---------- Personajes ----------
+  const comensales = []; // reutilizados
+  const platos = [];
+  const cocineros = [];
+  const camarerosMallas = [];
+  const grupoCamareros = crearCamareros();
+  const capaPersonajes = new THREE.Group();
+  escena.add(capaPersonajes);
+
+  function personajeDe(lista, i, tipo, semilla) {
+    if (!lista[i] || lista[i].userData.semilla !== semilla) {
+      if (lista[i]) capaPersonajes.remove(lista[i]);
+      lista[i] = crearPersonaje(tipo, semilla);
+      lista[i].userData.semilla = semilla;
+      capaPersonajes.add(lista[i]);
+    }
+    return lista[i];
+  }
+
+  function actualizarPersonajes(local, d, t, dt) {
+    // Comensales: las plazas ocupadas se reparten en orden por las mesas usables.
+    let porSentar = Math.min(ajustes().comensales, Math.round(d.analisis.plazas * d.ocupacion));
+    const usables = new Set(d.analisis.mesas.filter((m) => m.usable).map((m) => m.uid));
+    let n = 0;
+    for (const [uid, o] of objetos3d) {
+      if (!usables.has(uid)) continue;
+      for (let i = 0; i < o.asientos.length && porSentar > 0; i++, porSentar--) {
+        const s = o.asientos[i];
+        const p = personajeDe(comensales, n, 'cliente', uid * 13 + i);
+        p.visible = true;
+        p.position.copy(s.posicion);
+        p.rotation.y = s.angulo;
+        sentar(p, s.altura);
+        animarComensal(p, t);
+        if (o.alturaMesa !== null) {
+          if (!platos[n] || platos[n].userData.semilla !== uid + i) {
+            if (platos[n]) capaPersonajes.remove(platos[n]);
+            platos[n] = platoServido(uid + i);
+            platos[n].userData.semilla = uid + i;
+            capaPersonajes.add(platos[n]);
+          }
+          platos[n].visible = true;
+          platos[n].position.set(s.plato.x, o.alturaMesa, s.plato.z);
+        } else if (platos[n]) platos[n].visible = false;
+        n++;
+      }
+    }
+    for (let i = n; i < comensales.length; i++) { comensales[i].visible = false; if (platos[i]) platos[i].visible = false; }
+
+    // Cocineros delante de los fuegos.
+    const fuegos = [...objetos3d.values()].filter((o) => ['fogon', 'paellera', 'horno'].includes(o.objeto.tipo));
+    const numCocineros = Math.min(d.cocineros, fuegos.length);
+    const altoCocina = zonasActuales.cocina.alto;
+    for (let i = 0; i < Math.max(numCocineros, cocineros.length); i++) {
+      if (i >= numCocineros) { cocineros[i].visible = false; continue; }
+      const c = personajeDe(cocineros, i, 'cocinero', 1000 + i);
+      const o = fuegos[i].objeto;
+      const { w, h } = dimensiones(o.tipo, o.rot);
+      // de pie en la fila libre más cercana, mirando al fuego
+      const delante = o.y + h < altoCocina;
+      const z = delante ? o.y + h + 0.3 : Math.max(0.3, o.y - 0.3);
+      c.visible = true;
+      c.position.set(o.x + w / 2, 0, origen.cocina + z);
+      c.rotation.y = delante ? Math.PI : 0;
+      animarQuieto(c, t, d.ocupacion > 0);
+    }
+
+    // Llamas: se encienden tantos fuegos como cocineros trabajando.
+    let encendidos = 0;
+    for (const o of fuegos) {
+      const on = d.ocupacion > 0 && encendidos++ < numCocineros * 2;
+      for (const l of o.llamas) {
+        l.visible = on;
+        if (on && !l.geometry.parameters.width) l.scale.y = 0.8 + Math.sin(t * 17 + l.id) * 0.3;
+      }
+    }
+
+    // Camareros.
+    const lista = grupoCamareros.actualizar(local, zonasActuales, d.analisis, d.camareros, dt);
+    for (let i = 0; i < Math.max(lista.length, camarerosMallas.length); i++) {
+      const c = lista[i];
+      if (!c || !c.visible) { if (camarerosMallas[i]) camarerosMallas[i].visible = false; continue; }
+      const m = personajeDe(camarerosMallas, i, 'camarero', 500 + i);
+      m.visible = true;
+      m.position.set(c.x + 0.5, 0, origen.sala + c.y + 0.5);
+      m.rotation.y = Math.atan2(c.dx, c.dy);
+      m.userData.bandeja.visible = c.llevaBandeja;
+      if (c.camino && c.pausa <= 0) animarAndar(m, t); else animarQuieto(m, t);
+    }
+  }
+
+  // ---------- Día y noche ----------
+  function actualizarLuz(d) {
+    const noche = d.oscuridad ?? 0;
+    // De noche el local tiene sus luces encendidas: luz cálida dentro y la calle en penumbra azulada.
+    hemi.intensity = 1.4 - noche * 0.35;
+    hemi.color.set(noche ? '#ffd9a8' : '#fff4e0');
+    hemi.groundColor.set(noche ? '#2a2440' : '#6a5444');
+    sol.intensity = 2.2 - noche * 1.4;
+    sol.color.set(noche ? '#ffcf96' : '#fff1d6');
+    escena.background.set(noche ? '#141420' : '#2a221d');
+    const lamparas = [...objetos3d.values()].filter((o) => o.luz);
+    lucesLampara.forEach((l, i) => {
+      const o = lamparas[i];
+      l.intensity = o ? (noche ? 2.4 : 0.6) : 0;
+      if (o) l.position.copy(o.luz);
+    });
+  }
+
+  // ---------- Ratón: rayos, arrastre y zoom ----------
+  const rayo = new THREE.Raycaster();
+  const planoSuelo = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+  function rayoDesde(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    const v = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    rayo.setFromCamera(v, camara);
+    return rayo;
+  }
+
+  /** Casilla bajo el ratón (coordenadas de cliente) o null. */
+  function casillaEn(local, clientX, clientY) {
+    const p = rayoDesde(clientX, clientY).ray.intersectPlane(planoSuelo, new THREE.Vector3());
+    if (!p) return null;
+    const zonas = zonasDelLocal(local);
+    const or = origenesZonas(zonas);
+    for (const zona of ['cocina', 'sala', 'terraza']) {
+      const z = zonas[zona];
+      const x = Math.floor(p.x);
+      const y = Math.floor(p.z - or[zona]);
+      if (z.alto > 0 && x >= 0 && y >= 0 && x < z.ancho && y < z.alto) return { zona, x, y };
+    }
+    return null;
+  }
+
+  /** uid del objeto bajo el ratón (por su forma, no por su casilla) o null. */
+  function objetoBajo(clientX, clientY) {
+    const grupos = [...objetos3d.values()].map((o) => o.grupo);
+    const choque = rayoDesde(clientX, clientY).intersectObjects(grupos, true)[0];
+    for (let o = choque?.object; o; o = o.parent) if (o.userData.uid !== undefined) return o.userData.uid;
+    return null;
+  }
+
+  /** Centro de una casilla en coordenadas de cliente (para las pruebas automáticas). */
+  function pantallaDeCasilla(local, zona, x, y) {
+    const or = origenesZonas(zonasDelLocal(local));
+    const p = new THREE.Vector3(x + 0.5, 0, or[zona] + y + 0.5).project(camara);
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  }
+
+  let arrastre = null;
+  let ignorarClic = false;
+  canvas.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0 && ev.button !== 1) return;
+    arrastre = { x: ev.clientX, y: ev.clientY, movido: false, id: ev.pointerId };
+    ignorarClic = false;
+  });
+  canvas.addEventListener('pointermove', (ev) => {
+    if (!arrastre || arrastre.id !== ev.pointerId) return;
+    const dx = ev.clientX - arrastre.x, dy = ev.clientY - arrastre.y;
+    if (!arrastre.movido && Math.hypot(dx, dy) < 6) return;
+    arrastre.movido = true;
+    arrastre.x = ev.clientX; arrastre.y = ev.clientY;
+    const porPixel = (camara.top - camara.bottom) / camara.zoom / canvas.clientHeight;
+    const a = Math.PI / 4 + giro * (Math.PI / 2);
+    const derecha = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
+    const fondo = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a));
+    objetivo.addScaledVector(derecha, -dx * porPixel).addScaledVector(fondo, (dy * porPixel) / Math.sin(ELEVACION));
+    objetivo.x = Math.min(limites.x1, Math.max(limites.x0, objetivo.x));
+    objetivo.z = Math.min(limites.z1, Math.max(limites.z0, objetivo.z));
+    colocarCamara();
+  });
+  const soltar = (ev) => {
+    if (arrastre && arrastre.id === ev.pointerId) { ignorarClic = arrastre.movido; arrastre = null; }
+  };
+  canvas.addEventListener('pointerup', soltar);
+  canvas.addEventListener('pointercancel', soltar);
+  canvas.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    acercar(Math.exp(-ev.deltaY * 0.0015));
+  }, { passive: false });
+
+  function acercar(factor) {
+    zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom * factor));
+    if (zoom <= 1.001) objetivo.copy(centro);
+    colocarCamara();
+  }
+
+  function girar(sentido) {
+    giro = (giro + sentido + 4) % 4;
+    firma = ''; // los muros recortados dependen del ángulo
+  }
+
+  // ---------- Bucle ----------
+  let ultimo = 0;
+  let tamano = '';
+  function dibujar(ahoraMs, d) {
+    const dt = ultimo ? Math.min(0.1, (ahoraMs - ultimo) / 1000) : 0;
+    ultimo = ahoraMs;
+    const t = ahoraMs / 1000;
+    const { local } = d;
+    const nuevaFirma = JSON.stringify([local.plano.objetos, local.niveles.ampliacion, local.niveles.terraza, local.estilo,
+      d.manteles, modelosListos, giro, d.modo?.uid ?? null, d.analisis.mesas.map((m) => m.usable)]);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const nuevoTamano = `${w}x${h}x${renderer.getPixelRatio()}`;
+    if (nuevaFirma !== firma) {
+      const cambioDeTamano = !zonasActuales || JSON.stringify(zonasActuales) !== JSON.stringify(zonasDelLocal(local));
+      construir(local, d);
+      if (cambioDeTamano || !firma) { zoom = Math.min(zoom, 1); }
+      const objetivoPrevio = objetivo.clone();
+      encuadrar();
+      if (zoom > 1.001 && !cambioDeTamano) { objetivo.copy(objetivoPrevio); colocarCamara(); }
+      firma = nuevaFirma;
+    }
+    if (nuevoTamano !== tamano) {
+      renderer.setSize(w, h, false);
+      tamano = `${w}x${h}x${renderer.getPixelRatio()}`;
+      colocarCamara();
+    }
+    actualizarFantasma(local, d);
+    actualizarSeleccion(local, d, t);
+    actualizarPersonajes(local, d, t, dt);
+    actualizarLuz(d);
+    renderer.render(escena, camara);
+  }
+
+  function fijarCalidad(nueva) {
+    if (!CALIDADES[nueva]) return;
+    calidad = nueva;
+    aplicarCalidad();
+  }
+
+  aplicarCalidad();
+
+  return {
+    dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad,
+    ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
+    info: () => ({ modelos: modelosListos, giro, zoom, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }),
+  };
+}

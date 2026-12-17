@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La Calle</title>
+  <meta name="description" content="Idle de restaurantes entre amigos en la misma calle.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header id="barra">
+    <button id="nombre-local" class="nombre" title="Cambiar el nombre del restaurante"></button>
+    <div class="indicadores">
+      <span class="indicador" title="Monedas"><span aria-hidden="true">🪙</span> <b id="dinero">0</b></span>
+      <span class="indicador" title="Fama: media de las valoraciones recientes"><span aria-hidden="true">⭐</span> <b id="fama">3,0</b></span>
+      <span class="indicador" title="Clientes servidos hoy"><span aria-hidden="true">🧑‍🤝‍🧑</span> <b id="clientes-hoy">0</b></span>
+      <span class="indicador reloj" title="Hora de la calle (un día dura 30 minutos reales)"><b id="reloj">Día 1 · 00:00</b> <span id="franja"></span></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="escena">
+      <div class="barra-escena">
+        <button id="cambiar-vista" class="boton principal"></button>
+        <div id="estado-edicion" class="estado-edicion" aria-live="polite"></div>
+        <div id="controles-3d" class="controles-3d" hidden>
+          <button class="boton secundario" data-camara="izquierda" title="Girar la cámara a la izquierda (Z)">⟲ <kbd>Z</kbd></button>
+          <button class="boton secundario" data-camara="derecha" title="Girar la cámara a la derecha (X)">⟳ <kbd>X</kbd></button>
+          <label class="calidad">Gráficos
+            <select id="calidad">
+              <option value="baja">Baja</option>
+              <option value="media">Media</option>
+              <option value="alta">Alta</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <canvas id="calle" aria-label="Vista de tu restaurante"></canvas>
+      <canvas id="interior3d" aria-label="Interior de tu restaurante en 3D" hidden></canvas>
+      <ul id="registro" class="registro" aria-live="polite"></ul>
+    </section>
+
+    <aside class="panel">
+      <nav id="pestanas" class="pestanas" role="tablist"></nav>
+      <div id="contenido" class="contenido" role="tabpanel"></div>
+    </aside>
+  </main>
+
+  <footer class="pie">
+    <span id="version"></span> · Teclas 1–6: pestañas · E: entrar o salir del local · Dentro: Z/X giran, la rueda acerca y arrastrar desplaza · <button id="ver-creditos" class="enlace">Créditos</button>
+  </footer>
+
+  <dialog id="ausencia">
+    <h2>🌙 Mientras no estabas</h2>
+    <p id="ausencia-tiempo"></p>
+    <ul class="resumen-ausencia">
+      <li><b id="ausencia-clientes"></b> clientes</li>
+      <li><b id="ausencia-monedas"></b> monedas</li>
+      <li><b id="ausencia-estrellas"></b> ⭐ de media</li>
+    </ul>
+    <p id="ausencia-cerrado" class="aviso"></p>
+    <p id="ausencia-calle" class="nota"></p>
+    <form method="dialog"><button class="boton principal" autofocus>¡A trabajar!</button></form>
+  </dialog>
+
+  <dialog id="creditos">
+    <h2>Créditos</h2>
+    <p>La Calle es un juego original: nombres, textos, reglas y escenario son inventados.</p>
+    <ul class="lista-creditos">
+      <li><b>Muebles, cocina y comida en 3D:</b> packs «Restaurant Bits» y «Furniture Bits» de Kay Lousberg (KayKit), con licencia CC0 (dominio público).</li>
+      <li><b>Personajes, suelos, paredes y efectos:</b> hechos por código para este juego.</li>
+      <li><b>Motor 3D:</b> three.js (licencia MIT).</li>
+    </ul>
+    <p class="nota">Más detalles en el archivo ASSETS.md del proyecto.</p>
+    <form method="dialog"><button class="boton principal">Cerrar</button></form>
+  </dialog>
+
+  <div id="aviso-flotante" class="aviso-flotante" role="status"></div>
+
+  <script type="module" src="js/ui/app.js"></script>
+</body>
+</html>
