@@ -1,0 +1,304 @@
+// Núcleo del servidor de las calles con amigos. Es JavaScript puro, sin Supabase: lo usan la función Edge
+// `sync` (Deno, supabase/functions/sync), los tests (Node) y el modo de prueba del navegador.
+//
+// El servidor manda: guarda el estado de cada calle y lo hace avanzar con la misma simulación determinista
+// que el navegador. Los jugadores solo envían acciones (comprar, fijar un precio…) con el intervalo en que
+// las hicieron; aquí se rehacen en orden y se rechaza la que no sea válida. Así nadie puede inventarse dinero.
+//
+// almacen (todas las funciones son asíncronas):
+//   crearCalle({ nombre, codigo, creadaPor, estado }) → id  (lanza { duplicado: true } si el código ya existe)
+//   calleDeCodigo(codigo) → { id, nombre } | null
+//   miembro(calleId, usuario) → { indice } | null
+//   miembros(calleId) → [{ usuario, indice }]
+//   anadirMiembro(calleId, usuario, indice) → true | false (false si el hueco o el usuario ya estaban)
+//   leerEstado(calleId) → { version, estado } | null
+//   guardarEstado(calleId, estado, versionAnterior) → true | false (false si otro lo cambió antes)
+//   registrarAcciones(calleId, usuario, [{ intervalo, accion, aceptada, motivo }])
+//   callesDe(usuario) → [{ id, nombre, codigo, indice }]
+import { crearEstado, avanzar, statsIniciales, VERSION_ESTADO } from '../js/sim/estado.js';
+import { aplicarEnLocal } from '../js/sim/acciones.js';
+import { crearLocal } from '../js/sim/local.js';
+import { limiteIntervalos } from '../js/sim/sinConexion.js';
+import { intervaloDesdeMs } from '../js/sim/tiempo.js';
+import { BOTS_POR_CALLE } from '../js/sim/datos/bots.js';
+import { valorInvertido, anotar, MAX_REGISTRO } from '../js/sim/bots.js';
+import { migrarEstado } from '../js/sim/migraciones.js';
+import { IDS_PERFILES } from '../js/sim/datos/perfiles.js';
+
+export const MAX_ACCIONES = 60; // por llamada
+export const PRESUPUESTO_INTERVALOS = 6000; // intervalos simulados como mucho por llamada (≈0,3 s de CPU con la calle llena)
+const INTENTOS = 6; // reintentos si otro jugador guarda la calle a la vez
+const LETRAS_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I
+
+export class ErrorServidor extends Error {
+  constructor(estadoHttp, mensaje) {
+    super(mensaje);
+    this.estadoHttp = estadoHttp;
+  }
+}
+const prohibido = (m) => new ErrorServidor(403, m);
+const malaPeticion = (m) => new ErrorServidor(400, m);
+
+/** Código de invitación de 6 letras (no forma parte de la simulación: puede usar crypto). */
+export function nuevoCodigo(aleatorio = (n) => crypto.getRandomValues(new Uint32Array(n))) {
+  return Array.from(aleatorio(6), (v) => LETRAS_CODIGO[v % LETRAS_CODIGO.length]).join('');
+}
+
+export function normalizarCodigo(codigo) {
+  return typeof codigo === 'string' ? codigo.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+}
+
+function nombreValido(nombre, max = 32) {
+  const limpio = typeof nombre === 'string' ? nombre.trim() : '';
+  if (limpio.length < 1 || limpio.length > max) throw malaPeticion(`El nombre debe tener entre 1 y ${max} caracteres.`);
+  return limpio;
+}
+
+/** Locales que llevan personas (no bots). */
+function humanos(estado) {
+  return estado.locales.filter((l) => !l.bot);
+}
+
+/** Deja la calle dormida hasta `hasta`: nadie está abierto, así que no pasa nada (ni bots ni colas). */
+function dormir(estado, hasta) {
+  for (const l of estado.locales) {
+    for (const id of IDS_PERFILES) l.cola[id] = 0;
+    l.espera = 0;
+  }
+  estado.intervalo = hasta;
+}
+
+/**
+ * Avanza la calle hasta `hasta` gastando como mucho presupuesto.restante intervalos simulados.
+ * Si todos los locales de personas están cerrados, la calle duerme (salta sin simular).
+ * Devuelve el estado nuevo y si ha llegado.
+ */
+export function avanzarCalle(estado, hasta, presupuesto) {
+  let e = estado;
+  while (e.intervalo < hasta) {
+    let finActividad = -Infinity;
+    for (const l of humanos(e)) finActividad = Math.max(finActividad, l.abiertoHasta ?? Infinity);
+    if (e.intervalo >= finActividad) { dormir(e, hasta); break; }
+    const paso = Math.min(hasta, finActividad, e.intervalo + presupuesto.restante);
+    if (paso <= e.intervalo) return { estado: e, llegado: false };
+    presupuesto.restante -= paso - e.intervalo;
+    e = avanzar(e, paso).estado;
+  }
+  return { estado: e, llegado: true };
+}
+
+/** Comprueba la forma de la lista de acciones que manda el navegador. */
+export function validarAcciones(acciones) {
+  if (!Array.isArray(acciones)) throw malaPeticion('Faltan las acciones.');
+  if (acciones.length > MAX_ACCIONES) throw malaPeticion(`Como mucho ${MAX_ACCIONES} acciones por envío.`);
+  return acciones.map((a, n) => {
+    if (!a || typeof a !== 'object' || !Number.isInteger(a.intervalo) || !a.accion || typeof a.accion !== 'object'
+      || typeof a.accion.tipo !== 'string') throw malaPeticion(`La acción ${n + 1} no tiene la forma esperada.`);
+    return { n, intervalo: a.intervalo, accion: a.accion };
+  });
+}
+
+/**
+ * Rehace las acciones de un jugador sobre la calle y la lleva hasta `ahora`. Muta y devuelve el estado.
+ * Las acciones se ordenan por intervalo; una acción «del pasado» (anterior al estado del servidor) se aplica
+ * en el intervalo actual del servidor, y una «del futuro», en `ahora`.
+ */
+export function procesar(estadoEntrada, indice, acciones, ahora, presupuesto = { restante: PRESUPUESTO_INTERVALOS }) {
+  let estado = estadoEntrada;
+  const rechazadas = [];
+  const aceptadas = [];
+  const local = () => estado.locales[indice];
+  const limite = limiteIntervalos(local());
+  const ordenadas = [...acciones].sort((a, b) => a.intervalo - b.intervalo || a.n - b.n);
+  // El jugador está aquí: su local abre (al menos) desde su primera acción o desde ahora.
+  const desde = Math.max(estado.intervalo, Math.min(ahora, ordenadas[0]?.intervalo ?? ahora));
+  local().abiertoHasta = Math.max(local().abiertoHasta ?? 0, desde + limite);
+
+  let sinProcesar = 0;
+  for (let k = 0; k < ordenadas.length; k++) {
+    const a = ordenadas[k];
+    const cuando = Math.min(ahora, Math.max(estado.intervalo, a.intervalo));
+    const r = avanzarCalle(estado, cuando, presupuesto);
+    estado = r.estado;
+    if (!r.llegado) { sinProcesar = ordenadas.length - k; break; }
+    local().abiertoHasta = Math.max(local().abiertoHasta, estado.intervalo + limite);
+    const motivo = aplicarEnLocal(local(), a.accion);
+    if (motivo) rechazadas.push({ n: a.n, motivo });
+    else {
+      aceptadas.push(a.n);
+      anotar(estado, indice, a.accion, local());
+    }
+  }
+  let pendiente = sinProcesar > 0;
+  if (!pendiente) {
+    const r = avanzarCalle(estado, ahora, presupuesto);
+    estado = r.estado;
+    pendiente = !r.llegado;
+    if (r.llegado) local().abiertoHasta = Math.max(local().abiertoHasta, ahora + limite);
+  }
+  const procesadas = new Set([...aceptadas, ...rechazadas.map((r) => r.n)]);
+  const noProcesadas = ordenadas.filter((a) => !procesadas.has(a.n)).map((a) => a.n);
+  return { estado, aceptadas, rechazadas, noProcesadas, pendiente };
+}
+
+function actualizar(estado) {
+  return estado.version === VERSION_ESTADO ? estado : { ...migrarEstado(estado.version, estado), version: VERSION_ESTADO };
+}
+
+/** Respuesta con el estado tal como lo ve el jugador `indice`. */
+function vistaPara(estado, indice) {
+  return { ...estado, jugador: indice };
+}
+
+async function crear(almacen, usuario, { nombreCalle, nombreLocal }, ahoraMs, semilla) {
+  const nombre = nombreValido(nombreCalle, 40);
+  const local = nombreValido(nombreLocal);
+  const estado = crearEstado({ semilla, nombre: local, ahoraMs, bots: BOTS_POR_CALLE });
+  estado.locales[0].abiertoHasta = estado.intervalo + limiteIntervalos(estado.locales[0]);
+  for (let intento = 0; intento < 5; intento++) {
+    const codigo = nuevoCodigo();
+    try {
+      const id = await almacen.crearCalle({ nombre, codigo, creadaPor: usuario, estado });
+      await almacen.anadirMiembro(id, usuario, 0);
+      return { ok: true, calle: { id, nombre, codigo, indice: 0 }, version: 1, estado: vistaPara(estado, 0) };
+    } catch (e) {
+      if (!e?.duplicado) throw e;
+    }
+  }
+  throw new ErrorServidor(500, 'No se pudo crear la calle. Prueba otra vez.');
+}
+
+async function unirse(almacen, usuario, { codigo, nombreLocal }, ahoraMs) {
+  const calle = await almacen.calleDeCodigo(normalizarCodigo(codigo));
+  if (!calle) throw new ErrorServidor(404, 'No hay ninguna calle con ese código.');
+  const nombre = nombreValido(nombreLocal);
+  let m = await almacen.miembro(calle.id, usuario);
+  for (let intento = 0; !m && intento < INTENTOS; intento++) {
+    const leido = await almacen.leerEstado(calle.id);
+    const estado = actualizar(structuredClone(leido.estado));
+    const ocupados = new Set((await almacen.miembros(calle.id)).map((x) => x.indice));
+    // El nuevo ocupa el hueco del bot que menos ha invertido.
+    const huecos = estado.locales.map((l, k) => ({ l, k })).filter(({ l, k }) => l.bot && !ocupados.has(k));
+    if (!huecos.length) throw new ErrorServidor(409, 'La calle está llena.');
+    huecos.sort((a, b) => valorInvertido(a.l) - valorInvertido(b.l) || a.k - b.k);
+    if (await almacen.anadirMiembro(calle.id, usuario, huecos[0].k)) m = { indice: huecos[0].k };
+    else m = await almacen.miembro(calle.id, usuario); // otro se quedó el hueco, o te uniste en otra pestaña
+  }
+  if (!m) throw new ErrorServidor(503, 'La calle está muy ocupada. Prueba otra vez.');
+  // sincronizar abre tu local en el hueco (si aún era de un bot) y pone la calle al día.
+  const r = await sincronizar(almacen, usuario, { calle: calle.id, acciones: [] }, ahoraMs, nombre);
+  return { ...r, calle: { id: calle.id, nombre: calle.nombre, codigo: normalizarCodigo(codigo), indice: m.indice } };
+}
+
+/**
+ * Si el hueco del jugador aún lo lleva un bot (acaba de unirse), abre ahí su local, nuevo y con el dinero
+ * inicial. Se hace con la calle ya al día, para que el local no herede nada del bot.
+ */
+function abrirLocalSiHaceFalta(estado, indice, nombre) {
+  if (!estado.locales[indice]?.bot) return estado;
+  const local = crearLocal(nombre ?? 'Nuevo local');
+  local.stats = statsIniciales(estado.intervalo);
+  local.abiertoHasta = estado.intervalo + limiteIntervalos(local);
+  estado.locales[indice] = local;
+  estado.registro.push({ intervalo: estado.intervalo, local: indice, tipo: 'llegada' });
+  if (estado.registro.length > MAX_REGISTRO) estado.registro.splice(0, estado.registro.length - MAX_REGISTRO);
+  return estado;
+}
+
+async function sincronizar(almacen, usuario, { calle, acciones = [] }, ahoraMs, nombreNuevo = null) {
+  if (typeof calle !== 'string' || !calle) throw malaPeticion('Falta la calle.');
+  const m = await almacen.miembro(calle, usuario);
+  if (!m) throw prohibido('No juegas en esta calle.');
+  const lista = validarAcciones(acciones);
+  const ahora = intervaloDesdeMs(ahoraMs);
+  for (let intento = 0; intento < INTENTOS; intento++) {
+    const leido = await almacen.leerEstado(calle);
+    if (!leido) throw new ErrorServidor(404, 'Esa calle ya no existe.');
+    let estado = actualizar(structuredClone(leido.estado));
+    if (estado.locales[m.indice]?.bot) {
+      estado = avanzarCalle(estado, ahora, { restante: PRESUPUESTO_INTERVALOS }).estado;
+      abrirLocalSiHaceFalta(estado, m.indice, nombreNuevo);
+    }
+    const r = procesar(estado, m.indice, lista, ahora);
+    if (await almacen.guardarEstado(calle, r.estado, leido.version)) {
+      const registro = [
+        ...r.aceptadas.map((n) => ({ ...lista[n], aceptada: true, motivo: null })),
+        ...r.rechazadas.map(({ n, motivo }) => ({ ...lista[n], aceptada: false, motivo })),
+      ].map(({ intervalo, accion, aceptada, motivo }) => ({ intervalo, accion, aceptada, motivo }));
+      if (registro.length) await almacen.registrarAcciones(calle, usuario, registro);
+      return {
+        ok: true, calle: { id: calle, indice: m.indice }, version: leido.version + 1, estado: vistaPara(r.estado, m.indice),
+        rechazadas: r.rechazadas, noProcesadas: r.noProcesadas, pendiente: r.pendiente,
+      };
+    }
+  }
+  throw new ErrorServidor(503, 'La calle está muy ocupada. Prueba otra vez.');
+}
+
+/**
+ * Atiende una petición de un usuario ya autenticado.
+ * peticion: { op: 'crear', nombreCalle, nombreLocal } | { op: 'unirse', codigo, nombreLocal }
+ *         | { op: 'sincronizar', calle, acciones: [{ intervalo, accion }] } | { op: 'calles' }
+ * Devuelve { ok: true, ... } o lanza ErrorServidor.
+ */
+export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), semilla = null) {
+  if (!usuario) throw new ErrorServidor(401, 'Tienes que entrar con tu cuenta.');
+  if (!peticion || typeof peticion !== 'object') throw malaPeticion('Petición vacía.');
+  switch (peticion.op) {
+    case 'crear': return crear(almacen, usuario, peticion, ahoraMs, semilla ?? crypto.getRandomValues(new Uint32Array(1))[0]);
+    case 'unirse': return unirse(almacen, usuario, peticion, ahoraMs);
+    case 'sincronizar': return sincronizar(almacen, usuario, peticion, ahoraMs);
+    case 'calles': return { ok: true, calles: await almacen.callesDe(usuario) };
+    default: throw malaPeticion('Operación desconocida.');
+  }
+}
+
+/** Almacén en memoria (tests y modo de prueba del navegador). Guarda copias, como haría una base de datos. */
+export function crearAlmacenMemoria() {
+  const calles = new Map(); // id → { id, nombre, codigo, creadaPor, version, estado, miembros: Map(usuario → indice), acciones: [] }
+  const copia = (x) => structuredClone(x);
+  return {
+    calles,
+    async crearCalle({ nombre, codigo, creadaPor, estado }) {
+      for (const c of calles.values()) if (c.codigo === codigo) throw { duplicado: true };
+      const id = `calle-${calles.size + 1}`; // no se borran calles: el número no se repite
+      calles.set(id, { id, nombre, codigo, creadaPor, version: 1, estado: copia(estado), miembros: new Map(), acciones: [] });
+      return id;
+    },
+    async calleDeCodigo(codigo) {
+      for (const c of calles.values()) if (c.codigo === codigo) return { id: c.id, nombre: c.nombre };
+      return null;
+    },
+    async miembro(id, usuario) {
+      const c = calles.get(id);
+      return c && c.miembros.has(usuario) ? { indice: c.miembros.get(usuario) } : null;
+    },
+    async miembros(id) {
+      return [...(calles.get(id)?.miembros ?? [])].map(([usuario, indice]) => ({ usuario, indice }));
+    },
+    async anadirMiembro(id, usuario, indice) {
+      const c = calles.get(id);
+      if (c.miembros.has(usuario) || [...c.miembros.values()].includes(indice)) return false;
+      c.miembros.set(usuario, indice);
+      return true;
+    },
+    async leerEstado(id) {
+      const c = calles.get(id);
+      return c ? { version: c.version, estado: copia(c.estado) } : null;
+    },
+    async guardarEstado(id, estado, versionAnterior) {
+      const c = calles.get(id);
+      if (!c || c.version !== versionAnterior) return false;
+      c.estado = copia(estado);
+      c.version += 1;
+      return true;
+    },
+    async registrarAcciones(id, usuario, lista) {
+      calles.get(id)?.acciones.push(...lista.map((a) => ({ usuario, ...copia(a) })));
+    },
+    async callesDe(usuario) {
+      return [...calles.values()].filter((c) => c.miembros.has(usuario))
+        .map((c) => ({ id: c.id, nombre: c.nombre, codigo: c.codigo, indice: c.miembros.get(usuario) }));
+    },
+  };
+}

@@ -1,6 +1,6 @@
 {
   "name": "la-calle",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Idle de restaurantes entre amigos en la misma calle",
   "type": "module",
@@ -9,12 +9,17 @@
     "build": "vite build",
     "vista-previa": "vite preview",
     "test": "node --test \"tests/*.test.js\"",
-    "navegador": "node tests/navegador/comprobar.mjs"
+    "navegador": "node tests/navegador/comprobar.mjs && node tests/navegador/amigos.mjs",
+    "preparar-funcion": "node herramientas/preparar-funcion.mjs",
+    "probar-bd": "bash herramientas/probar-bd.sh",
+    "navegador:amigos": "node tests/navegador/amigos.mjs"
   },
   "devDependencies": {
+    "postgres": "^3.4.11",
     "vite": "^8.4.4"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "three": "^0.187.0"
   }
 }

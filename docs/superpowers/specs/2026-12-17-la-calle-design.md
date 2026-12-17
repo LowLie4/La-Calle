@@ -102,6 +102,28 @@ Todo es original: nombres, marcas, arte y textos.
 - Efecto maqueta (tilt-shift) por un pase de posprocesado propio en calidad media y alta.
 - Pendiente de fases siguientes: luz precalculada en Blender y personajes MakeHuman (se usan los de Kenney, CC0).
 
+## Calles con amigos (fase 4, hecha el 2026-12-17)
+
+- **El servidor manda.** El navegador solo envía acciones `{ intervalo, accion }`; la función Edge `sync` las
+  rehace en orden con la misma simulación (`servidor/sync.js` sobre `js/sim/`) y rechaza las que no valen.
+  Una acción del pasado se aplica en el intervalo actual del servidor; una del futuro, en el ahora del servidor.
+- **Predicción y conciliación** (`js/red/enLinea.js`): el navegador aplica cada acción al momento y la guarda en
+  una cola. Al sincronizar toma el estado del servidor y vuelve a aplicar encima lo que aún no ha visto.
+- **Concurrencia optimista**: cada calle tiene un número de versión; si dos jugadores guardan a la vez, el
+  segundo reintenta sobre el estado nuevo (hasta 6 veces).
+- **Presupuesto**: como mucho 6000 intervalos simulados por llamada (unos 0,3 s); si falta más, responde
+  `pendiente` y el navegador vuelve a llamar.
+- **Locales cerrados y calle dormida**: el local de una persona abre hasta `abiertoHasta` (su última conexión más
+  su límite sin conexión). Si todos los humanos están cerrados, la calle no se simula: salta el tiempo.
+- **Unirse**: el amigo ocupa el hueco del bot con menos valor invertido y empieza con un local nuevo. La partida
+  en solitario no se importa (no se puede comprobar), se queda en el navegador.
+- **Base de datos**: `perfiles`, `calles`, `miembros`, `estados` (JSON del estado + versión) y `acciones`
+  (registro de lo aceptado y lo rechazado). RLS en todo: un jugador solo lee las calles en las que está y nadie
+  escribe directamente; escribe la función con funciones `security definer` reservadas a `service_role`.
+- **Cuentas**: enlace mágico por correo y Discord (Supabase Auth). Un latido semanal desde GitHub Actions evita
+  que el proyecto gratuito se pause.
+- Pendiente de la fase 5: Realtime (ver al momento lo que hacen los demás), visitas y clasificaciones.
+
 ## Simulación (núcleo compartido navegador / Node / Deno)
 
 - El código vive en `js/sim/`, en JavaScript puro, sin depender del DOM ni del navegador.
@@ -120,8 +142,8 @@ Todo es original: nombres, marcas, arte y textos.
 - **Valoración**: la dan los servidos, según el valor recibido, la espera y el ambiente. La fama es una media móvil.
 - **Sin conexión**: se simulan los intervalos que faltan hasta el límite; si se pasa del límite, el local
   estuvo cerrado ese tiempo.
-- **Acciones** (comprar, cambiar un precio) son funciones puras `aplicarAccion(estado, accion)`; más adelante
-  llevarán marca de intervalo para que el servidor las rehaga.
+- **Acciones** (comprar, cambiar un precio) son funciones puras `aplicarAccion(estado, accion)`; en las calles
+  con amigos llevan marca de intervalo y el servidor las rehace.
 
 ## Fases
 

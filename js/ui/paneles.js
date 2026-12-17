@@ -9,8 +9,10 @@ import { zonasDelLocal } from '../sim/plano.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T } from '../textos.js';
 import { ESTRATEGIAS } from '../sim/datos/bots.js';
+import { redDisponible } from '../red/config.js';
 
-export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle'];
+// «Amigos» solo aparece si esta copia del juego tiene servidor (js/red/config.js).
+export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', ...(redDisponible ? ['amigos'] : [])];
 
 const NOMBRES_FRANJA = { desayuno: 'desayuno', comida: 'comida', merienda: 'merienda', cena: 'cena' };
 
@@ -213,6 +215,7 @@ export function textoNovedad(estado, r) {
     return `${nombre} ha mejorado: ${m.nombre.toLowerCase()} (nivel ${r.nivel}).`;
   }
   if (r.tipo === 'receta') return `${nombre} estrena receta: ${PLATOS[r.id].nombre.toLowerCase()}.`;
+  if (r.tipo === 'llegada') return `${nombre} ha abierto en la calle.`;
   if (r.tipo === 'objeto') return `${nombre} ha comprado: ${OBJETOS[r.id].nombre.toLowerCase()}.`;
   return `${nombre} ha hecho cambios.`;
 }
@@ -230,7 +233,7 @@ function panelCalle(estado, elegido) {
   const lista = filas.map((f, puesto) => {
     const tuyo = f.k === estado.jugador;
     const etiqueta = tuyo ? '<span class="etiqueta tuya">Tú</span>'
-      : `<span class="etiqueta" title="${escapar(ESTRATEGIAS[f.l.bot?.estrategia]?.descripcion ?? '')}">${escapar(ESTRATEGIAS[f.l.bot?.estrategia]?.nombre ?? 'Vecino')}</span>`;
+      : `<span class="etiqueta" title="${escapar(ESTRATEGIAS[f.l.bot?.estrategia]?.descripcion ?? '')}">${escapar(f.l.bot ? ESTRATEGIAS[f.l.bot.estrategia]?.nombre ?? 'Vecino' : 'Amigo')}</span>`;
     const cuota = total > 0 ? Math.round((100 * f.hoy) / total) : 0;
     const plazas = estadisticasLocal(f.l).asientos;
     return `<li class="fila-local${tuyo ? ' tuyo' : ''}${elegido === f.k ? ' elegida' : ''}" data-local="${f.k}">
@@ -243,7 +246,7 @@ function panelCalle(estado, elegido) {
       </div>
     </li>`;
   }).join('');
-  const novedades = estado.registro.slice(-10).reverse()
+  const novedades = estado.registro.filter((r) => r.local !== estado.jugador).slice(-10).reverse()
     .map((r) => `<li>${escapar(textoNovedad(estado, r))}</li>`).join('') || '<li>Todavía nada: la calle acaba de abrir.</li>';
   return `
     <p class="nota">Los clientes eligen entre todos los locales de la calle por precio, calidad, espera, ambiente y fama.

@@ -3,3 +3,6 @@ capturas/
 *.log
 dist/
 .claude/worktrees/
+supabase/functions/_shared/
+supabase/.temp/
+.env.local

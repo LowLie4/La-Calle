@@ -1,7 +1,19 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.6.0',
+    fecha: '2026-12-17',
+    cambios: [
+      'Fase 4: calles con amigos. Nueva pestaña Amigos (tecla 7): entra con tu correo (enlace mágico, sin contraseña) o con Discord, abre una calle y pasa su código de 6 letras, o únete con el de otro.',
+      'Cada amigo ocupa el hueco del vecino automático que menos ha invertido y empieza un local nuevo. La partida en solitario se queda como está y se puede volver a ella.',
+      'El servidor manda: el navegador solo envía lo que haces y cuándo; el servidor lo rehace con la misma simulación y rechaza lo que no cuadra (dinero inventado, compras imposibles). Tu navegador va por delante y se pone de acuerdo con el servidor al sincronizar.',
+      'Si nadie juega, cada local cierra al pasar su límite sin conexión y la calle se duerme.',
+      'Servidor en Supabase: base de datos con RLS y migraciones, función Edge `sync` y workflows para desplegarlo y para que el proyecto gratuito no se pause. Mientras no se configure, el juego publicado sigue siendo solo en solitario.',
+      'Los locales de tus amigos salen como «Amigo» en la pestaña Calle, y su llegada aparece en las novedades.',
+    ],
+  },
   {
     version: '0.5.0',
     fecha: '2026-12-17',

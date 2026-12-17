@@ -144,3 +144,18 @@ dialog h2 { margin-top: 0; font-family: Georgia, serif; }
 .barra-cuota { height: 6px; background: #efe6d4; border-radius: 3px; margin-top: 0.3rem; overflow: hidden; }
 .barra-cuota span { display: block; height: 100%; background: #6b7a3a; }
 .novedades { padding-left: 1.1rem; margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--tinta); }
+
+/* ---------- Calles con amigos (fase 4) ---------- */
+.en-linea { font-size: 0.85rem; color: var(--tinta); background: var(--crema); border-radius: 999px; padding: 0.15rem 0.6rem; }
+.en-linea.sin-red { background: #f3d6c8; color: #8a2d1c; }
+.formulario { display: grid; gap: 0.5rem; margin: 0.4rem 0 0.8rem; }
+.formulario label { display: grid; gap: 0.2rem; font-size: 0.85rem; }
+.formulario input { padding: 0.4rem 0.5rem; border: 1px solid var(--borde); border-radius: 6px; font: inherit; }
+.aviso-red { margin: 0.4rem 0; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.85rem; }
+.aviso-red.ok { background: #e4ecd2; }
+.aviso-red.error, .error { color: #8a2d1c; }
+.aviso-red.error { background: #f6ddd5; }
+.separador { text-align: center; margin: 0.3rem 0; }
+.codigo-calle b { font-family: ui-monospace, monospace; font-size: 1.2rem; letter-spacing: 0.12em; }
+.lista-calles { list-style: none; margin: 0.3rem 0 0.6rem; padding: 0; display: grid; gap: 0.4rem; }
+.fila-calle { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.4rem 0.5rem; border: 1px solid var(--borde); border-radius: 8px; }

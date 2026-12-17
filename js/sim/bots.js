@@ -17,7 +17,7 @@ export const PERIODO_BOTS = 12; // intervalos entre decisiones de cada bot (una 
 const MAX_COMPRAS = 3; // compras como mucho en cada decisión
 export const TECHO_PORCENTAJE = 100;
 export const TECHO_MARGEN = 5000; // céntimos: margen para que los bots arranquen aunque el jugador no compre nada
-const MAX_REGISTRO = 40;
+export const MAX_REGISTRO = 40;
 const OBJETOS_NOTABLES = new Set(['mesa_6', 'vitrina', 'rincon_musica', 'horno', 'camara', 'paellera']);
 
 function barajar(lista, r) {
@@ -114,7 +114,8 @@ function candidatos(local, analisis, r) {
   return lista.sort((a, b) => b.puntos - a.puntos);
 }
 
-function anotar(estado, indice, accion, local) {
+/** Apunta en el registro de la calle las compras que se notan (mejoras, recetas y objetos notables). */
+export function anotar(estado, indice, accion, local) {
   let entrada = null;
   if (accion.tipo === 'comprarMejora') entrada = { tipo: 'mejora', id: accion.id, nivel: local.niveles[accion.id] };
   else if (accion.tipo === 'investigarPlato') entrada = { tipo: 'receta', id: accion.id };
