@@ -24,6 +24,10 @@ npm run dev
 Después, abre la dirección que muestra (normalmente `http://localhost:5173`). Para publicar, `npm run build`
 deja una web estática en `dist/` que funciona en cualquier subcarpeta (por ejemplo, GitHub Pages).
 
+**GitHub Pages:** el workflow `.github/workflows/pages.yml` hace el build y publica `dist/` en cada cambio de `main`.
+Para activarlo, en el repositorio: *Settings → Pages → Source: GitHub Actions*. (Si Pages sirve la rama directamente,
+el juego no carga el 3D, porque `three` necesita el build de Vite.)
+
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
 - Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
   la espera, el ambiente y la fama con «comer en otra parte».
