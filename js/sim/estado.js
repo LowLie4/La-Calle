@@ -14,6 +14,7 @@ export function crearEstado({ semilla, nombre, ahoraMs }) {
     version: VERSION_ESTADO,
     semilla: semilla >>> 0,
     intervalo, // siguiente intervalo por simular
+    inicio: intervalo, // intervalo en que se abrió el local (para contar los días)
     jugador: 0,
     locales: [local],
     barrio: { fama: 1 },

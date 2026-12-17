@@ -47,4 +47,4 @@ test('valor de referencia tras un día (si cambia, la economía ha cambiado)', (
   );
 });
 
-const REFERENCIA = { dinero: 39850, fama: '2.296942', clientes: '112.778843' };
+const REFERENCIA = { dinero: 39912, fama: '2.392166', clientes: '112.943998' };

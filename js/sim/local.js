@@ -34,11 +34,22 @@ export function visibilidad(local, franja) {
   return 0.7 + (0.8 * puntos) / (puntos + 10);
 }
 
-/** Capacidad de servicio por intervalo según el tiempo medio de preparación de lo que se pide. */
-export function capacidad(local, preparacionMedia = 8) {
+/** Clientes por intervalo que permite cada parte del local: el mínimo es el cuello de botella. */
+export function limitesCapacidad(local, preparacionMedia = 8) {
   const e = estadisticasBase(local);
   const cocina = (Math.min(e.fogones, e.cocineros * 2) * 5 * e.velocidad) / Math.max(1, preparacionMedia);
-  return Math.min(e.rotacion, cocina, e.sala, e.fregado) * e.espacio;
+  return {
+    mesas: e.rotacion * e.espacio,
+    cocina: cocina * e.espacio,
+    sala: e.sala * e.espacio,
+    fregado: e.fregado * e.espacio,
+  };
+}
+
+/** Capacidad de servicio por intervalo según el tiempo medio de preparación de lo que se pide. */
+export function capacidad(local, preparacionMedia = 8) {
+  const l = limitesCapacidad(local, preparacionMedia);
+  return Math.min(l.mesas, l.cocina, l.sala, l.fregado);
 }
 
 function estadisticasBase(local) {

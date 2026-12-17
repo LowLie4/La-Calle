@@ -3,20 +3,57 @@
 Idle de gestión de restaurantes para jugar con amigos: cada jugador tiene un local en la misma calle y los
 clientes simulados eligen dónde comer según el precio, la fama, el menú, la espera y el aspecto.
 
-Estado: **fase 1 (prototipo sin cuentas)** en desarrollo. El diseño completo está en
-[`docs/superpowers/specs/2026-12-17-la-calle-design.md`](docs/superpowers/specs/2026-12-17-la-calle-design.md).
+**Estado: fase 1 (prototipo sin cuentas).** Un restaurante jugable con clientes simulados, dinero, mejoras,
+precios, recetas, progreso sin conexión y guardado local. El diseño completo está en
+[`docs/superpowers/specs/2026-12-17-la-calle-design.md`](docs/superpowers/specs/2026-12-17-la-calle-design.md)
+y el plan de esta fase, en [`docs/superpowers/plans/`](docs/superpowers/plans/).
+
+## Cómo jugar
+
+Es una web estática sin compilación. Sírvela con cualquier servidor y abre `index.html`:
+
+```bash
+python3 -m http.server 8000
+```
+
+Después, abre `http://localhost:8000` en el navegador.
+
+- Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
+- Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
+  la espera, el ambiente y la fama con «comer en otra parte».
+- Compra mejoras en **Cocina**, **Sala**, **Personal** y **Fachada**, fija precios e investiga recetas en **Menú**
+  y mira qué te frena en **Local**. Teclas **1–6** para cambiar de pestaña.
+- Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
+- La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
 
 ## Desarrollo
 
 Requisitos: Node 20 o posterior. Sin dependencias.
 
 ```bash
-npm test
+npm test                         # tests de la lógica (node --test)
+npm run navegador                # comprobación en Chromium headless con Playwright; capturas en capturas/
+node herramientas/codicioso.mjs 60   # bot que compra lo más barato durante 60 días, para ver el ritmo
 ```
 
 ## Estructura
 
-- `js/sim/`: núcleo de simulación determinista (JavaScript puro, sin DOM). Se reutilizará en el servidor.
-- `js/formato.js`: formato de números grandes en español.
+- `js/sim/`: núcleo de simulación **determinista** (JavaScript puro, sin DOM). Solo usa operaciones exactas
+  (`+ − × ÷`, `sqrt`, `floor`) y un generador aleatorio repetible, para que el servidor pueda recalcular la partida.
+  - `tiempo.js`: reloj común (intervalos de 5 minutos de juego = 6,25 s reales).
+  - `datos/`: perfiles de cliente, platos, mejoras y estilos. **Sus ids no se renombran nunca.**
+  - `local.js`, `clientes.js`, `intervalo.js`: capacidad, decisión del cliente y simulación de un intervalo.
+  - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
+- `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
+- `js/ui/`: interfaz (paneles, vista 2D de la calle y bucle principal).
+- `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
-- `tests/`: tests con `node --test`.
+- `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright.
+
+## Próximas fases
+
+2. La calle con varios restaurantes (bots) y el reparto de clientes.
+3. Diorama 3D en miniatura con Three.js y assets libres.
+4. Cuentas, calles con amigos, sincronización y validación en el servidor (Supabase).
+5. Visitas, clasificaciones, registro de la calle y eventos.
+6. Prestigio, temporadas, equilibrio y pulido.

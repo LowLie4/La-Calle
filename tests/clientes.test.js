@@ -61,3 +61,11 @@ test('más mesas dan más capacidad', () => {
   assert.equal(estadisticasLocal(l).asientos, antes + 6);
   assert.ok(estadisticasLocal(l).capacidad > 0);
 });
+
+test('el cuello de botella inicial son las mesas', async () => {
+  const { limitesCapacidad, capacidad } = await import('../js/sim/local.js');
+  const l = crearLocal('A');
+  const lim = limitesCapacidad(l);
+  assert.equal(capacidad(l), lim.mesas);
+  assert.ok(lim.mesas < lim.cocina && lim.mesas < lim.sala && lim.mesas < lim.fregado);
+});

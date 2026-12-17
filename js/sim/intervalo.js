@@ -37,7 +37,7 @@ export function statsVacias(dia) {
 }
 
 function valoracion(f, espera) {
-  const v = 1.5 + 1.1 * Math.min(f.calidad, 2.5) + 0.35 * Math.min(f.ambiente, 2.5) - 0.5 * Math.min(espera, 3);
+  const v = 1.5 + 1.1 * Math.min(f.calidad, 2.5) + 0.35 * Math.min(f.ambiente, 2.5) - 0.35 * Math.min(espera, 3);
   return Math.min(5, Math.max(1, v));
 }
 

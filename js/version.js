@@ -11,6 +11,9 @@ export const CHANGELOG = [
       'Simulación determinista por intervalos de 5 minutos: colas, capacidad, cobro, sueldos, valoraciones y fama. Acciones del jugador como funciones puras.',
       'Mejora «Ampliar el local» y herramienta herramientas/codicioso.mjs para ver el ritmo de progreso.',
       'Progreso sin conexión (4 h al empezar, +2 h por encargado de noche, máximo 24 h) y guardado local con migraciones.',
+      'Interfaz jugable: barra con monedas, fama, clientes y reloj; pestañas Cocina, Sala, Personal, Menú, Fachada y Local (teclas 1–6); precios por plato; investigación de recetas; estilos de decoración; registro del día y ventana «Mientras no estabas».',
+      'Vista 2D provisional de la calle con ciclo de día y noche, peatones, clientes que entran, monedas que saltan y fachada que cambia con el toldo, el rótulo, las luces, el escaparate y la terraza.',
+      'Comprobación automática en el navegador con Playwright (npm run navegador).',
     ],
   },
 ];
