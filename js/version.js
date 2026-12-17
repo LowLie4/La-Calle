@@ -1,7 +1,14 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.4.2';
+export const VERSION = '0.4.3';
 
 export const CHANGELOG = [
+  {
+    version: '0.4.3',
+    fecha: '2026-12-17',
+    cambios: [
+      'Publicación en GitHub Pages: un workflow hace el build con Vite (tras pasar los tests) y sube dist/. Sin el build, Pages servía los archivos sin empaquetar y el interior 3D no cargaba («Failed to resolve module specifier "three"»).',
+    ],
+  },
   {
     version: '0.4.2',
     fecha: '2026-12-17',
