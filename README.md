@@ -74,8 +74,9 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, camareros y bucle principal).
   - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su
-    versión hecha por código (`modelos.js`), personajes chibi (`personajes.js`) y texturas generadas (`texturas.js`).
-- `public/modelos/`: modelos 3D CC0 de KayKit. Licencias y autores en [`ASSETS.md`](ASSETS.md).
+    versión hecha por código (`modelos.js`), personajes con modelo y animaciones (`personajesModelo.js`) con los
+    chibi de código de respaldo (`personajes.js`) y texturas generadas (`texturas.js`).
+- `public/modelos/`: modelos 3D CC0 de KayKit (muebles) y de Kenney (personajes). Licencias y autores en [`ASSETS.md`](ASSETS.md).
 - Claves del navegador: `la-calle:partida` (partida) y `la-calle:calidad` (ajuste de gráficos). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
