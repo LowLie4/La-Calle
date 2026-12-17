@@ -51,7 +51,8 @@ try {
 
   // 1. Partida nueva.
   await pagina.goto(URL);
-  await pagina.waitForTimeout(1500);
+  // Con Vite en frío la primera carga puede tardar: se espera a la bienvenida en vez de un tiempo fijo.
+  await pagina.waitForFunction(() => /destartalado/.test(document.querySelector('#registro')?.textContent ?? ''), null, { timeout: 30000 });
   assert.equal(await pagina.textContent('#dinero'), '20,00');
   assert.match(await pagina.textContent('#registro'), /destartalado/);
   await pagina.screenshot({ path: 'capturas/1-inicio.png' });

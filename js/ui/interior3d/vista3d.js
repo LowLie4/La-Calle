@@ -7,6 +7,7 @@ import { zonasDelLocal, reservadas, dimensiones } from '../../sim/plano.js';
 import { crearCamareros } from '../camareros.js';
 import { cargarModelos, construirObjeto, platoServido } from './modelos.js';
 import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal } from './personajes.js';
+import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
 import {
   texturaSuelo, texturaCocina, texturaTerraza, texturaAcera, texturaAsfalto, texturaPared, texturaLadrillo,
   texturaAzulejoCocina, texturaRotulo, texturaAviso, cargarTexturasPBR, texturasPBRListas, superficiePBR,
@@ -21,11 +22,12 @@ const ZOOM_MIN = 0.8;
 const ZOOM_MAX = 3;
 
 export const CALIDADES = {
-  // comensales: cuántos clientes sentados se dibujan como mucho (cada uno son unas 17 piezas).
+  // comensales: cuántos clientes sentados se dibujan como mucho (un chibi de código son unas 17 piezas; uno
+  // con modelo, 2 mallas con esqueleto). sombrasPersonajes: si los personajes con modelo dan sombra.
   // fotos: texturas de ambientCG (0 = solo las hechas por código, 1 = color + rugosidad, 2 = además relieve).
-  baja: { pixeles: 1, sombras: false, mapa: 0, luces: 0, comensales: 30, fotos: 0, nombre: 'Baja' },
-  media: { pixeles: 1.5, sombras: true, mapa: 1024, luces: 2, comensales: 90, fotos: 1, nombre: 'Media' },
-  alta: { pixeles: 2, sombras: true, mapa: 2048, luces: 4, comensales: 400, fotos: 2, nombre: 'Alta' },
+  baja: { pixeles: 1, sombras: false, mapa: 0, luces: 0, comensales: 30, sombrasPersonajes: false, fotos: 0, nombre: 'Baja' },
+  media: { pixeles: 1.5, sombras: true, mapa: 1024, luces: 2, comensales: 90, sombrasPersonajes: false, fotos: 1, nombre: 'Media' },
+  alta: { pixeles: 2, sombras: true, mapa: 2048, luces: 4, comensales: 400, sombrasPersonajes: true, fotos: 2, nombre: 'Alta' },
 };
 
 /** Coordenada z donde empieza cada zona. */
@@ -413,12 +415,23 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   const capaPersonajes = new THREE.Group();
   escena.add(capaPersonajes);
 
+  // Personajes con modelo y animaciones (personajesModelo.js): mientras cargan, si fallan o con calidad
+  // «baja» se usan los chibi de código. Al cambiar algo de esto se rehacen los personajes.
+  let personajesConModelo = false;
+  cargarPersonajes(base).then((ok) => { personajesConModelo = ok; });
+  const claveDePersonajes = () => `${personajesConModelo && calidad !== 'baja'}|${ajustes().sombrasPersonajes}`;
+
   function personajeDe(lista, i, tipo, semilla) {
-    if (!lista[i] || lista[i].userData.semilla !== semilla) {
+    const clave = claveDePersonajes();
+    if (!lista[i] || lista[i].userData.semilla !== semilla || lista[i].userData.clave !== clave) {
       if (lista[i]) capaPersonajes.remove(lista[i]);
-      lista[i] = crearPersonaje(tipo, semilla);
-      lista[i].userData.semilla = semilla;
-      capaPersonajes.add(lista[i]);
+      const conModelo = personajesConModelo && calidad !== 'baja';
+      const p = conModelo ? crearPersonajeModelo(tipo, semilla) : crearPersonaje(tipo, semilla);
+      if (conModelo) p.traverse((o) => { if (o.isMesh) o.castShadow = ajustes().sombrasPersonajes; });
+      p.userData.semilla = semilla;
+      p.userData.clave = clave;
+      lista[i] = p;
+      capaPersonajes.add(p);
     }
     return lista[i];
   }
@@ -642,6 +655,6 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   return {
     dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, giro, zoom, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }),
   };
 }

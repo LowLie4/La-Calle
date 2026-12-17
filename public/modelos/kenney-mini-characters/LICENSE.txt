@@ -1,0 +1,17 @@
+Mini Characters 1.0
+Creado y distribuido por Kenney (www.kenney.nl) — https://kenney.nl/assets/mini-characters
+
+Licencia: Creative Commons Zero, CC0 1.0 (dominio público)
+http://creativecommons.org/publicdomain/zero/1.0/
+Libre para proyectos personales, educativos y comerciales. Citar a Kenney no es obligatorio
+(en La Calle lo hacemos igualmente).
+
+Origen de estas copias: los .glb del pack («Models/GLB format/character-*.glb») tal como los
+redistribuye, optimizados, el paquete npm @netforge/asset-library-files 0.2.0 (art CC0; su
+NOTICE recoge que el License.txt del archivo de Kenney dice «License: (Creative Commons Zero,
+CC0)»). Para La Calle se han separado las mallas de las animaciones (animaciones.glb guarda los
+clips que usa el juego: idle, walk, sit, holding-right, interact-right/left, pick-up, emote-yes),
+se ha quitado character-female-a y se han hecho dos variantes con la ropa en blanco para los
+cocineros (cocinero_male a partir de male_e y cocinero_female a partir de female_b).
+
+El texto legal completo de CC0 1.0 está en CC0-1.0.txt.
