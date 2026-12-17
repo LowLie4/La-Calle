@@ -7,9 +7,10 @@ import { zonasDelLocal, reservadas, dimensiones } from '../../sim/plano.js';
 import { crearCamareros } from '../camareros.js';
 import { cargarModelos, construirObjeto, platoServido } from './modelos.js';
 import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal } from './personajes.js';
+import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
 import {
   texturaSuelo, texturaCocina, texturaTerraza, texturaAcera, texturaAsfalto, texturaPared, texturaLadrillo,
-  texturaAzulejoCocina, texturaRotulo, texturaAviso,
+  texturaAzulejoCocina, texturaRotulo, texturaAviso, cargarTexturasPBR, texturasPBRListas, superficiePBR,
 } from './texturas.js';
 
 const MURO = 0.25; // grosor de los muros
@@ -21,10 +22,12 @@ const ZOOM_MIN = 0.8;
 const ZOOM_MAX = 3;
 
 export const CALIDADES = {
-  // comensales: cuántos clientes sentados se dibujan como mucho (cada uno son unas 17 piezas).
-  baja: { pixeles: 1, sombras: false, mapa: 0, luces: 0, comensales: 30, nombre: 'Baja' },
-  media: { pixeles: 1.5, sombras: true, mapa: 1024, luces: 2, comensales: 90, nombre: 'Media' },
-  alta: { pixeles: 2, sombras: true, mapa: 2048, luces: 4, comensales: 400, nombre: 'Alta' },
+  // comensales: cuántos clientes sentados se dibujan como mucho (un chibi de código son unas 17 piezas; uno
+  // con modelo, 2 mallas con esqueleto). sombrasPersonajes: si los personajes con modelo dan sombra.
+  // fotos: texturas de ambientCG (0 = solo las hechas por código, 1 = color + rugosidad, 2 = además relieve).
+  baja: { pixeles: 1, sombras: false, mapa: 0, luces: 0, comensales: 30, sombrasPersonajes: false, fotos: 0, nombre: 'Baja' },
+  media: { pixeles: 1.5, sombras: true, mapa: 1024, luces: 2, comensales: 90, sombrasPersonajes: false, fotos: 1, nombre: 'Media' },
+  alta: { pixeles: 2, sombras: true, mapa: 2048, luces: 4, comensales: 400, sombrasPersonajes: true, fotos: 2, nombre: 'Alta' },
 };
 
 /** Coordenada z donde empieza cada zona. */
@@ -66,6 +69,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
       sol.shadow.map?.dispose();
       sol.shadow.map = null;
     }
+    if (a.fotos) cargarTexturasPBR(base); // al terminar cambia texturasPBRListas() y la escena se reconstruye
     for (const l of lucesLampara) escena.remove(l);
     lucesLampara = [];
     for (let i = 0; i < a.luces; i++) {
@@ -153,6 +157,16 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     desechables.push(t);
     return t;
   }
+  /**
+   * Material de una superficie de ancho × alto unidades: la foto de ambientCG (nombre) si está cargada y la
+   * calidad la usa; si no, la textura hecha por código (fabrica) con su repeat (rx, ry).
+   */
+  function superficie(nombre, ancho, alto, fabrica, rx = ancho, ry = alto) {
+    const pbr = superficiePBR(nombre, ancho, alto, ajustes().fotos);
+    if (!pbr) return mat({ map: textura(fabrica, rx, ry) });
+    for (const t of [pbr.map, pbr.normalMap, pbr.roughnessMap]) if (t) desechables.push(t);
+    return mat(pbr);
+  }
   function mat(opciones) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.85, ...opciones });
     desechables.push(m);
@@ -162,7 +176,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   function suelo(x0, z0, ancho, fondo, map, y = 0) {
     const g = new THREE.PlaneGeometry(ancho, fondo);
     desechables.push(g);
-    const m = new THREE.Mesh(g, mat(typeof map === 'string' ? { color: map } : { map }));
+    const material = typeof map === 'string' ? mat({ color: map }) : map.isMaterial ? map : mat({ map });
+    const m = new THREE.Mesh(g, material);
     m.rotation.x = -Math.PI / 2;
     m.position.set(x0 + ancho / 2, y, z0 + fondo / 2);
     m.receiveShadow = true;
@@ -173,7 +188,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   const TAPA = '#3a2a20';
   /**
    * Muro entre (x0, z0) y (x1, z1) (caja alineada con los ejes). interior: cara que da al local
-   * ('+x', '-x', '+z', '-z'); texturaInterior: textura de altura completa; exterior: color o textura.
+   * ('+x', '-x', '+z', '-z'); texturaInterior: textura de altura completa; exterior: color, textura o 'ladrillo' (foto o código).
    */
   function muro(x0, z0, x1, z1, alto, { interior, texturaInterior, interior2, texturaInterior2, exterior = '#8a7a6a' }) {
     const ancho = x1 - x0, fondo = z1 - z0;
@@ -181,7 +196,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     const g = new THREE.BoxGeometry(ancho, alto, fondo);
     desechables.push(g);
     const v = alto / ALTO_MURO;
-    const exteriorMat = typeof exterior === 'string' ? mat({ color: exterior }) : mat({ map: textura(exterior, largo, v) });
+    const exteriorMat = exterior === 'ladrillo' ? superficie('ladrillo', largo, alto, texturaLadrillo(), largo, v)
+      : typeof exterior === 'string' ? mat({ color: exterior }) : mat({ map: textura(exterior, largo, v) });
     const caras = { '+x': 0, '-x': 1, '+z': 4, '-z': 5 };
     const materiales = [exteriorMat, exteriorMat, mat({ color: TAPA }), exteriorMat, exteriorMat, exteriorMat];
     if (interior) materiales[caras[interior]] = mat({ map: textura(texturaInterior, largo, v) });
@@ -217,19 +233,23 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
 
     // Suelo exterior, acera y calzada.
     suelo(-6, -6, W + 12, finTerraza + 14, '#2f2722', -0.02);
-    suelo(-3, origen.terraza - MURO, W + 6, zonas.terraza.alto + MURO + 1.2, textura(texturaAcera(), (W + 6) / 2, (zonas.terraza.alto + 1.45) / 2), -0.005);
-    suelo(-3, finTerraza + 1.2, W + 6, 3, textura(texturaAsfalto(), (W + 6) / 3, 1), -0.01);
+    const altoAcera = zonas.terraza.alto + MURO + 1.2;
+    suelo(-3, origen.terraza - MURO, W + 6, altoAcera,
+      superficie('acera', W + 6, altoAcera, texturaAcera(), (W + 6) / 2, (zonas.terraza.alto + 1.45) / 2), -0.005);
+    suelo(-3, finTerraza + 1.2, W + 6, 3, superficie('asfalto', W + 6, 3, texturaAsfalto(), (W + 6) / 3, 1), -0.01);
     // Suelos del local.
-    suelo(0, origen.cocina, W, zonas.cocina.alto, textura(texturaCocina(), W, zonas.cocina.alto));
-    suelo(0, origen.sala, W, zonas.sala.alto, textura(texturaSuelo(estilo), W, zonas.sala.alto));
+    const estiloSuelo = ['taberna', 'moderno', 'rustico', 'japones'].includes(estilo) ? estilo : 'taberna';
+    suelo(0, origen.cocina, W, zonas.cocina.alto, superficie('cocina', W, zonas.cocina.alto, texturaCocina()));
+    suelo(0, origen.sala, W, zonas.sala.alto, superficie(estiloSuelo, W, zonas.sala.alto, texturaSuelo(estilo)));
     if (zonas.terraza.alto > 0) {
-      suelo(0, origen.terraza, W, zonas.terraza.alto, textura(texturaTerraza(), W / 2, zonas.terraza.alto / 2), 0.002);
+      suelo(0, origen.terraza, W, zonas.terraza.alto,
+        superficie('terraza', W, zonas.terraza.alto, texturaTerraza(), W / 2, zonas.terraza.alto / 2), 0.002);
     }
     // Suelo bajo el tabique y bajo la fachada (para que no queden huecos).
-    suelo(0, zonas.cocina.alto, W, MURO, textura(texturaCocina(), W, MURO), 0.001);
+    suelo(0, zonas.cocina.alto, W, MURO, superficie('cocina', W, MURO, texturaCocina()), 0.001);
 
     // Muros.
-    const paredSala = texturaPared(estilo);
+    const paredSala = texturaPared(estilo, ajustes().fotos > 0);
     const azulejo = texturaAzulejoCocina();
     const alto = (nx, nz) => (recortado(nx, nz) ? ALTO_CORTE : ALTO_MURO);
     muro(-MURO, -MURO, W + MURO, 0, alto(0, -1), { interior: '+z', texturaInterior: azulejo });
@@ -246,10 +266,10 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     const res = reservadas(zonas);
     const puerta = res.sala.find((r) => r.tipo === 'puerta');
     const hf = alto(0, 1);
-    const ladrillo = texturaLadrillo();
+    const ladrillo = 'ladrillo'; // foto de ambientCG o, si no está, la textura hecha por código
     muro(-MURO, finSala, puerta.x, finSala + MURO, hf, { interior: '-z', texturaInterior: paredSala, exterior: ladrillo });
     muro(puerta.x + 1, finSala, W + MURO, finSala + MURO, hf, { interior: '-z', texturaInterior: paredSala, exterior: ladrillo });
-    suelo(puerta.x, finSala, 1, MURO, textura(texturaSuelo(estilo), 1, MURO), 0.001);
+    suelo(puerta.x, finSala, 1, MURO, superficie(estiloSuelo, 1, MURO, texturaSuelo(estilo)), 0.001);
 
     // Mostrador del pase con platos listos.
     const pase = new THREE.Group();
@@ -395,12 +415,23 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   const capaPersonajes = new THREE.Group();
   escena.add(capaPersonajes);
 
+  // Personajes con modelo y animaciones (personajesModelo.js): mientras cargan, si fallan o con calidad
+  // «baja» se usan los chibi de código. Al cambiar algo de esto se rehacen los personajes.
+  let personajesConModelo = false;
+  cargarPersonajes(base).then((ok) => { personajesConModelo = ok; });
+  const claveDePersonajes = () => `${personajesConModelo && calidad !== 'baja'}|${ajustes().sombrasPersonajes}`;
+
   function personajeDe(lista, i, tipo, semilla) {
-    if (!lista[i] || lista[i].userData.semilla !== semilla) {
+    const clave = claveDePersonajes();
+    if (!lista[i] || lista[i].userData.semilla !== semilla || lista[i].userData.clave !== clave) {
       if (lista[i]) capaPersonajes.remove(lista[i]);
-      lista[i] = crearPersonaje(tipo, semilla);
-      lista[i].userData.semilla = semilla;
-      capaPersonajes.add(lista[i]);
+      const conModelo = personajesConModelo && calidad !== 'baja';
+      const p = conModelo ? crearPersonajeModelo(tipo, semilla) : crearPersonaje(tipo, semilla);
+      if (conModelo) p.traverse((o) => { if (o.isMesh) o.castShadow = ajustes().sombrasPersonajes; });
+      p.userData.semilla = semilla;
+      p.userData.clave = clave;
+      lista[i] = p;
+      capaPersonajes.add(p);
     }
     return lista[i];
   }
@@ -589,7 +620,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     const t = ahoraMs / 1000;
     const { local } = d;
     const nuevaFirma = JSON.stringify([local.plano.objetos, local.niveles.ampliacion, local.niveles.terraza, local.estilo,
-      d.manteles, modelosListos, giro, d.modo?.uid ?? null, d.analisis.mesas.map((m) => m.usable)]);
+      d.manteles, modelosListos, texturasPBRListas(), giro, d.modo?.uid ?? null, d.analisis.mesas.map((m) => m.usable)]);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const nuevoTamano = `${w}x${h}x${renderer.getPixelRatio()}`;
     if (nuevaFirma !== firma) {
@@ -624,6 +655,6 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   return {
     dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, giro, zoom, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }),
   };
 }

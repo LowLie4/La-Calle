@@ -29,7 +29,7 @@ deja una web estática en `dist/` que funciona en cualquier subcarpeta (por ejem
   la espera, el ambiente y la fama con «comer en otra parte».
 - **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
   **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Gráficos** eliges calidad baja,
-  media o alta (sombras, luces y cuántos clientes se dibujan). Sin WebGL, el interior se ve en 2D desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
+  media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
   barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano.
   **R** gira, **M** mueve, **Supr** guarda en el almacén y **Esc** termina. Lo guardado se puede volver a colocar o
   vender al 50 %. **Ampliar el local** hace crecer la sala y la cocina sin mover nada.
@@ -74,8 +74,11 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, camareros y bucle principal).
   - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su
-    versión hecha por código (`modelos.js`), personajes chibi (`personajes.js`) y texturas generadas (`texturas.js`).
-- `public/modelos/`: modelos 3D CC0 de KayKit. Licencias y autores en [`ASSETS.md`](ASSETS.md).
+    versión hecha por código (`modelos.js`), personajes con modelo y animaciones (`personajesModelo.js`) con los
+    chibi de código de respaldo (`personajes.js`) y texturas (`texturas.js`: fotos de ambientCG con las generadas
+    por código de respaldo).
+- `public/modelos/`: modelos 3D CC0 de KayKit (muebles) y de Kenney (personajes); `public/texturas/ambientcg/`:
+  texturas PBR CC0 de ambientCG. Licencias y autores en [`ASSETS.md`](ASSETS.md).
 - Claves del navegador: `la-calle:partida` (partida) y `la-calle:calidad` (ajuste de gráficos). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.

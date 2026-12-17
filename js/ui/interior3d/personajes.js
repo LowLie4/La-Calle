@@ -1,6 +1,9 @@
 // Personajes «chibi» hechos por código: cabeza grande, cuerpo pequeño. Comparten geometrías y
 // materiales para que haya muchos sin coste. Miran hacia +z.
+// Son el respaldo de los personajes con modelo (personajesModelo.js): las funciones de animación de aquí
+// sirven para los dos tipos y delegan en el módulo del modelo cuando el personaje lo es (userData.modelo).
 import * as THREE from 'three';
+import { sentarModelo, andarModelo, quietoModelo, comensalModelo } from './personajesModelo.js';
 
 const ROPA = ['#4a6fa5', '#c0583a', '#6b7a3a', '#8a5a9a', '#d9a23a', '#3a8a8a', '#7a4a24', '#a53a4a', '#e07a8a', '#5a7a9a'];
 const PIEL = ['#f1d2b4', '#e8c4a0', '#d3a27c', '#b47c57', '#8d5a3b', '#f6dcc4'];
@@ -125,6 +128,7 @@ export function crearPersonaje(tipo, semilla = 0) {
 
 /** Postura sentada: baja el cuerpo hasta la altura del asiento y adelanta las piernas. */
 export function sentar(p, alturaAsiento) {
+  if (p.userData.modelo) { sentarModelo(p, alturaAsiento); return; }
   const { cuerpo, piernas, brazos } = p.userData;
   cuerpo.position.y = alturaAsiento + 0.03;
   for (const pi of piernas) pi.rotation.x = -Math.PI / 2;
@@ -133,6 +137,7 @@ export function sentar(p, alturaAsiento) {
 
 /** Animación de andar (t en segundos). */
 export function animarAndar(p, t) {
+  if (p.userData.modelo) { andarModelo(p, t); return; }
   const { piernas, brazos, cuerpo, fase } = p.userData;
   const a = Math.sin((t + fase) * 11);
   piernas[0].rotation.x = a * 0.6;
@@ -145,6 +150,7 @@ export function animarAndar(p, t) {
 
 /** De pie, quieto o cocinando: un pequeño balanceo. */
 export function animarQuieto(p, t, cocinando = false) {
+  if (p.userData.modelo) { quietoModelo(p, t, cocinando); return; }
   const { piernas, brazos, cuerpo, cabeza, fase } = p.userData;
   piernas[0].rotation.x = 0; piernas[1].rotation.x = 0;
   cuerpo.position.y = 0.2;
@@ -162,6 +168,7 @@ export function animarQuieto(p, t, cocinando = false) {
 
 /** Comensal sentado: gesticula y mira a su alrededor de vez en cuando. */
 export function animarComensal(p, t) {
+  if (p.userData.modelo) { comensalModelo(p, t); return; }
   const { brazos, cabeza, fase } = p.userData;
   cabeza.rotation.y = Math.sin((t + fase) * 0.7) * 0.4;
   cabeza.rotation.x = 0.15 + Math.sin((t + fase) * 1.3) * 0.08;

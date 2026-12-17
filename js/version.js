@@ -1,7 +1,28 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.2';
 
 export const CHANGELOG = [
+  {
+    version: '0.4.2',
+    fecha: '2026-12-17',
+    cambios: [
+      'Personajes del interior con modelo y animaciones: clientes, camareros y cocineros salen del pack CC0 «Mini Characters» de Kenney (seis hombres y seis mujeres de estilo chibi), con un esqueleto y unos clips compartidos por todos.',
+      'Los clientes se sientan de verdad en las sillas y taburetes mirando a la mesa, miran a su alrededor y se llevan el tenedor a la boca; los camareros andan con la bandeja en la mano en la dirección de la marcha; los cocineros, de blanco y con gorro, trabajan de cara a los fuegos.',
+      'Cada personaje lleva su propia animación con un desfase según su semilla, para que la sala no se mueva al unísono.',
+      'Más ligero: un personaje con modelo son dos mallas en lugar de unas diecisiete piezas; con el local lleno se dibuja con menos de la mitad de llamadas. En calidad media los personajes no dan sombra; en alta, sí.',
+      'Los personajes hechos por código siguen de respaldo: mientras cargan los modelos, si no cargan y con calidad baja.',
+      'Comprobación del navegador más fiable: espera a que cargue la partida en vez de un tiempo fijo.',
+    ],
+  },
+  {
+    version: '0.4.1',
+    fecha: '2026-12-17',
+    cambios: [
+      'Interior 3D con texturas de verdad: suelos de tarima, baldosa, barro y tatami, cocina, terraza, acera, calzada, ladrillo y enlucido con fotos PBR CC0 de ambientCG (en torno a 1 MB en total).',
+      'Calidad media: color y rugosidad; calidad alta: además relieve. Con calidad baja, mientras cargan o si fallan se siguen usando las texturas hechas por código.',
+      'Créditos y ASSETS.md con los materiales de ambientCG usados.',
+    ],
+  },
   {
     version: '0.4.0',
     fecha: '2026-12-17',
