@@ -8,6 +8,8 @@ export const CHANGELOG = [
     cambios: [
       'Base del proyecto: formato de números grandes, reloj común del juego y generador aleatorio repetible.',
       'Datos del juego (5 perfiles de cliente, 15 platos, 20 mejoras, 4 estilos) y puntuación con la que cada cliente elige local.',
+      'Simulación determinista por intervalos de 5 minutos: colas, capacidad, cobro, sueldos, valoraciones y fama. Acciones del jugador como funciones puras.',
+      'Mejora «Ampliar el local» y herramienta herramientas/codicioso.mjs para ver el ritmo de progreso.',
     ],
   },
 ];

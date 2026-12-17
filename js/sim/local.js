@@ -38,7 +38,7 @@ export function visibilidad(local, franja) {
 export function capacidad(local, preparacionMedia = 8) {
   const e = estadisticasBase(local);
   const cocina = (Math.min(e.fogones, e.cocineros * 2) * 5 * e.velocidad) / Math.max(1, preparacionMedia);
-  return Math.min(e.rotacion, cocina, e.sala, e.fregado);
+  return Math.min(e.rotacion, cocina, e.sala, e.fregado) * e.espacio;
 }
 
 function estadisticasBase(local) {
@@ -54,6 +54,7 @@ function estadisticasBase(local) {
     cocineros: 1 + n.cocinero, // el dueño también cocina
     sala: (1 + n.camarero) * 1.2,
     fregado: 1.5 + 2.5 * n.friegaplatos,
+    espacio: 1 + 0.5 * n.ampliacion, // multiplicador de capacidad por ampliar el local
   };
 }
 
