@@ -10,7 +10,8 @@ Al añadir un recurso nuevo, apúntalo aquí con su autor, su origen y su licenc
 | `public/modelos/kaykit-restaurant/` | KayKit · Restaurant Bits | Kay Lousberg | https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0 | CC0 1.0 (dominio público) |
 | `public/modelos/kaykit-furniture/` | KayKit · Furniture Bits | Kay Lousberg | https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0 | CC0 1.0 (dominio público) |
 
-Cada carpeta conserva su `LICENSE.txt` original. Solo se han copiado los modelos que usa el juego
+Cada carpeta conserva su `LICENSE.txt` original. Solo se han copiado los modelos que usa el juego y unos pocos más
+para futuras decoraciones (sillón, cactus, estantería)
 (glTF + .bin) y la textura de paleta de cada pack. CC0 no obliga a citar al autor, pero lo hacemos igualmente
 (también en la ventana «Créditos» del juego).
 
