@@ -15,29 +15,67 @@ import { redDisponible } from '../red/config.js';
 export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', ...(redDisponible ? ['amigos'] : [])];
 
 const NOMBRES_FRANJA = { desayuno: 'desayuno', comida: 'comida', merienda: 'merienda', cena: 'cena' };
+const BASE = import.meta.env?.BASE_URL ?? './'; // carpeta pública (miniaturas del catálogo)
+
+/** Icono de cada menú de la barra de abajo. */
+export const ICONOS_PESTANA = {
+  mobiliario: '🛋️', personal: '👨‍🍳', menu: '📜', fachada: '🏪', local: '📊', calle: '🏙️', amigos: '👥',
+};
+// Icono y color de fondo de cada mejora (solo aspecto: los ids son los de datos/mejoras.js).
+const ICONOS_MEJORA = {
+  ampliacion: '🏗️', terraza: '⛱️', utensilios: '🔪', manteles: '🧺', cocinero: '👨‍🍳', camarero: '🤵',
+  friegaplatos: '🧽', jefe: '🎖️', rotulo: '🪧', toldo: '🎪', escaparate: '🪟', luces: '💡', turno_noche: '🌙',
+};
+const TONOS_CATEGORIA = {
+  obras: '#e0b48a', equipo: '#a9c4d8', personal: '#b9cf8e', fachada: '#efa98f', general: '#c6b4dd',
+};
 
 export function escapar(texto) {
   return String(texto).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+function atributos(datos) {
+  return Object.entries(datos).map(([k, v]) => `data-${k}="${escapar(v)}"`).join(' ');
+}
+
 function botonCompra(texto, coste, dinero, datos) {
-  const attrs = Object.entries(datos).map(([k, v]) => `data-${k}="${escapar(v)}"`).join(' ');
-  return `<button class="boton" ${attrs} data-coste="${coste}" ${dinero < coste ? 'disabled' : ''}>${texto} · 🪙 ${formatearMonedas(coste)}</button>`;
+  return `<button class="boton" ${atributos(datos)} data-coste="${coste}" ${dinero < coste ? 'disabled' : ''}>${texto} · 🪙 ${formatearMonedas(coste)}</button>`;
+}
+
+/** Botón grande de compra: el verbo encima y el precio debajo. */
+function botonPrecio(verbo, coste, dinero, datos, clase = '') {
+  return `<button class="boton comprar ${clase}" ${atributos(datos)} data-coste="${coste}" ${dinero < coste ? 'disabled' : ''}>
+    <small>${verbo}</small><b>🪙 ${formatearMonedas(coste)}</b></button>`;
+}
+
+/** Puntos de nivel (hasta 10) o una barra si la mejora tiene muchos niveles. */
+function nivelesMejora(nivel, max) {
+  if (max <= 10) {
+    const pips = Array.from({ length: max }, (_, i) => `<span class="pip${i < nivel ? ' lleno' : ''}"></span>`).join('');
+    return `<div class="niveles" title="${T.nivel} ${nivel} de ${max}">${pips}<span class="texto-nivel">${nivel}/${max}</span></div>`;
+  }
+  return `<div class="niveles" title="${T.nivel} ${nivel} de ${max}"><span class="barra-nivel"><span style="width:${Math.round((100 * nivel) / max)}%"></span></span>
+    <span class="texto-nivel">${nivel}/${max}</span></div>`;
 }
 
 function tarjetaMejora(local, id) {
   const m = MEJORAS[id];
   const nivel = local.niveles[id];
   const alMaximo = nivel >= m.max;
-  const verbo = m.categoria === 'personal' && id !== 'jefe' ? T.contratar : T.comprar;
-  const sueldo = m.sueldo ? `<p>Sueldo: 🪙 ${formatearMonedas(m.sueldo)} al día${nivel ? ` · ahora: ${formatearMonedas(m.sueldo * nivel)}` : ''}</p>` : '';
+  const coste = alMaximo ? 0 : costeMejora(id, nivel);
+  const verbo = m.categoria === 'personal' && id !== 'jefe' ? T.contratar : nivel === 0 ? T.comprar : 'Mejorar';
+  const sueldo = m.sueldo
+    ? `<p class="sueldo">💼 Sueldo: 🪙 ${formatearMonedas(m.sueldo)} al día ${id === 'jefe' ? 'por nivel' : 'cada uno'}${nivel ? ` · ahora pagas ${formatearMonedas(m.sueldo * nivel)}` : ''}</p>` : '';
   const boton = alMaximo
-    ? `<button class="boton" disabled>${T.maximo}</button>`
-    : botonCompra(verbo, costeMejora(id, nivel), local.dinero, { accion: 'comprarMejora', id });
-  return `<article class="tarjeta" data-mejora="${id}">
-    <h3>${escapar(m.nombre)} <span class="nivel">${T.nivel} ${nivel}/${m.max}</span></h3>
-    <div class="acciones">${boton}</div>
+    ? `<button class="boton comprar maximo" disabled><small>Nivel</small><b>${T.maximo}</b></button>`
+    : botonPrecio(verbo, coste, local.dinero, { accion: 'comprarMejora', id });
+  const clase = alMaximo ? 'maxima' : local.dinero >= coste ? 'asequible' : '';
+  return `<article class="mejora ${clase}" data-mejora="${id}">
+    <div class="mejora-icono" style="--tono:${TONOS_CATEGORIA[m.categoria] ?? '#d9c3a1'}" aria-hidden="true">${ICONOS_MEJORA[id] ?? '⭐'}</div>
+    <h3>${escapar(m.nombre)}</h3>
+    ${nivelesMejora(nivel, m.max)}
     <p>${escapar(m.descripcion)}</p>${sueldo}
+    <div class="mejora-compra">${boton}</div>
   </article>`;
 }
 
@@ -45,15 +83,28 @@ function listaMejoras(local, categoria) {
   return IDS_MEJORAS.filter((id) => MEJORAS[id].categoria === categoria).map((id) => tarjetaMejora(local, id)).join('');
 }
 
-function textoEfectos(def) {
+function efectosObjeto(def) {
   const e = def.efectos;
   const partes = [];
-  if (e.plazas) partes.push(`${e.plazas} plazas`);
-  if (e.ambiente) partes.push(`+${e.ambiente} ambiente`);
-  if (e.fogones) partes.push(e.fogones === 1 ? '+1 fogón' : `+${String(e.fogones).replace('.', ',')} fogón`);
-  if (e.fregadero) partes.push('+1 fregadero');
-  if (e.camara) partes.push('+6 % calidad');
-  return partes.join(' · ');
+  if (e.plazas) partes.push(`🪑 ${e.plazas} plazas`);
+  if (e.ambiente) partes.push(`✨ +${e.ambiente} ambiente`);
+  if (e.fogones) partes.push(e.fogones === 1 ? '🔥 +1 fogón' : `🔥 +${String(e.fogones).replace('.', ',')} fogón`);
+  if (e.fregadero) partes.push('🧽 +1 fregadero');
+  if (e.camara) partes.push('❄️ +6 % calidad');
+  return partes;
+}
+
+function textoEfectos(def) {
+  return efectosObjeto(def).join(' · ');
+}
+
+/** Foto cuadrada del objeto (renderizada de su modelo 3D con herramientas/miniaturas.mjs). */
+function fotoObjeto(id, extra = '') {
+  const def = OBJETOS[id];
+  return `<div class="articulo-foto">
+    <img src="${BASE}miniaturas/${id}.png" alt="${escapar(def.nombre)}" width="256" height="256" loading="lazy" draggable="false">
+    <span class="tamano" title="Casillas que ocupa">${def.ancho}×${def.alto}</span>${extra}
+  </div>`;
 }
 
 function tarjetaObjeto(local, id, colocados, modo, zonaDisponible) {
@@ -63,14 +114,17 @@ function tarjetaObjeto(local, id, colocados, modo, zonaDisponible) {
   const enPlano = colocados[id] ?? 0;
   const eligiendo = modo && modo.tipo === 'comprar' && modo.objeto === id;
   const boton = !zonaDisponible
-    ? '<button class="boton" disabled>Sin terraza</button>'
+    ? '<button class="boton comprar" disabled><small>Necesitas</small><b>Terraza</b></button>'
     : eligiendo
-      ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar (Esc)</button>'
-      : `<button class="boton" data-accion="elegirObjeto" data-objeto="${id}" data-coste="${coste}" ${local.dinero < coste ? 'disabled' : ''}>Comprar · 🪙 ${formatearMonedas(coste)}</button>`;
-  return `<article class="tarjeta ${eligiendo ? 'elegida' : ''}" data-objeto="${id}">
-    <h3>${escapar(def.nombre)} <span class="nivel">${def.ancho}×${def.alto}${enPlano ? ` · tienes ${enPlano}` : ''}</span></h3>
-    <div class="acciones">${boton}</div>
-    <p>${escapar(def.descripcion)} <b>${textoEfectos(def)}</b></p>
+      ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar <kbd>Esc</kbd></button>'
+      : botonPrecio('Comprar', coste, local.dinero, { accion: 'elegirObjeto', objeto: id });
+  const chips = efectosObjeto(def).map((t) => `<span class="chip">${t}</span>`).join('');
+  return `<article class="articulo ${eligiendo ? 'elegida' : ''} ${zonaDisponible && local.dinero < coste ? 'caro' : ''}" data-objeto="${id}" title="${escapar(def.descripcion)}">
+    ${fotoObjeto(id, enPlano ? `<span class="insignia" title="Colocados en tu local">× ${enPlano}</span>` : '')}
+    <h3>${escapar(def.nombre)}</h3>
+    <p class="articulo-desc">${escapar(def.descripcion)}</p>
+    <div class="chips">${chips}</div>
+    ${boton}
   </article>`;
 }
 
@@ -85,19 +139,17 @@ function panelMobiliario(local, analisis, modo) {
   const almacen = Object.entries(local.almacen).filter(([, n]) => n > 0).map(([id, n]) => {
     const def = OBJETOS[id];
     const colocando = modo && modo.tipo === 'colocar' && modo.objeto === id;
-    return `<article class="tarjeta" data-almacen="${id}">
-      <h3>${escapar(def.nombre)} <span class="nivel">× ${n}</span></h3>
-      <div class="acciones">
-        ${colocando ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar (Esc)</button>'
-          : `<button class="boton" data-accion="colocarAlmacen" data-objeto="${id}">Colocar</button>`}
-        <button class="boton secundario" data-accion="venderObjeto" data-objeto="${id}">Vender · 🪙 ${formatearMonedas(valorVenta(id, local.poseidos[id]))}</button>
-      </div>
-      <p>${textoEfectos(def)}</p>
+    return `<article class="articulo ${colocando ? 'elegida' : ''}" data-almacen="${id}" title="${escapar(textoEfectos(def))}">
+      ${fotoObjeto(id, `<span class="insignia" title="En el almacén">× ${n}</span>`)}
+      <h3>${escapar(def.nombre)}</h3>
+      ${colocando ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar <kbd>Esc</kbd></button>'
+        : `<button class="boton" data-accion="colocarAlmacen" data-objeto="${id}">Colocar</button>`}
+      <button class="boton secundario" data-accion="venderObjeto" data-objeto="${id}">Vender · 🪙 ${formatearMonedas(valorVenta(id, local.poseidos[id]))}</button>
     </article>`;
   }).join('');
-  const catalogo = (zona, titulo) => `<h4 class="seccion">${titulo}</h4>` + IDS_OBJETOS
+  const catalogo = (zona, titulo) => `<h4 class="seccion">${titulo}</h4><div class="catalogo">${IDS_OBJETOS
     .filter((id) => OBJETOS[id].zona === zona)
-    .map((id) => tarjetaObjeto(local, id, analisis.colocados, modo, zonas[zona].alto > 0)).join('');
+    .map((id) => tarjetaObjeto(local, id, analisis.colocados, modo, zonas[zona].alto > 0)).join('')}</div>`;
   const aviso = analisis.sinAcceso > 0
     ? `<p class="aviso">⚠️ ${analisis.sinAcceso === 1 ? 'Hay 1 mesa' : `Hay ${analisis.sinAcceso} mesas`} sin paso desde la puerta o el pase: están en rojo y no se usan.</p>`
     : '';
@@ -105,13 +157,13 @@ function panelMobiliario(local, analisis, modo) {
       (<kbd>R</kbd> gira, <kbd>Esc</kbd> termina). Haz clic en un objeto para moverlo (<kbd>M</kbd>),
       girarlo (<kbd>R</kbd>) o guardarlo (<kbd>Supr</kbd>).</p>
     ${aviso}
-    ${almacen ? `<h4 class="seccion">Almacén</h4>${almacen}` : ''}
-    ${catalogo('sala', 'Sala')}
-    ${catalogo('cocina', 'Cocina')}
-    ${catalogo('terraza', 'Terraza')}
-    <h4 class="seccion">Obras</h4>${listaMejoras(local, 'obras')}
-    <h4 class="seccion">Equipo</h4>${listaMejoras(local, 'equipo')}
-    <h4 class="seccion">Estilo de decoración</h4>
+    ${almacen ? `<h4 class="seccion">📦 Almacén</h4><div class="catalogo">${almacen}</div>` : ''}
+    ${catalogo('sala', '🍽️ Sala')}
+    ${catalogo('cocina', '🍳 Cocina')}
+    ${catalogo('terraza', '⛱️ Terraza')}
+    <h4 class="seccion">🏗️ Obras</h4>${listaMejoras(local, 'obras')}
+    <h4 class="seccion">🔪 Equipo</h4>${listaMejoras(local, 'equipo')}
+    <h4 class="seccion">🎨 Estilo de decoración</h4>
     <p class="nota">Ahora: <b>${ESTILOS[local.estilo].nombre}</b>, que gusta más a: ${gustan(ESTILOS[local.estilo])}.</p>
     <div class="estilos">${estilos}</div>`;
 }
@@ -264,18 +316,23 @@ export function renderPestana(id, estado, modo = null, elegido = null) {
   const stats = estadisticasLocal(local);
   switch (id) {
     case 'mobiliario': return panelMobiliario(local, stats.analisis, modo);
-    case 'personal': return listaMejoras(local, 'personal');
+    case 'personal': return `<p class="nota">Cada persona que contratas sube lo que tu local puede atender.
+      Ahora pagas <b>🪙 ${formatearMonedas(stats.sueldoDia)}</b> al día en sueldos.</p>${listaMejoras(local, 'personal')}`;
     case 'menu': return panelMenu(local, stats);
-    case 'fachada': return listaMejoras(local, 'fachada');
+    case 'fachada': return `<p class="nota">La fachada es lo que ven los paseantes: con más atractivo
+      (ahora <b>×${stats.visibilidad.toFixed(2).replace('.', ',')}</b>) entran más clientes. Los cambios se ven en la calle.</p>${listaMejoras(local, 'fachada')}`;
     case 'local': return panelLocal(estado, local, stats);
     case 'calle': return panelCalle(estado, elegido);
     default: return '';
   }
 }
 
+/** Botones de la barra de menús de abajo. `activa` es el menú abierto (o null si no hay ninguno). */
 export function renderPestanas(activa) {
   return PESTANAS.map((id, i) =>
-    `<button role="tab" data-pestana="${id}" aria-selected="${id === activa}">${T.pestanas[id]}<kbd>${i + 1}</kbd></button>`).join('');
+    `<button role="tab" data-pestana="${id}" aria-selected="${id === activa}" title="${T.pestanas[id]} (${i + 1})">
+      <span class="icono" aria-hidden="true">${ICONOS_PESTANA[id] ?? '•'}</span>
+      <span class="nombre-pestana">${T.pestanas[id]}</span><kbd>${i + 1}</kbd></button>`).join('');
 }
 
 /** Actualiza solo los botones de compra (sin redibujar el panel, para no perder el foco en un campo). */

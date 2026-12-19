@@ -1,4 +1,5 @@
 // Arranque de la interfaz: carga la partida, la pone al día, dibuja y atiende al jugador.
+import '@fontsource-variable/fredoka'; // tipografía del juego (OFL), servida con el juego
 import { crearEstado, avanzar } from '../sim/estado.js';
 import { aplicarAccion } from '../sim/acciones.js';
 import { ponerseAlDia } from '../sim/sinConexion.js';
@@ -17,7 +18,7 @@ import { BOTS_POR_CALLE } from '../sim/datos/bots.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
-import { PESTANAS, renderPestana, renderPestanas, actualizarBotones, textoNovedad } from './paneles.js';
+import { PESTANAS, ICONOS_PESTANA, renderPestana, renderPestanas, actualizarBotones, textoNovedad } from './paneles.js';
 import { crearVistaCalle, disposicionCalle } from './vistaCalle.js';
 import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
@@ -64,7 +65,9 @@ if (!estado) {
 }
 const llegaLaCalle = !enLinea && !esNueva && versionGuardada !== null && versionGuardada < 3;
 
-let pestana = 'mobiliario';
+let pestana = 'mobiliario'; // último menú elegido en la barra de abajo
+let ventanaAbierta = false; // ¿está abierta su ventana?
+const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
 let ultimoResumen = { clientes: 0, ingresos: 0 };
 let clientesUltimos = []; // clientes por intervalo de cada local en el último tramo simulado (para dibujar)
 let localElegido = null; // local de la calle elegido con el ratón
@@ -215,17 +218,39 @@ function renderPanel(forzar = false) {
     return;
   }
   const scroll = contenido.scrollTop;
-  $('pestanas').innerHTML = renderPestanas(pestana);
+  $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null);
+  $('ventana').hidden = !ventanaAbierta;
+  document.body.classList.toggle('con-ventana', ventanaAbierta);
+  if (!ventanaAbierta) return;
+  $('ventana-icono').textContent = ICONOS_PESTANA[pestana] ?? '';
+  $('ventana-titulo').textContent = T.pestanas[pestana];
   contenido.innerHTML = pestana === 'amigos' ? renderAmigos(infoAmigos()) : renderPestana(pestana, estado, modo, localElegido);
   contenido.scrollTop = scroll;
 }
 
+/** Abre la ventana de un menú (o la deja abierta si ya lo estaba). */
 function cambiarPestana(id) {
-  if (!PESTANAS.includes(id) || id === pestana) return;
+  if (!PESTANAS.includes(id)) return;
+  const nueva = id !== pestana || !ventanaAbierta;
   pestana = id;
-  if (id === 'amigos') refrescarAmigos();
-  $('contenido').scrollTop = 0;
+  ventanaAbierta = true;
+  if (nueva) {
+    $('contenido').scrollTop = 0;
+    if (id === 'amigos') refrescarAmigos();
+  }
   renderPanel(true);
+}
+
+function cerrarVentana() {
+  if (!ventanaAbierta) return;
+  ventanaAbierta = false;
+  renderPanel(true);
+}
+
+/** Barra de abajo y teclas 1–7: el mismo botón abre y cierra. */
+function alternarPestana(id) {
+  if (ventanaAbierta && pestana === id) cerrarVentana();
+  else cambiarPestana(id);
 }
 
 function mensajeExito(accion, nuevo) {
@@ -270,7 +295,7 @@ function ejecutar(accion) {
 // ---------- Eventos ----------
 $('pestanas').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-pestana]');
-  if (b) cambiarPestana(b.dataset.pestana);
+  if (b) alternarPestana(b.dataset.pestana);
 });
 
 $('contenido').addEventListener('click', (ev) => {
@@ -312,7 +337,7 @@ for (const lienzo of [$('calle'), $('calle3d')]) {
     if (calle3d && lienzo.id === 'calle3d' && calle3d.ignorarClic()) return; // fue un arrastre
     localElegido = vistaCalle().localEn(ev.clientX, ev.clientY);
     if (localElegido === null) return;
-    if (pestana !== 'calle') cambiarPestana('calle'); else renderPanel(true);
+    cambiarPestana('calle');
     $('contenido').querySelector('.fila-local.elegida')?.scrollIntoView({ block: 'nearest' });
   });
 }
@@ -339,6 +364,7 @@ function cambiarVista(nueva) {
 function empezarModo(nuevo) {
   modo = nuevo;
   seleccion = null;
+  if (esMovil()) ventanaAbierta = false; // en el móvil la ventana tapa el plano: se cierra para colocar
   if (vistaActual !== 'interior') vistaActual = 'interior';
   actualizarEdicion();
   renderPanel(true);
@@ -468,12 +494,27 @@ $('calidad').addEventListener('change', (ev) => {
   ev.target.blur();
 });
 $('ver-creditos').addEventListener('click', () => $('creditos').showModal());
+$('cerrar-ventana').addEventListener('click', cerrarVentana);
+$('abrir-ajustes').addEventListener('click', () => $('ajustes').showModal());
+
+// ---------- Pantalla completa ----------
+function alternarPantallaCompleta() {
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  else document.documentElement.requestFullscreen?.().catch(() => avisar('Este navegador no deja poner la pantalla completa.'));
+}
+$('pantalla-completa').addEventListener('click', alternarPantallaCompleta);
+$('ajustes-pantalla').addEventListener('click', alternarPantallaCompleta);
+document.addEventListener('fullscreenchange', () => {
+  $('pantalla-completa').textContent = document.fullscreenElement ? '🗗' : '⛶';
+});
 
 document.addEventListener('keydown', (ev) => {
   if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (document.querySelector('dialog[open]')) return; // con un diálogo abierto, las teclas son suyas
   const tecla = ev.key.toLowerCase();
   const n = Number(ev.key);
-  if (n >= 1 && n <= PESTANAS.length) cambiarPestana(PESTANAS[n - 1]);
+  if (n >= 1 && n <= PESTANAS.length) alternarPestana(PESTANAS[n - 1]);
+  else if (tecla === 'f') alternarPantallaCompleta();
   else if (tecla === 'e') cambiarVista();
   else if (tecla === 'r' && vistaActual === 'interior') girar();
   else if (tecla === 'm' && vistaActual === 'interior') moverSeleccion();
@@ -488,6 +529,7 @@ document.addEventListener('keydown', (ev) => {
   else if (ev.key === 'Escape') {
     if (modo) terminarModo();
     else if (seleccion !== null) { seleccion = null; actualizarEdicion(); }
+    else cerrarVentana();
   }
 });
 
@@ -738,7 +780,7 @@ function fotograma() {
 }
 
 $('version').textContent = `La Calle v${VERSION}`;
-$('teclas-pestanas').textContent = `1–${PESTANAS.length}`;
+$('teclas-pestanas').textContent = String(PESTANAS.length);
 if (enLinea) {
   registrar(`👥 Juegas en la calle «${calleGuardada.nombre}» con tus amigos. Código para invitar: ${calleGuardada.codigo}.`);
   for (const t of avisosInicio) registrar(t);
