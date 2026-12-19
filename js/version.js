@@ -1,7 +1,14 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.7.0';
+export const VERSION = '0.7.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.1',
+    fecha: '2026-12-19',
+    cambios: [
+      'Publicación en GitHub Pages más segura: si GitHub también publica la rama sin empaquetar (fuente «Deploy from a branch»), el workflow espera a que termine y publica el build encima, en vez de jugárselo a quién acaba antes. Sin el build, el juego no cargaba («Failed to resolve module specifier»).',
+    ],
+  },
   {
     version: '0.7.0',
     fecha: '2026-12-19',
