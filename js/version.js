@@ -1,7 +1,20 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.10.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Mobiliario ahora se llama Tienda y va por filtros: sala, cocina, terraza, decoración, obras, equipo, estilo y almacén (si tienes algo guardado), en vez de un panel con todo.',
+      'La barra sienta a gente sola: cada taburete va a su ritmo (llega, pide, come, se va y se limpia) y el camarero atiende cada sitio por separado.',
+      'Para subir de categoría hay que tener la fachada y el personal al máximo de la categoría. Cada categoría tiene su tope de mejoras (en el bar, por ejemplo, 2 camareros y 1 cocinero) y en el lujo llegan al máximo real, que ahora es de 10 camareros, 6 cocineros y 8 friegaplatos. Si ya tenías más, los conservas.',
+      'Misiones reequilibradas (unos 38 días de juego del bar al lujo) y el restaurante de lujo cobra ×8.',
+      'Calles con amigos: eliges cuántos vecinos automáticos hay (0–5), invitas con un enlace, ves quién está conectado y desde cuándo, los cambios llegan al momento y hay clasificación de carrera.',
+      'Visitas: desde la pestaña Calle (o con doble clic en una fachada) entras a ver por dentro el local de cualquier vecino o amigo, solo mirando.',
+      'Herramienta para comprobar el despliegue de Supabase (herramientas/comprobar-supabase.mjs) y guía actualizada.',
+    ],
+  },
   {
     version: '0.9.0',
     fecha: '2026-12-19',

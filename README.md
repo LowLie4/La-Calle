@@ -46,14 +46,15 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   ese local en la pestaña **Calle**; doble clic en la tuya para entrar. Sin WebGL, la calle se ve en 2D.
 - **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
   **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
-  media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
+  media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En la **Tienda** (con filtros: sala, cocina, terraza, decoración, obras, equipo, estilo y almacén) compras mesas (de 2, 4 y 6),
   barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano.
 - **Categorías y misiones**: empiezas con un bar de barrio. En **Misiones** (tecla 7) ves seis retos de cifras
-  y de montaje; al cumplirlos todos traspasas el local y vuelves a empezar en la categoría siguiente (casa de
+  y de montaje, entre ellos tener la **fachada y el personal al máximo de la categoría** (cada categoría tiene
+  su tope de mejoras; en el lujo, el máximo real). Al cumplirlos todos traspasas el local y vuelves a empezar en la categoría siguiente (casa de
   comidas, marisquería, cocina de autor y restaurante de lujo), que cobra más. Cada amigo sube a su ritmo, los
   vecinos automáticos también, y la clasificación de la calle va por categoría. `node herramientas/equilibrar-categorias.mjs`
-  simula cuántos días de juego cuesta cada una (unos 31 en total).
-- **Dentro se ve el servicio**: los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
+  simula cuántos días de juego cuesta cada una (unos 38 en total).
+- **Dentro se ve el servicio**: en la barra cada taburete va por libre (gente sola, cada uno a su ritmo); los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
   limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
   decide la simulación.
@@ -76,8 +77,13 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 ## Calles con amigos
 
 - Pestaña **Amigos** (tecla 8): entra con tu correo (te llega un enlace, sin contraseña) o con Discord.
-- **Abre una calle** y pasa el código de 6 letras a tus amigos, o **únete** con el código de otro. Cabéis hasta
-  seis: cada amigo nuevo ocupa el hueco del vecino automático que menos ha invertido y empieza de cero.
+- **Abre una calle** eligiendo cuántos vecinos automáticos quieres (de 0 a 5) y pasa a tus amigos el código de 6
+  letras o el **enlace de invitación**, o **únete** con el de otro. Cabéis hasta seis locales: cada amigo nuevo
+  abre uno al final de la calle y, si ya está llena, ocupa el hueco del vecino automático que menos ha invertido.
+- En la pestaña **Calle** ves quién está conectado (punto verde) o cuándo entró por última vez, la clasificación
+  del día y la **de carrera** (categoría y lo ingresado en todos tus locales), y puedes **ver por dentro** el local
+  de cualquier vecino o amigo (solo mirar; Esc para volver). Los cambios de los demás llegan al momento (Supabase
+  Realtime) y, si no, cada 8 segundos.
 - En cada calle llevas un restaurante nuevo; tu partida en solitario se queda como está y puedes volver a ella.
 - Tu navegador va por delante (las compras se ven al momento) y manda cada cambio con la hora en que lo hiciste.
   El servidor lo rehace con la misma simulación: si algo no cuadra (dinero inventado, una compra imposible),

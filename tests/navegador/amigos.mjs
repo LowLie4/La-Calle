@@ -188,11 +188,12 @@ try {
   assert.equal(v.visitando, indiceBeto);
   assert.match(await ana.textContent('#estado-edicion'), /Visitando: Bar Beto/);
   await ana.screenshot({ path: 'capturas/14-amigos-visita.png' });
-  await ana.keyboard.press('1'); // Mobiliario: comprar no se puede de visita
-  await ana.click('#contenido button[data-accion="elegirObjeto"]');
+  await ana.keyboard.press('1'); // Tienda: comprar no se puede de visita
+  await ana.click('#contenido button[data-filtro="decoracion"]'); // artículos baratos, que Ana sí puede pagar
+  await ana.click('#contenido button[data-accion="elegirObjeto"]:not([disabled])');
   await ana.waitForFunction(() => /Estás de visita/.test(document.querySelector('#aviso-flotante')?.textContent ?? ''));
   assert.equal((await ana.evaluate(() => window.laCalle.vista())).visitando, indiceBeto);
-  await ana.click('[data-pestana="mobiliario"]'); // cerrar la ventana
+  await ana.click('[data-pestana="mobiliario"]'); // cerrar la ventana de la Tienda
   await ana.keyboard.press('Escape');
   v = await ana.evaluate(() => window.laCalle.vista());
   assert.equal(v.visitando, null);
