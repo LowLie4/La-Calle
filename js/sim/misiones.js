@@ -22,12 +22,12 @@ export function textoMision(m) {
 
 /** Valor actual de lo que mide una misión. */
 function valorActual(local, m, analisis) {
-  const r = local.records ?? { mejorDiaClientes: 0, mejorDiaIngresos: 0 };
+  const r = local.records ?? { mejorDiaClientes: 0, mejorDiaIngresos: 0, mejorFama: 0 };
   switch (m.tipo) {
     case 'clientesDia': return Math.max(r.mejorDiaClientes, local.stats?.hoy?.clientes ?? 0);
     case 'ingresosDia': return Math.max(r.mejorDiaIngresos, local.stats?.hoy?.ingresos ?? 0);
     case 'clientesTotales': return local.stats?.clientesTotales ?? 0;
-    case 'fama': return local.fama;
+    case 'fama': return Math.max(r.mejorFama ?? 0, local.fama); // basta con llegar una vez
     case 'mejora': return local.niveles[m.mejora];
     case 'mejorasMax': return IDS_MEJORAS.filter((id) => local.niveles[id] >= MEJORAS[id].max).length;
     case 'objetos': return analisis.colocados[m.objeto] ?? 0;
@@ -55,9 +55,10 @@ export function motivoNoSubir(local, analisis = analizarPlano(local)) {
   return null;
 }
 
-/** Actualiza los récords del día con lo que lleva hoy (lo llama la simulación en cada intervalo). */
+/** Actualiza los récords (del día y de fama) con lo que lleva hoy (lo llama la simulación en cada intervalo). */
 export function anotarRecords(local) {
-  if (!local.records) local.records = { mejorDiaClientes: 0, mejorDiaIngresos: 0 };
+  if (!local.records) local.records = { mejorDiaClientes: 0, mejorDiaIngresos: 0, mejorFama: 0 };
+  if (!(local.fama <= (local.records.mejorFama ?? 0))) local.records.mejorFama = local.fama;
   const hoy = local.stats?.hoy;
   if (!hoy) return;
   if (hoy.clientes > local.records.mejorDiaClientes) local.records.mejorDiaClientes = hoy.clientes;

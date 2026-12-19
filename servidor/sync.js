@@ -16,12 +16,12 @@
 //   registrarAcciones(calleId, usuario, [{ intervalo, accion, aceptada, motivo }])
 //   callesDe(usuario) → [{ id, nombre, codigo, indice }]
 import { crearEstado, avanzar, statsIniciales, VERSION_ESTADO } from '../js/sim/estado.js';
-import { aplicarEnLocal } from '../js/sim/acciones.js';
+import { aplicarEnLocal, inversionBase } from '../js/sim/acciones.js';
 import { crearLocal } from '../js/sim/local.js';
 import { limiteIntervalos } from '../js/sim/sinConexion.js';
 import { intervaloDesdeMs } from '../js/sim/tiempo.js';
 import { BOTS_POR_CALLE } from '../js/sim/datos/bots.js';
-import { valorInvertido, anotar, MAX_REGISTRO } from '../js/sim/bots.js';
+import { anotar, MAX_REGISTRO } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
 import { IDS_PERFILES } from '../js/sim/datos/perfiles.js';
 
@@ -180,7 +180,7 @@ async function unirse(almacen, usuario, { codigo, nombreLocal }, ahoraMs) {
     // El nuevo ocupa el hueco del bot que menos ha invertido.
     const huecos = estado.locales.map((l, k) => ({ l, k })).filter(({ l, k }) => l.bot && !ocupados.has(k));
     if (!huecos.length) throw new ErrorServidor(409, 'La calle está llena.');
-    huecos.sort((a, b) => valorInvertido(a.l) - valorInvertido(b.l) || a.k - b.k);
+    huecos.sort((a, b) => inversionBase(a.l) - inversionBase(b.l) || a.k - b.k);
     if (await almacen.anadirMiembro(calle.id, usuario, huecos[0].k)) m = { indice: huecos[0].k };
     else m = await almacen.miembro(calle.id, usuario); // otro se quedó el hueco, o te uniste en otra pestaña
   }

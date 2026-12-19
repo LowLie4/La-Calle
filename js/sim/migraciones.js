@@ -58,7 +58,7 @@ export function migrarEstado(version, estado) {
   }
   if (v === 3) {
     // v3 → v4: categorías del local y misiones. Todos empiezan como bar de barrio, con el récord del día
-    // sacado de lo que llevan hoy y ayer.
+    // sacado de lo que llevan hoy y ayer, y el de fama, de la que tienen ahora.
     e = {
       ...e,
       version: 4,
@@ -68,6 +68,7 @@ export function migrarEstado(version, estado) {
         records: l.records ?? {
           mejorDiaClientes: Math.max(l.stats?.hoy?.clientes ?? 0, l.stats?.ayer?.clientes ?? 0),
           mejorDiaIngresos: Math.max(l.stats?.hoy?.ingresos ?? 0, l.stats?.ayer?.ingresos ?? 0),
+          mejorFama: l.fama ?? 0,
         },
         historial: l.historial ?? [],
       })),
