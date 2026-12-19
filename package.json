@@ -1,6 +1,6 @@
 {
   "name": "la-calle",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "Idle de restaurantes entre amigos en la misma calle",
   "type": "module",

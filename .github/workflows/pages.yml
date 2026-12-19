@@ -10,6 +10,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read # para ver si GitHub también está publicando la rama tal cual
 
 concurrency:
   group: pages
@@ -43,5 +44,24 @@ jobs:
       name: github-pages
       url: ${{ steps.despliegue.outputs.page_url }}
     steps:
+      # Si en Settings → Pages la fuente sigue en «Deploy from a branch», GitHub publica también la rama sin
+      # empaquetar («pages build and deployment») y gana la que acabe la última: el juego se queda sin cargar.
+      # Esperamos a que esa termine para publicar el build encima. Con la fuente en «GitHub Actions» no hay
+      # tal publicación y esto sigue enseguida.
+      - name: Esperar a la publicación automática de la rama, si la hay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 36); do
+            pendientes=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&per_page=50" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment")] | [length, (map(select(.status != "completed")) | length)] | @tsv')
+            total=${pendientes%%$'\t'*}; sin_acabar=${pendientes##*$'\t'}
+            if [ "$total" -gt 0 ] && [ "$sin_acabar" -eq 0 ]; then
+              echo "::warning::GitHub también publica la rama sin empaquetar: pon Settings → Pages → Source en «GitHub Actions»."
+              break
+            fi
+            if [ "$total" -eq 0 ] && [ "$i" -ge 4 ]; then echo "No hay publicación automática de la rama."; break; fi
+            sleep 10
+          done
       - id: despliegue
         uses: actions/deploy-pages@v4

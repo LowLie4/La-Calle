@@ -26,8 +26,9 @@ Después, abre la dirección que muestra (normalmente `http://localhost:5173`). 
 deja una web estática en `dist/` que funciona en cualquier subcarpeta (por ejemplo, GitHub Pages).
 
 **GitHub Pages:** el workflow `.github/workflows/pages.yml` hace el build y publica `dist/` en cada cambio de `main`.
-Para activarlo, en el repositorio: *Settings → Pages → Source: GitHub Actions*. (Si Pages sirve la rama directamente,
-el juego no carga el 3D, porque `three` necesita el build de Vite.)
+Para activarlo, en el repositorio: *Settings → Pages → Source: GitHub Actions*. Si la fuente sigue en «Deploy from a
+branch», GitHub publica además la rama sin empaquetar, que no carga (necesita el build de Vite): el workflow espera a
+que esa termine y publica el build encima, y deja un aviso para que cambies la fuente.
 
 - **Pantalla completa como un juego**: el mundo ocupa toda la ventana y la interfaz flota encima. Arriba, el
   nombre de tu restaurante, las monedas, la fama, los clientes y la hora; ⛶ (o **F**) pone la pantalla completa y
