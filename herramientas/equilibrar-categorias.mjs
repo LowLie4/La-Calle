@@ -41,6 +41,7 @@ function partida(semilla) {
     }
     // En la última categoría no se sube: se mide cuánto tarda en cumplir sus misiones.
     if (cat === CATEGORIAS.length - 1 && progresoMisiones(l).every((m) => m.hecha)) {
+      for (const m of progresoMisiones(l)) if (hechas[m.id] === undefined) hechas[m.id] = (e.intervalo - desde) / INTERVALOS_POR_DIA;
       filas.push({ cat, dias: (e.intervalo - desde) / INTERVALOS_POR_DIA, ingresosAyer: l.stats.ayer?.ingresos ?? 0, clientesAyer: l.stats.ayer?.clientes ?? 0, fama: l.fama });
       cat = -1;
       break;

@@ -312,3 +312,22 @@ test('una calle guardada en v3 se migra al leerla y se puede subir de categoría
   assert.deepEqual(s2.rechazadas, []);
   assert.equal(s2.estado.locales[0].categoria, 1);
 });
+
+test('el servidor también respeta el máximo de la categoría al reaplicar las compras', async () => {
+  const { maxMejora } = await import('../js/sim/local.js');
+  const { almacen, id, r } = await calleNueva();
+  const guardada = almacen.calles.get(id);
+  const l = guardada.estado.locales[0];
+  l.dinero = 1e9;
+  const max = maxMejora('camarero', l);
+  l.niveles.camarero = max - 1;
+  const i = r.estado.intervalo;
+  const s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [
+    { intervalo: i + 1, accion: { tipo: 'comprarMejora', id: 'camarero' } },
+    { intervalo: i + 2, accion: { tipo: 'comprarMejora', id: 'camarero' } },
+    { intervalo: i + 3, accion: { tipo: 'comprarMejora', id: 'jefe' } },
+  ] }, T0 + ms(5));
+  assert.equal(s.estado.locales[0].niveles.camarero, max);
+  assert.equal(s.estado.locales[0].niveles.jefe, 0);
+  assert.deepEqual(s.rechazadas.map((x) => x.motivo), ['Ya está al máximo de esta categoría.', 'Ya está al máximo de esta categoría.']);
+});

@@ -10,18 +10,19 @@
 //
 // Los bots también suben de categoría cuando cumplen sus misiones (dan prioridad a lo que les falta para ellas).
 import { BOTS_POR_CALLE, NOMBRES_BOTS, ESTRATEGIAS, IDS_ESTRATEGIAS } from './datos/bots.js';
-import { MEJORAS, IDS_MEJORAS } from './datos/mejoras.js';
+import { IDS_MEJORAS } from './datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from './datos/platos.js';
 import { IDS_OBJETOS } from './datos/objetos.js';
 import { CATEGORIAS } from './datos/categorias.js';
 import {
   crearLocal, cumpleRequisito, limitesCapacidad, estadisticasLocal, precioReferencia, costeInvestigacion, sueldoMejora,
+  maxMejora,
 } from './local.js';
 import { analizarPlano, autocolocar } from './plano.js';
 import {
   aplicarEnLocal, costeMejora, costeObjeto, PRECIO_MINIMO, precioMaximo, inversionBase, inversionCarrera,
 } from './acciones.js';
-import { motivoNoSubir } from './misiones.js';
+import { motivoNoSubir, mejorasDelGrupo } from './misiones.js';
 import { crearPrng, mezclarSemilla } from './prng.js';
 
 export const PERIODO_BOTS = 12; // intervalos entre decisiones de cada bot (una hora de juego)
@@ -98,7 +99,13 @@ function pendientesMisiones(local, analisis) {
     else if (m.tipo === 'objetos' && (analisis.colocados[m.objeto] ?? 0) < m.valor) ids.add(m.objeto);
     else if (m.tipo === 'recetas' && Object.values(local.platos).filter((p) => p.desbloqueado).length < m.valor) recetas = true;
     else if (m.tipo === 'plazas' && analisis.plazas < m.valor) for (const id of ['mesa_2', 'mesa_4', 'barra']) ids.add(id);
+    else if (m.tipo === 'grupoMax') {
+      for (const id of mejorasDelGrupo(m.grupo)) if (local.niveles[id] < maxMejora(id, local)) ids.add(id);
+    }
   }
+  // El personal que piden las misiones necesita con qué trabajar: fogones y fregaderos.
+  if (ids.has('cocinero') && 2 * (2 + local.niveles.cocinero) > analisis.fogones) ids.add('fogon');
+  if (ids.has('friegaplatos') && local.niveles.friegaplatos >= analisis.fregaderos) ids.add('fregadero');
   return { ids, recetas };
 }
 
@@ -129,7 +136,7 @@ function candidatos(local, analisis, r) {
   const puntuar = (id, coste) => (peso(id) * mision(id) * (AYUDA[cuello].has(id) ? 3 : 1) * (0.75 + 0.5 * r())) / Math.max(1, coste);
 
   for (const id of IDS_MEJORAS) {
-    if (n[id] >= MEJORAS[id].max || peso(id) === 0) continue;
+    if (n[id] >= maxMejora(id, local) || peso(id) === 0) continue; // al máximo de su categoría
     // Personal que no tendría con qué trabajar.
     if (id === 'cocinero' && 2 * (1 + n.cocinero) > analisis.fogones) continue;
     if (id === 'friegaplatos' && n.friegaplatos >= analisis.fregaderos) continue;

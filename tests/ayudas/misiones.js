@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { autocolocar, insertarObjeto, analizarPlano } from '../../js/sim/plano.js';
 import { CATEGORIAS } from '../../js/sim/datos/categorias.js';
-import { MEJORAS } from '../../js/sim/datos/mejoras.js';
+import { maxMejora } from '../../js/sim/local.js';
+import { mejorasDelGrupo } from '../../js/sim/misiones.js';
 import { IDS_PLATOS } from '../../js/sim/datos/platos.js';
 
 export function colocar(local, tipo) {
@@ -23,8 +24,11 @@ export function cumplirMisiones(local) {
       case 'mejora': local.niveles[m.mejora] = Math.max(local.niveles[m.mejora], m.nivel); break;
       case 'mejorasMax':
         for (const id of ['rotulo', 'toldo', 'escaparate', 'luces', 'manteles', 'utensilios', 'turno_noche', 'terraza', 'ampliacion', 'jefe'].slice(0, m.valor)) {
-          local.niveles[id] = MEJORAS[id].max;
+          local.niveles[id] = Math.max(local.niveles[id], maxMejora(id, local));
         }
+        break;
+      case 'grupoMax':
+        for (const id of mejorasDelGrupo(m.grupo)) local.niveles[id] = Math.max(local.niveles[id], maxMejora(id, local));
         break;
       case 'recetas':
         for (const id of IDS_PLATOS.slice(0, m.valor)) local.platos[id].desbloqueado = true;
@@ -33,6 +37,7 @@ export function cumplirMisiones(local) {
     }
   }
   // Lo que se coloca en el plano, después de las obras (que dan sitio).
+  // (Las obras pueden quedar por encima del límite de la categoría: solo es un montaje de prueba.)
   if (local.niveles.ampliacion < 3) local.niveles.ampliacion = 3;
   for (const m of CATEGORIAS[local.categoria].misiones) {
     if (m.tipo === 'objetos') while ((analizarPlano(local).colocados[m.objeto] ?? 0) < m.valor) colocar(local, m.objeto);

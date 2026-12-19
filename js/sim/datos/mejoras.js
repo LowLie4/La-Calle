@@ -3,6 +3,10 @@
 // como mejoras; ahora son objetos del plano. No se reutilizan con otro significado.)
 // costeBase en céntimos; crecimiento: el coste se multiplica por crecimiento/100 en cada nivel.
 // sueldo: céntimos por día de juego y por nivel (solo personal).
+// max: el máximo real, el que se alcanza en la última categoría del local; las anteriores tienen límites más
+// bajos (`limites` en datos/categorias.js, `maxMejora` en local.js). Cocineros, camareros y friegaplatos
+// llegaban a 15, 20 y 10, pero con «todo al máximo» como misión del restaurante de lujo eso costaba más de dos
+// millones de monedas; ahora llegan a 6, 10 y 8 (una partida con más nivel lo conserva).
 
 function mejora(id, categoria, nombre, descripcion, costeBase, crecimiento, max, sueldo = 0) {
   return { id, categoria, nombre, descripcion, costeBase, crecimiento, max, sueldo };
@@ -16,9 +20,9 @@ const LISTA = [
   mejora('utensilios', 'equipo', 'Batería de cocina', 'Ollas y cuchillos mejores: la cocina va un 10 % más rápida.', 5000, 175, 10),
   mejora('manteles', 'equipo', 'Mantelería', 'Manteles de tela y buena vajilla: más ambiente y mejor impresión.', 4000, 200, 5),
   // Personal
-  mejora('cocinero', 'personal', 'Cocineros', 'Contrata a un cocinero: cada uno lleva dos fogones.', 5000, 155, 15, 3000),
-  mejora('camarero', 'personal', 'Camareros', 'Contrata a un camarero: se atiende a más mesas.', 4000, 155, 20, 2500),
-  mejora('friegaplatos', 'personal', 'Friegaplatos', 'Contrata a un friegaplatos: necesita un fregadero libre.', 3000, 155, 10, 1800),
+  mejora('cocinero', 'personal', 'Cocineros', 'Contrata a un cocinero: cada uno lleva dos fogones.', 5000, 155, 6, 3000),
+  mejora('camarero', 'personal', 'Camareros', 'Contrata a un camarero: se atiende a más mesas.', 4000, 155, 10, 2500),
+  mejora('friegaplatos', 'personal', 'Friegaplatos', 'Contrata a un friegaplatos: necesita un fregadero libre.', 3000, 155, 8, 1800),
   mejora('jefe', 'personal', 'Jefe de cocina', 'Sube de nivel al jefe: +10 % de calidad y de velocidad.', 60000, 230, 5, 6000),
   // Fachada
   mejora('rotulo', 'fachada', 'Rótulo', 'Un rótulo más vistoso: te ven desde lejos.', 2000, 185, 8),
