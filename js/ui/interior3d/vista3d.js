@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { OBJETOS } from '../../sim/datos/objetos.js';
 import { zonasDelLocal, reservadas, dimensiones } from '../../sim/plano.js';
-import { crearCamareros } from '../camareros.js';
+import { crearServicio } from '../servicio.js';
 import { cargarModelos, construirObjeto, platoServido } from './modelos.js';
 import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal } from './personajes.js';
 import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
@@ -142,6 +142,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   escena.add(grupo);
   let desechables = [];
   let firma = '';
+  let platosPase = []; // platos listos en el mostrador del pase
   let objetos3d = new Map(); // uid → { grupo, asientos (mundo), alturaMesa, llamas, luz }
   let modelosListos = false;
   let origen = { cocina: 0, sala: 0, terraza: 0 };
@@ -278,10 +279,13 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     encimera.position.y = 0.25;
     encimera.castShadow = true; encimera.receiveShadow = true;
     pase.add(encimera);
+    platosPase = [];
     for (let i = 0; i < 2; i++) {
       const p = platoServido(i);
       p.position.set(-0.22 + i * 0.44, 0.5, 0);
+      p.visible = false; // se ven cuando la cocina tiene platos listos
       pase.add(p);
+      platosPase.push(p);
     }
     pase.position.set(0.5, 0, zonas.cocina.alto + MURO / 2);
     grupo.add(pase);
@@ -407,11 +411,15 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   }
 
   // ---------- Personajes ----------
-  const comensales = []; // reutilizados
-  const platos = [];
+  // El ciclo de servicio (servicio.js) decide quién entra, quién está sentado y qué hace cada camarero;
+  // aquí solo se dibuja.
+  const mallasClientes = new Map(); // id del cliente → personaje
+  const platos = new Map(); // `${uid}:${asiento}` → plato
+  const bocadillos = new Map(); // uid de la mesa → sprite con el aviso
   const cocineros = [];
   const camarerosMallas = [];
-  const grupoCamareros = crearCamareros();
+  const servicio = crearServicio();
+  let resumenServicio = null; // para las pruebas automáticas (info())
   const capaPersonajes = new THREE.Group();
   escena.add(capaPersonajes);
 
@@ -421,52 +429,141 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   cargarPersonajes(base).then((ok) => { personajesConModelo = ok; });
   const claveDePersonajes = () => `${personajesConModelo && calidad !== 'baja'}|${ajustes().sombrasPersonajes}`;
 
+  function nuevoPersonaje(tipo, semilla) {
+    const conModelo = personajesConModelo && calidad !== 'baja';
+    const p = conModelo ? crearPersonajeModelo(tipo, semilla) : crearPersonaje(tipo, semilla);
+    if (conModelo) p.traverse((o) => { if (o.isMesh) o.castShadow = ajustes().sombrasPersonajes; });
+    p.userData.semilla = semilla;
+    p.userData.clave = claveDePersonajes();
+    capaPersonajes.add(p);
+    return p;
+  }
+
   function personajeDe(lista, i, tipo, semilla) {
-    const clave = claveDePersonajes();
-    if (!lista[i] || lista[i].userData.semilla !== semilla || lista[i].userData.clave !== clave) {
+    if (!lista[i] || lista[i].userData.semilla !== semilla || lista[i].userData.clave !== claveDePersonajes()) {
       if (lista[i]) capaPersonajes.remove(lista[i]);
-      const conModelo = personajesConModelo && calidad !== 'baja';
-      const p = conModelo ? crearPersonajeModelo(tipo, semilla) : crearPersonaje(tipo, semilla);
-      if (conModelo) p.traverse((o) => { if (o.isMesh) o.castShadow = ajustes().sombrasPersonajes; });
-      p.userData.semilla = semilla;
-      p.userData.clave = clave;
-      lista[i] = p;
-      capaPersonajes.add(p);
+      lista[i] = nuevoPersonaje(tipo, semilla);
     }
     return lista[i];
   }
 
+  // Bocadillos sobre las mesas: leyendo la carta, llamando al camarero y esperando la comida.
+  const texturasBocadillo = {};
+  function texturaBocadillo(tipo) {
+    if (texturasBocadillo[tipo]) return texturasBocadillo[tipo];
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = tipo === 'llamando' ? '#ffd23f' : '#ffffff';
+    g.strokeStyle = '#3a2a1e'; g.lineWidth = 6;
+    g.beginPath(); g.arc(64, 58, 46, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(50, 100); g.lineTo(64, 124); g.lineTo(78, 100); g.closePath(); g.fill();
+    g.fillStyle = '#3a2a1e'; g.strokeStyle = '#3a2a1e';
+    if (tipo === 'llamando') {
+      g.fillRect(57, 26, 14, 40); g.beginPath(); g.arc(64, 80, 8, 0, Math.PI * 2); g.fill();
+    } else if (tipo === 'carta') {
+      g.fillStyle = '#c0392b'; g.fillRect(40, 28, 48, 60);
+      g.fillStyle = '#fff4e0'; for (let i = 0; i < 4; i++) g.fillRect(48, 38 + i * 12, 32, 5);
+    } else { // esperando: un reloj
+      g.lineWidth = 5; g.beginPath(); g.arc(64, 58, 26, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(64, 58); g.lineTo(64, 40); g.moveTo(64, 58); g.lineTo(78, 64); g.stroke();
+    }
+    const tx = new THREE.CanvasTexture(c);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    texturasBocadillo[tipo] = tx;
+    return tx;
+  }
+
+  /** Posición en el mundo de un punto {zona, x, y} del servicio. */
+  const enMundo = (p, v) => v.set(p.x + 0.5, 0, origen[p.zona] + p.y + 0.5);
+
   function actualizarPersonajes(local, d, t, dt) {
-    // Comensales: las plazas ocupadas se reparten en orden por las mesas usables.
-    let porSentar = Math.min(ajustes().comensales, Math.round(d.analisis.plazas * d.ocupacion));
-    const usables = new Set(d.analisis.mesas.filter((m) => m.usable).map((m) => m.uid));
-    let n = 0;
-    for (const [uid, o] of objetos3d) {
-      if (!usables.has(uid)) continue;
-      for (let i = 0; i < o.asientos.length && porSentar > 0; i++, porSentar--) {
-        const s = o.asientos[i];
-        const p = personajeDe(comensales, n, 'cliente', uid * 13 + i);
-        p.visible = true;
+    const est = servicio.actualizar({
+      local, zonas: zonasActuales, analisis: d.analisis, ocupacion: d.ocupacion,
+      camareros: d.camareros, cocineros: d.cocineros, maxComensales: ajustes().comensales,
+    }, dt);
+    const porEstado = {};
+    for (const m of est.mesas.values()) porEstado[m.estado] = (porEstado[m.estado] ?? 0) + 1;
+    resumenServicio = {
+      mesas: porEstado,
+      sentados: est.clientes.filter((c) => c.sentado).length,
+      andando: est.clientes.filter((c) => !c.sentado).length,
+      camareros: est.camareros.map((c) => c.tarea ?? (c.andando ? 'andando' : 'esperando')),
+      cocinando: est.cocinando,
+      platosEnPase: est.platosEnPase,
+    };
+
+    // Clientes: andando por la sala o sentados en su asiento.
+    const vivos = new Set();
+    for (const c of est.clientes) {
+      const o = objetos3d.get(c.mesa);
+      const s = o?.asientos[c.asiento];
+      if (c.sentado && !s) continue;
+      vivos.add(c.id);
+      let p = mallasClientes.get(c.id);
+      if (!p || p.userData.clave !== claveDePersonajes()) {
+        if (p) capaPersonajes.remove(p);
+        p = nuevoPersonaje('cliente', c.semilla);
+        mallasClientes.set(c.id, p);
+      }
+      p.visible = true;
+      if (c.sentado) {
         p.position.copy(s.posicion);
         p.rotation.y = s.angulo;
         sentar(p, s.altura);
         animarComensal(p, t);
-        if (o.alturaMesa !== null) {
-          if (!platos[n] || platos[n].userData.semilla !== uid + i) {
-            if (platos[n]) capaPersonajes.remove(platos[n]);
-            platos[n] = platoServido(uid + i);
-            platos[n].userData.semilla = uid + i;
-            capaPersonajes.add(platos[n]);
-          }
-          platos[n].visible = true;
-          platos[n].position.set(s.plato.x, o.alturaMesa, s.plato.z);
-        } else if (platos[n]) platos[n].visible = false;
-        n++;
+      } else {
+        enMundo(c, p.position);
+        p.rotation.y = Math.atan2(c.dx, c.dy);
+        animarAndar(p, t);
       }
     }
-    for (let i = n; i < comensales.length; i++) { comensales[i].visible = false; if (platos[i]) platos[i].visible = false; }
+    for (const [id, p] of mallasClientes) {
+      if (!vivos.has(id)) { capaPersonajes.remove(p); mallasClientes.delete(id); }
+    }
 
-    // Cocineros delante de los fuegos.
+    // Platos en la mesa mientras comen y hasta que el camarero la recoge; bocadillos con el aviso.
+    const platosVistos = new Set();
+    for (const [uid, m] of est.mesas) {
+      const o = objetos3d.get(uid);
+      if (!o) continue;
+      const n = m.sucia ? Math.max(1, Math.min(2, o.asientos.length)) : m.platos;
+      if (o.alturaMesa !== null) {
+        for (let i = 0; i < Math.min(n, o.asientos.length); i++) {
+          const clave = `${uid}:${i}`;
+          let pl = platos.get(clave);
+          if (!pl) {
+            pl = platoServido(uid + i);
+            capaPersonajes.add(pl);
+            platos.set(clave, pl);
+          }
+          pl.visible = true;
+          pl.position.set(o.asientos[i].plato.x, o.alturaMesa, o.asientos[i].plato.z);
+          platosVistos.add(clave);
+        }
+      }
+      let b = bocadillos.get(uid);
+      if (m.aviso) {
+        if (!b) {
+          b = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
+          b.renderOrder = 10;
+          b.scale.set(0.42, 0.42, 1);
+          capaPersonajes.add(b);
+          bocadillos.set(uid, b);
+        }
+        const tx = texturaBocadillo(m.aviso);
+        if (b.material.map !== tx) { b.material.map = tx; b.material.needsUpdate = true; }
+        const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
+        const salto = m.aviso === 'llamando' ? Math.abs(Math.sin(t * 6)) * 0.12 : 0;
+        b.position.set(o.objeto.x + w / 2, 1.25 + salto, origen[o.objeto.zona] + o.objeto.y + h / 2);
+        b.visible = true;
+      } else if (b) b.visible = false;
+    }
+    for (const [clave, pl] of platos) if (!platosVistos.has(clave)) pl.visible = false;
+    for (const [uid, b] of bocadillos) if (!est.mesas.has(uid)) b.visible = false;
+    platosPase.forEach((p, i) => { p.visible = i < est.platosEnPase; });
+
+    // Cocineros delante de los fuegos: trabajan los que tienen una comanda.
     const fuegos = [...objetos3d.values()].filter((o) => ['fogon', 'paellera', 'horno'].includes(o.objeto.tipo));
     const numCocineros = Math.min(d.cocineros, fuegos.length);
     const altoCocina = zonasActuales.cocina.alto;
@@ -481,13 +578,13 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
       c.visible = true;
       c.position.set(o.x + w / 2, 0, origen.cocina + z);
       c.rotation.y = delante ? Math.PI : 0;
-      animarQuieto(c, t, d.ocupacion > 0);
+      animarQuieto(c, t, i < est.cocinando);
     }
 
-    // Llamas: se encienden tantos fuegos como cocineros trabajando.
+    // Llamas: solo arden los fuegos con una comanda en marcha.
     let encendidos = 0;
     for (const o of fuegos) {
-      const on = d.ocupacion > 0 && encendidos++ < numCocineros * 2;
+      const on = encendidos++ < Math.min(est.cocinando, Math.max(1, numCocineros));
       for (const l of o.llamas) {
         l.visible = on;
         if (on && !l.geometry.parameters.width) l.scale.y = 0.8 + Math.sin(t * 17 + l.id) * 0.3;
@@ -495,16 +592,17 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     }
 
     // Camareros.
-    const lista = grupoCamareros.actualizar(local, zonasActuales, d.analisis, d.camareros, dt);
+    const lista = est.camareros;
     for (let i = 0; i < Math.max(lista.length, camarerosMallas.length); i++) {
       const c = lista[i];
-      if (!c || !c.visible) { if (camarerosMallas[i]) camarerosMallas[i].visible = false; continue; }
+      if (!c) { if (camarerosMallas[i]) camarerosMallas[i].visible = false; continue; }
       const m = personajeDe(camarerosMallas, i, 'camarero', 500 + i);
       m.visible = true;
-      m.position.set(c.x + 0.5, 0, origen.sala + c.y + 0.5);
+      enMundo(c, m.position);
       m.rotation.y = Math.atan2(c.dx, c.dy);
-      m.userData.bandeja.visible = c.llevaBandeja;
-      if (c.camino && c.pausa <= 0) animarAndar(m, t); else animarQuieto(m, t);
+      m.userData.bandeja.visible = c.bandeja;
+      if (c.andando) animarAndar(m, t);
+      else animarQuieto(m, t, c.trabajando && c.tarea !== 'servir');
     }
   }
 
@@ -655,6 +753,6 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   return {
     dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
   };
 }
