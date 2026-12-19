@@ -5,7 +5,7 @@ import { simularIntervalo, statsVacias } from './intervalo.js';
 import { IDS_PERFILES } from './datos/perfiles.js';
 import { intervaloDesdeMs, diaDeIntervalo } from './tiempo.js';
 
-export const VERSION_ESTADO = 3; // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro
+export const VERSION_ESTADO = 4; // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro. 4: categorías y misiones
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };

@@ -56,5 +56,23 @@ export function migrarEstado(version, estado) {
     };
     v = 3;
   }
-  return v === 3 ? e : null;
+  if (v === 3) {
+    // v3 → v4: categorías del local y misiones. Todos empiezan como bar de barrio, con el récord del día
+    // sacado de lo que llevan hoy y ayer.
+    e = {
+      ...e,
+      version: 4,
+      locales: e.locales.map((l) => ({
+        ...l,
+        categoria: l.categoria ?? 0,
+        records: l.records ?? {
+          mejorDiaClientes: Math.max(l.stats?.hoy?.clientes ?? 0, l.stats?.ayer?.clientes ?? 0),
+          mejorDiaIngresos: Math.max(l.stats?.hoy?.ingresos ?? 0, l.stats?.ayer?.ingresos ?? 0),
+        },
+        historial: l.historial ?? [],
+      })),
+    };
+    v = 4;
+  }
+  return v === 4 ? e : null;
 }

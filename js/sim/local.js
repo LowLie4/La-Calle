@@ -10,7 +10,8 @@ export const FAMA_INICIAL = 3;
 export const DURACION_COMIDA = 35; // minutos de juego que ocupa una mesa
 export const MAX_CAMARAS_UTILES = 5;
 
-export function crearLocal(nombre) {
+/** categoria: índice en datos/categorias.js (0 = bar de barrio). */
+export function crearLocal(nombre, categoria = 0) {
   const niveles = Object.fromEntries(IDS_MEJORAS.map((id) => [id, 0]));
   const platos = Object.fromEntries(IDS_PLATOS.map((id) => {
     const p = PLATOS[id];
@@ -32,6 +33,9 @@ export function crearLocal(nombre) {
     fama: FAMA_INICIAL,
     cola: Object.fromEntries(IDS_PERFILES.map((id) => [id, 0])),
     espera: 0,
+    categoria, // índice en CATEGORIAS; sube con la acción subirCategoria
+    records: { mejorDiaClientes: 0, mejorDiaIngresos: 0 }, // de este local (para las misiones)
+    historial: [], // locales anteriores: { categoria, clientes, ingresos, intervalo }
   };
 }
 

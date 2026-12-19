@@ -57,7 +57,7 @@ test('una partida v1 (mesas y cocina por niveles) se migra con objetos en el pla
   const a = almacenFalso({ [CLAVE]: JSON.stringify({ version: 1, guardadoEn: 0, estado: v1 }) });
   const e = cargar(a);
   assert.ok(e);
-  assert.equal(e.version, 3);
+  assert.equal(e.version, 4);
   assert.equal(e.locales.length, 6, 'v2 → v3 añade los cinco vecinos');
   assert.equal(e.jugador, 0);
   assert.deepEqual(e.registro, []);
@@ -85,7 +85,7 @@ test('una partida v2 se migra a v3: mismo local del jugador y cinco vecinos dist
   v2.locales[0].dinero = 98765;
   const a = almacenFalso({ [CLAVE]: JSON.stringify({ version: 2, guardadoEn: 0, estado: v2 }) });
   const e = cargar(a);
-  assert.equal(e.version, 3);
+  assert.equal(e.version, 4);
   assert.deepEqual(e.locales[0], v2.locales[0]);
   const bots = e.locales.slice(1);
   assert.equal(bots.length, 5);

@@ -4,7 +4,8 @@ import { MEJORAS, ESTILOS } from './datos/mejoras.js';
 import { PLATOS } from './datos/platos.js';
 import { OBJETOS } from './datos/objetos.js';
 import { comprobarColocacion, insertarObjeto } from './plano.js';
-import { cumpleRequisito } from './local.js';
+import { cumpleRequisito, crearLocal } from './local.js';
+import { motivoNoSubir } from './misiones.js';
 
 export function costeMejora(id, nivel) {
   const m = MEJORAS[id];
@@ -132,6 +133,24 @@ const MANEJADORES = {
     local.poseidos[tipo] -= 1;
     local.almacen[tipo] -= 1;
     if (local.almacen[tipo] === 0) delete local.almacen[tipo];
+    return null;
+  },
+  /**
+   * Con todas las misiones cumplidas, se traspasa el local y se vuelve a empezar en uno de la categoría
+   * siguiente (que da más dinero). Se conservan el nombre, el historial y el día en curso de las estadísticas.
+   */
+  subirCategoria(local) {
+    const motivo = motivoNoSubir(local);
+    if (motivo) return motivo;
+    const anterior = { categoria: local.categoria, clientes: local.stats?.clientesTotales ?? 0, ingresos: local.stats?.ingresosTotales ?? 0 };
+    const nuevo = crearLocal(local.nombre, local.categoria + 1);
+    nuevo.historial = [...(local.historial ?? []), anterior];
+    nuevo.stats = local.stats
+      ? { clientesTotales: 0, ingresosTotales: 0, hoy: { ...local.stats.hoy, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 }, ayer: null }
+      : undefined;
+    if (local.bot) nuevo.bot = local.bot;
+    for (const k of Object.keys(local)) delete local[k];
+    Object.assign(local, nuevo);
     return null;
   },
   renombrar(local, { nombre }) {
