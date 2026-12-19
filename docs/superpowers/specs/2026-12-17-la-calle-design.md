@@ -124,6 +124,15 @@ Todo es original: nombres, marcas, arte y textos.
   que el proyecto gratuito se pause.
 - Pendiente de la fase 5: Realtime (ver al momento lo que hacen los demás), visitas y clasificaciones.
 
+## Interfaz de juego (hecha el 2026-12-19)
+
+- Pantalla completa: el mundo (calle o interior) ocupa toda la ventana y la interfaz flota encima (HUD arriba,
+  barra de menús abajo, registro de novedades a la izquierda). Con un menú abierto en pantalla ancha, el mundo se
+  estrecha para no quedar tapado; en el móvil la ventana sube desde abajo.
+- Cada menú se abre y se cierra desde la barra (o con su tecla); los ajustes (calidad, controles, créditos) van aparte.
+- Mejoras como tarjetas con icono, niveles y precio; muebles como catálogo con una foto cuadrada de cada artículo,
+  renderizada de su modelo 3D (`herramientas/miniaturas.mjs`).
+
 ## Simulación (núcleo compartido navegador / Node / Deno)
 
 - El código vive en `js/sim/`, en JavaScript puro, sin depender del DOM ni del navegador.

@@ -29,6 +29,12 @@ deja una web estática en `dist/` que funciona en cualquier subcarpeta (por ejem
 Para activarlo, en el repositorio: *Settings → Pages → Source: GitHub Actions*. (Si Pages sirve la rama directamente,
 el juego no carga el 3D, porque `three` necesita el build de Vite.)
 
+- **Pantalla completa como un juego**: el mundo ocupa toda la ventana y la interfaz flota encima. Arriba, el
+  nombre de tu restaurante, las monedas, la fama, los clientes y la hora; ⛶ (o **F**) pone la pantalla completa y
+  ⚙️ abre los ajustes (calidad de los gráficos, controles y créditos). Abajo, la **barra de menús**: un clic (o las
+  teclas **1–6**, y **7** con el juego en línea) abre la ventana de esa categoría y otro clic, **Esc** o ✕ la cierra.
+  Las mejoras salen como tarjetas con su icono, sus niveles y el precio; los muebles, como un **catálogo con la foto
+  de cada artículo**. En el móvil, la ventana sube desde abajo.
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
 - Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
   la espera, el ambiente y la fama con «comer en otra parte».
@@ -38,7 +44,7 @@ el juego no carga el 3D, porque `three` necesita el build de Vite.)
   toldo, guirnaldas, pizarra, terraza) y por el escaparate se ve a la gente comiendo. Clic en una fachada para ver
   ese local en la pestaña **Calle**; doble clic en la tuya para entrar. Sin WebGL, la calle se ve en 2D.
 - **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
-  **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Gráficos** eliges calidad baja,
+  **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
   barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano.
   **R** gira, **M** mueve, **Supr** guarda en el almacén y **Esc** termina. Lo guardado se puede volver a colocar o
@@ -53,7 +59,7 @@ el juego no carga el 3D, porque `three` necesita el build de Vite.)
   más que tú (más un pequeño margen). En la pestaña **Calle** (tecla 6) ves la clasificación del día y sus novedades;
   haz clic en una fachada para ver ese local.
 - Contrata en **Personal**, fija precios e investiga recetas en **Menú** (las recetas piden su equipo colocado),
-  mejora la **Fachada** y mira qué te frena en **Local**. Teclas **1–6** para cambiar de pestaña (y **7**, Amigos, si el juego en línea está activo).
+  mejora la **Fachada** y mira qué te frena en **Local**.
 - Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
 - La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
 
@@ -81,6 +87,7 @@ npm run navegador                # comprobación en Chromium headless con Playwr
 npm run navegador:amigos         # solo la parte de calles con amigos (dos jugadores con el servidor de prueba)
 npm run probar-bd                # migraciones, permisos y servidor contra un Postgres en Docker
 npm run preparar-funcion         # copia js/sim y servidor/ junto a la función Edge antes de desplegarla
+node herramientas/miniaturas.mjs # vuelve a sacar las fotos del catálogo (public/miniaturas/) de los modelos 3D
 npm run build                    # web estática en dist/
 node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato durante 60 días, para ver el ritmo
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
@@ -113,7 +120,9 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
     chibi de código de respaldo (`personajes.js`) y texturas (`texturas.js`: fotos de ambientCG con las generadas
     por código de respaldo).
 - `public/modelos/`: modelos 3D CC0 de KayKit (muebles) y de Kenney (personajes); `public/texturas/ambientcg/`:
-  texturas PBR CC0 de ambientCG. Licencias y autores en [`ASSETS.md`](ASSETS.md).
+  texturas PBR CC0 de ambientCG; `public/miniaturas/`: fotos del catálogo sacadas de esos modelos. La tipografía
+  es Fredoka (OFL). Licencias y autores en [`ASSETS.md`](ASSETS.md).
+- `css/estilo.css`: la interfaz de juego (HUD, barra de menús, ventanas, tarjetas de mejora y catálogo).
 - Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
   `la-calle:modo` (calle con amigos en la que juegas) y `la-calle:calle:<id>` (copia de cada calle con los cambios
   aún sin enviar). No se renombran.

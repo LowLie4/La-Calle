@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.0',
+    fecha: '2026-12-19',
+    cambios: [
+      'Interfaz de juego a pantalla completa: la calle o el interior ocupan toda la ventana y el HUD flota encima (placa con el nombre del local, monedas, fama, clientes y la hora). Botón de pantalla completa (tecla F) y Ajustes (⚙️) con la calidad, los controles y los créditos.',
+      'Barra de menús abajo con un icono por categoría: un clic (o su tecla) abre la ventana de ese menú y otro clic, Esc o ✕ la cierra. En pantallas anchas el mundo deja sitio a la ventana; en el móvil, la ventana sube desde abajo y se aparta al colocar un mueble.',
+      'Mejoras más vistosas: cada una con su icono y color, puntos de nivel (o barra si tiene muchos niveles), el sueldo si es personal y un botón grande con el precio. Brillan cuando te las puedes permitir y se doran al llegar al máximo.',
+      'Catálogo de muebles con una foto cuadrada de cada artículo (sacada de su propio modelo 3D), lo que ocupa, cuántos tienes colocados y lo que aporta. El almacén usa las mismas tarjetas.',
+      'Nueva tipografía redondeada (Fredoka, licencia OFL) y avisos y novedades flotando sobre el mundo.',
+    ],
+  },
   {
     version: '0.6.0',
     fecha: '2026-12-17',

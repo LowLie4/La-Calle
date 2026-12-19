@@ -75,6 +75,8 @@ try {
   // Fachada (pestaña 4).
   await pagina.keyboard.press('4');
   for (const id of ['toldo', 'rotulo', 'luces', 'escaparate']) await pagina.click(`button[data-accion="comprarMejora"][data-id="${id}"]`);
+  assert.equal(await pagina.locator('.mejora[data-mejora="toldo"] .pip.lleno').count(), 1);
+  await pagina.screenshot({ path: 'capturas/1a-mejoras.png' });
   console.log('✔ fachada');
 
   // La calle: seis locales, el tuyo marcado, y clic en la fachada de un vecino.
@@ -88,9 +90,13 @@ try {
   await pagina.waitForTimeout(800);
   const fachadaVecina = await pagina.evaluate(() => {
     const e = window.laCalle.estado();
-    // el vecino de la izquierda o la derecha del tuyo (dentro del encuadre inicial)
-    const indice = e.jugador === 0 ? 1 : e.jugador - 1;
-    return { indice, ...window.laCalle.pantallaDeLocal(indice) };
+    // el vecino visible más cercano al tuyo (dentro del encuadre de la calle)
+    const r = document.getElementById('calle3d').getBoundingClientRect();
+    const mio = window.laCalle.pantallaDeLocal(e.jugador);
+    const vecinos = e.locales.map((_, k) => ({ indice: k, ...window.laCalle.pantallaDeLocal(k) }))
+      .filter((v) => v.indice !== e.jugador && v.x > r.left + 60 && v.x < r.right - 60)
+      .sort((a, b) => Math.abs(a.x - mio.x) - Math.abs(b.x - mio.x));
+    return vecinos[0];
   });
   await pagina.keyboard.press('1');
   await pagina.mouse.click(fachadaVecina.x, fachadaVecina.y);
@@ -194,10 +200,28 @@ try {
   await pagina.waitForTimeout(200);
   assert.ok((await pagina.evaluate(() => window.laCalle.vista())).zoom > 1.2, 'la rueda acerca');
   await pagina.mouse.wheel(0, 2000);
+  // La calidad está en Ajustes (⚙️).
+  await pagina.click('#abrir-ajustes');
   await pagina.selectOption('#calidad', 'alta');
   await pagina.waitForTimeout(500);
   assert.equal(await pagina.evaluate(() => localStorage.getItem('la-calle:calidad')), 'alta');
   await pagina.selectOption('#calidad', 'media');
+  await pagina.keyboard.press('e'); // con Ajustes abierto, las teclas del juego no hacen nada
+  assert.equal((await pagina.evaluate(() => window.laCalle.vista())).vista, 'interior');
+  await pagina.click('#ajustes form button');
+  assert.equal(await pagina.isVisible('#ajustes'), false);
+  // La barra de abajo: la misma tecla cierra el menú, y Esc también.
+  assert.equal(await pagina.isVisible('#ventana'), true);
+  await pagina.keyboard.press('1');
+  assert.equal(await pagina.isVisible('#ventana'), false);
+  await pagina.click('[data-pestana="mobiliario"]');
+  assert.equal(await pagina.isVisible('#ventana'), true);
+  assert.equal(await pagina.locator('.articulo img[src$="miniaturas/mesa_4.png"]').count(), 1);
+  assert.ok(await pagina.evaluate(() => [...document.querySelectorAll('.articulo img')].every((i) => i.complete && i.naturalWidth === 256)),
+    'las fotos del catálogo cargan');
+  await pagina.screenshot({ path: 'capturas/2c-catalogo.png' });
+  await pagina.keyboard.press('Escape');
+  assert.equal(await pagina.isVisible('#ventana'), false);
   await pagina.keyboard.press('e');
   console.log('✔ editor del interior (3D)');
 
@@ -248,8 +272,11 @@ try {
 
   // 7. Partida guardada corrupta: se empieza de cero sin errores.
   await modificarPartida(pagina, () => localStorage.setItem('la-calle:partida', '{roto'));
-  await pagina.waitForTimeout(800);
-  assert.equal(await pagina.textContent('#dinero'), '20,00');
+  await pagina.waitForFunction(() => /destartalado/.test(document.querySelector('#registro')?.textContent ?? ''), null, { timeout: 15000 });
+  // Partida nueva: empieza con 20 monedas (si justo acaba un intervalo puede haber cobrado a algún cliente).
+  const inicial = await estadoDe();
+  assert.ok(inicial.locales[0].dinero >= 2000 && inicial.locales[0].dinero < 2600, `dinero de partida nueva (${inicial.locales[0].dinero})`);
+  assert.equal(inicial.locales[0].niveles.toldo, 0);
   console.log('✔ partida corrupta');
   await contexto.close(); // cada página pinta la calle en 3D sin parar: cerramos las que ya no se usan
 
@@ -323,7 +350,7 @@ try {
   assert.deepEqual(errores, [], 'sin errores en la consola');
   console.log('✔ consola sin errores');
 } catch (e) {
-  console.error('✘', e.message);
+  console.error('✘', e.message, e.actual !== undefined ? `(salió ${JSON.stringify(e.actual)}, se esperaba ${JSON.stringify(e.expected)})` : '', e.stack?.split('\n')[1] ?? '');
   if (errores.length) console.error(errores.join('\n'));
   process.exitCode = 1;
 } finally {

@@ -63,6 +63,19 @@ alguna falla se usan las texturas hechas por código (`js/ui/interior3d/texturas
 - Se intentó usar los personajes de Quaternius (también CC0) con la Universal Animation Library, pero las
   descargas de Google Drive del autor daban «cuota superada»; los de Kenney encajan además con el estilo chibi.
 
+## Fotos del catálogo (derivadas de los modelos CC0)
+
+- `public/miniaturas/<id>.png` (256×256, fondo transparente): una foto de cada objeto del plano, renderizada con
+  three.js a partir de los mismos modelos del interior (KayKit, CC0, y las piezas hechas por código).
+- Se generan con `node herramientas/miniaturas.mjs` (abre `herramientas/miniaturas.html` en Chromium headless);
+  hay que volver a lanzarlo al añadir o cambiar un objeto.
+
+## Tipografía
+
+| Archivo | Fuente | Autor | Origen | Licencia |
+|---|---|---|---|---|
+| paquete npm `@fontsource-variable/fredoka` (se empaqueta con el juego) | Fredoka (variable) | The Fredoka Project Authors | https://github.com/hafontia/Fredoka-One · https://fontsource.org/fonts/fredoka | SIL Open Font License 1.1 |
+
 ## Hecho por código para este juego
 
 - Personajes chibi de respaldo (clientes, camareros y cocineros): `js/ui/interior3d/personajes.js`.
@@ -77,3 +90,4 @@ alguna falla se usan las texturas hechas por código (`js/ui/interior3d/texturas
 
 - [three.js](https://threejs.org/) (licencia MIT) para la vista 3D.
 - [Vite](https://vite.dev/) (licencia MIT) para el servidor de desarrollo y la compilación.
+- [supabase-js](https://github.com/supabase/supabase-js) (licencia MIT) para las cuentas del juego en línea.
