@@ -451,3 +451,21 @@ dialog form { margin-top: 0.8rem; }
   body.con-ventana .barra-abajo { left: calc((100vw - var(--ancho-ventana) - 24px) / 2); }
   .ventana { bottom: 0.9rem; }
 }
+
+/* ---------- Filtros de la Tienda ---------- */
+.filtros {
+  display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0 0.7rem;
+}
+.chip.filtro {
+  font: inherit; font-size: 0.8rem; font-weight: 600; padding: 0.25rem 0.7rem; cursor: pointer;
+  border: 2px solid var(--borde); background: #fff; color: var(--madera); border-radius: 999px;
+  box-shadow: 0 2px 0 var(--borde);
+}
+.chip.filtro:hover { background: #f1e7d6; }
+.chip.filtro:focus-visible { outline: 3px solid var(--oliva); outline-offset: 2px; }
+.chip.filtro[aria-pressed="true"] { background: var(--oliva); border-color: var(--oliva); color: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); }
+/* En el móvil los filtros van en una sola fila que se desplaza en horizontal. */
+@media (max-width: 899px) {
+  .filtros { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.3rem; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+  .chip.filtro { flex: none; }
+}

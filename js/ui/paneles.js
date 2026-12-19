@@ -23,7 +23,7 @@ const BASE = import.meta.env?.BASE_URL ?? './'; // carpeta pública (miniaturas 
 
 /** Icono de cada menú de la barra de abajo. */
 export const ICONOS_PESTANA = {
-  mobiliario: '🛋️', personal: '👨‍🍳', menu: '📜', fachada: '🏪', local: '📊', calle: '🏙️', misiones: '🎯', amigos: '👥',
+  mobiliario: '🛒', personal: '👨‍🍳', menu: '📜', fachada: '🏪', local: '📊', calle: '🏙️', misiones: '🎯', amigos: '👥',
 };
 // Icono y color de fondo de cada mejora (solo aspecto: los ids son los de datos/mejoras.js).
 const ICONOS_MEJORA = {
@@ -133,44 +133,92 @@ function tarjetaObjeto(local, id, colocados, modo, zonaDisponible) {
   </article>`;
 }
 
-function panelMobiliario(local, analisis, modo) {
+/** Filtros de la Tienda, en el orden en que se muestran. El id es solo de interfaz (no se guarda en la partida). */
+export const FILTROS_TIENDA = [
+  { id: 'todo', icono: '🛒', nombre: 'Todo' },
+  { id: 'sala', icono: '🍽️', nombre: 'Sala' },
+  { id: 'cocina', icono: '🍳', nombre: 'Cocina' },
+  { id: 'terraza', icono: '⛱️', nombre: 'Terraza' },
+  { id: 'decoracion', icono: '🪴', nombre: 'Decoración' },
+  { id: 'obras', icono: '🏗️', nombre: 'Obras' },
+  { id: 'equipo', icono: '🔪', nombre: 'Equipo' },
+  { id: 'estilo', icono: '🎨', nombre: 'Estilo' },
+  { id: 'almacen', icono: '📦', nombre: 'Almacén' },
+];
+export const FILTRO_TIENDA_INICIAL = 'sala';
+
+/**
+ * Qué artículos del catálogo muestra cada filtro:
+ *  - Sala: los objetos de la zona sala que dan plazas (mesas, barra y otros asientos).
+ *  - Cocina: todos los de la zona cocina.
+ *  - Terraza: todos los de la zona terraza (también sus macetas).
+ *  - Decoración: los que dan ambiente y no dan plazas, de cualquier zona (plantas, lámparas, macetas...).
+ *  - Todo: todo el catálogo de objetos (sin mejoras, estilo ni almacén).
+ */
+function articuloEnFiltro(def, filtro) {
+  const plazas = def.efectos.plazas ?? 0;
+  switch (filtro) {
+    case 'todo': return true;
+    case 'sala': return def.zona === 'sala' && plazas > 0;
+    case 'cocina': return def.zona === 'cocina';
+    case 'terraza': return def.zona === 'terraza';
+    case 'decoracion': return (def.efectos.ambiente ?? 0) > 0 && plazas === 0;
+    default: return false;
+  }
+}
+
+function panelMobiliario(local, analisis, modo, filtroElegido = FILTRO_TIENDA_INICIAL) {
   const zonas = zonasDelLocal(local);
-  const coste = costeEstilo(local);
-  const estilos = Object.values(ESTILOS).map((e) => {
-    if (e.id === local.estilo) return `<button class="boton secundario" disabled>✔ ${e.nombre}</button>`;
-    return botonCompra(e.nombre, coste, local.dinero, { accion: 'cambiarEstilo', estilo: e.id });
+  const guardados = Object.entries(local.almacen).filter(([, n]) => n > 0);
+  const totalGuardado = guardados.reduce((a, [, n]) => a + n, 0);
+  // Si el almacén se vacía mientras está elegido, se vuelve al filtro inicial.
+  const filtro = FILTROS_TIENDA.some((f) => f.id === filtroElegido) && (filtroElegido !== 'almacen' || totalGuardado > 0)
+    ? filtroElegido : FILTRO_TIENDA_INICIAL;
+  const chips = FILTROS_TIENDA.filter((f) => f.id !== 'almacen' || totalGuardado > 0).map((f) => {
+    const etiqueta = f.id === 'almacen' ? `${f.nombre} (${totalGuardado})` : f.nombre;
+    return `<button type="button" class="chip filtro" data-accion="filtroTienda" data-filtro="${f.id}" aria-pressed="${f.id === filtro}">
+      <span aria-hidden="true">${f.icono}</span> ${etiqueta}</button>`;
   }).join('');
-  const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
-  const almacen = Object.entries(local.almacen).filter(([, n]) => n > 0).map(([id, n]) => {
-    const def = OBJETOS[id];
-    const colocando = modo && modo.tipo === 'colocar' && modo.objeto === id;
-    return `<article class="articulo ${colocando ? 'elegida' : ''}" data-almacen="${id}" title="${escapar(textoEfectos(def))}">
+  const aviso = analisis.sinAcceso > 0
+    ? `<p class="aviso">⚠️ ${analisis.sinAcceso === 1 ? 'Hay 1 mesa' : `Hay ${analisis.sinAcceso} mesas`} sin paso desde la puerta o el pase: están en rojo y no se usan.</p>`
+    : '';
+  let cuerpo = '';
+  if (filtro === 'almacen') {
+    const tarjetas = guardados.map(([id, n]) => {
+      const def = OBJETOS[id];
+      const colocando = modo && modo.tipo === 'colocar' && modo.objeto === id;
+      return `<article class="articulo ${colocando ? 'elegida' : ''}" data-almacen="${id}" title="${escapar(textoEfectos(def))}">
       ${fotoObjeto(id, `<span class="insignia" title="En el almacén">× ${n}</span>`)}
       <h3>${escapar(def.nombre)}</h3>
       ${colocando ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar <kbd>Esc</kbd></button>'
         : `<button class="boton" data-accion="colocarAlmacen" data-objeto="${id}">Colocar</button>`}
       <button class="boton secundario" data-accion="venderObjeto" data-objeto="${id}">Vender · 🪙 ${formatearMonedas(valorVenta(id, local.poseidos[id], local))}</button>
     </article>`;
-  }).join('');
-  const catalogo = (zona, titulo) => `<h4 class="seccion">${titulo}</h4><div class="catalogo">${IDS_OBJETOS
-    .filter((id) => OBJETOS[id].zona === zona)
-    .map((id) => tarjetaObjeto(local, id, analisis.colocados, modo, zonas[zona].alto > 0)).join('')}</div>`;
-  const aviso = analisis.sinAcceso > 0
-    ? `<p class="aviso">⚠️ ${analisis.sinAcceso === 1 ? 'Hay 1 mesa' : `Hay ${analisis.sinAcceso} mesas`} sin paso desde la puerta o el pase: están en rojo y no se usan.</p>`
-    : '';
+    }).join('');
+    cuerpo = `<h4 class="seccion">📦 Almacén</h4><div class="catalogo">${tarjetas}</div>`;
+  } else if (filtro === 'obras' || filtro === 'equipo') {
+    cuerpo = `<h4 class="seccion">${filtro === 'obras' ? '🏗️ Obras' : '🔪 Equipo'}</h4>${listaMejoras(local, filtro)}`;
+  } else if (filtro === 'estilo') {
+    const coste = costeEstilo(local);
+    const estilos = Object.values(ESTILOS).map((e) => {
+      if (e.id === local.estilo) return `<button class="boton secundario" disabled>✔ ${e.nombre}</button>`;
+      return botonCompra(e.nombre, coste, local.dinero, { accion: 'cambiarEstilo', estilo: e.id });
+    }).join('');
+    const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
+    cuerpo = `<h4 class="seccion">🎨 Estilo de decoración</h4>
+    <p class="nota">Ahora: <b>${ESTILOS[local.estilo].nombre}</b>, que gusta más a: ${gustan(ESTILOS[local.estilo])}.</p>
+    <div class="estilos">${estilos}</div>`;
+  } else {
+    const tarjetas = IDS_OBJETOS.filter((id) => articuloEnFiltro(OBJETOS[id], filtro))
+      .map((id) => tarjetaObjeto(local, id, analisis.colocados, modo, zonas[OBJETOS[id].zona].alto > 0)).join('');
+    cuerpo = `<div class="catalogo">${tarjetas}</div>`;
+  }
   return `<p class="nota">Entra al local con <kbd>E</kbd>. Compra algo y haz clic en el plano para colocarlo
       (<kbd>R</kbd> gira, <kbd>Esc</kbd> termina). Haz clic en un objeto para moverlo (<kbd>M</kbd>),
       girarlo (<kbd>R</kbd>) o guardarlo (<kbd>Supr</kbd>).</p>
     ${aviso}
-    ${almacen ? `<h4 class="seccion">📦 Almacén</h4><div class="catalogo">${almacen}</div>` : ''}
-    ${catalogo('sala', '🍽️ Sala')}
-    ${catalogo('cocina', '🍳 Cocina')}
-    ${catalogo('terraza', '⛱️ Terraza')}
-    <h4 class="seccion">🏗️ Obras</h4>${listaMejoras(local, 'obras')}
-    <h4 class="seccion">🔪 Equipo</h4>${listaMejoras(local, 'equipo')}
-    <h4 class="seccion">🎨 Estilo de decoración</h4>
-    <p class="nota">Ahora: <b>${ESTILOS[local.estilo].nombre}</b>, que gusta más a: ${gustan(ESTILOS[local.estilo])}.</p>
-    <div class="estilos">${estilos}</div>`;
+    <div class="filtros" role="group" aria-label="Categorías de la tienda">${chips}</div>
+    ${cuerpo}`;
 }
 
 function requisitoTexto(p) {
@@ -379,11 +427,11 @@ function panelMisiones(local, analisis) {
     ${historial}`;
 }
 
-export function renderPestana(id, estado, modo = null, elegido = null) {
+export function renderPestana(id, estado, modo = null, elegido = null, filtroTienda = FILTRO_TIENDA_INICIAL) {
   const local = estado.locales[estado.jugador];
   const stats = estadisticasLocal(local);
   switch (id) {
-    case 'mobiliario': return panelMobiliario(local, stats.analisis, modo);
+    case 'mobiliario': return panelMobiliario(local, stats.analisis, modo, filtroTienda);
     case 'personal': return `<p class="nota">Cada persona que contratas sube lo que tu local puede atender.
       Ahora pagas <b>🪙 ${formatearMonedas(stats.sueldoDia)}</b> al día en sueldos.</p>${listaMejoras(local, 'personal')}`;
     case 'menu': return panelMenu(local, stats);

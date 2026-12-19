@@ -20,7 +20,7 @@ import { BOTS_POR_CALLE } from '../sim/datos/bots.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
-import { PESTANAS, ICONOS_PESTANA, renderPestana, renderPestanas, actualizarBotones, textoNovedad } from './paneles.js';
+import { PESTANAS, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad } from './paneles.js';
 import { crearVistaCalle, disposicionCalle } from './vistaCalle.js';
 import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
@@ -67,6 +67,7 @@ if (!estado) {
 }
 const llegaLaCalle = !enLinea && !esNueva && versionGuardada !== null && versionGuardada < 3;
 
+let filtroTienda = FILTRO_TIENDA_INICIAL; // categoría elegida en la Tienda (solo en memoria)
 let pestana = 'mobiliario'; // último menú elegido en la barra de abajo
 let ventanaAbierta = false; // ¿está abierta su ventana?
 const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
@@ -254,6 +255,7 @@ function renderPanel(forzar = false) {
     return;
   }
   const scroll = contenido.scrollTop;
+  const filtroConFoco = document.activeElement?.dataset?.filtro ?? null; // chip de la Tienda con el foco del teclado
   const puedeSubir = motivoNoSubir(local()) === null;
   $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null, puedeSubir ? { misiones: '¡Ya puedes subir de categoría!' } : {});
   $('ventana').hidden = !ventanaAbierta;
@@ -261,8 +263,9 @@ function renderPanel(forzar = false) {
   if (!ventanaAbierta) return;
   $('ventana-icono').textContent = ICONOS_PESTANA[pestana] ?? '';
   $('ventana-titulo').textContent = T.pestanas[pestana];
-  contenido.innerHTML = pestana === 'amigos' ? renderAmigos(infoAmigos()) : renderPestana(pestana, estado, modo, localElegido);
+  contenido.innerHTML = pestana === 'amigos' ? renderAmigos(infoAmigos()) : renderPestana(pestana, estado, modo, localElegido, filtroTienda);
   contenido.scrollTop = scroll;
+  if (filtroConFoco) contenido.querySelector(`button[data-filtro="${filtroConFoco}"]`)?.focus();
 }
 
 /** Abre la ventana de un menú (o la deja abierta si ya lo estaba). */
@@ -356,7 +359,10 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'elegirObjeto') empezarModo({ tipo: 'comprar', objeto, rot: 0 });
   else if (accion === 'colocarAlmacen') empezarModo({ tipo: 'colocar', objeto, rot: 0 });
   else if (accion === 'venderObjeto') ejecutar({ tipo: 'venderObjeto', objeto });
-  else if (accion === 'cancelarModo') terminarModo();
+  else if (accion === 'filtroTienda') {
+    filtroTienda = b.dataset.filtro;
+    renderPanel(true); // el foco del chip se conserva en renderPanel
+  } else if (accion === 'cancelarModo') terminarModo();
   else if (accion === 'traspasar') pedirTraspaso();
 });
 
@@ -496,7 +502,7 @@ function actualizarEdicion() {
       <button class="boton secundario" data-edicion="guardar">Guardar <kbd>Supr</kbd></button>`;
     return;
   }
-  el.innerHTML = '<span>Haz clic en un objeto para editarlo, o compra muebles en <b>Mobiliario</b>.</span>';
+  el.innerHTML = '<span>Haz clic en un objeto para editarlo, o compra muebles en la <b>Tienda</b>.</span>';
 }
 
 $('cambiar-vista').addEventListener('click', () => cambiarVista());
