@@ -20,7 +20,9 @@ import { BOTS_POR_CALLE } from '../sim/datos/bots.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
-import { PESTANAS, ICONOS_PESTANA, renderPestana, renderPestanas, actualizarBotones, textoNovedad } from './paneles.js';
+import {
+  PESTANAS, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
+} from './paneles.js';
 import { crearVistaCalle, disposicionCalle } from './vistaCalle.js';
 import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
@@ -35,6 +37,39 @@ const $ = (id) => document.getElementById(id);
 const almacen = window.localStorage;
 const versionGuardada = (() => { try { return JSON.parse(almacen.getItem(CLAVE))?.version ?? null; } catch { return null; } })();
 
+// ---------- Invitación con un enlace (?unirse=CODIGO) ----------
+// El código se guarda en localStorage (no en la pestaña): el enlace mágico del correo puede abrirse en otra
+// pestaña, y al volver de entrar hay que seguir sabiendo a qué calle te invitaron. Caduca en un día.
+const CLAVE_INVITACION = 'la-calle:invitacion'; // { codigo, hasta }
+const DURACION_INVITACION = 24 * 3600 * 1000;
+const normalizarCodigo = (c) => String(c ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+/** Parámetros de la dirección salvo ?unirse=, tal cual (para no convertir «?red-prueba» en «?red-prueba=»). */
+const parametrosSinUnirse = () => location.search.slice(1).split('&').filter((x) => x && !/^unirse(=|$)/.test(x));
+{
+  const parametros = new URLSearchParams(location.search);
+  if (parametros.has('unirse')) {
+    const codigo = normalizarCodigo(parametros.get('unirse'));
+    if (codigo.length === 6 && redDisponible) {
+      try { almacen.setItem(CLAVE_INVITACION, JSON.stringify({ codigo, hasta: Date.now() + DURACION_INVITACION })); } catch { /* sin espacio */ }
+    }
+    // Se limpia la dirección (sin tocar el #, donde vuelve la sesión de Supabase).
+    const resto = parametrosSinUnirse().join('&');
+    history.replaceState(history.state, '', `${location.pathname}${resto ? `?${resto}` : ''}${location.hash}`);
+  }
+}
+function leerInvitacion() {
+  if (!redDisponible) return null;
+  try {
+    const i = JSON.parse(almacen.getItem(CLAVE_INVITACION));
+    if (i?.codigo && i.hasta > Date.now()) return i.codigo;
+    if (i) almacen.removeItem(CLAVE_INVITACION);
+  } catch { /* nada guardado */ }
+  return null;
+}
+function olvidarInvitacion() {
+  try { almacen.removeItem(CLAVE_INVITACION); } catch { /* da igual */ }
+}
+
 // ---------- ¿Solitario o calle con amigos? ----------
 const CLAVE_MODO = 'la-calle:modo'; // calle con amigos en la que se juega ({ id, nombre, codigo, indice }); sin ella, solitario
 const avisosInicio = [];
@@ -44,8 +79,10 @@ const calleGuardada = (() => {
   if (!redDisponible) return null;
   try { const c = JSON.parse(almacen.getItem(CLAVE_MODO)); return c?.id ? c : null; } catch { return null; }
 })();
+let conexionCalle = null; // conexión (Supabase o prueba) de la calle en la que se juega
 if (calleGuardada) {
   const conexion = await obtenerConexion();
+  conexionCalle = conexion;
   enLinea = crearPartidaEnLinea({ calle: calleGuardada, llamar: (p) => conexion.llamar(p), almacen });
   estado = enLinea.cargar();
   // La primera vez se espera al servidor (como mucho unos segundos); si no contesta, se juega con lo guardado.
@@ -67,6 +104,7 @@ if (!estado) {
 }
 const llegaLaCalle = !enLinea && !esNueva && versionGuardada !== null && versionGuardada < 3;
 
+let filtroTienda = FILTRO_TIENDA_INICIAL; // categoría elegida en la Tienda (solo en memoria)
 let pestana = 'mobiliario'; // último menú elegido en la barra de abajo
 let ventanaAbierta = false; // ¿está abierta su ventana?
 const esMovil = () => window.matchMedia('(max-width: 899px)').matches;
@@ -110,6 +148,7 @@ let vistaActual = 'calle'; // 'calle' | 'interior'
 let modo = null;
 let seleccion = null; // uid del objeto seleccionado
 let raton = null; // casilla bajo el ratón: { zona, x, y }
+let visitando = null; // índice del local que se está visitando por dentro (solo mirar), o null en el tuyo
 const local = () => estado.locales[estado.jugador];
 
 // ---------- Registro y avisos ----------
@@ -254,6 +293,7 @@ function renderPanel(forzar = false) {
     return;
   }
   const scroll = contenido.scrollTop;
+  const filtroConFoco = document.activeElement?.dataset?.filtro ?? null; // chip de la Tienda con el foco del teclado
   const puedeSubir = motivoNoSubir(local()) === null;
   $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null, puedeSubir ? { misiones: '¡Ya puedes subir de categoría!' } : {});
   $('ventana').hidden = !ventanaAbierta;
@@ -261,8 +301,10 @@ function renderPanel(forzar = false) {
   if (!ventanaAbierta) return;
   $('ventana-icono').textContent = ICONOS_PESTANA[pestana] ?? '';
   $('ventana-titulo').textContent = T.pestanas[pestana];
-  contenido.innerHTML = pestana === 'amigos' ? renderAmigos(infoAmigos()) : renderPestana(pestana, estado, modo, localElegido);
+  contenido.innerHTML = pestana === 'amigos' ? renderAmigos(infoAmigos())
+    : renderPestana(pestana, estado, modo, localElegido, { miembros: enLinea ? enLinea.miembros() : [], ahora: Date.now(), visitando }, filtroTienda);
   contenido.scrollTop = scroll;
+  if (filtroConFoco) contenido.querySelector(`button[data-filtro="${filtroConFoco}"]`)?.focus();
 }
 
 /** Abre la ventana de un menú (o la deja abierta si ya lo estaba). */
@@ -313,6 +355,11 @@ function mensajeExito(accion, nuevo) {
 }
 
 function ejecutar(accion) {
+  if (visitando !== null) { // de visita en otro local: solo se mira
+    avisar('Estás de visita: vuelve a tu local para comprar o cambiar algo.');
+    renderPanel(true);
+    return false;
+  }
   ponerAlDia(Date.now()); // las acciones se aplican sobre el estado al día
   const r = aplicarAccion(estado, accion);
   if (!r.ok) {
@@ -356,7 +403,10 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'elegirObjeto') empezarModo({ tipo: 'comprar', objeto, rot: 0 });
   else if (accion === 'colocarAlmacen') empezarModo({ tipo: 'colocar', objeto, rot: 0 });
   else if (accion === 'venderObjeto') ejecutar({ tipo: 'venderObjeto', objeto });
-  else if (accion === 'cancelarModo') terminarModo();
+  else if (accion === 'filtroTienda') {
+    filtroTienda = b.dataset.filtro;
+    renderPanel(true); // el foco del chip se conserva en renderPanel
+  } else if (accion === 'cancelarModo') terminarModo();
   else if (accion === 'traspasar') pedirTraspaso();
 });
 
@@ -412,11 +462,15 @@ for (const lienzo of [$('calle'), $('calle3d')]) {
     $('contenido').querySelector('.fila-local.elegida')?.scrollIntoView({ block: 'nearest' });
   });
 }
-// Doble clic en tu local: entrar.
+// Doble clic en un local: entrar en el tuyo o visitar el de un vecino.
 $('calle3d').addEventListener('dblclick', (ev) => {
-  if (vistaActual === 'calle' && calle3d?.localEn(ev.clientX, ev.clientY) === estado.jugador) cambiarVista('interior');
+  if (vistaActual !== 'calle') return;
+  const k = calle3d?.localEn(ev.clientX, ev.clientY);
+  if (k !== null && k !== undefined) visitar(k);
 });
 $('contenido').addEventListener('click', (ev) => {
+  const ver = ev.target.closest('button[data-visitar]');
+  if (ver) { visitar(Number(ver.dataset.visitar)); return; }
   const fila = ev.target.closest('.fila-local');
   if (!fila) return;
   localElegido = Number(fila.dataset.local);
@@ -424,8 +478,30 @@ $('contenido').addEventListener('click', (ev) => {
   renderPanel(true);
 });
 
+// ---------- Visitar el local de un vecino (solo mirar) ----------
+function visitar(k) {
+  if (!estado.locales[k]) return;
+  if (k === estado.jugador) { cambiarVista('interior'); return; }
+  visitando = k;
+  modo = null;
+  seleccion = null;
+  raton = null;
+  vistaActual = 'interior';
+  if (esMovil()) ventanaAbierta = false; // en el móvil la ventana taparía el local
+  actualizarEdicion();
+  renderPanel(true);
+}
+
+function volverAMiLocal() {
+  if (visitando === null) return;
+  visitando = null;
+  actualizarEdicion();
+  renderPanel(true);
+}
+
 // ---------- Interior y editor del plano ----------
 function cambiarVista(nueva) {
+  visitando = null;
   vistaActual = nueva ?? (vistaActual === 'calle' ? 'interior' : 'calle');
   if (vistaActual === 'calle') { modo = null; seleccion = null; } else { $('calle').style.cursor = ''; }
   actualizarEdicion();
@@ -433,6 +509,7 @@ function cambiarVista(nueva) {
 }
 
 function empezarModo(nuevo) {
+  if (visitando !== null) { avisar('Estás de visita: vuelve a tu local para colocar muebles.'); return; }
   modo = nuevo;
   seleccion = null;
   if (esMovil()) ventanaAbierta = false; // en el móvil la ventana tapa el plano: se cierra para colocar
@@ -481,7 +558,13 @@ function actualizarEdicion() {
   $('calle').classList.toggle('editando', Boolean(modo));
   $('interior3d').classList.toggle('editando', Boolean(modo));
   const el = $('estado-edicion');
+  el.classList.toggle('visitando', vistaActual === 'interior' && visitando !== null);
   if (vistaActual !== 'interior') { el.innerHTML = ''; return; }
+  if (visitando !== null) {
+    el.innerHTML = `<span>👀 Visitando: <b>${escapar(estado.locales[visitando]?.nombre ?? '')}</b> · solo mirar</span>
+      <button class="boton secundario" data-edicion="volver">🏠 Volver a mi local <kbd>Esc</kbd></button>`;
+    return;
+  }
   if (modo) {
     const nombre = OBJETOS[modo.objeto].nombre;
     const verbo = modo.tipo === 'mover' ? 'Moviendo' : 'Colocando';
@@ -496,7 +579,7 @@ function actualizarEdicion() {
       <button class="boton secundario" data-edicion="guardar">Guardar <kbd>Supr</kbd></button>`;
     return;
   }
-  el.innerHTML = '<span>Haz clic en un objeto para editarlo, o compra muebles en <b>Mobiliario</b>.</span>';
+  el.innerHTML = '<span>Haz clic en un objeto para editarlo, o compra muebles en la <b>Tienda</b>.</span>';
 }
 
 $('cambiar-vista').addEventListener('click', () => cambiarVista());
@@ -506,17 +589,19 @@ $('estado-edicion').addEventListener('click', (ev) => {
   if (b.dataset.edicion === 'mover') moverSeleccion();
   else if (b.dataset.edicion === 'girar') girar();
   else if (b.dataset.edicion === 'guardar') guardarSeleccion();
+  else if (b.dataset.edicion === 'volver') volverAMiLocal();
 });
 
 /** Casilla bajo el ratón en la vista del interior que se esté usando. */
 function casillaBajo(ev) {
-  if (vistaActual !== 'interior') return null;
+  if (vistaActual !== 'interior' || visitando !== null) return null;
   return vista3d ? vista3d.casillaEn(local(), ev.clientX, ev.clientY) : interior.casillaEn(local(), ev.clientX, ev.clientY);
 }
 
 function alHacerClic(ev) {
   if (vistaActual !== 'interior') return;
   if (vista3d && ev.currentTarget.id === 'interior3d' && vista3d.ignorarClic()) return; // fue un arrastre
+  if (visitando !== null) return; // de visita: no se edita nada
   const c = casillaBajo(ev);
   if (modo) {
     if (!c) return;
@@ -598,7 +683,8 @@ document.addEventListener('keydown', (ev) => {
   else if ((tecla === '+' || tecla === '-') && vistaActual === 'calle' && calle3d) calle3d.acercar(tecla === '+' ? 0.85 : 1.18);
   else if ((ev.key === 'Delete' || ev.key === 'Backspace') && vistaActual === 'interior') { ev.preventDefault(); guardarSeleccion(); }
   else if (ev.key === 'Escape') {
-    if (modo) terminarModo();
+    if (visitando !== null && vistaActual === 'interior') volverAMiLocal();
+    else if (modo) terminarModo();
     else if (seleccion !== null) { seleccion = null; actualizarEdicion(); }
     else cerrarVentana();
   }
@@ -618,7 +704,12 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Calles con amigos ----------
-const SYNC_CADA = 20000; // ms entre sincronizaciones aunque no hagas nada (para ver a los vecinos)
+// Sin hacer nada también se sincroniza, para ver a los vecinos: a menudo con la pestaña a la vista y poco si
+// está oculta. Además, quien cambia algo avisa por el canal de la calle (Supabase Realtime) y los demás
+// sincronizan enseguida.
+const SYNC_VISIBLE = 8000; // ms
+const SYNC_OCULTA = 60000;
+const syncCada = () => (document.hidden ? SYNC_OCULTA : SYNC_VISIBLE);
 let temporizadorSync = 0;
 function programarSync(ms = 1500) {
   if (!enLinea) return;
@@ -644,9 +735,18 @@ async function sincronizarAhora() {
     avisar(`El servidor no aceptó un cambio: ${x.motivo}`);
   }
   if (!r.ok && r.estadoHttp === 401) avisar('Entra otra vez con tu cuenta (pestaña Amigos).');
+  if (r.ok && r.aceptadas > 0) conexionCalle?.avisarCalle?.(calleGuardada.id); // que los vecinos lo vean ya
   actualizarIndicadorRed();
   if (pestana === 'amigos') renderPanel();
-  programarSync(SYNC_CADA);
+  programarSync(syncCada());
+}
+
+/** Un vecino avisa de que ha cambiado algo: sincronizar pronto (con un poco de azar, para no ir todos a la vez). */
+let avisosRecibidos = 0;
+function alAvisoDeVecino() {
+  avisosRecibidos += 1;
+  if (!enLinea || document.hidden) return; // oculta: ya se sincronizará al volver
+  programarSync(500 + Math.floor(Math.random() * 1000));
 }
 
 function actualizarIndicadorRed(texto = null) {
@@ -667,6 +767,7 @@ function infoAmigos() {
     actual: enLinea ? calleGuardada : null,
     estadoRed: enLinea ? enLinea.info() : null,
     nombreLocal: local().nombre,
+    invitacion: leerInvitacion(),
   };
 }
 
@@ -681,12 +782,28 @@ async function refrescarAmigos() {
       const r = await conexion.llamar({ op: 'calles' });
       amigos.calles = r.ok ? r.calles : [];
       if (!r.ok) amigos.error = r.error;
+      // Invitado a una calle en la que ya juegas: no hace falta unirse otra vez.
+      const invitacion = leerInvitacion();
+      const yaEsta = invitacion && amigos.calles.find((c) => c.codigo === invitacion);
+      if (yaEsta) {
+        olvidarInvitacion();
+        amigos.mensaje = enLinea && calleGuardada.id === yaEsta.id
+          ? `Ya juegas en «${yaEsta.nombre}».` : `Ya estás en «${yaEsta.nombre}»: pulsa «Jugar aquí» para entrar.`;
+      }
     }
   } catch (e) {
     amigos.cargando = false;
     amigos.error = `No se pudo conectar: ${e?.message ?? e}`;
   }
-  if (pestana === 'amigos') renderPanel(true);
+  if (pestana === 'amigos') {
+    renderPanel(true);
+    if (amigos.sesion && leerInvitacion()) $('contenido').querySelector('form[data-amigos="unirse"]')?.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+/** Enlace para invitar a la calle: esta misma página con ?unirse=CODIGO (conserva ?red-prueba en las pruebas). */
+function enlaceInvitacion(codigo) {
+  return `${location.origin}${location.pathname}?${[...parametrosSinUnirse(), `unirse=${encodeURIComponent(codigo)}`].join('&')}`;
 }
 
 /** Cambia de partida (solitario o una calle) y recarga la página: así todo arranca limpio. */
@@ -734,10 +851,11 @@ $('contenido').addEventListener('submit', (ev) => {
       if (r.entrado) await refrescarAmigos();
     } else if (tipo === 'crear' || tipo === 'unirse') {
       const peticion = tipo === 'crear'
-        ? { op: 'crear', nombreCalle: datos.nombreCalle, nombreLocal: datos.nombreLocal }
+        ? { op: 'crear', nombreCalle: datos.nombreCalle, nombreLocal: datos.nombreLocal, bots: Number(datos.bots ?? BOTS_POR_CALLE) }
         : { op: 'unirse', codigo: datos.codigo, nombreLocal: datos.nombreLocal };
       const r = await conexion.llamar(peticion);
       if (!r.ok) { amigos.error = r.error; return; }
+      if (tipo === 'unirse') olvidarInvitacion();
       entrarEnCalleNueva(r);
     }
   });
@@ -754,6 +872,10 @@ $('contenido').addEventListener('click', (ev) => {
   else if (tipo === 'sincronizar') sincronizarAhora();
   else if (tipo === 'copiar') {
     navigator.clipboard?.writeText(calleGuardada.codigo).then(() => avisar('Código copiado.'), () => avisar(`Código: ${calleGuardada.codigo}`));
+  } else if (tipo === 'copiar-enlace') {
+    const enlace = enlaceInvitacion(calleGuardada.codigo);
+    const copiado = navigator.clipboard?.writeText(enlace) ?? Promise.reject(new Error('sin portapapeles'));
+    copiado.then(() => avisar('Enlace de invitación copiado: mándaselo a tus amigos.', 3000), () => avisar(`Enlace: ${enlace}`, 8000));
   } else if (tipo === 'discord') {
     operacionAmigos(async (conexion) => {
       const r = await conexion.entrarConDiscord();
@@ -776,7 +898,7 @@ Object.defineProperty(window, 'laCalle', {
   value: Object.freeze({
     estado: () => structuredClone(estado),
     /** Estado de la partida en línea (null en solitario). */
-    enLinea: () => (enLinea ? enLinea.info() : null),
+    enLinea: () => (enLinea ? { ...enLinea.info(), avisosRecibidos } : null),
     sincronizar: () => (enLinea ? sincronizarAhora() : Promise.resolve()),
     /** Centro de una casilla del interior en coordenadas de pantalla (para las pruebas automáticas). */
     pantallaDeCasilla(zona, x, y) {
@@ -793,7 +915,7 @@ Object.defineProperty(window, 'laCalle', {
       return h ? { x: r.left + ((h.x + h.ancho / 2) / 1600) * r.width, y: r.top + (450 / 900) * r.height } : null;
     },
     vista: () => (vistaActual === 'interior'
-      ? { vista: vistaActual, en3d: Boolean(vista3d), ...(vista3d?.info() ?? {}) }
+      ? { vista: vistaActual, en3d: Boolean(vista3d), visitando, ...(vista3d?.info() ?? {}) }
       : { vista: vistaActual, en3d: Boolean(calle3d), ...(calle3d?.info() ?? {}) }),
   }),
 });
@@ -809,20 +931,26 @@ function fotograma() {
   const ocupacion = stats.capacidad > 0 ? Math.min(1, ultimoResumen.clientes / stats.capacidad) : 0;
   if (seleccion !== null && !objetoSeleccionado()) { seleccion = null; actualizarEdicion(); }
   if (vistaActual === 'interior') {
-    const motivo = modo && raton
+    // De visita se dibuja el local del vecino, sin nada de edición.
+    const visto = visitando !== null ? estado.locales[visitando] ?? l : l;
+    const sv = visto === l ? stats : estadisticasLocal(visto);
+    const ocupacionVista = visto === l ? ocupacion
+      : sv.capacidad > 0 ? Math.min(1, (clientesUltimos[visitando] ?? 0) / sv.capacidad) : 0;
+    const editable = visto === l;
+    const motivo = editable && modo && raton
       ? comprobarColocacion(l, modo.objeto, raton.zona, raton.x, raton.y, modo.rot, modo.uid ?? null)
       : null;
     (vista3d ?? interior).dibujar(performance.now(), {
-      local: l,
-      analisis: stats.analisis,
-      ocupacion,
-      manteles: l.niveles.manteles > 0,
-      cocineros: stats.cocineros,
-      camareros: Math.min(6, stats.analisis.mesas.some((m) => m.usable) ? 1 + l.niveles.camarero : 0),
-      modo,
-      raton,
+      local: visto,
+      analisis: sv.analisis,
+      ocupacion: ocupacionVista,
+      manteles: visto.niveles.manteles > 0,
+      cocineros: sv.cocineros,
+      camareros: Math.min(6, sv.analisis.mesas.some((m) => m.usable) ? 1 + visto.niveles.camarero : 0),
+      modo: editable ? modo : null,
+      raton: editable ? raton : null,
       motivo,
-      seleccion,
+      seleccion: editable ? seleccion : null,
       oscuridad: minuto < 7 * 60 || minuto > 21 * 60 ? 1 : 0,
     });
   } else {
@@ -857,7 +985,8 @@ if (enLinea) {
   registrar(`👥 Juegas en la calle «${calleGuardada.nombre}» con tus amigos. Código para invitar: ${calleGuardada.codigo}.`);
   for (const t of avisosInicio) registrar(t);
   ponerAlDia(Date.now());
-  programarSync(SYNC_CADA);
+  programarSync(syncCada());
+  conexionCalle?.escucharCalle?.(calleGuardada.id, alAvisoDeVecino);
 } else if (esNueva) registrar(T.bienvenida);
 else {
   if (llegaLaCalle) registrar(T.llegaCalle);
@@ -870,5 +999,6 @@ actualizarEdicion();
 actualizarIndicadorRed();
 renderPanel(true);
 requestAnimationFrame(fotograma);
-// Al volver de entrar con el enlace o con Discord: abrir la pestaña Amigos (y que Supabase recoja la sesión).
-if (redDisponible && vuelveDeEntrar()) cambiarPestana('amigos');
+// Al volver de entrar con el enlace o con Discord, o al llegar con un enlace de invitación: abrir la pestaña
+// Amigos (y que Supabase recoja la sesión). Con invitación, el código ya va puesto en «Unirte con un código».
+if (redDisponible && (vuelveDeEntrar() || leerInvitacion())) cambiarPestana('amigos');

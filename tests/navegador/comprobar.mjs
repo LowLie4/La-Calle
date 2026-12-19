@@ -151,6 +151,7 @@ try {
   assert.deepEqual([mesa.zona, mesa.x, mesa.y, mesa.rot], ['sala', 1, 2, 0]);
   // Colocar encima del pase falla y no cobra.
   await pagina.keyboard.press('Escape');
+  await pagina.click('button[data-filtro="sala"]');
   await pagina.click('button[data-accion="elegirObjeto"][data-objeto="mesa_2"]');
   const dineroAntes = (await estadoDe()).locales[0].dinero;
   await clicEnCasilla(pagina, 'sala', 0, 0);
@@ -168,18 +169,24 @@ try {
   estado = await estadoDe();
   assert.equal(estado.locales[0].almacen.mesa_4, 1);
   // Volver a colocarla desde el almacén.
+  await pagina.click('button[data-filtro="almacen"]');
+  assert.match(await pagina.textContent('button[data-filtro="almacen"]'), /\(1\)/, 'el chip del almacén cuenta las piezas');
   await pagina.click('button[data-accion="colocarAlmacen"][data-objeto="mesa_4"]');
   await clicEnCasilla(pagina, 'sala', 0, 3);
   estado = await estadoDe();
   assert.equal(estado.locales[0].almacen.mesa_4, undefined);
   // Cocina y terraza.
+  await pagina.click('button[data-filtro="cocina"]');
   await pagina.click('button[data-accion="elegirObjeto"][data-objeto="freidora"]');
   await clicEnCasilla(pagina, 'cocina', 2, 0);
   await pagina.keyboard.press('Escape');
+  await pagina.click('button[data-filtro="obras"]');
   await pagina.click('button[data-accion="comprarMejora"][data-id="terraza"]');
+  await pagina.click('button[data-filtro="terraza"]');
   await pagina.click('button[data-accion="elegirObjeto"][data-objeto="mesa_terraza"]');
   await clicEnCasilla(pagina, 'terraza', 0, 0);
   await pagina.keyboard.press('Escape');
+  await pagina.click('button[data-filtro="decoracion"]');
   await pagina.click('button[data-accion="elegirObjeto"][data-objeto="planta"]');
   await clicEnCasilla(pagina, 'sala', 5, 3);
   await pagina.keyboard.press('Escape');
@@ -216,10 +223,43 @@ try {
   assert.equal(await pagina.isVisible('#ventana'), false);
   await pagina.click('[data-pestana="mobiliario"]');
   assert.equal(await pagina.isVisible('#ventana'), true);
+  await pagina.click('button[data-filtro="sala"]');
   assert.equal(await pagina.locator('.articulo img[src$="miniaturas/mesa_4.png"]').count(), 1);
   assert.ok(await pagina.evaluate(() => [...document.querySelectorAll('.articulo img')].every((i) => i.complete && i.naturalWidth === 256)),
     'las fotos del catálogo cargan');
   await pagina.screenshot({ path: 'capturas/2c-catalogo.png' });
+  // Filtros de la Tienda: solo se ve la categoría elegida.
+  assert.match(await pagina.textContent('#ventana-titulo'), /Tienda/);
+  const hay = (sel) => pagina.locator(sel).count();
+  const pulsado = (f) => pagina.getAttribute(`button[data-filtro="${f}"]`, 'aria-pressed');
+  await pagina.click('button[data-filtro="sala"]');
+  assert.equal(await pulsado('sala'), 'true');
+  assert.equal(await hay('.articulo[data-objeto="mesa_4"]'), 1);
+  assert.equal(await hay('.articulo[data-objeto="fogon"]'), 0, 'el fogón no está en Sala');
+  assert.equal(await hay('.articulo[data-objeto="planta"]'), 0, 'la planta es decoración, no sala');
+  await pagina.click('button[data-filtro="cocina"]');
+  assert.equal(await pulsado('sala'), 'false');
+  assert.equal(await hay('.articulo[data-objeto="fogon"]'), 1);
+  assert.equal(await hay('.articulo[data-objeto="mesa_4"]'), 0);
+  await pagina.click('button[data-filtro="decoracion"]');
+  assert.equal(await hay('.articulo[data-objeto="planta"]'), 1);
+  assert.equal(await hay('.articulo[data-objeto="maceta"]'), 1);
+  assert.equal(await hay('.articulo[data-objeto="mesa_2"]'), 0);
+  await pagina.click('button[data-filtro="obras"]');
+  assert.equal(await hay('button[data-accion="comprarMejora"]') > 0, true);
+  assert.equal(await hay('.articulo'), 0, 'Obras no muestra muebles');
+  await pagina.click('button[data-filtro="estilo"]');
+  assert.equal(await hay('.estilos'), 1);
+  await pagina.click('button[data-filtro="todo"]');
+  assert.equal(await hay('.articulo[data-objeto]'), await pagina.evaluate(async () => (await import('/js/sim/datos/objetos.js')).IDS_OBJETOS.length));
+  assert.equal(await hay('button[data-accion="comprarMejora"]'), 0, 'Todo no muestra mejoras');
+  // Con teclado: el chip tiene el foco y Intro lo activa.
+  await pagina.focus('button[data-filtro="terraza"]');
+  await pagina.keyboard.press('Enter');
+  assert.equal(await pulsado('terraza'), 'true');
+  assert.equal(await pagina.evaluate(() => document.activeElement?.dataset?.filtro), 'terraza');
+  await pagina.screenshot({ path: 'capturas/2d-tienda.png' });
+  await pagina.click('button[data-filtro="sala"]');
   await pagina.keyboard.press('Escape');
   assert.equal(await pagina.isVisible('#ventana'), false);
   await pagina.keyboard.press('e');
@@ -414,12 +454,14 @@ try {
   await pd.keyboard.press('e');
   await pd.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
   // Ciclo de servicio: durante unos segundos se apunta por qué estados pasan las mesas y qué hacen los camareros.
-  const visto = { mesas: new Set(), camareros: new Set(), andando: 0, cocinando: 0 };
+  const visto = { mesas: new Set(), camareros: new Set(), andando: 0, cocinando: 0, barraVarias: 0 };
   for (let i = 0; i < 56; i++) {
     const s = await pd.evaluate(() => window.laCalle.vista().servicio);
     if (s) {
       for (const e of Object.keys(s.mesas)) visto.mesas.add(e);
       for (const c of s.camareros) visto.camareros.add(c);
+      // En la barra cada taburete es un puesto: se cuentan los instantes con clientes en fases distintas.
+      if (new Set((s.barra ?? []).filter((e) => e !== 'libre')).size >= 2) visto.barraVarias++;
       visto.andando = Math.max(visto.andando, s.andando);
       visto.cocinando = Math.max(visto.cocinando, s.cocinando);
     }
@@ -431,6 +473,7 @@ try {
   assert.ok(fases.length >= 3, `fases del servicio: ${resumen}`);
   assert.ok(['servir', 'nota', 'limpiar'].some((t) => visto.camareros.has(t)), `camareros trabajando: ${resumen}`);
   assert.ok(visto.cocinando > 0, `cocina en marcha: ${resumen}`);
+  assert.ok(visto.barraVarias > 0, `taburetes de la barra en fases distintas a la vez: ${resumen}`);
   console.log('✔ ciclo de servicio', resumen);
   await pd.screenshot({ path: 'capturas/8-interior-mediodia.png' });
   await pd.keyboard.press('e');

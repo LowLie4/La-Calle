@@ -14,58 +14,95 @@
 //  { id, tipo: 'clientesTotales', valor }   clientes desde que abriste este local
 //  { id, tipo: 'fama', valor }              estrellas de fama alcanzadas alguna vez en este local (récord, 0–5)
 //  { id, tipo: 'mejora', mejora, nivel }    una mejora a ese nivel o más
-//  { id, tipo: 'mejorasMax', valor }        cuántas mejoras al máximo
+//  { id, tipo: 'mejorasMax', valor }        cuántas mejoras al máximo de la categoría (ya no lo usa ninguna)
+//  { id, tipo: 'grupoMax', grupo }          todas las mejoras de un grupo (su campo `categoria` en
+//                                           datos/mejoras.js: 'fachada' o 'personal') al máximo de la categoría
 //  { id, tipo: 'objetos', objeto, valor }   unidades de un objeto colocadas en el plano
 //  { id, tipo: 'plazas', valor }            plazas usables
 //  { id, tipo: 'recetas', valor }           recetas conocidas
 
-function categoria(id, nombre, descripcion, icono, multiplicador, costes, misiones) {
-  return { id, nombre, descripcion, icono, multiplicador, costes, misiones };
+//
+// limites: nivel máximo de cada mejora en esta categoría (`maxMejora` en local.js). «Todo al máximo» (las
+// misiones de fachada y de personal) quiere decir al máximo de la categoría: un bar de barrio no necesita
+// veinte camareros. Una mejora que no aparece en `limites` llega a su máximo real (el `max` de
+// datos/mejoras.js); la última categoría no lleva límites. El encargado de noche no se limita: solo alarga el
+// progreso sin conexión y no forma parte de «todo al máximo». Las obras también se limitan, porque son el
+// espacio del local: un bar es pequeño (y así no se gasta lo que sería de la marisquería en ampliar un bar).
+// Si una partida guardada ya tiene un nivel por encima del límite, lo conserva; solo no puede subirlo más.
+
+function categoria(id, nombre, descripcion, icono, multiplicador, costes, limites, misiones) {
+  return { id, nombre, descripcion, icono, multiplicador, costes, limites, misiones };
+}
+
+// Misiones comunes a todas las categorías: antes de traspasar, la fachada y el personal al máximo de la
+// categoría. Cada categoría tiene sus propios ids (`<prefijo>_fachada_max` y `<prefijo>_personal_max`).
+function alMaximo(prefijo) {
+  return [
+    { id: `${prefijo}_fachada_max`, tipo: 'grupoMax', grupo: 'fachada' },
+    { id: `${prefijo}_personal_max`, tipo: 'grupoMax', grupo: 'personal' },
+  ];
 }
 
 // Valores equilibrados con herramientas/equilibrar-categorias.mjs (un jugador razonable en una calle con los
-// cinco vecinos): unos 3,7 días de juego en el bar, 4,8 en la casa de comidas, 6 en la marisquería, 6,5 en la
-// cocina de autor y 10 hasta cumplir las del restaurante de lujo (1 día de juego = 30 minutos reales).
+// cinco vecinos), ya con los límites y las misiones de fachada y de personal al máximo: unos 4 días de juego en
+// el bar, 4,9 en la casa de comidas, 7 en la marisquería, 8,5 en la cocina de autor y 13 hasta cumplir las del
+// restaurante de lujo, unos 38 en total (1 día de juego = 30 minutos reales). En el lujo lo último suele ser el
+// jefe de cocina al nivel 5.
+// Ids de misiones retirados (no se reutilizan con otro significado): bar_barra, bar_ampliacion,
+// casa_clientes_dia, casa_mejoras_max, mar_clientes_dia, mar_clientes_totales, autor_jefe, autor_mejoras_max,
+// lujo_mejoras_max y lujo_ampliacion. Las misiones nuevas de fachada y de personal ocupan su sitio.
 const LISTA = [
-  categoria('bar', 'Bar de barrio', 'Un bar pequeño de toda la vida: cafés, bocadillos y tapas.', '🍺', 100, 100, [
+  categoria('bar', 'Bar de barrio', 'Un bar pequeño de toda la vida: cafés, bocadillos y tapas.', '🍺', 100, 100, {
+    ampliacion: 2, terraza: 1, utensilios: 3, manteles: 2,
+    cocinero: 1, camarero: 2, friegaplatos: 1, jefe: 0,
+    rotulo: 3, toldo: 2, escaparate: 2, luces: 2,
+  }, [
     { id: 'bar_clientes_dia', tipo: 'clientesDia', valor: 300 },
     { id: 'bar_fama', tipo: 'fama', valor: 3.2 },
-    { id: 'bar_barra', tipo: 'objetos', objeto: 'barra', valor: 1 },
     { id: 'bar_plazas', tipo: 'plazas', valor: 12 },
     { id: 'bar_recetas', tipo: 'recetas', valor: 6 },
-    { id: 'bar_ampliacion', tipo: 'mejora', mejora: 'ampliacion', nivel: 2 },
+    ...alMaximo('bar'),
   ]),
-  categoria('casa_comidas', 'Casa de comidas', 'Menú del día, guisos y mesas llenas a mediodía.', '🍲', 160, 140, [
-    { id: 'casa_clientes_dia', tipo: 'clientesDia', valor: 500 },
+  categoria('casa_comidas', 'Casa de comidas', 'Menú del día, guisos y mesas llenas a mediodía.', '🍲', 160, 140, {
+    ampliacion: 3, terraza: 2, utensilios: 5, manteles: 3,
+    cocinero: 2, camarero: 3, friegaplatos: 2, jefe: 1,
+    rotulo: 4, toldo: 3, escaparate: 3, luces: 3,
+  }, [
     { id: 'casa_ingresos_dia', tipo: 'ingresosDia', valor: 300000 },
-    { id: 'casa_fama', tipo: 'fama', valor: 3.5 },
+    { id: 'casa_fama', tipo: 'fama', valor: 3.6 },
     { id: 'casa_plazas', tipo: 'plazas', valor: 24 },
     { id: 'casa_horno', tipo: 'objetos', objeto: 'horno', valor: 1 },
-    { id: 'casa_mejoras_max', tipo: 'mejorasMax', valor: 1 },
+    ...alMaximo('casa'),
   ]),
-  categoria('marisqueria', 'Marisquería', 'Pescado fresco, arroces y terraza llena de turistas.', '🦐', 250, 190, [
-    { id: 'mar_clientes_dia', tipo: 'clientesDia', valor: 650 },
-    { id: 'mar_ingresos_dia', tipo: 'ingresosDia', valor: 900000 },
-    { id: 'mar_fama', tipo: 'fama', valor: 3.6 },
+  categoria('marisqueria', 'Marisquería', 'Pescado fresco, arroces y terraza llena de turistas.', '🦐', 250, 190, {
+    ampliacion: 4, terraza: 3, utensilios: 6, manteles: 4,
+    cocinero: 3, camarero: 5, friegaplatos: 4, jefe: 2,
+    rotulo: 5, toldo: 4, escaparate: 4, luces: 4,
+  }, [
+    { id: 'mar_ingresos_dia', tipo: 'ingresosDia', valor: 800000 },
+    { id: 'mar_fama', tipo: 'fama', valor: 3.4 },
     { id: 'mar_paellera', tipo: 'objetos', objeto: 'paellera', valor: 1 },
     { id: 'mar_terraza', tipo: 'mejora', mejora: 'terraza', nivel: 2 },
-    { id: 'mar_clientes_totales', tipo: 'clientesTotales', valor: 2500 },
+    ...alMaximo('mar'),
   ]),
-  categoria('autor', 'Cocina de autor', 'Un chef con nombre propio y platos que se fotografían.', '👨‍🍳', 400, 280, [
-    { id: 'autor_ingresos_dia', tipo: 'ingresosDia', valor: 2000000 },
+  categoria('autor', 'Cocina de autor', 'Un chef con nombre propio y platos que se fotografían.', '👨‍🍳', 400, 280, {
+    ampliacion: 5, terraza: 3, utensilios: 8, manteles: 5,
+    cocinero: 4, camarero: 7, friegaplatos: 6, jefe: 3,
+    rotulo: 6, toldo: 5, escaparate: 5, luces: 5,
+  }, [
+    { id: 'autor_ingresos_dia', tipo: 'ingresosDia', valor: 1800000 },
     { id: 'autor_fama', tipo: 'fama', valor: 4 },
-    { id: 'autor_jefe', tipo: 'mejora', mejora: 'jefe', nivel: 2 },
     { id: 'autor_recetas', tipo: 'recetas', valor: 8 },
-    { id: 'autor_mejoras_max', tipo: 'mejorasMax', valor: 4 },
     { id: 'autor_plazas', tipo: 'plazas', valor: 32 },
+    ...alMaximo('autor'),
   ]),
-  categoria('lujo', 'Restaurante de lujo', 'Manteles blancos, sumiller y lista de espera de semanas.', '⭐', 600, 380, [
+  // La última categoría no tiene límites: todo llega a su máximo real.
+  categoria('lujo', 'Restaurante de lujo', 'Manteles blancos, sumiller y lista de espera de semanas.', '⭐', 800, 380, null, [
     { id: 'lujo_ingresos_dia', tipo: 'ingresosDia', valor: 3500000 },
     { id: 'lujo_fama', tipo: 'fama', valor: 4.2 },
     { id: 'lujo_recetas', tipo: 'recetas', valor: 13 },
-    { id: 'lujo_mejoras_max', tipo: 'mejorasMax', valor: 6 },
-    { id: 'lujo_ampliacion', tipo: 'mejora', mejora: 'ampliacion', nivel: 4 },
     { id: 'lujo_clientes_totales', tipo: 'clientesTotales', valor: 7000 },
+    ...alMaximo('lujo'),
   ]),
 ];
 

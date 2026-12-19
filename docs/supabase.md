@@ -43,17 +43,50 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
 
 1. **Actions → Desplegar Supabase → Run workflow**. Pasa los tests, aplica las migraciones de
    `supabase/migrations/` y sube la función `sync`. Repítelo cada vez que cambie el servidor o la simulación
-   (`servidor/`, `js/sim/`, `supabase/`), para que el servidor simule igual que el navegador.
+   (`servidor/`, `js/sim/`, `supabase/`), para que el servidor simule igual que el navegador. Las migraciones
+   nuevas (por ejemplo `20261219120000_ultima_conexion.sql`, que apunta cuándo se conectó cada jugador) se
+   aplican solas en ese paso (`supabase db push` aplica solo las que faltan): no hay que tocar nada a mano.
+   **Despliega antes el servidor que el juego:** si se publica un juego nuevo con un servidor viejo, faltan
+   datos (por ejemplo, quién está conectado) hasta que se despliegue.
 2. **Actions → Publicar en GitHub Pages → Run workflow** (o cualquier push a `main`): el juego publicado ya lleva
    la URL y la clave, y aparece la pestaña **Amigos**.
-3. El workflow **Latido de Supabase** llama a la base de datos cada lunes para que el proyecto gratuito no se
+3. Comprueba el despliegue (sección siguiente).
+4. El workflow **Latido de Supabase** llama a la base de datos cada lunes para que el proyecto gratuito no se
    pause por inactividad. GitHub desactiva los workflows programados tras 60 días sin actividad en el repositorio:
    si pasa, reactívalo en **Actions**.
+
+## 5. Comprobar el despliegue
+
+`herramientas/comprobar-supabase.mjs` mira, solo con la clave anónima (pública), que el proyecto responde como
+espera el juego:
+
+- la base de datos contesta a `latido()` (las migraciones están aplicadas);
+- las partidas **no** se pueden leer sin cuenta (los permisos están bien);
+- la función Edge `sync` existe (sin sesión responde 401; si responde 404, no está desplegada);
+- qué formas de entrar están activadas (enlace al correo y, opcional, Discord).
+
+```bash
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_ANON_KEY=<clave anon> node herramientas/comprobar-supabase.mjs
+```
+
+Escribe una línea por comprobación (✔ bien, ✘ hay que arreglarlo, · opcional) y sale con código 1 si algo
+falla. Si ya tienes `.env.local`, también vale `export $(cat .env.local | xargs)` y lanzarlo sin más (lee
+`VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`).
+
+## Avisos al momento (Realtime)
+
+Cuando un jugador cambia algo, avisa a los demás de su calle por **Supabase Realtime** (un mensaje *broadcast*
+sin datos en el canal `calle:<id>`) y ellos sincronizan enseguida. Viene activado de serie y no hay que
+configurar nada. El aviso no lleva nada de la partida: el estado siempre llega por la función `sync`, que
+comprueba quién eres. Si Realtime no funciona (o en **Project Settings → Realtime** se desactiva el acceso a
+canales públicos), el juego sigue igual: sincroniza cada 8 segundos con la pestaña a la vista y cada minuto si
+está oculta.
 
 ## Probar en local
 
 - Sin Supabase: `npm run dev` y abre `http://localhost:5173/?red-prueba`. El servidor corre dentro de la página
   (con `servidor/sync.js`) y se entra sin correo. Es lo que usa `npm run navegador:amigos`.
+  Un enlace de invitación de prueba es `http://localhost:5173/?red-prueba&unirse=CODIGO`.
 - Con un Supabase de verdad: crea `.env.local` con `VITE_SUPABASE_URL=…` y `VITE_SUPABASE_ANON_KEY=…`
   (no se sube al repositorio) y `npm run dev`.
 - La base de datos en un Postgres de Docker: `npm run probar-bd` (migraciones, permisos y el servidor contra Postgres).

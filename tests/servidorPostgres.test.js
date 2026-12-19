@@ -21,18 +21,28 @@ test('calles con amigos sobre Postgres: crear, unirse, sincronizar y choques de 
     assert.match(c.calle.codigo, /^[A-Z2-9]{6}$/);
     const u = await atender(almacen, beto, { op: 'unirse', codigo: c.calle.codigo, nombreLocal: 'Bar Beto' }, T0 + 5 * MS_POR_INTERVALO);
     assert.equal(u.estado.locales[u.calle.indice].nombre, 'Bar Beto');
+    // Quién está conectado: la última conexión de cada uno (y el nombre del perfil, si lo hay).
+    assert.deepEqual(u.miembros.map((m) => [m.indice, m.ultimaConexion]), [[0, T0], [u.calle.indice, T0 + 5 * MS_POR_INTERVALO]]);
+    assert.equal(u.miembros[0].nombre, 'ana');
     const s = await atender(almacen, ana, { op: 'sincronizar', calle: c.calle.id, acciones: [
       { intervalo: c.estado.intervalo + 6, accion: { tipo: 'comprarMejora', id: 'rotulo' } },
       { intervalo: c.estado.intervalo + 6, accion: { tipo: 'comprarMejora', id: 'noExiste' } },
     ] }, T0 + 10 * MS_POR_INTERVALO);
     assert.equal(s.estado.locales[0].niveles.rotulo, 1);
     assert.equal(s.rechazadas.length, 1);
+    assert.equal(s.miembros.find((m) => m.indice === 0).ultimaConexion, T0 + 10 * MS_POR_INTERVALO);
     const [{ n }] = await sql`select count(*)::int as n from public.acciones where calle_id = ${c.calle.id}`;
     assert.equal(n, 2);
+    // Una calle con dos vecinos automáticos crece cuando llega un amigo.
+    const corta = await atender(almacen, ana, { op: 'crear', nombreCalle: 'Calle Corta', nombreLocal: 'Casa Ana', bots: 2 }, T0, 7);
+    assert.equal(corta.estado.locales.length, 3);
+    const u2 = await atender(almacen, beto, { op: 'unirse', codigo: corta.calle.codigo, nombreLocal: 'Bar Beto' }, T0);
+    assert.equal(u2.calle.indice, 3);
+    assert.equal(u2.estado.locales.length, 4);
     // Guardar con una versión vieja no pisa nada.
     assert.equal(await almacen.guardarEstado(c.calle.id, s.estado, 1), false);
     const calles = await atender(almacen, beto, { op: 'calles' }, T0);
-    assert.deepEqual(calles.calles.map((x) => x.nombre), ['Calle del Sol']);
+    assert.deepEqual(calles.calles.map((x) => x.nombre), ['Calle del Sol', 'Calle Corta']);
     // El estado guardado es el que devuelve el servidor (salvo de quién es la vista).
     const [fila] = await sql`select version, estado from public.estados where calle_id = ${c.calle.id}`;
     assert.equal(fila.version, s.version);

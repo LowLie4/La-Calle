@@ -1,6 +1,9 @@
 // Pestaña «Amigos»: cuenta, calles con amigos, crear una calle o unirse con un código. Devuelve HTML;
 // app.js atiende los clics y los formularios (data-amigos).
 import { escapar } from '../ui/paneles.js';
+import { BOTS_POR_CALLE } from '../sim/datos/bots.js';
+
+const MAX_LOCALES = BOTS_POR_CALLE + 1; // igual que servidor/sync.js
 
 function hace(ms) {
   if (ms === null) return 'todavía no';
@@ -10,17 +13,22 @@ function hace(ms) {
 
 /**
  * info: { cargando, prueba, sesion: { nombre, email } | null, calles: [...] | null, actual: { id, nombre, codigo } | null,
- *         estadoRed: { pendientes, ultimaSync, ultimoError } | null, mensaje, error, ocupado, nombreLocal }
+ *         estadoRed: { pendientes, ultimaSync, ultimoError } | null, mensaje, error, ocupado, nombreLocal,
+ *         invitacion: código de una calle a la que te han invitado (enlace ?unirse=) | null }
  */
 export function renderAmigos(info) {
   const avisos = `${info.mensaje ? `<p class="aviso-red ok">${escapar(info.mensaje)}</p>` : ''}${info.error ? `<p class="aviso-red error">${escapar(info.error)}</p>` : ''}`;
   const prueba = info.prueba ? '<p class="nota"><b>Modo de prueba:</b> el servidor corre dentro de esta página.</p>' : '';
-  if (info.cargando) return `${prueba}<p class="nota">Conectando…</p>`;
+  const invitacion = info.invitacion ? escapar(info.invitacion) : '';
+  const avisoInvitacion = invitacion
+    ? `<p class="aviso-red ok invitacion">📨 Te han invitado a una calle (código <b>${invitacion}</b>).
+        ${info.sesion ? 'Elige el nombre de tu restaurante y pulsa «Unirme».' : 'Entra con tu cuenta y te llevamos allí.'}</p>` : '';
+  if (info.cargando) return `${prueba}${avisoInvitacion}<p class="nota">Conectando…</p>`;
   if (!info.sesion) {
     return `${prueba}
       <p class="nota">Juega en la misma calle que tus amigos: cada uno lleva su restaurante y os repartís los clientes de verdad.
         Los huecos libres los ocupan vecinos automáticos.</p>
-      ${avisos}
+      ${avisoInvitacion}${avisos}
       <form class="formulario" data-amigos="enlace">
         <label>Tu correo <input type="email" name="email" required autocomplete="email" placeholder="tu@correo.es"></label>
         <button class="boton" type="submit" ${info.ocupado ? 'disabled' : ''}>Enviarme un enlace para entrar</button>
@@ -34,7 +42,8 @@ export function renderAmigos(info) {
   const enCalle = actual ? `
     <h4 class="seccion">Estás jugando en «${escapar(actual.nombre)}»</h4>
     <p class="codigo-calle">Código para invitar: <b id="codigo-calle">${escapar(actual.codigo)}</b>
-      <button class="boton secundario" data-amigos="copiar">Copiar</button></p>
+      <button class="boton secundario" data-amigos="copiar">Copiar</button>
+      <button class="boton secundario" data-amigos="copiar-enlace">Copiar enlace de invitación</button></p>
     <p class="nota">Última sincronización: ${hace(red?.ultimaSync ?? null)}${red?.pendientes ? ` · ${red.pendientes} cambios por enviar` : ''}
       ${red?.ultimoError ? ` · <span class="error">${escapar(red.ultimoError)}</span>` : ''}
       <button class="boton secundario" data-amigos="sincronizar">Sincronizar ya</button></p>` : `
@@ -46,7 +55,9 @@ export function renderAmigos(info) {
           : `<button class="boton" data-amigos="jugar" data-calle="${escapar(c.id)}">Jugar aquí</button>`}
       </li>`).join('');
   const nombreLocal = escapar(info.nombreLocal ?? '');
-  return `${prueba}${avisos}
+  const opcionesBots = Array.from({ length: BOTS_POR_CALLE + 1 }, (_, n) =>
+    `<option value="${n}"${n === BOTS_POR_CALLE ? ' selected' : ''}>${n}${n === BOTS_POR_CALLE ? ' (calle llena)' : n === 0 ? ' (solo amigos)' : ''}</option>`).join('');
+  return `${prueba}${avisoInvitacion}${avisos}
     <dl class="datos"><dt>Cuenta</dt><dd>${escapar(info.sesion.nombre)}</dd></dl>
     ${enCalle}
     <h4 class="seccion">Tus calles</h4>
@@ -56,11 +67,14 @@ export function renderAmigos(info) {
     <form class="formulario" data-amigos="crear">
       <label>Nombre de la calle <input name="nombreCalle" required maxlength="40" placeholder="Calle del Olmo"></label>
       <label>Tu restaurante <input name="nombreLocal" required maxlength="32" value="${nombreLocal}"></label>
+      <label>Vecinos automáticos <select name="bots">${opcionesBots}</select></label>
       <button class="boton" type="submit" ${info.ocupado ? 'disabled' : ''}>Crear la calle</button>
     </form>
+    <p class="nota">Una calle tiene sitio para ${MAX_LOCALES} locales. Con menos vecinos automáticos quedan sitios libres:
+      la calle crece con cada amigo que llega. Con la calle llena, el amigo nuevo se queda el local de un vecino automático.</p>
     <h4 class="seccion">Unirte con un código</h4>
     <form class="formulario" data-amigos="unirse">
-      <label>Código <input name="codigo" required maxlength="6" autocapitalize="characters" placeholder="ABC234"></label>
+      <label>Código <input name="codigo" required maxlength="6" autocapitalize="characters" placeholder="ABC234" value="${invitacion}"></label>
       <label>Tu restaurante <input name="nombreLocal" required maxlength="32" value="${nombreLocal}"></label>
       <button class="boton" type="submit" ${info.ocupado ? 'disabled' : ''}>Unirme</button>
     </form>

@@ -5,7 +5,7 @@ import { PLATOS, IDS_PLATOS } from './datos/platos.js';
 import { OBJETOS, IDS_OBJETOS } from './datos/objetos.js';
 import { comprobarColocacion, insertarObjeto } from './plano.js';
 import {
-  cumpleRequisito, crearLocal, escalar, multiplicadorCostes, precioReferencia, costeInvestigacion,
+  cumpleRequisito, crearLocal, escalar, multiplicadorCostes, precioReferencia, costeInvestigacion, maxMejora,
 } from './local.js';
 import { motivoNoSubir } from './misiones.js';
 
@@ -73,6 +73,7 @@ const MANEJADORES = {
     if (!m) return 'Esa mejora no existe.';
     const nivel = local.niveles[id];
     if (nivel >= m.max) return 'Ya está al máximo.';
+    if (nivel >= maxMejora(id, local)) return 'Ya está al máximo de esta categoría.';
     const coste = costeMejora(id, nivel, local);
     if (local.dinero < coste) return 'No tienes dinero suficiente.';
     local.dinero -= coste;

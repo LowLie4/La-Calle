@@ -49,6 +49,13 @@ test('la acción predicha llega al servidor y el estado del navegador acaba igua
   const enServidor = (await servidor.leerEstado(c.calle.id)).estado;
   assert.deepEqual({ ...r.estado, jugador: 0 }, { ...enServidor, jugador: 0 });
   assert.equal(r.estado.locales[0].dinero, estado.locales[0].dinero); // la predicción acertó
+  assert.equal(r.aceptadas, 1, 'cuenta las acciones aceptadas (para avisar a los vecinos)');
+  // Quién está conectado: la hora del servidor pasada al reloj del navegador.
+  const [yo] = partida.miembros();
+  assert.equal(yo.indice, 0);
+  assert.ok(Math.abs(yo.ultimaConexion - Date.now()) < 5000, 'recién conectado según el reloj de este navegador');
+  const r2 = await partida.sincronizar();
+  assert.equal(r2.aceptadas, 0);
 });
 
 test('las acciones hechas mientras la petición va y vuelve no se pierden', async () => {

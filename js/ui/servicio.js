@@ -8,6 +8,7 @@
 // qué mesa) es aleatorio. Lo comparten la vista 2D del interior y la 3D, que solo dibujan el estado.
 //
 // Coordenadas: casillas del plano {zona, x, y} (la casilla entera; las vistas suman 0,5 para el centro).
+// La barra se sirve por taburetes: cada taburete es un puesto independiente con su cliente solo y su ciclo.
 // Fuera del local se usan valores de y fuera de la zona (por ejemplo la acera, delante de la fachada).
 import { dimensiones, reservadas } from '../sim/plano.js';
 
@@ -24,6 +25,24 @@ export const TIEMPOS = {
 export const VEL_CLIENTE = 2.1; // casillas por segundo
 export const VEL_CAMARERO = 3; // casillas por segundo
 const PASO_PUERTA = 0.3; // distancia que se cuenta al cruzar de la sala a la terraza
+
+// Taburetes de la barra (mismos que construirObjeto de interior3d/modelos.js): posición local respecto al
+// centro del mueble, con el frente hacia +z. El camarero y los clientes se colocan delante de cada taburete.
+export const TABURETES_BARRA = [{ x: -0.6, z: 0.25 }, { x: 0, z: 0.25 }, { x: 0.6, z: 0.25 }];
+const DELANTE_TABURETE = 0.75; // distancia del taburete al sitio de pie
+
+/** Posición continua (en casillas, sin el 0,5 de centrado) de un taburete y de su sitio de pie delante. */
+function geometriaTaburete(objeto, asiento) {
+  const t = TABURETES_BARRA[asiento];
+  if (!t) return null;
+  const { w, h } = dimensiones(objeto.tipo, objeto.rot);
+  const giro = objeto.rot ? 1 : 0; // rot 1 = un cuarto de vuelta
+  const dx = giro ? t.z : t.x, dy = giro ? -t.x : t.z; // desplazamiento girado
+  const fx = giro ? 1 : 0, fy = giro ? 0 : 1; // hacia dónde mira el taburete
+  const sx = objeto.x + w / 2 + dx, sy = objeto.y + h / 2 + dy;
+  const px = sx + fx * DELANTE_TABURETE, py = sy + fy * DELANTE_TABURETE;
+  return { asiento: { x: sx - 0.5, y: sy - 0.5 }, celda: [Math.floor(px), Math.floor(py)], dePie: { x: px - 0.5, y: py - 0.5 } };
+}
 
 const entre = (aleatorio, [a, b]) => a + aleatorio() * (b - a);
 
@@ -102,8 +121,20 @@ export function crearCaminos(local, zonas) {
     : [p('sala', puerta.x, S.alto - 0.5)];
 
   /** Camino dentro de una zona hasta junto a un objeto; si no hay, en línea recta. */
-  function hastaObjeto(zona, desde, objeto) {
+  function hastaObjeto(zona, desde, objeto, asiento = null) {
     const { ancho, alto } = zonas[zona];
+    const g = asiento !== null && objeto.tipo === 'barra' ? geometriaTaburete(objeto, asiento) : null;
+    if (g) { // delante del taburete, o lo más cerca posible si ese sitio está ocupado
+      const [cx, cy] = g.celda;
+      if (cx >= 0 && cy >= 0 && cx < ancho && cy < alto && libres[zona][cy * ancho + cx]) {
+        const c = buscar(libres[zona], ancho, alto, desde, new Set([cy * ancho + cx]));
+        if (c) {
+          const pts = aPuntos(zona, c);
+          pts[pts.length - 1] = p(zona, g.dePie.x, g.dePie.y);
+          return pts;
+        }
+      }
+    }
     const c = buscar(libres[zona], ancho, alto, desde, junto(objeto, ancho, alto, libres[zona]));
     if (c) return aPuntos(zona, c);
     return [p(zona, desde[0], desde[1]), p(zona, objeto.x, objeto.y)];
@@ -115,24 +146,24 @@ export function crearCaminos(local, zonas) {
   }
 
   /** Del pase a la mesa (por la sala; a la terraza sale por la puerta). */
-  function paseAMesa(mesa) {
-    if (mesa.zona === 'sala' || !entrada) return hastaObjeto('sala', [pase.x, pase.y], mesa);
+  function paseAMesa(mesa, asiento = null) {
+    if (mesa.zona === 'sala' || !entrada) return hastaObjeto('sala', [pase.x, pase.y], mesa, asiento);
     return [
       ...hastaCasilla('sala', [pase.x, pase.y], [puerta.x, puerta.y]),
       ...cruce,
-      ...hastaObjeto('terraza', [entrada.x, entrada.y], mesa),
+      ...hastaObjeto('terraza', [entrada.x, entrada.y], mesa, asiento),
     ];
   }
 
   /** De la calle a la mesa. lado: −1 o 1, por dónde llega por la acera. */
-  function calleAMesa(mesa, lado) {
+  function calleAMesa(mesa, lado, asiento = null) {
     if (!entrada) {
       const acera = S.alto + 0.4;
       return [
         p('sala', Math.max(-0.5, Math.min(S.ancho - 0.5, puerta.x + lado * 3)), acera),
         p('sala', puerta.x, acera),
         ...cruce.slice().reverse(),
-        ...hastaObjeto('sala', [puerta.x, puerta.y], mesa),
+        ...hastaObjeto('sala', [puerta.x, puerta.y], mesa, asiento),
       ];
     }
     // Con terraza se entra por la acera, al final de la terraza.
@@ -148,12 +179,12 @@ export function crearCaminos(local, zonas) {
       p('terraza', Math.max(-0.5, Math.min(T.ancho - 0.5, x0 + lado * 3)), acera),
       p('terraza', x0, acera),
     ];
-    if (mesa.zona === 'terraza') return [...inicio, ...hastaObjeto('terraza', [x0, fila], mesa)];
+    if (mesa.zona === 'terraza') return [...inicio, ...hastaObjeto('terraza', [x0, fila], mesa, asiento)];
     return [
       ...inicio,
       ...hastaCasilla('terraza', [x0, fila], [entrada.x, entrada.y]),
       ...cruce.slice().reverse(),
-      ...hastaObjeto('sala', [puerta.x, puerta.y], mesa),
+      ...hastaObjeto('sala', [puerta.x, puerta.y], mesa, asiento),
     ];
   }
 
@@ -219,9 +250,9 @@ function andar(a, velocidad, dt) {
 }
 
 /** Mira hacia un objeto (para cuando trabaja en la mesa). */
-function mirarA(a, objeto) {
+function mirarA(a, objeto, punto = null) {
   const { w, h } = dimensiones(objeto.tipo, objeto.rot);
-  const dx = objeto.x + (w - 1) / 2 - a.x, dy = objeto.y + (h - 1) / 2 - a.y;
+  const dx = (punto ? punto.x : objeto.x + (w - 1) / 2) - a.x, dy = (punto ? punto.y : objeto.y + (h - 1) / 2) - a.y;
   const d = Math.hypot(dx, dy);
   if (d > 0.001 && objeto.zona === a.zona) { a.dx = dx / d; a.dy = dy / d; }
 }
@@ -234,20 +265,22 @@ function mirarA(a, objeto) {
  *
  * actualizar(entrada, dt) con entrada = { local, zonas, analisis, ocupacion, camareros, cocineros,
  * maxComensales } devuelve el estado para dibujar:
- *  - mesas: Map uid → { estado, sentados, platos, sucia, aviso }; estado ∈ libre | llegando | carta |
- *    llamando | pidiendo | esperando | comiendo | sucia. aviso: 'carta' | 'llamando' | 'esperando' | null.
- *  - clientes: [{ id, semilla, zona, x, y, dx, dy, andando, mesa, asiento, sentado }]
+ *  - mesas: Map clave → { uid, asiento, estado, sentados, platos, sucia, aviso }. Cada mesa es un puesto con
+ *    clave = uid (asiento null); cada taburete de una barra es un puesto propio con clave `${uid}:${asiento}`.
+ *    estado ∈ libre | llegando | carta | llamando | pidiendo | esperando | comiendo | sucia.
+ *    aviso: 'carta' | 'llamando' | 'esperando' | null.
+ *  - clientes: [{ id, semilla, zona, x, y, dx, dy, andando, mesa (uid del mueble), asiento, sentado }]
  *  - camareros: [{ zona, x, y, dx, dy, andando, bandeja, trabajando, visible }]
  *  - cocinando: comandas que se están preparando ahora; platosEnPase: platos listos esperando al camarero.
  */
 export function crearServicio({ aleatorio = Math.random } = {}) {
   let firma = '';
   let caminos = null;
-  let mesas = new Map(); // uid → mesa
+  let mesas = new Map(); // clave del puesto (uid, o `${uid}:${asiento}` en la barra) → puesto
   let clientes = [];
   let camareros = [];
-  let comandas = []; // { uid, falta }
-  let listos = []; // uids con los platos en el pase
+  let comandas = []; // { clave, falta }
+  let listos = []; // claves de los puestos con los platos en el pase
   let espera = 0; // hasta la llegada del siguiente grupo
   let siguienteId = 1;
   // Al abrir la vista el local ya está en marcha: en los primeros segundos (la ocupación puede tardar un
@@ -261,7 +294,15 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
       if (!m.usable || m.plazas <= 0) continue;
       const objeto = local.plano.objetos.find((o) => o.uid === m.uid);
       if (!objeto || objeto.zona === 'cocina') continue;
-      mesas.set(m.uid, { uid: m.uid, objeto, plazas: m.plazas, estado: 'libre', grupo: [], reloj: 0, camarero: null });
+      if (objeto.tipo === 'barra') { // un puesto por taburete, cada uno con su cliente solo
+        for (let a = 0; a < Math.min(m.plazas, TABURETES_BARRA.length); a++) {
+          const clave = `${m.uid}:${a}`;
+          const punto = geometriaTaburete(objeto, a).asiento;
+          mesas.set(clave, { clave, uid: m.uid, asiento: a, punto, objeto, plazas: 1, estado: 'libre', grupo: [], reloj: 0, camarero: null });
+        }
+        continue;
+      }
+      mesas.set(m.uid, { clave: m.uid, uid: m.uid, asiento: null, punto: null, objeto, plazas: m.plazas, estado: 'libre', grupo: [], reloj: 0, camarero: null });
     }
     clientes = [];
     camareros = [];
@@ -277,7 +318,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     const libres = [...mesas.values()];
     while (dentro < objetivo && libres.length) {
       const mesa = libres.splice(Math.floor(aleatorio() * libres.length), 1)[0];
-      const tope = Math.min(mesa.plazas, objetivo - dentro, mesa.objeto.tipo === 'barra' ? 2 : 4);
+      const tope = Math.min(mesa.plazas, objetivo - dentro, 4);
       llegaGrupo(mesa, 1 + Math.floor(aleatorio() * tope));
       for (const c of mesa.grupo) {
         const fin = c.camino.at(-1);
@@ -289,7 +330,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
       else if (r < 0.35) { mesa.estado = 'llamando'; mesa.reloj = 0; }
       else if (r < 0.55) {
         mesa.estado = 'esperando';
-        comandas.push({ uid: mesa.uid, falta: entre(aleatorio, TIEMPOS.cocinar) });
+        comandas.push({ clave: mesa.clave, falta: entre(aleatorio, TIEMPOS.cocinar) });
       } else { mesa.estado = 'comiendo'; mesa.reloj = entre(aleatorio, TIEMPOS.comer) * (0.2 + aleatorio() * 0.8); }
     }
   }
@@ -297,12 +338,12 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
   /** Llega un grupo nuevo a una mesa libre. */
   function llegaGrupo(mesa, tam) {
     const lado = aleatorio() < 0.5 ? -1 : 1;
-    const camino = caminos.calleAMesa(mesa.objeto, lado);
+    const camino = caminos.calleAMesa(mesa.objeto, lado, mesa.asiento);
     mesa.estado = 'llegando';
     mesa.grupo = [];
     for (let i = 0; i < tam; i++) {
       const id = siguienteId++;
-      const c = { id, semilla: mesa.uid * 13 + i + id * 101, mesa: mesa.uid, asiento: i, sentado: false,
+      const c = { id, semilla: mesa.uid * 13 + i + id * 101, mesa: mesa.uid, asiento: mesa.asiento ?? i, sentado: false,
         zona: 'sala', x: 0, y: 0, dx: 0, dy: -1, camino: null, i: 0, retraso: i * 0.45, saliendo: false };
       // Cada uno sale un poco detrás del anterior, en fila.
       echarAAndar(c, camino.map((q) => ({ ...q })));
@@ -313,7 +354,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
 
   function terminaGrupo(mesa) {
     const lado = aleatorio() < 0.5 ? -1 : 1;
-    const camino = caminos.calleAMesa(mesa.objeto, lado).slice().reverse();
+    const camino = caminos.calleAMesa(mesa.objeto, lado, mesa.asiento).slice().reverse();
     mesa.grupo.forEach((c, i) => {
       c.sentado = false;
       c.saliendo = true;
@@ -326,8 +367,8 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
 
   /** Tareas pendientes para los camareros, por prioridad: servir, tomar nota, limpiar. */
   function siguienteTarea() {
-    for (const uid of listos) {
-      const m = mesas.get(uid);
+    for (const clave of listos) {
+      const m = mesas.get(clave);
       if (m && !m.camarero) return { tipo: 'servir', mesa: m };
     }
     let mejor = null;
@@ -347,9 +388,9 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
         if (tarea) {
           c.tarea = tarea;
           tarea.mesa.camarero = c;
-          if (tarea.tipo === 'servir') listos.splice(listos.indexOf(tarea.mesa.uid), 1);
+          if (tarea.tipo === 'servir') listos.splice(listos.indexOf(tarea.mesa.clave), 1);
           // Desde su sitio de espera vuelve al pase y de allí a la mesa.
-          const ida = caminos.paseAMesa(tarea.mesa.objeto);
+          const ida = caminos.paseAMesa(tarea.mesa.objeto, tarea.mesa.asiento);
           const desdeEspera = { zona: c.zona, x: c.x, y: c.y };
           echarAAndar(c, [desdeEspera, ...ida]);
           c.bandeja = tarea.tipo === 'servir';
@@ -368,7 +409,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
       case 'ida':
         if (andar(c, VEL_CAMARERO, dt)) {
           const m = c.tarea.mesa;
-          mirarA(c, m.objeto);
+          mirarA(c, m.objeto, m.punto);
           c.fase = 'trabajo';
           c.reloj = entre(aleatorio, c.tarea.tipo === 'servir' ? TIEMPOS.entregar
             : c.tarea.tipo === 'nota' ? TIEMPOS.tomarNota : TIEMPOS.limpiar);
@@ -395,7 +436,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
           const { tipo, mesa: m } = c.tarea;
           if (tipo === 'nota') {
             m.estado = 'esperando';
-            comandas.push({ uid: m.uid, falta: entre(aleatorio, TIEMPOS.cocinar) });
+            comandas.push({ clave: m.clave, falta: entre(aleatorio, TIEMPOS.cocinar) });
           } else if (tipo === 'limpiar') {
             m.estado = 'libre';
           }
@@ -444,8 +485,8 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
       if (libres.length) {
         const mesa = libres[Math.floor(aleatorio() * libres.length)];
         const max = Math.min(mesa.plazas, objetivo - dentro);
-        // Grupos de 1 a 4 (en la barra suelen venir solos o en pareja).
-        const tope = Math.min(max, mesa.objeto.tipo === 'barra' ? 2 : 4);
+        // Grupos de 1 a 4 (cada taburete de la barra tiene plazas = 1, así que allí viene uno solo).
+        const tope = Math.min(max, 4);
         llegaGrupo(mesa, 1 + Math.floor(aleatorio() * tope));
         espera = entre(aleatorio, TIEMPOS.entreGrupos);
       }
@@ -486,7 +527,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     }
     for (let k = comandas.length - 1; k >= 0; k--) {
       if (comandas[k].falta > 0) continue;
-      listos.push(comandas[k].uid);
+      listos.push(comandas[k].clave);
       comandas.splice(k, 1);
     }
 
@@ -498,7 +539,9 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
   function estado(cocinando) {
     const vistaMesas = new Map();
     for (const m of mesas.values()) {
-      vistaMesas.set(m.uid, {
+      vistaMesas.set(m.clave, {
+        uid: m.uid,
+        asiento: m.asiento,
         estado: m.estado,
         sentados: m.grupo.filter((c) => c.sentado).length,
         platos: m.estado === 'comiendo' ? m.grupo.length : 0,
