@@ -9,7 +9,8 @@
 //   crearCalle({ nombre, codigo, creadaPor, estado }) → id  (lanza { duplicado: true } si el código ya existe)
 //   calleDeCodigo(codigo) → { id, nombre } | null
 //   miembro(calleId, usuario) → { indice } | null
-//   miembros(calleId) → [{ usuario, indice }]
+//   miembros(calleId) → [{ usuario, indice, nombre, ultimaConexion }]  (nombre del perfil o null; ultimaConexion en ms o null)
+//   conectar(calleId, usuario, ahoraMs) → { indice } | null  (apunta la última conexión del miembro)
 //   anadirMiembro(calleId, usuario, indice) → true | false (false si el hueco o el usuario ya estaban)
 //   leerEstado(calleId) → { version, estado } | null
 //   guardarEstado(calleId, estado, versionAnterior) → true | false (false si otro lo cambió antes)
@@ -21,13 +22,19 @@ import { crearLocal } from '../js/sim/local.js';
 import { limiteIntervalos } from '../js/sim/sinConexion.js';
 import { intervaloDesdeMs } from '../js/sim/tiempo.js';
 import { BOTS_POR_CALLE } from '../js/sim/datos/bots.js';
-import { anotar, MAX_REGISTRO } from '../js/sim/bots.js';
+import { anotar, crearBots, MAX_REGISTRO } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
 import { IDS_PERFILES } from '../js/sim/datos/perfiles.js';
 
 export const MAX_ACCIONES = 60; // por llamada
 export const PRESUPUESTO_INTERVALOS = 6000; // intervalos simulados como mucho por llamada (≈0,3 s de CPU con la calle llena)
 const INTENTOS = 6; // reintentos si otro jugador guarda la calle a la vez
+// Límite de jugadores: una calle tiene como mucho MAX_LOCALES locales (los mismos que una calle de solitario).
+// Al crearla se eligen cuántos vecinos automáticos lleva (de 0 a BOTS_POR_CALLE); la calle empieza con esos
+// locales y crece hasta MAX_LOCALES con cada amigo que se une. Con la calle llena, el amigo nuevo ocupa el
+// hueco de un vecino automático. Así no hacen falta locales «vacíos» en la simulación: cada local trae sus
+// propios paseantes, y una calle corta está igual de equilibrada que una larga.
+export const MAX_LOCALES = BOTS_POR_CALLE + 1;
 const LETRAS_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I
 
 export class ErrorServidor extends Error {
@@ -150,17 +157,36 @@ function vistaPara(estado, indice) {
   return { ...estado, jugador: indice };
 }
 
-async function crear(almacen, usuario, { nombreCalle, nombreLocal }, ahoraMs, semilla) {
+/** Vecinos automáticos al crear la calle: un entero de 0 a BOTS_POR_CALLE (sin indicar, todos). */
+function botsValidos(bots) {
+  if (bots === undefined || bots === null || bots === '') return BOTS_POR_CALLE;
+  const n = Number(bots);
+  if (!Number.isInteger(n) || n < 0 || n > BOTS_POR_CALLE) throw malaPeticion(`Los vecinos automáticos van de 0 a ${BOTS_POR_CALLE}.`);
+  return n;
+}
+
+/** Miembros de la calle tal como los ve un jugador (sin los ids de usuario). */
+async function listaMiembros(almacen, calleId) {
+  return (await almacen.miembros(calleId))
+    .map((m) => ({ indice: m.indice, nombre: m.nombre ?? null, ultimaConexion: m.ultimaConexion ?? null }))
+    .sort((a, b) => a.indice - b.indice);
+}
+
+async function crear(almacen, usuario, { nombreCalle, nombreLocal, bots }, ahoraMs, semilla) {
   const nombre = nombreValido(nombreCalle, 40);
   const local = nombreValido(nombreLocal);
-  const estado = crearEstado({ semilla, nombre: local, ahoraMs, bots: BOTS_POR_CALLE });
+  const estado = crearEstado({ semilla, nombre: local, ahoraMs, bots: botsValidos(bots) });
   estado.locales[0].abiertoHasta = estado.intervalo + limiteIntervalos(estado.locales[0]);
   for (let intento = 0; intento < 5; intento++) {
     const codigo = nuevoCodigo();
     try {
       const id = await almacen.crearCalle({ nombre, codigo, creadaPor: usuario, estado });
       await almacen.anadirMiembro(id, usuario, 0);
-      return { ok: true, calle: { id, nombre, codigo, indice: 0 }, version: 1, estado: vistaPara(estado, 0) };
+      await almacen.conectar(id, usuario, ahoraMs);
+      return {
+        ok: true, calle: { id, nombre, codigo, indice: 0 }, version: 1, estado: vistaPara(estado, 0),
+        miembros: await listaMiembros(almacen, id), horaServidor: ahoraMs,
+      };
     } catch (e) {
       if (!e?.duplicado) throw e;
     }
@@ -177,11 +203,9 @@ async function unirse(almacen, usuario, { codigo, nombreLocal }, ahoraMs) {
     const leido = await almacen.leerEstado(calle.id);
     const estado = actualizar(structuredClone(leido.estado));
     const ocupados = new Set((await almacen.miembros(calle.id)).map((x) => x.indice));
-    // El nuevo ocupa el hueco del bot que menos ha invertido.
-    const huecos = estado.locales.map((l, k) => ({ l, k })).filter(({ l, k }) => l.bot && !ocupados.has(k));
-    if (!huecos.length) throw new ErrorServidor(409, 'La calle está llena.');
-    huecos.sort((a, b) => inversionBase(a.l) - inversionBase(b.l) || a.k - b.k);
-    if (await almacen.anadirMiembro(calle.id, usuario, huecos[0].k)) m = { indice: huecos[0].k };
+    const k = huecoLibre(estado, ocupados);
+    if (k === null) throw new ErrorServidor(409, 'La calle está llena.');
+    if (await almacen.anadirMiembro(calle.id, usuario, k)) m = { indice: k };
     else m = await almacen.miembro(calle.id, usuario); // otro se quedó el hueco, o te uniste en otra pestaña
   }
   if (!m) throw new ErrorServidor(503, 'La calle está muy ocupada. Prueba otra vez.');
@@ -191,11 +215,30 @@ async function unirse(almacen, usuario, { codigo, nombreLocal }, ahoraMs) {
 }
 
 /**
- * Si el hueco del jugador aún lo lleva un bot (acaba de unirse), abre ahí su local, nuevo y con el dinero
- * inicial. Se hace con la calle ya al día, para que el local no herede nada del bot.
+ * Hueco para un amigo que llega: el primer sitio libre al final de la calle (la calle crece) o, si ya tiene
+ * MAX_LOCALES locales, el del bot que menos ha invertido. null si no queda ninguno. `ocupados` son los índices
+ * de los miembros (también los que acaban de unirse y aún no tienen su local en el estado).
+ */
+export function huecoLibre(estado, ocupados) {
+  for (let k = estado.locales.length; k < MAX_LOCALES; k++) if (!ocupados.has(k)) return k;
+  const bots = estado.locales.map((l, k) => ({ l, k })).filter(({ l, k }) => l.bot && !ocupados.has(k));
+  if (!bots.length) return null;
+  bots.sort((a, b) => inversionBase(a.l) - inversionBase(b.l) || a.k - b.k);
+  return bots[0].k;
+}
+
+/**
+ * Si el hueco del jugador aún lo lleva un bot, o la calle todavía no llega hasta él (acaba de unirse), abre
+ * ahí su local, nuevo y con el dinero inicial. Se hace con la calle ya al día, para que el local no herede
+ * nada del bot. Si dos amigos se unen a la vez y el segundo sincroniza antes, el sitio del primero lo guarda
+ * un bot provisional, que el primero sustituye en cuanto sincroniza.
  */
 function abrirLocalSiHaceFalta(estado, indice, nombre) {
-  if (!estado.locales[indice]?.bot) return estado;
+  if (estado.locales[indice] && !estado.locales[indice].bot) return estado;
+  while (estado.locales.length < indice) {
+    const [provisional] = crearBots((estado.semilla + estado.locales.length) >>> 0, statsIniciales(estado.intervalo), 1);
+    estado.locales.push(provisional);
+  }
   const local = crearLocal(nombre ?? 'Nuevo local');
   local.stats = statsIniciales(estado.intervalo);
   local.abiertoHasta = estado.intervalo + limiteIntervalos(local);
@@ -207,7 +250,7 @@ function abrirLocalSiHaceFalta(estado, indice, nombre) {
 
 async function sincronizar(almacen, usuario, { calle, acciones = [] }, ahoraMs, nombreNuevo = null) {
   if (typeof calle !== 'string' || !calle) throw malaPeticion('Falta la calle.');
-  const m = await almacen.miembro(calle, usuario);
+  const m = await almacen.conectar(calle, usuario, ahoraMs);
   if (!m) throw prohibido('No juegas en esta calle.');
   const lista = validarAcciones(acciones);
   const ahora = intervaloDesdeMs(ahoraMs);
@@ -215,7 +258,7 @@ async function sincronizar(almacen, usuario, { calle, acciones = [] }, ahoraMs, 
     const leido = await almacen.leerEstado(calle);
     if (!leido) throw new ErrorServidor(404, 'Esa calle ya no existe.');
     let estado = actualizar(structuredClone(leido.estado));
-    if (estado.locales[m.indice]?.bot) {
+    if (!estado.locales[m.indice] || estado.locales[m.indice].bot) {
       estado = avanzarCalle(estado, ahora, { restante: PRESUPUESTO_INTERVALOS }).estado;
       abrirLocalSiHaceFalta(estado, m.indice, nombreNuevo);
     }
@@ -229,6 +272,7 @@ async function sincronizar(almacen, usuario, { calle, acciones = [] }, ahoraMs, 
       return {
         ok: true, calle: { id: calle, indice: m.indice }, version: leido.version + 1, estado: vistaPara(r.estado, m.indice),
         rechazadas: r.rechazadas, noProcesadas: r.noProcesadas, pendiente: r.pendiente,
+        miembros: await listaMiembros(almacen, calle), horaServidor: ahoraMs,
       };
     }
   }
@@ -237,9 +281,10 @@ async function sincronizar(almacen, usuario, { calle, acciones = [] }, ahoraMs, 
 
 /**
  * Atiende una petición de un usuario ya autenticado.
- * peticion: { op: 'crear', nombreCalle, nombreLocal } | { op: 'unirse', codigo, nombreLocal }
+ * peticion: { op: 'crear', nombreCalle, nombreLocal, bots? } | { op: 'unirse', codigo, nombreLocal }
  *         | { op: 'sincronizar', calle, acciones: [{ intervalo, accion }] } | { op: 'calles' }
- * Devuelve { ok: true, ... } o lanza ErrorServidor.
+ * Devuelve { ok: true, ... } o lanza ErrorServidor. crear, unirse y sincronizar devuelven también
+ * miembros: [{ indice, nombre, ultimaConexion }] y horaServidor (ms), para saber quién está conectado.
  */
 export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), semilla = null) {
   if (!usuario) throw new ErrorServidor(401, 'Tienes que entrar con tu cuenta.');
@@ -255,14 +300,16 @@ export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), 
 
 /** Almacén en memoria (tests y modo de prueba del navegador). Guarda copias, como haría una base de datos. */
 export function crearAlmacenMemoria() {
-  const calles = new Map(); // id → { id, nombre, codigo, creadaPor, version, estado, miembros: Map(usuario → indice), acciones: [] }
+  // id → { id, nombre, codigo, creadaPor, version, estado, miembros: Map(usuario → indice),
+  //        conexiones: { usuario: ms de la última conexión }, acciones: [] }
+  const calles = new Map();
   const copia = (x) => structuredClone(x);
   return {
     calles,
     async crearCalle({ nombre, codigo, creadaPor, estado }) {
       for (const c of calles.values()) if (c.codigo === codigo) throw { duplicado: true };
       const id = `calle-${calles.size + 1}`; // no se borran calles: el número no se repite
-      calles.set(id, { id, nombre, codigo, creadaPor, version: 1, estado: copia(estado), miembros: new Map(), acciones: [] });
+      calles.set(id, { id, nombre, codigo, creadaPor, version: 1, estado: copia(estado), miembros: new Map(), conexiones: {}, acciones: [] });
       return id;
     },
     async calleDeCodigo(codigo) {
@@ -274,7 +321,16 @@ export function crearAlmacenMemoria() {
       return c && c.miembros.has(usuario) ? { indice: c.miembros.get(usuario) } : null;
     },
     async miembros(id) {
-      return [...(calles.get(id)?.miembros ?? [])].map(([usuario, indice]) => ({ usuario, indice }));
+      const c = calles.get(id);
+      return [...(c?.miembros ?? [])].map(([usuario, indice]) => ({
+        usuario, indice, nombre: null, ultimaConexion: c.conexiones?.[usuario] ?? null,
+      }));
+    },
+    async conectar(id, usuario, ahoraMs) {
+      const c = calles.get(id);
+      if (!c || !c.miembros.has(usuario)) return null;
+      c.conexiones = { ...c.conexiones, [usuario]: ahoraMs };
+      return { indice: c.miembros.get(usuario) };
     },
     async anadirMiembro(id, usuario, indice) {
       const c = calles.get(id);
