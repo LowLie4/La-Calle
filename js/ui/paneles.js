@@ -4,7 +4,9 @@ import { PLATOS, IDS_PLATOS } from '../sim/datos/platos.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
 import { OBJETOS, IDS_OBJETOS } from '../sim/datos/objetos.js';
 import { costeMejora, costeEstilo, costeObjeto, valorVenta, precioMaximo, PRECIO_MINIMO } from '../sim/acciones.js';
-import { estadisticasLocal, limitesCapacidad, cumpleRequisito } from '../sim/local.js';
+import {
+  estadisticasLocal, limitesCapacidad, cumpleRequisito, precioReferencia, costePlato, costeInvestigacion, sueldoMejora,
+} from '../sim/local.js';
 import { zonasDelLocal } from '../sim/plano.js';
 import { CATEGORIAS, ULTIMA_CATEGORIA } from '../sim/datos/categorias.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
@@ -64,10 +66,11 @@ function tarjetaMejora(local, id) {
   const m = MEJORAS[id];
   const nivel = local.niveles[id];
   const alMaximo = nivel >= m.max;
-  const coste = alMaximo ? 0 : costeMejora(id, nivel);
+  const coste = alMaximo ? 0 : costeMejora(id, nivel, local);
   const verbo = m.categoria === 'personal' && id !== 'jefe' ? T.contratar : nivel === 0 ? T.comprar : 'Mejorar';
+  const sueldoUno = sueldoMejora(id, local);
   const sueldo = m.sueldo
-    ? `<p class="sueldo">💼 Sueldo: 🪙 ${formatearMonedas(m.sueldo)} al día ${id === 'jefe' ? 'por nivel' : 'cada uno'}${nivel ? ` · ahora pagas ${formatearMonedas(m.sueldo * nivel)}` : ''}</p>` : '';
+    ? `<p class="sueldo">💼 Sueldo: 🪙 ${formatearMonedas(sueldoUno)} al día ${id === 'jefe' ? 'por nivel' : 'cada uno'}${nivel ? ` · ahora pagas ${formatearMonedas(sueldoUno * nivel)}` : ''}</p>` : '';
   const boton = alMaximo
     ? `<button class="boton comprar maximo" disabled><small>Nivel</small><b>${T.maximo}</b></button>`
     : botonPrecio(verbo, coste, local.dinero, { accion: 'comprarMejora', id });
@@ -112,7 +115,7 @@ function fotoObjeto(id, extra = '') {
 function tarjetaObjeto(local, id, colocados, modo, zonaDisponible) {
   const def = OBJETOS[id];
   const tiene = local.poseidos[id] ?? 0;
-  const coste = costeObjeto(id, tiene);
+  const coste = costeObjeto(id, tiene, local);
   const enPlano = colocados[id] ?? 0;
   const eligiendo = modo && modo.tipo === 'comprar' && modo.objeto === id;
   const boton = !zonaDisponible
@@ -146,7 +149,7 @@ function panelMobiliario(local, analisis, modo) {
       <h3>${escapar(def.nombre)}</h3>
       ${colocando ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar <kbd>Esc</kbd></button>'
         : `<button class="boton" data-accion="colocarAlmacen" data-objeto="${id}">Colocar</button>`}
-      <button class="boton secundario" data-accion="venderObjeto" data-objeto="${id}">Vender · 🪙 ${formatearMonedas(valorVenta(id, local.poseidos[id]))}</button>
+      <button class="boton secundario" data-accion="venderObjeto" data-objeto="${id}">Vender · 🪙 ${formatearMonedas(valorVenta(id, local.poseidos[id], local))}</button>
     </article>`;
   }).join('');
   const catalogo = (zona, titulo) => `<h4 class="seccion">${titulo}</h4><div class="catalogo">${IDS_OBJETOS
@@ -187,29 +190,30 @@ function panelMenu(local, stats) {
   const desbloqueados = IDS_PLATOS.filter((id) => local.platos[id].desbloqueado).map((id) => {
     const p = PLATOS[id];
     const e = local.platos[id];
-    const sugerido = Math.round((p.precioRef * stats.calidad) / 10) * 10;
-    const margen = e.precio - p.coste;
+    const sugerido = Math.round((precioReferencia(id, local) * stats.calidad) / 10) * 10;
+    const coste = costePlato(id, local);
+    const margen = e.precio - coste;
     const franjas = p.franjas.map((f) => NOMBRES_FRANJA[f]).join(', ');
     return `<article class="tarjeta" data-plato="${id}">
       <h3>${escapar(p.nombre)}</h3>
       <div class="acciones">
         <label class="interruptor"><input type="checkbox" data-alternar="${id}" ${e.activo ? 'checked' : ''}> En carta</label>
-        <label class="precio">🪙 <input type="number" inputmode="decimal" step="0.1" min="${PRECIO_MINIMO / 100}" max="${precioMaximo(id) / 100}"
+        <label class="precio">🪙 <input type="number" inputmode="decimal" step="0.1" min="${PRECIO_MINIMO / 100}" max="${precioMaximo(id, local) / 100}"
           value="${(e.precio / 100).toFixed(2)}" data-precio="${id}" aria-label="Precio de ${escapar(p.nombre)}"></label>
       </div>
-      <p>${franjas} · coste ${formatearMonedas(p.coste)} · margen ${formatearMonedas(margen)} · sugerido ${formatearMonedas(sugerido)}</p>
+      <p>${franjas} · coste ${formatearMonedas(coste)} · margen ${formatearMonedas(margen)} · sugerido ${formatearMonedas(sugerido)}</p>
     </article>`;
   }).join('');
   const bloqueados = IDS_PLATOS.filter((id) => !local.platos[id].desbloqueado).map((id) => {
     const p = PLATOS[id];
     const puede = cumpleRequisito(local, p.requiere, stats.analisis);
     const boton = puede
-      ? botonCompra(T.investigar, p.investigacion, local.dinero, { accion: 'investigarPlato', id })
-      : `<button class="boton" disabled>🔒 ${formatearMonedas(p.investigacion)}</button>`;
+      ? botonCompra(T.investigar, costeInvestigacion(id, local), local.dinero, { accion: 'investigarPlato', id })
+      : `<button class="boton" disabled>🔒 ${formatearMonedas(costeInvestigacion(id, local))}</button>`;
     return `<article class="tarjeta bloqueada" data-plato="${id}">
       <h3>${escapar(p.nombre)}</h3>
       <div class="acciones">${boton}</div>
-      <p>${requisitoTexto(p)} Precio orientativo ${formatearMonedas(p.precioRef)}.</p>
+      <p>${requisitoTexto(p)} Precio orientativo ${formatearMonedas(precioReferencia(id, local))}.</p>
     </article>`;
   }).join('');
   return `${aviso}<h4 class="seccion">En tu recetario</h4>${desbloqueados}
@@ -270,6 +274,10 @@ export function textoNovedad(estado, r) {
   }
   if (r.tipo === 'receta') return `${nombre} estrena receta: ${PLATOS[r.id].nombre.toLowerCase()}.`;
   if (r.tipo === 'llegada') return `${nombre} ha abierto en la calle.`;
+  if (r.tipo === 'categoria') {
+    const c = CATEGORIAS.find((x) => x.id === r.id);
+    return c ? `${nombre} se ha traspasado y abre como ${c.nombre.toLowerCase()} ${c.icono}.` : `${nombre} sube de categoría.`;
+  }
   if (r.tipo === 'objeto') return `${nombre} ha comprado: ${OBJETOS[r.id].nombre.toLowerCase()}.`;
   return `${nombre} ha hecho cambios.`;
 }
