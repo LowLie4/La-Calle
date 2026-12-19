@@ -22,8 +22,20 @@ export function crearAlmacenPostgres(sql) {
       return f ?? null;
     },
     async miembros(calle) {
-      const filas = await sql`select usuario_id, indice from public.miembros where calle_id = ${calle}`;
-      return filas.map((f) => ({ usuario: f.usuario_id, indice: f.indice }));
+      const filas = await sql`
+        select m.usuario_id, m.indice, m.ultima_conexion, p.nombre
+        from public.miembros m left join public.perfiles p on p.id = m.usuario_id
+        where m.calle_id = ${calle}`;
+      return filas.map((f) => ({
+        usuario: f.usuario_id, indice: f.indice, nombre: f.nombre || null,
+        ultimaConexion: f.ultima_conexion ? new Date(f.ultima_conexion).getTime() : null,
+      }));
+    },
+    async conectar(calle, usuario, ahoraMs) {
+      const [f] = await sql`
+        update public.miembros set ultima_conexion = ${new Date(ahoraMs)}
+        where calle_id = ${calle} and usuario_id = ${usuario} returning indice`;
+      return f ?? null;
     },
     async anadirMiembro(calle, usuario, indice) {
       const filas = await sql`

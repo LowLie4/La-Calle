@@ -1,7 +1,9 @@
 // Servidor de las calles con amigos (servidor/sync.js) con el almacén en memoria.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { atender, crearAlmacenMemoria, procesar, ErrorServidor, MAX_ACCIONES, nuevoCodigo, normalizarCodigo } from '../servidor/sync.js';
+import {
+  atender, crearAlmacenMemoria, procesar, ErrorServidor, MAX_ACCIONES, MAX_LOCALES, nuevoCodigo, normalizarCodigo, huecoLibre,
+} from '../servidor/sync.js';
 import { avanzar } from '../js/sim/estado.js';
 import { aplicarAccion, costeMejora } from '../js/sim/acciones.js';
 import { EPOCA_MS, MS_POR_INTERVALO, INTERVALOS_POR_HORA_REAL } from '../js/sim/tiempo.js';
@@ -51,6 +53,72 @@ test('la calle se llena: con seis personas no cabe nadie más', async () => {
   const { almacen, r } = await calleNueva();
   for (const u of ['b', 'c', 'd', 'e', 'f']) await atender(almacen, u, { op: 'unirse', codigo: r.calle.codigo, nombreLocal: `Local ${u}` }, T0);
   await assert.rejects(atender(almacen, 'g', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'G' }, T0), { estadoHttp: 409 });
+});
+
+test('vecinos automáticos al crear: de 0 a 5; la calle crece con cada amigo hasta 6 y luego ocupa bots', async () => {
+  const almacen = crearAlmacenMemoria();
+  for (const bots of [-1, 6, 2.5, 'muchos']) {
+    await assert.rejects(atender(almacen, 'ana', { op: 'crear', nombreCalle: 'X', nombreLocal: 'Y', bots }, T0), { estadoHttp: 400 });
+  }
+  const r = await atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle Corta', nombreLocal: 'Casa Ana', bots: 2 }, T0, 77);
+  assert.equal(r.estado.locales.length, 3);
+  assert.equal(r.estado.locales.filter((l) => l.bot).length, 2);
+  assert.equal(MAX_LOCALES, 6);
+  // Los tres primeros amigos amplían la calle (sitios 3, 4 y 5); los bots siguen ahí.
+  const indices = [];
+  for (const [n, u] of ['beto', 'cris', 'dani'].entries()) {
+    const x = await atender(almacen, u, { op: 'unirse', codigo: r.calle.codigo, nombreLocal: `Local ${u}` }, T0 + ms(n + 1));
+    indices.push(x.calle.indice);
+    assert.equal(x.estado.locales[x.calle.indice].nombre, `Local ${u}`);
+    assert.equal(x.estado.locales[x.calle.indice].dinero, 2000);
+  }
+  assert.deepEqual(indices, [3, 4, 5]);
+  // Con la calle llena (6 locales), el siguiente ocupa el sitio de un bot; después, ya no cabe nadie.
+  const e = await atender(almacen, 'eva', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Casa Eva' }, T0 + ms(5));
+  assert.ok([1, 2].includes(e.calle.indice));
+  assert.equal(e.estado.locales.length, 6);
+  await atender(almacen, 'fede', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Casa Fede' }, T0 + ms(6));
+  await assert.rejects(atender(almacen, 'gus', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'G' }, T0 + ms(7)), { estadoHttp: 409 });
+  // Sin vecinos automáticos: una calle de un solo local que también acepta amigos.
+  const sola = await atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle Sola', nombreLocal: 'Casa Ana', bots: 0 }, T0, 5);
+  assert.equal(sola.estado.locales.length, 1);
+  const b = await atender(almacen, 'beto', { op: 'unirse', codigo: sola.calle.codigo, nombreLocal: 'Bar Beto' }, T0 + ms(3));
+  assert.equal(b.calle.indice, 1);
+  assert.equal(b.estado.locales[1].nombre, 'Bar Beto');
+  assert.equal(b.estado.locales.length, 2);
+});
+
+test('dos amigos se unen a la vez: si el segundo sincroniza antes, el sitio del primero lo guarda un bot provisional', async () => {
+  const almacen = crearAlmacenMemoria();
+  const r = await atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa Ana', bots: 0 }, T0, 9);
+  const estado = (await almacen.leerEstado(r.calle.id)).estado;
+  assert.equal(huecoLibre(estado, new Set([0])), 1);
+  assert.equal(huecoLibre(estado, new Set([0, 1])), 2, 'un miembro sin local todavía también ocupa su sitio');
+  // Beto y Cris entran como miembros (1 y 2), pero solo Cris sincroniza.
+  await almacen.anadirMiembro(r.calle.id, 'beto', 1);
+  await almacen.anadirMiembro(r.calle.id, 'cris', 2);
+  const c = await atender(almacen, 'cris', { op: 'sincronizar', calle: r.calle.id, acciones: [] }, T0 + ms(1));
+  assert.equal(c.estado.locales.length, 3);
+  assert.ok(c.estado.locales[1].bot, 'provisional');
+  assert.equal(c.estado.locales[2].bot, undefined);
+  const b = await atender(almacen, 'beto', { op: 'sincronizar', calle: r.calle.id, acciones: [] }, T0 + ms(2));
+  assert.equal(b.estado.locales[1].bot, undefined, 'Beto sustituye al bot provisional');
+  assert.equal(b.estado.locales.length, 3);
+});
+
+test('quién está conectado: cada sincronización apunta la hora y se devuelve la lista de miembros', async () => {
+  const { almacen, id, r } = await calleNueva();
+  assert.deepEqual(r.miembros, [{ indice: 0, nombre: null, ultimaConexion: T0 }]);
+  assert.equal(r.horaServidor, T0);
+  const u = await atender(almacen, 'beto', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Bar Beto' }, T0 + ms(4));
+  assert.deepEqual(u.miembros.map((m) => [m.indice, m.ultimaConexion]), [[0, T0], [u.calle.indice, T0 + ms(4)]]);
+  assert.ok(u.miembros.every((m) => !('usuario' in m)), 'no se enseñan los ids de usuario');
+  const s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [] }, T0 + ms(9));
+  assert.equal(s.miembros.find((m) => m.indice === 0).ultimaConexion, T0 + ms(9));
+  assert.equal(s.horaServidor, T0 + ms(9));
+  // Un intruso no deja huella.
+  await assert.rejects(atender(almacen, 'intruso', { op: 'sincronizar', calle: id, acciones: [] }, T0), { estadoHttp: 403 });
+  assert.equal((await almacen.miembros(id)).length, 2);
 });
 
 test('sincronizar: las acciones válidas se aplican y las imposibles se rechazan', async () => {

@@ -288,7 +288,39 @@ function precioMedio(local) {
   return activos.reduce((a, id) => a + local.platos[id].precio, 0) / activos.length;
 }
 
-function panelCalle(estado, elegido) {
+/** «hace X» para una conexión de hace `ms` milisegundos. */
+export function haceTiempo(ms) {
+  const min = Math.floor(Math.max(0, ms) / 60000);
+  if (min < 60) return `hace ${Math.max(1, min)} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? 'hace 1 día' : `hace ${d} días`;
+}
+
+export const CONECTADO_MS = 2 * 60 * 1000; // conectado si sincronizó hace menos de 2 minutos
+
+/** Punto verde (conectado) o «hace X» para el local de un amigo. */
+function indicadorConexion(miembro, ahora) {
+  if (!miembro) return '';
+  if (miembro.ultimaConexion === null) return '<span class="conexion" title="Aún no se ha conectado">sin conectar</span>';
+  const edad = ahora - miembro.ultimaConexion;
+  const quien = miembro.nombre ? `${escapar(miembro.nombre)}: ` : '';
+  return edad < CONECTADO_MS
+    ? `<span class="conexion conectado" title="${quien}conectado ahora"><span class="punto-conexion" aria-hidden="true"></span>conectado</span>`
+    : `<span class="conexion" title="${quien}última conexión ${haceTiempo(edad)}">${haceTiempo(edad)}</span>`;
+}
+
+/** Ingresos de toda la carrera de un local: los de sus locales anteriores (traspasados) más los del actual. */
+export function ingresosCarrera(local) {
+  return (local.historial ?? []).reduce((a, h) => a + (h.ingresos ?? 0), 0) + (local.stats?.ingresosTotales ?? 0);
+}
+
+/**
+ * opciones: { miembros: [{ indice, nombre, ultimaConexion }] (calle con amigos), ahora (ms), visitando (índice o null) }
+ */
+function panelCalle(estado, elegido, { miembros = [], ahora = Date.now(), visitando = null } = {}) {
+  const porIndice = new Map(miembros.map((m) => [m.indice, m]));
   const filas = estado.locales.map((l, k) => ({ l, k, hoy: l.stats.hoy.clientes, ayer: l.stats.ayer?.clientes ?? 0, cat: l.categoria ?? 0 }));
   const total = filas.reduce((a, f) => a + f.hoy, 0);
   // Quien tiene un local de más categoría va por delante; a igual categoría, quien tiene más clientes hoy.
@@ -299,17 +331,31 @@ function panelCalle(estado, elegido) {
       : `<span class="etiqueta" title="${escapar(ESTRATEGIAS[f.l.bot?.estrategia]?.descripcion ?? '')}">${escapar(f.l.bot ? ESTRATEGIAS[f.l.bot.estrategia]?.nombre ?? 'Vecino' : 'Amigo')}</span>`;
     const cuota = total > 0 ? Math.round((100 * f.hoy) / total) : 0;
     const plazas = estadisticasLocal(f.l).asientos;
+    const conexion = !tuyo && !f.l.bot ? indicadorConexion(porIndice.get(f.k), ahora) : '';
+    const ver = visitando === f.k ? '<span class="etiqueta">Visitando</span>'
+      : `<button class="boton secundario ver-dentro" data-visitar="${f.k}" title="${tuyo ? 'Entrar en tu local' : 'Ver el local por dentro (solo mirar)'}">${tuyo ? 'Entrar' : 'Ver por dentro'}</button>`;
     return `<li class="fila-local${tuyo ? ' tuyo' : ''}${elegido === f.k ? ' elegida' : ''}" data-local="${f.k}">
       <span class="puesto">${puesto + 1}</span>
       <div>
-        <b>${escapar(f.l.nombre)}</b> ${etiqueta}
+        <b>${escapar(f.l.nombre)}</b> ${etiqueta} ${conexion}
         <span class="categoria-fila" title="${escapar(CATEGORIAS[f.cat].nombre)}">${CATEGORIAS[f.cat].icono} ${escapar(CATEGORIAS[f.cat].nombre)}</span>
         <div class="barra-cuota" title="${cuota} % de los clientes de la calle hoy"><span style="width:${cuota}%"></span></div>
         <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
           · precio medio 🪙 ${formatearMonedas(Math.round(precioMedio(f.l)))} · ${plazas} plazas · estilo ${ESTILOS[f.l.estilo]?.nombre.toLowerCase() ?? ''}</small>
       </div>
+      ${ver}
     </li>`;
   }).join('');
+  // Clasificación de carrera: categoría y, a igual categoría, lo ingresado en toda la carrera (también en los
+  // locales ya traspasados).
+  const carrera = estado.locales.map((l, k) => ({ l, k, cat: l.categoria ?? 0, total: ingresosCarrera(l) }))
+    .sort((a, b) => b.cat - a.cat || b.total - a.total || a.k - b.k)
+    .map((f, puesto) => `<li class="fila-carrera${f.k === estado.jugador ? ' tuyo' : ''}" data-carrera="${f.k}">
+      <span class="puesto">${puesto + 1}</span>
+      <span class="nombre-carrera"><b>${escapar(f.l.nombre)}</b>${f.k === estado.jugador ? ' <span class="etiqueta tuya">Tú</span>' : ''}</span>
+      <span class="categoria-fila" title="${escapar(CATEGORIAS[f.cat].nombre)}">${CATEGORIAS[f.cat].icono}</span>
+      <span class="total-carrera" title="Ingresos de toda la carrera">🪙 ${formatearMonedas(Math.round(f.total))}</span>
+    </li>`).join('');
   const novedades = estado.registro.filter((r) => r.local !== estado.jugador).slice(-10).reverse()
     .map((r) => `<li>${escapar(textoNovedad(estado, r))}</li>`).join('') || '<li>Todavía nada: la calle acaba de abrir.</li>';
   return `
@@ -319,6 +365,9 @@ function panelCalle(estado, elegido) {
     <dl class="datos"><dt>Fama del barrio</dt><dd>×${estado.barrio.fama.toFixed(2).replace('.', ',')} paseantes</dd></dl>
     <h4 class="seccion">Hoy en la calle</h4>
     <ol class="clasificacion">${lista}</ol>
+    <h4 class="seccion">Clasificación de carrera</h4>
+    <p class="nota">Por categoría y, a igual categoría, por lo ingresado en toda la carrera (también en los locales traspasados).</p>
+    <ol class="clasificacion-carrera">${carrera}</ol>
     <h4 class="seccion">Novedades de los vecinos</h4>
     <ul class="novedades">${novedades}</ul>`;
 }
@@ -379,7 +428,7 @@ function panelMisiones(local, analisis) {
     ${historial}`;
 }
 
-export function renderPestana(id, estado, modo = null, elegido = null) {
+export function renderPestana(id, estado, modo = null, elegido = null, opcionesCalle = {}) {
   const local = estado.locales[estado.jugador];
   const stats = estadisticasLocal(local);
   switch (id) {
@@ -390,7 +439,7 @@ export function renderPestana(id, estado, modo = null, elegido = null) {
     case 'fachada': return `<p class="nota">La fachada es lo que ven los paseantes: con más atractivo
       (ahora <b>×${stats.visibilidad.toFixed(2).replace('.', ',')}</b>) entran más clientes. Los cambios se ven en la calle.</p>${listaMejoras(local, 'fachada')}`;
     case 'local': return panelLocal(estado, local, stats);
-    case 'calle': return panelCalle(estado, elegido);
+    case 'calle': return panelCalle(estado, elegido, opcionesCalle);
     case 'misiones': return panelMisiones(local, stats.analisis);
     default: return '';
   }

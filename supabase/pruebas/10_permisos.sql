@@ -21,6 +21,8 @@ do $$ begin
   raise exception 'el código repetido debía fallar';
 exception when unique_violation then null;
 end $$;
+-- Última conexión (fase E): la apunta la función Edge.
+update public.miembros set ultima_conexion = now() where usuario_id = '00000000-0000-0000-0000-00000000000a';
 reset role;
 
 -- Perfil automático.
@@ -37,6 +39,15 @@ do $$ begin
   if (select count(*) from public.estados) <> 1 then raise exception 'Beto debía ver el estado'; end if;
   if (select count(*) from public.miembros) <> 2 then raise exception 'Beto debía ver a los dos miembros'; end if;
   if (select count(*) from public.perfiles) <> 2 then raise exception 'Beto debía ver su perfil y el de Ana'; end if;
+end $$;
+do $$ begin
+  if (select ultima_conexion from public.miembros where usuario_id = '00000000-0000-0000-0000-00000000000a') is null
+    then raise exception 'Beto debía ver cuándo se conectó Ana'; end if;
+end $$;
+do $$ begin
+  update public.miembros set ultima_conexion = now() + interval '1 day';
+  raise exception 'Beto no debía poder cambiar la última conexión';
+exception when insufficient_privilege then null;
 end $$;
 do $$ begin
   update public.estados set estado = '{"dinero": 999999}';

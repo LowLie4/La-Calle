@@ -105,6 +105,7 @@ input, select, textarea { user-select: text; }
   body.con-ventana .estado-edicion { left: calc((100vw - var(--ancho-ventana) - 24px) / 2); }
 }
 .estado-edicion .boton { padding: 0.3rem 0.7rem; }
+.estado-edicion.visitando { background: rgba(47, 74, 110, 0.92); }
 .estado-edicion kbd { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255, 255, 255, 0.3); }
 
 /* ---------- Registro de lo que pasa (abajo a la izquierda) ---------- */
@@ -326,6 +327,26 @@ kbd {
 .etiqueta.tuya { background: var(--terracota); color: #fff; }
 .barra-cuota { height: 7px; background: #efe6d4; border-radius: 4px; margin-top: 0.3rem; overflow: hidden; }
 .barra-cuota span { display: block; height: 100%; background: linear-gradient(90deg, var(--oliva-claro), var(--oliva)); }
+.fila-local > div { flex: 1; min-width: 0; }
+.fila-local > .ver-dentro { padding: 0.2rem 0.55rem; font-size: 0.75rem; flex-shrink: 0; align-self: center; }
+.fila-local > .etiqueta { flex-shrink: 0; align-self: center; }
+/* Quién está conectado (calles con amigos) */
+.conexion { font-size: 0.72rem; color: var(--gris); white-space: nowrap; }
+.conexion.conectado { color: #2f6b2a; font-weight: 600; }
+.punto-conexion {
+  display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.25rem; vertical-align: -0.05rem;
+  background: #3fb24a; box-shadow: 0 0 0 2px rgba(63, 178, 74, 0.25);
+}
+/* Clasificación de carrera */
+.clasificacion-carrera { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.fila-carrera {
+  display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.5rem; align-items: center; padding: 0.3rem 0.55rem;
+  border: 2px solid var(--borde); border-radius: 12px; background: #fff; font-size: 0.88rem;
+}
+.fila-carrera.tuyo { border-color: var(--terracota); }
+.fila-carrera .puesto { min-width: 1.5rem; height: 1.5rem; font-size: 0.85rem; }
+.fila-carrera:nth-child(1) .puesto { background: radial-gradient(circle at 35% 30%, #ffe9a0, var(--oro)); color: #5a3a06; }
+.total-carrera { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .novedades { padding-left: 1.1rem; margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--tinta); }
 
 /* ---------- Pestaña Misiones ---------- */
@@ -375,7 +396,8 @@ kbd {
 /* ---------- Calles con amigos ---------- */
 .formulario { display: grid; gap: 0.5rem; margin: 0.4rem 0 0.8rem; }
 .formulario label { display: grid; gap: 0.2rem; font-size: 0.85rem; }
-.formulario input { padding: 0.45rem 0.6rem; border: 2px solid var(--borde); border-radius: 10px; font: inherit; }
+.formulario input, .formulario select { padding: 0.45rem 0.6rem; border: 2px solid var(--borde); border-radius: 10px; font: inherit; }
+.formulario select { background: #fff; color: var(--tinta); cursor: pointer; }
 .aviso-red { margin: 0.4rem 0; padding: 0.45rem 0.7rem; border-radius: 10px; font-size: 0.85rem; }
 .aviso-red.ok { background: #e4ecd2; }
 .aviso-red.error, .error { color: #8a2d1c; }

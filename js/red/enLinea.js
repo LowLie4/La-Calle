@@ -20,6 +20,8 @@ export function crearPartidaEnLinea({ calle, llamar, almacen }) {
   let enviando = null; // promesa de la sincronización en curso
   let ultimaSync = null; // ms de la última respuesta buena
   let ultimoError = null;
+  let miembros = []; // [{ indice, nombre, ultimaConexion }] de la última respuesta (quién está conectado)
+  let desfaseReloj = 0; // ms que va adelantado este navegador respecto al servidor
 
   function guardar(estado) {
     try {
@@ -64,20 +66,25 @@ export function crearPartidaEnLinea({ calle, llamar, almacen }) {
     if (!r?.ok) return { ok: false, error: r?.error ?? 'Error del servidor.', estadoHttp: r?.estadoHttp, sinRed: r?.sinRed };
     const siguen = new Set(r.noProcesadas ?? []);
     const rechazadas = (r.rechazadas ?? []).map(({ n, motivo }) => ({ accion: enviadas[n]?.accion, motivo }));
+    if (Array.isArray(r.miembros)) miembros = r.miembros;
+    if (Number.isFinite(r.horaServidor)) desfaseReloj = Date.now() - r.horaServidor;
+    const aceptadas = enviadas.length - siguen.size - rechazadas.length;
     // Quedan en la cola las que el servidor no llegó a procesar y las hechas mientras tanto.
     cola = [...enviadas.filter((_, n) => siguen.has(n)), ...cola.slice(enviadas.length)];
-    return { ok: true, estadoServidor: r.estado, rechazadas, pendiente: Boolean(r.pendiente) || (enviadas.length === MAX_POR_ENVIO && cola.length > 0) };
+    return { ok: true, estadoServidor: r.estado, rechazadas, aceptadas, pendiente: Boolean(r.pendiente) || (enviadas.length === MAX_POR_ENVIO && cola.length > 0) };
   }
 
   /**
    * Manda la cola y trae el estado del servidor. Devuelve
-   * { ok, estado (ya con la cola reaplicada), rechazadas: [{ accion, motivo }] } o { ok: false, error, ... }.
+   * { ok, estado (ya con la cola reaplicada), rechazadas: [{ accion, motivo }], aceptadas (cuántas acciones tuyas
+   * ha aceptado el servidor: si hay alguna, conviene avisar a los vecinos) } o { ok: false, error, ... }.
    * Si hay otra en marcha, espera a esa y hace otra después (para no perder acciones recién hechas).
    */
   async function sincronizar(alAvanzar = null) {
     while (enviando) await enviando.catch(() => {});
     const trabajo = (async () => {
       const rechazadas = [];
+      let aceptadas = 0;
       let estadoServidor = null;
       for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
         const r = await unaVuelta();
@@ -87,12 +94,13 @@ export function crearPartidaEnLinea({ calle, llamar, almacen }) {
         }
         estadoServidor = r.estadoServidor;
         rechazadas.push(...r.rechazadas);
+        aceptadas += r.aceptadas;
         if (!r.pendiente) break;
         alAvanzar?.(vuelta + 1);
       }
       ultimaSync = Date.now();
       ultimoError = null;
-      return { ok: true, estado: reaplicar(estadoServidor, cola), rechazadas };
+      return { ok: true, estado: reaplicar(estadoServidor, cola), rechazadas, aceptadas };
     })();
     enviando = trabajo;
     try {
@@ -108,6 +116,8 @@ export function crearPartidaEnLinea({ calle, llamar, almacen }) {
     guardar,
     anotar,
     sincronizar,
+    /** Miembros de la calle con su última conexión, ya pasada al reloj de este navegador. */
+    miembros: () => miembros.map((m) => ({ ...m, ultimaConexion: m.ultimaConexion === null ? null : m.ultimaConexion + desfaseReloj })),
     info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando) }),
   };
 }

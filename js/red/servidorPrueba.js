@@ -24,6 +24,7 @@ function entrar(id, email, nombre) {
 }
 
 export function crearConexionPrueba() {
+  let canal = null;
   return {
     prueba: true,
     async sesion() {
@@ -39,6 +40,15 @@ export function crearConexionPrueba() {
     },
     async salir() {
       sessionStorage.removeItem(CLAVE_USUARIO);
+    },
+    // Avisos entre pestañas (lo que en Supabase hace Realtime): un BroadcastChannel por calle.
+    escucharCalle(calleId, alAviso) {
+      canal?.close();
+      canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel(`la-calle:prueba-calle:${calleId}`) : null;
+      if (canal) canal.onmessage = () => alAviso();
+    },
+    avisarCalle() {
+      canal?.postMessage('cambios');
     },
     async llamar(peticion) {
       const usuario = await this.sesion();

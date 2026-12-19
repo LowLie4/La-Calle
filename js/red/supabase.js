@@ -26,6 +26,13 @@ function usuarioDe(sesion) {
   return { id: u.id, email: u.email ?? null, nombre: meta.full_name ?? meta.name ?? meta.user_name ?? u.email ?? 'Jugador' };
 }
 
+// Avisos entre jugadores con Supabase Realtime (broadcast): cuando alguien cambia algo, avisa por el canal de
+// la calle y los demás sincronizan enseguida. El aviso no lleva datos (solo «hay cambios»): el estado sigue
+// llegando por la función `sync`, que comprueba quién eres. Por eso basta un canal público con el id de la calle
+// (un uuid que solo conocen sus miembros): lo peor que podría hacer un extraño es provocar una sincronización
+// de más. Si Realtime falla o está desactivado, no pasa nada: se sigue sincronizando cada pocos segundos.
+let canalCalle = null;
+
 export function crearConexionSupabase() {
   return {
     prueba: false,
@@ -48,6 +55,22 @@ export function crearConexionSupabase() {
     async salir() {
       const c = await obtenerCliente();
       await c.auth.signOut();
+    },
+    async escucharCalle(calleId, alAviso) {
+      try {
+        const c = await obtenerCliente();
+        if (canalCalle) await c.removeChannel(canalCalle);
+        canalCalle = c.channel(`calle:${calleId}`, { config: { broadcast: { self: false, ack: false } } })
+          .on('broadcast', { event: 'cambios' }, () => alAviso())
+          .subscribe();
+      } catch (e) {
+        console.info('Sin avisos en tiempo real: se sincroniza cada pocos segundos.', e?.message ?? e);
+      }
+    },
+    async avisarCalle() {
+      try {
+        await canalCalle?.send({ type: 'broadcast', event: 'cambios', payload: {} });
+      } catch { /* sin aviso: los demás lo verán en su próxima sincronización */ }
     },
     async llamar(peticion) {
       const c = await obtenerCliente();
