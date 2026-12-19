@@ -48,6 +48,10 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
   barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano.
+- **Dentro se ve el servicio**: los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
+  (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
+  limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
+  decide la simulación.
   **R** gira, **M** mueve, **Supr** guarda en el almacén y **Esc** termina. Lo guardado se puede volver a colocar o
   vender al 50 %. **Ampliar el local** hace crecer la sala y la cocina sin mover nada.
 - **La distribución cuenta**:
@@ -113,7 +117,7 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
   y rechaza las que no valen) y `almacenPostgres.js` (lo guarda en Postgres).
 - `supabase/`: `migrations/` (tablas, RLS y funciones; los cambios de base de datos van siempre en migraciones nuevas),
   `functions/sync/` (la función Edge, en Deno) y `pruebas/` (imitación de Supabase y comprobación de permisos).
-- `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, camareros y bucle principal).
+- `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, ciclo de servicio del interior en `servicio.js` y bucle principal).
   - `calle3d/`: la calle en 3D (`vistaCalle3d.js`: edificios, cámara en raíl, peatones, coches, luz y efecto
     maqueta) y sus texturas hechas por código (`texturasCalle.js`).
   - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su

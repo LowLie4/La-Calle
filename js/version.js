@@ -1,7 +1,17 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.7.1';
+export const VERSION = '0.8.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.8.0',
+    fecha: '2026-12-19',
+    cambios: [
+      'Servicio de verdad dentro del local: los clientes entran por la puerta (o por la terraza) cuando hay mesas libres, leen la carta, llaman al camarero, él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve los platos, comen, se van y el camarero recoge y limpia la mesa.',
+      'Bocadillos sobre las mesas: carta mientras eligen, «!» cuando llaman y un reloj mientras esperan la comida. Los platos listos aparecen en el pase y los fuegos solo arden con comandas en marcha.',
+      'Los camareros ya no van de un lado a otro sin parar: atienden por prioridad (servir, tomar nota, limpiar) y, si no hay nada que hacer, esperan junto al pase. Al entrar en el local a media jornada ya hay gente en distintas fases de la comida.',
+      'Es solo la escenificación: la simulación, la caja y el servidor no cambian. También en la planta 2D.',
+    ],
+  },
   {
     version: '0.7.1',
     fecha: '2026-12-19',

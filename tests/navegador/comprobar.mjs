@@ -332,7 +332,25 @@ try {
   });
   await pd.keyboard.press('e');
   await pd.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
-  await pd.waitForTimeout(14000);
+  // Ciclo de servicio: durante unos segundos se apunta por qué estados pasan las mesas y qué hacen los camareros.
+  const visto = { mesas: new Set(), camareros: new Set(), andando: 0, cocinando: 0 };
+  for (let i = 0; i < 56; i++) {
+    const s = await pd.evaluate(() => window.laCalle.vista().servicio);
+    if (s) {
+      for (const e of Object.keys(s.mesas)) visto.mesas.add(e);
+      for (const c of s.camareros) visto.camareros.add(c);
+      visto.andando = Math.max(visto.andando, s.andando);
+      visto.cocinando = Math.max(visto.cocinando, s.cocinando);
+    }
+    await pd.waitForTimeout(250);
+  }
+  const resumen = JSON.stringify({ mesas: [...visto.mesas], camareros: [...visto.camareros], andando: visto.andando, cocinando: visto.cocinando });
+  // Depende del azar qué fases se ven en 14 s; al menos tres distintas, camareros trabajando y la cocina en marcha.
+  const fases = ['llegando', 'carta', 'llamando', 'pidiendo', 'esperando', 'comiendo', 'sucia'].filter((e) => visto.mesas.has(e));
+  assert.ok(fases.length >= 3, `fases del servicio: ${resumen}`);
+  assert.ok(['servir', 'nota', 'limpiar'].some((t) => visto.camareros.has(t)), `camareros trabajando: ${resumen}`);
+  assert.ok(visto.cocinando > 0, `cocina en marcha: ${resumen}`);
+  console.log('✔ ciclo de servicio', resumen);
   await pd.screenshot({ path: 'capturas/8-interior-mediodia.png' });
   await pd.keyboard.press('e');
   await pd.waitForTimeout(2500);

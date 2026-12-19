@@ -4,7 +4,7 @@
 // previa al colocar. También traduce el ratón a casillas.
 import { OBJETOS } from '../sim/datos/objetos.js';
 import { zonasDelLocal, reservadas, dimensiones } from '../sim/plano.js';
-import { crearCamareros } from './camareros.js';
+import { crearServicio } from './servicio.js';
 
 const ANCHO = 1600;
 const ALTO = 900;
@@ -42,9 +42,11 @@ export function objetoEn(local, zona, x, y) {
   return null;
 }
 
+const COLORES_CLIENTE = ['#c0392b', '#2e86c1', '#27ae60', '#8e44ad', '#d35400', '#16a085'];
+
 export function crearVistaInterior(canvas) {
   const ctx = canvas.getContext('2d');
-  const grupoCamareros = crearCamareros();
+  const servicio = crearServicio();
   let ultimo = 0;
 
   function ajustarTamano() {
@@ -319,21 +321,18 @@ export function crearVistaInterior(canvas) {
       }
     }
 
-    // Reparto de comensales: las plazas ocupadas se llenan en orden por las mesas usables.
-    let porSentar = Math.round(analisis.plazas * d.ocupacion);
+    // Ciclo de servicio (servicio.js): quién está sentado, quién anda y qué hacen los camareros.
+    const est = servicio.actualizar({
+      local, zonas, analisis, ocupacion: d.ocupacion, camareros: d.camareros, cocineros: d.cocineros,
+    }, dt);
     const sinAcceso = new Set(analisis.mesas.filter((m) => !m.usable).map((m) => m.uid));
-    const usables = new Set(analisis.mesas.filter((m) => m.usable).map((m) => m.uid));
-    const fogonesActivos = Math.min(analisis.fogones, d.cocineros * 2);
+    const fogonesActivos = Math.min(analisis.fogones, est.cocinando);
     let fogonesDibujados = 0;
 
     for (const o of local.plano.objetos) {
       if (d.modo?.uid === o.uid) continue; // el que se está moviendo se dibuja como vista previa
       const px = g.x0 + o.x * t, py = g[o.zona] + o.y * t;
-      let ocupadas = 0;
-      if (usables.has(o.uid) && porSentar > 0) {
-        ocupadas = Math.min(OBJETOS[o.tipo].efectos.plazas, porSentar);
-        porSentar -= ocupadas;
-      }
+      const ocupadas = est.mesas.get(o.uid)?.sentados ?? 0;
       const esFuego = o.tipo === 'fogon' || o.tipo === 'paellera' || o.tipo === 'horno';
       const encendido = esFuego && d.ocupacion > 0 && fogonesDibujados++ < Math.ceil(fogonesActivos);
       dibujarObjeto(o, px, py, t, {
@@ -358,10 +357,35 @@ export function crearVistaInterior(canvas) {
       ctx.beginPath(); ctx.arc(px, Math.min(py, g.cocina + zonas.cocina.alto * t - t * 0.2), t * 0.1, 0, Math.PI * 2); ctx.fill();
     }
 
+    // Clientes que entran o se van.
+    for (const c of est.clientes) {
+      if (c.sentado) continue;
+      const px = g.x0 + (c.x + 0.5) * t, py = g[c.zona] + (c.y + 0.5) * t;
+      ctx.fillStyle = COLORES_CLIENTE[c.semilla % COLORES_CLIENTE.length];
+      ctx.beginPath(); ctx.arc(px, py, t * 0.17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e8c4a0';
+      ctx.beginPath(); ctx.arc(px, py, t * 0.09, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Avisos sobre las mesas: carta, llamando al camarero y esperando la comida; platos sucios.
+    for (const o of local.plano.objetos) {
+      const m = est.mesas.get(o.uid);
+      if (!m || (!m.aviso && !m.sucia)) continue;
+      const { w } = dimensiones(o.tipo, o.rot);
+      const px = g.x0 + (o.x + w / 2) * t, py = g[o.zona] + o.y * t;
+      const r = t * 0.16;
+      ctx.fillStyle = m.sucia ? 'rgba(255,255,255,0.7)' : m.aviso === 'llamando' ? '#ffd23f' : '#ffffff';
+      ctx.strokeStyle = '#3a2a1e'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3a2a1e';
+      ctx.font = `700 ${Math.round(r * 1.3)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(m.sucia ? '~' : m.aviso === 'llamando' ? '!' : m.aviso === 'carta' ? '≡' : '…', px, py + 1);
+    }
+
     // Camareros.
-    for (const c of grupoCamareros.actualizar(local, zonas, analisis, d.camareros, dt)) {
-      if (!c.visible) continue;
-      const px = g.x0 + (c.x + 0.5) * t, py = g.sala + (c.y + 0.5) * t;
+    for (const c of est.camareros) {
+      const px = g.x0 + (c.x + 0.5) * t, py = g[c.zona] + (c.y + 0.5) * t;
       ctx.fillStyle = '#1f1f1f';
       ctx.beginPath(); ctx.arc(px, py, t * 0.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff';
