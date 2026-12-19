@@ -194,3 +194,53 @@ test('códigos de invitación: 6 letras sin confusiones y se normalizan al escri
   assert.equal(normalizarCodigo(' ab-c 12x '), 'ABC12X');
   assert.equal(costeMejora('rotulo', 0) > 0, true);
 });
+
+test('subir de categoría en línea: rechazado sin las misiones; con ellas, sube y el local sigue abierto', async () => {
+  const { cumplirMisiones } = await import('./ayudas/misiones.js');
+  const { almacen, id, r } = await calleNueva();
+  const i = r.estado.intervalo;
+  // Sin misiones: el servidor lo rechaza aunque el navegador lo pida.
+  const s1 = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [
+    { intervalo: i + 1, accion: { tipo: 'subirCategoria' } },
+  ] }, T0 + ms(2));
+  assert.equal(s1.rechazadas.length, 1);
+  assert.match(s1.rechazadas[0].motivo, /misiones/);
+  assert.equal(s1.estado.locales[0].categoria, 0);
+  // Con las misiones cumplidas (montado a mano en lo guardado), se acepta.
+  const guardada = almacen.calles.get(id);
+  cumplirMisiones(guardada.estado.locales[0]);
+  const s2 = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [
+    { intervalo: i + 3, accion: { tipo: 'subirCategoria' } },
+  ] }, T0 + ms(4));
+  assert.deepEqual(s2.rechazadas, []);
+  const l = s2.estado.locales[0];
+  assert.equal(l.categoria, 1);
+  assert.equal(l.nombre, 'Casa Ana');
+  assert.equal(l.historial.length, 1);
+  assert.ok(Number.isFinite(l.abiertoHasta) && l.abiertoHasta > s2.estado.intervalo, 'conserva hasta cuándo abre');
+  assert.ok(s2.estado.registro.some((x) => x.tipo === 'categoria' && x.id === 'casa_comidas' && x.local === 0));
+  // Subir otra vez enseguida no se puede: las misiones de la casa de comidas están por hacer.
+  const s3 = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [
+    { intervalo: i + 5, accion: { tipo: 'subirCategoria' } },
+  ] }, T0 + ms(200));
+  assert.equal(s3.rechazadas.length, 1);
+  assert.equal(s3.estado.locales[0].categoria, 1);
+  assert.ok(s3.estado.locales[0].stats.clientesTotales > 0, 'el local nuevo atiende clientes');
+});
+
+test('una calle guardada en v3 se migra al leerla y se puede subir de categoría', async () => {
+  const { cumplirMisiones } = await import('./ayudas/misiones.js');
+  const { almacen, id, r } = await calleNueva();
+  const guardada = almacen.calles.get(id);
+  guardada.estado.version = 3;
+  for (const l of guardada.estado.locales) { delete l.categoria; delete l.records; delete l.historial; }
+  const s1 = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [] }, T0 + ms(2));
+  assert.equal(s1.estado.version, 4);
+  assert.ok(s1.estado.locales.every((l) => l.categoria === 0 && Array.isArray(l.historial) && l.records));
+  cumplirMisiones(almacen.calles.get(id).estado.locales[0]);
+  const s2 = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [
+    { intervalo: r.estado.intervalo + 3, accion: { tipo: 'subirCategoria' } },
+  ] }, T0 + ms(4));
+  assert.deepEqual(s2.rechazadas, []);
+  assert.equal(s2.estado.locales[0].categoria, 1);
+});

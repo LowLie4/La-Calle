@@ -1,5 +1,6 @@
 // Simulación agregada de un intervalo (5 min de juego) para toda la calle.
 // No se simula cliente a cliente: cada perfil llega como una cantidad (fraccionaria) de personas.
+import { anotarRecords } from './misiones.js';
 import {
   PERFILES, IDS_PERFILES, MEZCLA_POR_FRANJA, CURVA_HORARIA, PASEANTES_BASE, PUNTUACION_FUERA,
 } from './datos/perfiles.js';
@@ -146,6 +147,7 @@ export function simularIntervalo(estado) {
     hoy.sumaValoraciones += r.sumaValoraciones;
     local.stats.clientesTotales += r.clientes;
     local.stats.ingresosTotales += r.ingresos;
+    anotarRecords(local);
     return r;
   });
 }

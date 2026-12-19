@@ -175,3 +175,44 @@ export function texturaCebra() {
     return aTextura(c, true);
   });
 }
+
+// Colores de la placa de cada categoría: del latón sencillo del bar al negro y oro del restaurante de lujo.
+const PLACAS = [
+  { fondo: '#7a5a3a', borde: '#c9a35a', estrella: '#f3dca0' },
+  { fondo: '#3f6e4e', borde: '#d9c9a0', estrella: '#f6efd8' },
+  { fondo: '#2f5d8a', borde: '#d9d9d9', estrella: '#ffffff' },
+  { fondo: '#5a1f2e', borde: '#e0b84a', estrella: '#ffd86b' },
+  { fondo: '#16161a', borde: '#f2c14a', estrella: '#ffd23f' },
+];
+
+function estrella(ctx, cx, cy, radio) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? radio * 0.45 : radio;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Placa de la categoría del local junto a la puerta: tantas estrellas como categoría (1 a 5), con marco metálico. */
+export function texturaPlacaCategoria(categoria) {
+  const k = Math.max(0, Math.min(PLACAS.length - 1, categoria));
+  return memo(`placa|${k}`, () => {
+    const c = lienzo(128, 176); const ctx = c.getContext('2d');
+    const p = PLACAS[k];
+    ctx.fillStyle = p.borde; ctx.fillRect(0, 0, 128, 176);
+    ctx.fillStyle = p.fondo; ctx.fillRect(8, 8, 112, 160);
+    ctx.strokeStyle = p.borde; ctx.lineWidth = 3; ctx.strokeRect(16, 16, 96, 144);
+    ctx.fillStyle = p.estrella;
+    const n = k + 1;
+    // Estrellas en filas de 3 como mucho, centradas.
+    const filas = n <= 3 ? [n] : [3, n - 3];
+    const alto = 160 / (filas.length + 1);
+    filas.forEach((m, f) => {
+      for (let i = 0; i < m; i++) estrella(ctx, 64 + (i - (m - 1) / 2) * 30, 8 + alto * (f + 1) + (f ? 4 : 0), 16);
+    });
+    return aTextura(c);
+  });
+}

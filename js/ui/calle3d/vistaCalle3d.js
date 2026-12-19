@@ -12,7 +12,7 @@ import {
   texturaAcera, texturaAsfalto, texturaLadrillo, texturaRayas, cargarTexturasPBR, texturasPBRListas, superficiePBR,
 } from '../interior3d/texturas.js';
 import {
-  texturaRotuloLocal, texturaForja, texturaVentana, texturaPersianaMetalica, texturaPizarra, texturaCartel,
+  texturaRotuloLocal, texturaPlacaCategoria, texturaForja, texturaVentana, texturaPersianaMetalica, texturaPizarra, texturaCartel,
   texturaEtiqueta, crearEtiqueta, texturaCebra,
 } from './texturasCalle.js';
 import { formatearMonedas } from '../../formato.js';
@@ -500,6 +500,32 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     caja(anchoRotulo + 0.08, 0.5, 0.06, madera, x0 + w / 2, ALTO_PB - 0.29, 0.03, { sombra: false });
     plano(anchoRotulo, 0.44, matRotulo, x0 + w / 2, ALTO_PB - 0.29, 0.065);
 
+    // Distintivo de la categoría: placa con estrellas junto a la puerta y, en las altas, molduras doradas y faroles.
+    const cat = e.categoria ?? 0;
+    const texPlaca = texturaPlacaCategoria(cat);
+    const anchoPilar = x0 + w - (xPuerta + 0.45);
+    const anchoPlaca = Math.min(0.4, anchoPilar - 0.12);
+    if (anchoPlaca > 0.15) {
+      const xPlaca = xPuerta + 0.45 + anchoPilar / 2;
+      caja(anchoPlaca + 0.05, anchoPlaca * 1.375 + 0.05, 0.04, mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.35 }), xPlaca, 1.0, 0.02, { sombra: false });
+      plano(anchoPlaca, anchoPlaca * 1.375, nocturno(mat({ map: texPlaca, emissive: '#ffffff', emissiveMap: texPlaca, roughness: 0.4, metalness: 0.2 }), 0.35), xPlaca, 1.0, 0.045);
+    }
+    if (cat >= 2) {
+      const oro = mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.3 });
+      caja(anchoRotulo + 0.12, 0.035, 0.09, oro, x0 + w / 2, ALTO_PB - 0.29 - 0.265, 0.035, { sombra: false });
+      if (cat >= 3) caja(anchoRotulo + 0.12, 0.035, 0.09, oro, x0 + w / 2, ALTO_PB - 0.29 + 0.265, 0.035, { sombra: false });
+    }
+    if (cat >= 4) {
+      for (const lado of [-1, 1]) {
+        const xf = xPuerta + lado * 0.62;
+        caja(0.03, 0.3, 0.03, mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.3 }), xf, 1.55, 0.06, { sombra: false });
+        const bola = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 2.5));
+        desechables.push(bola.geometry);
+        bola.position.set(xf, 1.76, 0.09);
+        grupo.add(bola);
+      }
+    }
+
     // Toldo sobre el escaparate.
     if (n.toldo > 0) {
       const [c1, c2] = COLORES_TOLDO[(Math.min(n.toldo, COLORES_TOLDO.length) - 1 + h.indice) % COLORES_TOLDO.length];
@@ -869,7 +895,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const a = ajustes();
     return [calidad, e.jugador, modelosListos, a.modelos && personajesListos(), texturasPBRListas(),
       ...e.locales.map((l) => [l.nombre, l.estilo, l.niveles.rotulo, l.niveles.toldo, l.niveles.escaparate, l.niveles.luces,
-        l.niveles.manteles > 0, l.mesas, l.terrazaMesas].join(','))].join('|');
+        l.categoria ?? 0, l.niveles.manteles > 0, l.mesas, l.terrazaMesas].join(','))].join('|');
   }
 
   function iluminar(minuto) {

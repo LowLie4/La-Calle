@@ -3,6 +3,7 @@
 import { IDS_MEJORAS, MEJORAS } from './datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from './datos/platos.js';
 import { IDS_PERFILES } from './datos/perfiles.js';
+import { CATEGORIAS } from './datos/categorias.js';
 import { analizarPlano, planoInicial } from './plano.js';
 
 export const DINERO_INICIAL = 2000; // 20 monedas
@@ -10,18 +11,70 @@ export const FAMA_INICIAL = 3;
 export const DURACION_COMIDA = 35; // minutos de juego que ocupa una mesa
 export const MAX_CAMARAS_UTILES = 5;
 
-export function crearLocal(nombre) {
+// --- Economía por categoría ---------------------------------------------------------------------------
+// Un local de más categoría cobra más por lo mismo (multiplicadorLocal) y también le cuesta más montarse
+// (multiplicadorCostes), pero los costes crecen menos que los ingresos: cada categoría se progresa algo más
+// deprisa en dinero. Todos los multiplicadores van en tantos por cien. Las funciones aceptan el local (o
+// cualquier objeto con `categoria`); sin local, valen las cifras del bar de barrio (categoría 0).
+
+function datosCategoria(local) {
+  return CATEGORIAS[local?.categoria ?? 0] ?? CATEGORIAS[0];
+}
+
+/** Escala una cantidad en céntimos por un multiplicador en tantos por cien (entero, redondeado hacia abajo). */
+export function escalar(centimos, multiplicador) {
+  return Math.floor((centimos * multiplicador) / 100);
+}
+
+/** Cuánto más cobra (y paga en ingredientes) este local que un bar de barrio, en tantos por cien. */
+export function multiplicadorLocal(local) {
+  return datosCategoria(local).multiplicador;
+}
+
+/** Cuánto más le cuestan las mejoras, objetos, recetas, sueldos y estilos que a un bar, en tantos por cien. */
+export function multiplicadorCostes(local) {
+  return datosCategoria(local).costes;
+}
+
+/** Precio de referencia de un plato en este local (céntimos). */
+export function precioReferencia(idPlato, local) {
+  return escalar(PLATOS[idPlato].precioRef, multiplicadorLocal(local));
+}
+
+/** Coste de los ingredientes de un plato en este local (céntimos por ración). */
+export function costePlato(idPlato, local) {
+  return escalar(PLATOS[idPlato].coste, multiplicadorLocal(local));
+}
+
+/** Lo que cuesta investigar una receta en este local (céntimos). */
+export function costeInvestigacion(idPlato, local) {
+  return escalar(PLATOS[idPlato].investigacion, multiplicadorCostes(local));
+}
+
+/** Sueldo por día y por nivel de una mejora de personal en este local (céntimos; 0 si no es personal). */
+export function sueldoMejora(id, local) {
+  return escalar(MEJORAS[id].sueldo, multiplicadorCostes(local));
+}
+
+/** Dinero con el que se abre un local de esa categoría. */
+export function dineroInicial(categoria = 0) {
+  return escalar(DINERO_INICIAL, multiplicadorCostes({ categoria }));
+}
+
+/** categoria: índice en datos/categorias.js (0 = bar de barrio). */
+export function crearLocal(nombre, categoria = 0) {
+  const cat = { categoria };
   const niveles = Object.fromEntries(IDS_MEJORAS.map((id) => [id, 0]));
   const platos = Object.fromEntries(IDS_PLATOS.map((id) => {
     const p = PLATOS[id];
-    return [id, { desbloqueado: p.inicial, activo: p.inicial, precio: p.precioRef }];
+    return [id, { desbloqueado: p.inicial, activo: p.inicial, precio: precioReferencia(id, cat) }];
   }));
   const plano = planoInicial();
   const poseidos = {};
   for (const o of plano.objetos) poseidos[o.tipo] = (poseidos[o.tipo] ?? 0) + 1;
   return {
     nombre,
-    dinero: DINERO_INICIAL,
+    dinero: dineroInicial(categoria),
     restoCentimos: 0,
     niveles,
     platos,
@@ -32,6 +85,9 @@ export function crearLocal(nombre) {
     fama: FAMA_INICIAL,
     cola: Object.fromEntries(IDS_PERFILES.map((id) => [id, 0])),
     espera: 0,
+    categoria, // índice en CATEGORIAS; sube con la acción subirCategoria
+    records: { mejorDiaClientes: 0, mejorDiaIngresos: 0, mejorFama: 0 }, // de este local (para las misiones)
+    historial: [], // locales anteriores: { categoria, clientes, ingresos, invertido }
   };
 }
 
@@ -85,7 +141,7 @@ export function estadisticasLocal(local, analisis = analizarPlano(local)) {
   const n = local.niveles;
   const base = estadisticasBase(local, analisis);
   let sueldoDia = 0;
-  for (const id of IDS_MEJORAS) sueldoDia += MEJORAS[id].sueldo * n[id];
+  for (const id of IDS_MEJORAS) sueldoDia += sueldoMejora(id, local) * n[id];
   return {
     ...base,
     analisis,

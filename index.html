@@ -19,6 +19,7 @@
 
   <header id="barra" class="hud-arriba">
     <button id="nombre-local" class="placa" title="Cambiar el nombre del restaurante"></button>
+    <button id="categoria-local" class="insignia-categoria" title="Categoría del local: ver las misiones"></button>
     <span id="en-linea" class="en-linea" hidden title="Calle con amigos"></span>
     <div class="recursos">
       <span class="recurso monedas" title="Monedas"><i aria-hidden="true">🪙</i><b id="dinero">0</b></span>
@@ -74,6 +75,16 @@
     </ul>
     <p class="nota"><span id="version"></span> · <button id="ver-creditos" class="enlace">Créditos</button></p>
     <form method="dialog"><button class="boton principal">Volver al juego</button></form>
+  </dialog>
+
+  <dialog id="traspaso" class="dialogo">
+    <h2>🔑 Traspasar el local</h2>
+    <p id="traspaso-texto"></p>
+    <ul class="ayuda" id="traspaso-detalle"></ul>
+    <form method="dialog" class="botones-dialogo">
+      <button class="boton secundario" value="cancelar" autofocus>Mejor no</button>
+      <button class="boton principal" value="confirmar" id="traspaso-confirmar">Traspasar</button>
+    </form>
   </dialog>
 
   <dialog id="ausencia" class="dialogo">

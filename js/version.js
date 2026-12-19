@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.0',
+    fecha: '2026-12-19',
+    cambios: [
+      'Categorías del local: empiezas con un bar de barrio y, al cumplir sus misiones, lo traspasas y vuelves a empezar en una casa de comidas, luego una marisquería, una cocina de autor y un restaurante de lujo. Cada categoría cobra más (×1,6 a ×6) y cuesta algo más montarla (×1,4 a ×3,8).',
+      'Nueva pestaña Misiones (tecla 7): seis misiones por categoría, mezcla de cifras (clientes o ingresos en un día, fama, clientes en total) y de montaje (mejoras, muebles, plazas, recetas), con su progreso y el botón de traspasar. Amigos pasa a la tecla 8.',
+      'Avisos al cumplir cada misión, insignia de la categoría junto al nombre del local y clasificación de la calle ordenada por categoría.',
+      'Se nota en 3D: placa con estrellas en la fachada (y faroles en el lujo) e interiores más elegantes en las categorías altas (zócalo, molduras, alfombras, manteles y apliques).',
+      'Los vecinos automáticos también suben de categoría al cumplir sus misiones; cada amigo sube a su ritmo.',
+    ],
+  },
   {
     version: '0.8.0',
     fecha: '2026-12-19',

@@ -1,39 +1,66 @@
 // Acciones del jugador como funciones puras: (estado, acción) → { ok, estado } o { ok: false, error }.
 // El servidor podrá reaplicarlas para validar la partida.
-import { MEJORAS, ESTILOS } from './datos/mejoras.js';
-import { PLATOS } from './datos/platos.js';
-import { OBJETOS } from './datos/objetos.js';
+import { MEJORAS, IDS_MEJORAS, ESTILOS } from './datos/mejoras.js';
+import { PLATOS, IDS_PLATOS } from './datos/platos.js';
+import { OBJETOS, IDS_OBJETOS } from './datos/objetos.js';
 import { comprobarColocacion, insertarObjeto } from './plano.js';
-import { cumpleRequisito } from './local.js';
+import {
+  cumpleRequisito, crearLocal, escalar, multiplicadorCostes, precioReferencia, costeInvestigacion,
+} from './local.js';
+import { motivoNoSubir } from './misiones.js';
 
-export function costeMejora(id, nivel) {
+// Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
+// opcional: sin él se dan las cifras del bar de barrio.
+
+/** Coste de subir la mejora `id` desde `nivel` hasta nivel + 1. */
+export function costeMejora(id, nivel, local) {
   const m = MEJORAS[id];
   let c = m.costeBase;
   for (let k = 0; k < nivel; k++) c = Math.floor((c * m.crecimiento) / 100);
-  return c;
+  return escalar(c, multiplicadorCostes(local));
 }
 
 /** Precio de la siguiente unidad de un objeto, sabiendo cuántas tienes ya. */
-export function costeObjeto(tipo, poseidos) {
+export function costeObjeto(tipo, poseidos, local) {
   const o = OBJETOS[tipo];
   let c = o.costeBase;
   for (let k = 0; k < poseidos; k++) c = Math.floor((c * o.crecimiento) / 100);
-  return c;
+  return escalar(c, multiplicadorCostes(local));
 }
 
 /** Lo que te dan por vender una unidad guardada: la mitad de lo que costó la última. */
-export function valorVenta(tipo, poseidos) {
-  return poseidos > 0 ? Math.floor(costeObjeto(tipo, poseidos - 1) / 2) : 0;
+export function valorVenta(tipo, poseidos, local) {
+  return poseidos > 0 ? Math.floor(costeObjeto(tipo, poseidos - 1, local) / 2) : 0;
 }
 
 export function costeEstilo(local) {
   const decoracion = local.plano.objetos.filter((o) => (OBJETOS[o.tipo].efectos.ambiente ?? 0) > 0).length;
-  return 5000 + 1000 * decoracion;
+  return escalar(5000 + 1000 * decoracion, multiplicadorCostes(local));
 }
 
 export const PRECIO_MINIMO = 10;
-export function precioMaximo(idPlato) {
-  return PLATOS[idPlato].precioRef * 4;
+/** Precio más alto que se puede poner a un plato en este local: 4 veces su precio de referencia. */
+export function precioMaximo(idPlato, local) {
+  return precioReferencia(idPlato, local) * 4;
+}
+
+/**
+ * Lo que lleva gastado un local en mejoras, objetos y recetas, contado a precios del bar de barrio (céntimos).
+ * Así se comparan locales de categorías distintas. (valorInvertido, en bots.js, lo da a precios del local.)
+ */
+export function inversionBase(local) {
+  let total = 0;
+  for (const id of IDS_MEJORAS) for (let k = 0; k < local.niveles[id]; k++) total += costeMejora(id, k);
+  for (const tipo of IDS_OBJETOS) for (let k = 0; k < (local.poseidos[tipo] ?? 0); k++) total += costeObjeto(tipo, k);
+  for (const id of IDS_PLATOS) if (local.platos[id].desbloqueado && !PLATOS[id].inicial) total += PLATOS[id].investigacion;
+  return total;
+}
+
+/** Inversión de toda la carrera del local (los anteriores del historial y el actual), a precios del bar. */
+export function inversionCarrera(local) {
+  let total = inversionBase(local);
+  for (const h of local.historial ?? []) total += h.invertido ?? 0;
+  return total;
 }
 
 function error(texto) {
@@ -46,7 +73,7 @@ const MANEJADORES = {
     if (!m) return 'Esa mejora no existe.';
     const nivel = local.niveles[id];
     if (nivel >= m.max) return 'Ya está al máximo.';
-    const coste = costeMejora(id, nivel);
+    const coste = costeMejora(id, nivel, local);
     if (local.dinero < coste) return 'No tienes dinero suficiente.';
     local.dinero -= coste;
     local.niveles[id] = nivel + 1;
@@ -57,8 +84,9 @@ const MANEJADORES = {
     if (!p) return 'Ese plato no existe.';
     if (local.platos[id].desbloqueado) return 'Ya conoces esa receta.';
     if (!cumpleRequisito(local, p.requiere)) return 'Te falta equipo para esta receta.';
-    if (local.dinero < p.investigacion) return 'No tienes dinero suficiente.';
-    local.dinero -= p.investigacion;
+    const coste = costeInvestigacion(id, local);
+    if (local.dinero < coste) return 'No tienes dinero suficiente.';
+    local.dinero -= coste;
     local.platos[id].desbloqueado = true;
     local.platos[id].activo = true;
     return null;
@@ -66,7 +94,7 @@ const MANEJADORES = {
   fijarPrecio(local, { plato, precio }) {
     if (!PLATOS[plato]) return 'Ese plato no existe.';
     if (typeof precio !== 'number' || !Number.isInteger(precio)) return 'El precio no es válido.';
-    if (precio < PRECIO_MINIMO || precio > precioMaximo(plato)) return 'Ese precio está fuera de lo razonable.';
+    if (precio < PRECIO_MINIMO || precio > precioMaximo(plato, local)) return 'Ese precio está fuera de lo razonable.';
     local.platos[plato].precio = precio;
     return null;
   },
@@ -92,7 +120,7 @@ const MANEJADORES = {
       if (fallo) return fallo;
     }
     const tiene = local.poseidos[tipo] ?? 0;
-    const coste = costeObjeto(tipo, tiene);
+    const coste = costeObjeto(tipo, tiene, local);
     if (local.dinero < coste) return 'No tienes dinero suficiente.';
     local.dinero -= coste;
     local.poseidos[tipo] = tiene + 1;
@@ -128,10 +156,35 @@ const MANEJADORES = {
   venderObjeto(local, { objeto: tipo }) {
     if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
     if (!(local.almacen[tipo] > 0)) return 'Solo se puede vender lo que está en el almacén.';
-    local.dinero += valorVenta(tipo, local.poseidos[tipo]);
+    local.dinero += valorVenta(tipo, local.poseidos[tipo], local);
     local.poseidos[tipo] -= 1;
     local.almacen[tipo] -= 1;
     if (local.almacen[tipo] === 0) delete local.almacen[tipo];
+    return null;
+  },
+  /**
+   * Con todas las misiones cumplidas, se traspasa el local y se vuelve a empezar en uno de la categoría
+   * siguiente (que da más dinero). Se conservan el nombre, el historial, el día en curso de las estadísticas
+   * y lo que no es del local en sí (si es un bot y hasta cuándo abre en una calle con amigos).
+   */
+  subirCategoria(local) {
+    const motivo = motivoNoSubir(local);
+    if (motivo) return motivo;
+    const anterior = {
+      categoria: local.categoria,
+      clientes: Math.floor(local.stats?.clientesTotales ?? 0),
+      ingresos: Math.floor(local.stats?.ingresosTotales ?? 0),
+      invertido: inversionBase(local),
+    };
+    const nuevo = crearLocal(local.nombre, local.categoria + 1);
+    nuevo.historial = [...(local.historial ?? []), anterior];
+    nuevo.stats = local.stats
+      ? { clientesTotales: 0, ingresosTotales: 0, hoy: { ...local.stats.hoy, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 }, ayer: null }
+      : undefined;
+    if (local.bot) nuevo.bot = local.bot;
+    if (local.abiertoHasta !== undefined) nuevo.abiertoHasta = local.abiertoHasta;
+    for (const k of Object.keys(local)) delete local[k];
+    Object.assign(local, nuevo);
     return null;
   },
   renombrar(local, { nombre }) {

@@ -48,6 +48,11 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En **Mobiliario** compras mesas (de 2, 4 y 6),
   barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano.
+- **Categorías y misiones**: empiezas con un bar de barrio. En **Misiones** (tecla 7) ves seis retos de cifras
+  y de montaje; al cumplirlos todos traspasas el local y vuelves a empezar en la categoría siguiente (casa de
+  comidas, marisquería, cocina de autor y restaurante de lujo), que cobra más. Cada amigo sube a su ritmo, los
+  vecinos automáticos también, y la clasificación de la calle va por categoría. `node herramientas/equilibrar-categorias.mjs`
+  simula cuántos días de juego cuesta cada una (unos 31 en total).
 - **Dentro se ve el servicio**: los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
   limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
@@ -70,7 +75,7 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 
 ## Calles con amigos
 
-- Pestaña **Amigos** (tecla 7): entra con tu correo (te llega un enlace, sin contraseña) o con Discord.
+- Pestaña **Amigos** (tecla 8): entra con tu correo (te llega un enlace, sin contraseña) o con Discord.
 - **Abre una calle** y pasa el código de 6 letras a tus amigos, o **únete** con el código de otro. Cabéis hasta
   seis: cada amigo nuevo ocupa el hueco del vecino automático que menos ha invertido y empieza de cero.
 - En cada calle llevas un restaurante nuevo; tu partida en solitario se queda como está y puedes volver a ella.
