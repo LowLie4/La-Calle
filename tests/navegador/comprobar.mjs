@@ -414,12 +414,14 @@ try {
   await pd.keyboard.press('e');
   await pd.waitForFunction(() => window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
   // Ciclo de servicio: durante unos segundos se apunta por qué estados pasan las mesas y qué hacen los camareros.
-  const visto = { mesas: new Set(), camareros: new Set(), andando: 0, cocinando: 0 };
+  const visto = { mesas: new Set(), camareros: new Set(), andando: 0, cocinando: 0, barraVarias: 0 };
   for (let i = 0; i < 56; i++) {
     const s = await pd.evaluate(() => window.laCalle.vista().servicio);
     if (s) {
       for (const e of Object.keys(s.mesas)) visto.mesas.add(e);
       for (const c of s.camareros) visto.camareros.add(c);
+      // En la barra cada taburete es un puesto: se cuentan los instantes con clientes en fases distintas.
+      if (new Set((s.barra ?? []).filter((e) => e !== 'libre')).size >= 2) visto.barraVarias++;
       visto.andando = Math.max(visto.andando, s.andando);
       visto.cocinando = Math.max(visto.cocinando, s.cocinando);
     }
@@ -431,6 +433,7 @@ try {
   assert.ok(fases.length >= 3, `fases del servicio: ${resumen}`);
   assert.ok(['servir', 'nota', 'limpiar'].some((t) => visto.camareros.has(t)), `camareros trabajando: ${resumen}`);
   assert.ok(visto.cocinando > 0, `cocina en marcha: ${resumen}`);
+  assert.ok(visto.barraVarias > 0, `taburetes de la barra en fases distintas a la vez: ${resumen}`);
   console.log('✔ ciclo de servicio', resumen);
   await pd.screenshot({ path: 'capturas/8-interior-mediodia.png' });
   await pd.keyboard.press('e');

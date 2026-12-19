@@ -474,7 +474,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   // aquí solo se dibuja.
   const mallasClientes = new Map(); // id del cliente → personaje
   const platos = new Map(); // `${uid}:${asiento}` → plato
-  const bocadillos = new Map(); // uid de la mesa → sprite con el aviso
+  const bocadillos = new Map(); // clave del puesto (uid de la mesa, o `${uid}:${taburete}`) → sprite con el aviso
   const cocineros = [];
   const camarerosMallas = [];
   const servicio = crearServicio();
@@ -545,6 +545,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     for (const m of est.mesas.values()) porEstado[m.estado] = (porEstado[m.estado] ?? 0) + 1;
     resumenServicio = {
       mesas: porEstado,
+      // estado de cada taburete de las barras, uno a uno (para ver clientes sueltos en fases distintas)
+      barra: [...est.mesas.values()].filter((m) => m.asiento !== null).map((m) => m.estado),
       sentados: est.clientes.filter((c) => c.sentado).length,
       andando: est.clientes.filter((c) => !c.sentado).length,
       camareros: est.camareros.map((c) => c.tarea ?? (c.andando ? 'andando' : 'esperando')),
@@ -584,15 +586,18 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     // Platos en la mesa mientras comen y hasta que el camarero la recoge; bocadillos con el aviso.
     const platosVistos = new Set();
     for (const [uid, m] of est.mesas) {
-      const o = objetos3d.get(uid);
+      const o = objetos3d.get(m.uid);
       if (!o) continue;
+      const porTaburete = m.asiento !== null; // en la barra cada taburete es un puesto con un solo plato
       const n = m.sucia ? Math.max(1, Math.min(2, o.asientos.length)) : m.platos;
       if (o.alturaMesa !== null) {
-        for (let i = 0; i < Math.min(n, o.asientos.length); i++) {
-          const clave = `${uid}:${i}`;
+        const primero = porTaburete ? m.asiento : 0;
+        const hasta = porTaburete ? m.asiento + Math.min(1, n) : Math.min(n, o.asientos.length);
+        for (let i = primero; i < hasta; i++) {
+          const clave = `${m.uid}:${i}`;
           let pl = platos.get(clave);
           if (!pl) {
-            pl = platoServido(uid + i);
+            pl = platoServido(m.uid + i);
             capaPersonajes.add(pl);
             platos.set(clave, pl);
           }
@@ -614,7 +619,10 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
         if (b.material.map !== tx) { b.material.map = tx; b.material.needsUpdate = true; }
         const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
         const salto = m.aviso === 'llamando' ? Math.abs(Math.sin(t * 6)) * 0.12 : 0;
-        b.position.set(o.objeto.x + w / 2, 1.25 + salto, origen[o.objeto.zona] + o.objeto.y + h / 2);
+        if (porTaburete) { // encima de su taburete, sobre la cabeza del cliente
+          const a = o.asientos[m.asiento].posicion;
+          b.position.set(a.x, 1.3 + salto, a.z);
+        } else b.position.set(o.objeto.x + w / 2, 1.25 + salto, origen[o.objeto.zona] + o.objeto.y + h / 2);
         b.visible = true;
       } else if (b) b.visible = false;
     }

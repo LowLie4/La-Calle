@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearLocal } from '../js/sim/local.js';
-import { zonasDelLocal, analizarPlano, comprobarColocacion, insertarObjeto } from '../js/sim/plano.js';
+import { zonasDelLocal, analizarPlano, comprobarColocacion, insertarObjeto, autocolocar } from '../js/sim/plano.js';
 import { crearPrng } from '../js/sim/prng.js';
 import { crearServicio, crearCaminos } from '../js/ui/servicio.js';
 
@@ -94,4 +94,69 @@ test('también sirve en la terraza', () => {
   const { historia } = simular(local, { segundos: 150, camareros: 2 });
   const h = historia.get(o.uid ?? local.plano.objetos.at(-1).uid).join(' → ');
   assert.match(h, /llegando → carta → llamando → pidiendo → esperando → comiendo → sucia → (libre|llegando)/);
+});
+
+/** Un local con una barra colocada en la sala, y el uid de la barra. */
+function localConBarra() {
+  const local = crearLocal('A');
+  local.niveles.ampliacion = 3;
+  const p = autocolocar(local, 'barra');
+  assert.ok(p, 'hay sitio para la barra');
+  insertarObjeto(local, 'barra', p.zona, p.x, p.y, p.rot);
+  return { local, barra: local.plano.objetos.at(-1) };
+}
+
+test('en la barra cada taburete es un puesto propio, con un cliente solo', () => {
+  const { local, barra } = localConBarra();
+  const s = crearServicio({ aleatorio: aleatorio(3) });
+  const zonas = zonasDelLocal(local);
+  const analisis = analizarPlano(local);
+  let estado;
+  const fases = new Set();
+  let variasFases = 0;
+  for (let t = 0; t < 90; t += 0.05) {
+    estado = s.actualizar({ local, zonas, analisis, ocupacion: 1, camareros: 2, cocineros: 1 }, 0.05);
+    const taburetes = [...estado.mesas.entries()].filter(([, m]) => m.uid === barra.uid);
+    assert.deepEqual(taburetes.map(([k]) => k), [`${barra.uid}:0`, `${barra.uid}:1`, `${barra.uid}:2`]);
+    for (const [, m] of taburetes) {
+      assert.ok(m.sentados <= 1, 'un solo cliente por taburete');
+      assert.ok(m.platos <= 1);
+      fases.add(m.estado);
+    }
+    const distintas = new Set(taburetes.map(([, m]) => m.estado).filter((e) => e !== 'libre'));
+    if (distintas.size >= 2) variasFases++;
+    // cada cliente de la barra ocupa un taburete distinto
+    const sentadosBarra = estado.clientes.filter((c) => c.mesa === barra.uid && c.sentado).map((c) => c.asiento);
+    assert.equal(new Set(sentadosBarra).size, sentadosBarra.length);
+  }
+  assert.ok(variasFases > 100, `taburetes en fases distintas a la vez durante ${variasFases} pasos`);
+  assert.ok(fases.size >= 4, [...fases].join(', '));
+});
+
+test('el ciclo completo de un taburete, atendido por el camarero delante de él', () => {
+  const { local, barra } = localConBarra();
+  const s = crearServicio({ aleatorio: aleatorio(11) });
+  const zonas = zonasDelLocal(local);
+  const analisis = analizarPlano(local);
+  const clave = `${barra.uid}:1`;
+  const historia = [];
+  const tareas = new Set();
+  let cerca = 0;
+  for (let t = 0; t < 200; t += 0.05) {
+    const estado = s.actualizar({ local, zonas, analisis, ocupacion: 1, camareros: 1, cocineros: 1 }, 0.05);
+    const m = estado.mesas.get(clave);
+    if (historia.at(-1) !== m.estado) historia.push(m.estado);
+    const [c] = estado.camareros;
+    if (c.tarea && !c.andando && m.estado !== 'libre') {
+      // trabajando en este taburete: de pie en la casilla de delante (y a menos de una casilla de su asiento)
+      const { w, h } = { w: barra.rot ? 1 : 2, h: barra.rot ? 2 : 1 };
+      const sx = barra.x + w / 2 + (barra.rot ? 0.25 : 0), sy = barra.y + h / 2 + (barra.rot ? 0 : 0.25);
+      if (Math.hypot(c.x + 0.5 - sx, c.y + 0.5 - sy) < 1.3) cerca++;
+    }
+    if (c.tarea) tareas.add(c.tarea);
+  }
+  const texto = historia.join(' → ');
+  assert.match(texto, /llegando → carta → llamando → pidiendo → esperando → comiendo → sucia → (libre|llegando)/);
+  assert.deepEqual([...tareas].sort(), ['limpiar', 'nota', 'servir']);
+  assert.ok(cerca > 0, 'el camarero se coloca junto al taburete que atiende');
 });
