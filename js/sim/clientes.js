@@ -2,10 +2,18 @@
 // Solo operaciones exactas (+ − × ÷, sqrt): el resultado es idéntico en cualquier motor.
 import { PLATOS, IDS_PLATOS, platoDisponibleEnFranja } from './datos/platos.js';
 import { ESTILOS } from './datos/mejoras.js';
-import { estadisticasLocal, visibilidad } from './local.js';
+import { estadisticasLocal, visibilidad, multiplicadorLocal } from './local.js';
 
 function acotar(x, min, max) {
   return Math.min(max, Math.max(min, x));
+}
+
+/**
+ * Presupuesto de un perfil en un local: los clientes esperan pagar más en un local de más categoría, así que
+ * su presupuesto (y el valor que dan a cada plato) escala con multiplicadorLocal.
+ */
+export function presupuestoEn(local, perfil) {
+  return (perfil.presupuesto * multiplicadorLocal(local)) / 100;
 }
 
 /**
@@ -14,19 +22,21 @@ function acotar(x, min, max) {
  */
 export function pedidoMedio(local, perfil, franja, calidadMult = estadisticasLocal(local).calidad) {
   let sw = 0, precio = 0, coste = 0, calidad = 0, valor = 0, gusto = 0, preparacion = 0;
+  const mult = multiplicadorLocal(local) / 100; // precios y costes de referencia de esta categoría
+  const presupuesto = perfil.presupuesto * mult;
   for (const id of IDS_PLATOS) {
     const estado = local.platos[id];
     if (!estado || !estado.desbloqueado || !estado.activo) continue;
     const p = PLATOS[id];
     if (!platoDisponibleEnFranja(p, franja)) continue;
     const g = perfil.gustos[p.categoria] ?? 0;
-    const r = estado.precio <= perfil.presupuesto ? 1 : perfil.presupuesto / estado.precio;
+    const r = estado.precio <= presupuesto ? 1 : presupuesto / estado.precio;
     const w = (0.2 + g) * r * r;
     sw += w;
     precio += w * estado.precio;
-    coste += w * p.coste;
+    coste += w * p.coste * mult;
     calidad += w * p.calidad * calidadMult;
-    valor += w * ((calidadMult * p.precioRef) / estado.precio);
+    valor += w * ((calidadMult * p.precioRef * mult) / estado.precio);
     gusto += w * g;
     preparacion += w * p.preparacion;
   }
@@ -43,7 +53,7 @@ export function pedidoMedio(local, perfil, franja, calidadMult = estadisticasLoc
 
 /** Factores de 0 a ~3 que el perfil pondera según sus pesos. */
 export function factores(local, perfil, franja, pedido, stats) {
-  const x = pedido.precio / perfil.presupuesto;
+  const x = pedido.precio / presupuestoEn(local, perfil);
   const ratioFama = local.fama / 3;
   const afinidad = ESTILOS[local.estilo]?.afinidad[perfil.id] ?? 1;
   return {
