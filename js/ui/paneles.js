@@ -6,6 +6,7 @@ import { OBJETOS, IDS_OBJETOS } from '../sim/datos/objetos.js';
 import { costeMejora, costeEstilo, costeObjeto, valorVenta, precioMaximo, PRECIO_MINIMO } from '../sim/acciones.js';
 import {
   estadisticasLocal, limitesCapacidad, cumpleRequisito, precioReferencia, costePlato, costeInvestigacion, sueldoMejora,
+  maxMejora,
 } from '../sim/local.js';
 import { zonasDelLocal } from '../sim/plano.js';
 import { CATEGORIAS, ULTIMA_CATEGORIA } from '../sim/datos/categorias.js';
@@ -52,33 +53,45 @@ function botonPrecio(verbo, coste, dinero, datos, clase = '') {
     <small>${verbo}</small><b>🪙 ${formatearMonedas(coste)}</b></button>`;
 }
 
-/** Puntos de nivel (hasta 10) o una barra si la mejora tiene muchos niveles. */
-function nivelesMejora(nivel, max) {
-  if (max <= 10) {
-    const pips = Array.from({ length: max }, (_, i) => `<span class="pip${i < nivel ? ' lleno' : ''}"></span>`).join('');
-    return `<div class="niveles" title="${T.nivel} ${nivel} de ${max}">${pips}<span class="texto-nivel">${nivel}/${max}</span></div>`;
-  }
-  return `<div class="niveles" title="${T.nivel} ${nivel} de ${max}"><span class="barra-nivel"><span style="width:${Math.round((100 * nivel) / max)}%"></span></span>
-    <span class="texto-nivel">${nivel}/${max}</span></div>`;
+/**
+ * Puntos de nivel (hasta 10) o una barra si la mejora tiene muchos niveles. `max` es el tope de la categoría
+ * del local (maxMejora) y `maxReal` el de la mejora: si la categoría la limita, se dice y se enseña hasta dónde
+ * llega en la última categoría.
+ */
+function nivelesMejora(nivel, max, maxReal = max) {
+  const deCategoria = max < maxReal;
+  const lleno = Math.min(nivel, max); // una partida antigua puede estar por encima del tope de la categoría
+  const titulo = `${T.nivel} ${nivel} de ${max}${deCategoria ? ' (máximo de la categoría)' : ''}`;
+  const texto = `<span class="texto-nivel">${nivel}/${max}${deCategoria && nivel >= max ? ' · Máximo de la categoría' : ''}</span>`;
+  let puntos;
+  if (max === 0) puntos = '<span class="texto-nivel">No disponible en esta categoría</span>';
+  else if (max <= 10) puntos = Array.from({ length: max }, (_, i) => `<span class="pip${i < lleno ? ' lleno' : ''}"></span>`).join('') + texto;
+  else puntos = `<span class="barra-nivel"><span style="width:${Math.round((100 * lleno) / max)}%"></span></span>${texto}`;
+  const tope = deCategoria
+    ? `<p class="tope-mejora">En el ${CATEGORIAS[ULTIMA_CATEGORIA].nombre.toLowerCase()} llega a ${maxReal}</p>` : '';
+  return `<div class="niveles" title="${titulo}">${puntos}</div>${tope}`;
 }
 
 function tarjetaMejora(local, id) {
   const m = MEJORAS[id];
   const nivel = local.niveles[id];
-  const alMaximo = nivel >= m.max;
+  const max = maxMejora(id, local); // el de la categoría del local (o el real, si no la limita)
+  const alMaximo = nivel >= max;
+  const deCategoria = max < m.max;
   const coste = alMaximo ? 0 : costeMejora(id, nivel, local);
   const verbo = m.categoria === 'personal' && id !== 'jefe' ? T.contratar : nivel === 0 ? T.comprar : 'Mejorar';
   const sueldoUno = sueldoMejora(id, local);
   const sueldo = m.sueldo
     ? `<p class="sueldo">💼 Sueldo: 🪙 ${formatearMonedas(sueldoUno)} al día ${id === 'jefe' ? 'por nivel' : 'cada uno'}${nivel ? ` · ahora pagas ${formatearMonedas(sueldoUno * nivel)}` : ''}</p>` : '';
+  const textoMaximo = max === 0 && nivel === 0 ? 'No disponible' : T.maximo; // p. ej., el jefe en un bar
   const boton = alMaximo
-    ? `<button class="boton comprar maximo" disabled><small>Nivel</small><b>${T.maximo}</b></button>`
+    ? `<button class="boton comprar maximo" disabled title="${deCategoria ? 'Máximo de la categoría' : T.maximo}"><small>${deCategoria ? 'Categoría' : 'Nivel'}</small><b>${textoMaximo}</b></button>`
     : botonPrecio(verbo, coste, local.dinero, { accion: 'comprarMejora', id });
   const clase = alMaximo ? 'maxima' : local.dinero >= coste ? 'asequible' : '';
   return `<article class="mejora ${clase}" data-mejora="${id}">
     <div class="mejora-icono" style="--tono:${TONOS_CATEGORIA[m.categoria] ?? '#d9c3a1'}" aria-hidden="true">${ICONOS_MEJORA[id] ?? '⭐'}</div>
     <h3>${escapar(m.nombre)}</h3>
-    ${nivelesMejora(nivel, m.max)}
+    ${nivelesMejora(nivel, max, m.max)}
     <p>${escapar(m.descripcion)}</p>${sueldo}
     <div class="mejora-compra">${boton}</div>
   </article>`;

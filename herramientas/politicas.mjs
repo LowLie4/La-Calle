@@ -2,10 +2,12 @@
 import { aplicarAccion, aplicarEnLocal, costeMejora, costeObjeto } from '../js/sim/acciones.js';
 import { IDS_OBJETOS } from '../js/sim/datos/objetos.js';
 import { autocolocar, analizarPlano } from '../js/sim/plano.js';
-import { cumpleRequisito, costeInvestigacion, limitesCapacidad, estadisticasLocal, sueldoMejora } from '../js/sim/local.js';
+import {
+  cumpleRequisito, costeInvestigacion, limitesCapacidad, estadisticasLocal, sueldoMejora, maxMejora,
+} from '../js/sim/local.js';
 import { CATEGORIAS } from '../js/sim/datos/categorias.js';
-import { motivoNoSubir } from '../js/sim/misiones.js';
-import { MEJORAS, IDS_MEJORAS } from '../js/sim/datos/mejoras.js';
+import { motivoNoSubir, mejorasDelGrupo, progresoMisiones } from '../js/sim/misiones.js';
+import { IDS_MEJORAS } from '../js/sim/datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from '../js/sim/datos/platos.js';
 
 /** Compra siempre lo más barato que pueda (hasta 20 compras seguidas). Devuelve el estado nuevo. */
@@ -13,7 +15,7 @@ export function codicioso(e, indice = e.jugador) {
   for (let k = 0; k < 20; k++) {
     const l = e.locales[indice];
     const ops = [];
-    for (const id of IDS_MEJORAS) if (l.niveles[id] < MEJORAS[id].max) ops.push({ c: costeMejora(id, l.niveles[id], l), a: { tipo: 'comprarMejora', id } });
+    for (const id of IDS_MEJORAS) if (l.niveles[id] < maxMejora(id, l)) ops.push({ c: costeMejora(id, l.niveles[id], l), a: { tipo: 'comprarMejora', id } });
     for (const id of IDS_PLATOS) {
       const p = PLATOS[id];
       if (!l.platos[id].desbloqueado && cumpleRequisito(l, p.requiere)) ops.push({ c: costeInvestigacion(id, l), a: { tipo: 'investigarPlato', id } });
@@ -48,6 +50,7 @@ const CALIDAD = new Set(['camara', 'jefe', 'manteles', 'planta', 'lampara', 'vit
 
 function pendientes(l, analisis) {
   const ids = new Map();
+  const grupo = new Set(); // mejoras que faltan para las misiones de «al máximo»
   let recetas = false;
   for (const m of CATEGORIAS[l.categoria ?? 0].misiones) {
     if (m.tipo === 'mejora' && l.niveles[m.mejora] < m.nivel) ids.set(m.mejora, 6);
@@ -55,11 +58,27 @@ function pendientes(l, analisis) {
     else if (m.tipo === 'recetas' && Object.values(l.platos).filter((p) => p.desbloqueado).length < m.valor) recetas = true;
     else if (m.tipo === 'plazas' && analisis.plazas < m.valor) for (const id of ['mesa_2', 'mesa_4', 'mesa_6', 'barra', 'ampliacion']) ids.set(id, 4);
     else if (m.tipo === 'mejorasMax') {
-      // Las que estén más cerca del máximo.
-      for (const id of IDS_MEJORAS) if (l.niveles[id] < MEJORAS[id].max && MEJORAS[id].max - l.niveles[id] <= 3) ids.set(id, Math.max(ids.get(id) ?? 1, 4));
+      // Las que estén más cerca del máximo de la categoría.
+      for (const id of IDS_MEJORAS) {
+        const max = maxMejora(id, l);
+        if (l.niveles[id] < max && max - l.niveles[id] <= 3) ids.set(id, Math.max(ids.get(id) ?? 1, 4));
+      }
+    } else if (m.tipo === 'grupoMax') {
+      for (const id of mejorasDelGrupo(m.grupo)) if (l.niveles[id] < maxMejora(id, l)) { ids.set(id, 6); grupo.add(id); }
     }
   }
-  return { ids, recetas };
+  // El personal que piden las misiones necesita con qué trabajar: fogones y fregaderos.
+  // Si no caben, hay que ampliar el local.
+  for (const [mejora, objeto, falta] of [
+    ['cocinero', 'fogon', 2 * (2 + l.niveles.cocinero) > analisis.fogones],
+    ['friegaplatos', 'fregadero', l.niveles.friegaplatos >= analisis.fregaderos],
+  ]) {
+    if (!ids.has(mejora) || !falta) continue;
+    ids.set(objeto, 6);
+    if (!autocolocar(l, objeto)) ids.set('ampliacion', 6);
+  }
+  const soloGrupo = progresoMisiones(l, analisis).every((m) => m.hecha || m.tipo === 'grupoMax');
+  return { ids, grupo, recetas, soloGrupo };
 }
 
 function cuello(l, analisis) {
@@ -81,11 +100,11 @@ export function razonable(e, indice = e.jugador) {
     const ops = [];
     const puntuar = (id, c) => ((pend.ids.get(id) ?? 1) * (AYUDA[cu].has(id) ? 3 : 1) * (CALIDAD.has(id) ? 1.5 : 1)) / Math.max(1, c);
     for (const id of IDS_MEJORAS) {
-      if (l.niveles[id] >= MEJORAS[id].max || id === 'turno_noche') continue;
+      if (l.niveles[id] >= maxMejora(id, l) || id === 'turno_noche') continue; // al máximo de la categoría
       if (id === 'cocinero' && 2 * (1 + l.niveles.cocinero) > analisis.fogones) continue;
       if (id === 'friegaplatos' && l.niveles.friegaplatos >= analisis.fregaderos) continue;
       const c = costeMejora(id, l.niveles[id], l);
-      ops.push({ c, s: sueldoMejora(id, l), p: puntuar(id, c), a: { tipo: 'comprarMejora', id } });
+      ops.push({ c, s: sueldoMejora(id, l), p: puntuar(id, c), mision: pend.grupo.has(id), a: { tipo: 'comprarMejora', id } });
     }
     for (const id of IDS_PLATOS) {
       if (l.platos[id].desbloqueado || !cumpleRequisito(l, PLATOS[id].requiere, analisis)) continue;
@@ -98,13 +117,14 @@ export function razonable(e, indice = e.jugador) {
       const c = costeObjeto(tipo, l.poseidos[tipo] ?? 0, l);
       ops.push({ c, s: 0, p: puntuar(tipo, c), a: { tipo: 'comprarObjeto', objeto: tipo, posicion } });
     }
-    ops.sort((a, b) => b.p - a.p);
+    // Cuando ya solo le falta la fachada o el personal al máximo, eso va primero: ahorra para ello.
+    ops.sort((a, b) => (pend.soloGrupo ? (b.mision ? 1 : 0) - (a.mision ? 1 : 0) : 0) || b.p - a.p);
     let hecho = false;
     // Compra la mejor opción; si aún no se la puede permitir, ahorra para ella (no compra otra cosa), salvo que
-    // esté muy lejos de su alcance (más de 3 veces lo que tiene).
+    // esté muy lejos de su alcance (más de 3 veces lo que tiene) y no sea lo que le falta para una misión.
     for (const o of ops) {
       if (l.dinero - o.c < reserva + o.s) {
-        if (o.c < 3 * l.dinero + 20000) break; // ahorra para esta
+        if (o.mision || o.c < 3 * l.dinero + 20000) break; // ahorra para esta
         continue;
       }
       if (aplicarEnLocal(l, o.a) === null) { hecho = true; break; }

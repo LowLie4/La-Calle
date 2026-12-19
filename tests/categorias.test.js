@@ -7,9 +7,9 @@ import {
 } from '../js/sim/acciones.js';
 import {
   crearLocal, multiplicadorLocal, multiplicadorCostes, precioReferencia, costeInvestigacion, sueldoMejora,
-  dineroInicial, estadisticasLocal, DINERO_INICIAL,
+  dineroInicial, estadisticasLocal, DINERO_INICIAL, maxMejora, mejoraAlMaximo,
 } from '../js/sim/local.js';
-import { progresoMisiones, motivoNoSubir } from '../js/sim/misiones.js';
+import { progresoMisiones, motivoNoSubir, mejorasDelGrupo } from '../js/sim/misiones.js';
 import { techoBots, valorInvertido } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
 import { CATEGORIAS, ULTIMA_CATEGORIA } from '../js/sim/datos/categorias.js';
@@ -241,4 +241,133 @@ test('determinismo: misma calle y mismo tiempo, mismo resultado (con categorías
     return avanzar(e, e.intervalo + 2 * INTERVALOS_POR_DIA).estado;
   };
   assert.deepEqual(jugar(), jugar());
+});
+
+// --- Límites de las mejoras por categoría y misiones de «todo al máximo» ---------------------------------
+
+test('límites por categoría: crecen de una categoría a la siguiente y en la última valen los reales', () => {
+  for (const id of IDS_MEJORAS) {
+    let anterior = -1;
+    CATEGORIAS.forEach((c, k) => {
+      const max = maxMejora(id, { categoria: k });
+      assert.ok(Number.isInteger(max) && max >= 0 && max <= MEJORAS[id].max, `${c.id}/${id}: ${max}`);
+      assert.ok(max >= anterior, `${c.id}/${id}: el límite no baja al subir de categoría`);
+      anterior = max;
+    });
+    assert.equal(maxMejora(id, { categoria: ULTIMA_CATEGORIA }), MEJORAS[id].max, `${id}: en la última, el real`);
+    assert.equal(maxMejora(id), maxMejora(id, { categoria: 0 }), 'sin local valen los del bar');
+  }
+  for (const c of CATEGORIAS) for (const id of Object.keys(c.limites ?? {})) assert.ok(MEJORAS[id], `${c.id}: ${id} no es una mejora`);
+  // Un bar de barrio no necesita veinte camareros ni jefe de cocina.
+  assert.ok(maxMejora('camarero', { categoria: 0 }) < MEJORAS.camarero.max);
+  assert.equal(maxMejora('jefe', { categoria: 0 }), 0);
+  assert.equal(maxMejora('turno_noche', { categoria: 0 }), MEJORAS.turno_noche.max, 'el encargado de noche no se limita');
+  // Lo que piden las misiones de nivel cabe en los límites de su categoría.
+  CATEGORIAS.forEach((c, k) => {
+    for (const m of c.misiones) if (m.tipo === 'mejora') assert.ok(m.nivel <= maxMejora(m.mejora, { categoria: k }), m.id);
+  });
+});
+
+test('comprarMejora se rechaza al llegar al máximo de la categoría; una partida antigua por encima lo conserva', () => {
+  const e = nuevo();
+  const l = e.locales[0];
+  l.dinero = 1e9;
+  const max = maxMejora('camarero', l);
+  l.niveles.camarero = max - 1;
+  const r = aplicarAccion(e, { tipo: 'comprarMejora', id: 'camarero' });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.estado.locales[0].niveles.camarero, max);
+  const r2 = aplicarAccion(r.estado, { tipo: 'comprarMejora', id: 'camarero' });
+  assert.equal(r2.ok, false);
+  assert.equal(r2.error, 'Ya está al máximo de esta categoría.');
+  // El jefe de cocina, con límite 0 en el bar, no se puede comprar.
+  assert.equal(aplicarAccion(e, { tipo: 'comprarMejora', id: 'jefe' }).error, 'Ya está al máximo de esta categoría.');
+  // En la categoría siguiente el límite es más alto.
+  const casa = { ...crearLocal('Casa', 1), stats: l.stats, dinero: 1e9 };
+  casa.niveles.camarero = max;
+  e.locales[0] = casa;
+  assert.equal(aplicarAccion(e, { tipo: 'comprarMejora', id: 'camarero' }).ok, true);
+  // En el lujo el tope es el real.
+  const lujo = { ...crearLocal('Lujo', ULTIMA_CATEGORIA), stats: l.stats, dinero: 1e12 };
+  lujo.niveles.camarero = MEJORAS.camarero.max;
+  e.locales[0] = lujo;
+  assert.equal(aplicarAccion(e, { tipo: 'comprarMejora', id: 'camarero' }).error, 'Ya está al máximo.');
+  // Una partida guardada con más nivel que el límite lo conserva (no se baja) y cuenta como al máximo.
+  const viejo = nuevo();
+  viejo.locales[0].niveles.camarero = max + 4;
+  viejo.locales[0].dinero = 1e9;
+  const tras = avanzar(viejo, viejo.intervalo + INTERVALOS_POR_DIA).estado;
+  assert.equal(tras.locales[0].niveles.camarero, max + 4);
+  assert.equal(migrarEstado(VERSION_ESTADO, structuredClone(tras)).locales[0].niveles.camarero, max + 4);
+  assert.equal(mejoraAlMaximo('camarero', tras.locales[0]), true);
+  assert.equal(aplicarAccion(tras, { tipo: 'comprarMejora', id: 'camarero' }).ok, false);
+});
+
+test('todas las categorías tienen las misiones de fachada y de personal al máximo', () => {
+  for (const c of CATEGORIAS) {
+    const grupos = c.misiones.filter((m) => m.tipo === 'grupoMax').map((m) => m.grupo).sort();
+    assert.deepEqual(grupos, ['fachada', 'personal'], c.id);
+    assert.equal(c.misiones.length, 6, `${c.id}: seis misiones`);
+  }
+  assert.deepEqual(mejorasDelGrupo('fachada'), ['rotulo', 'toldo', 'escaparate', 'luces']);
+  assert.deepEqual(mejorasDelGrupo('personal'), ['cocinero', 'camarero', 'friegaplatos', 'jefe']);
+  assert.ok(CATEGORIAS[0].misiones.some((m) => m.id === 'bar_fachada_max'));
+  assert.ok(CATEGORIAS[0].misiones.some((m) => m.id === 'bar_personal_max'));
+});
+
+test('misión de fachada al máximo: cuenta las mejoras del grupo en el máximo de la categoría', () => {
+  const l = nuevo().locales[0];
+  const fachada = () => progresoMisiones(l).find((m) => m.id === 'bar_fachada_max');
+  assert.equal(fachada().texto, 'Fachada al máximo de la categoría');
+  assert.deepEqual([fachada().actual, fachada().objetivo, fachada().hecha], [0, 4, false]);
+  l.niveles.rotulo = maxMejora('rotulo', l);
+  l.niveles.toldo = maxMejora('toldo', l);
+  assert.deepEqual([fachada().actual, fachada().hecha], [2, false]);
+  l.niveles.escaparate = maxMejora('escaparate', l);
+  l.niveles.luces = maxMejora('luces', l) - 1;
+  assert.equal(fachada().actual, 3);
+  l.niveles.luces = MEJORAS.luces.max; // por encima del límite (partida antigua): también vale
+  assert.deepEqual([fachada().actual, fachada().hecha], [4, true]);
+});
+
+test('misión de personal al máximo: con el jefe a límite 0 en el bar, el jefe ya cuenta', () => {
+  const l = nuevo().locales[0];
+  const personal = () => progresoMisiones(l).find((m) => m.id === 'bar_personal_max');
+  assert.equal(personal().texto, 'Personal al máximo de la categoría');
+  assert.equal(personal().objetivo, 4);
+  assert.equal(personal().actual, 1, 'el jefe (límite 0) ya está al máximo');
+  for (const id of ['cocinero', 'camarero', 'friegaplatos']) l.niveles[id] = maxMejora(id, l);
+  assert.deepEqual([personal().actual, personal().hecha], [4, true]);
+  // En la casa de comidas el jefe sí hace falta.
+  const casa = crearLocal('Casa', 1);
+  for (const id of ['cocinero', 'camarero', 'friegaplatos']) casa.niveles[id] = maxMejora(id, casa);
+  const p = progresoMisiones(casa).find((m) => m.id === 'casa_personal_max');
+  assert.deepEqual([p.actual, p.objetivo, p.hecha], [3, 4, false]);
+  casa.niveles.jefe = maxMejora('jefe', casa);
+  assert.equal(progresoMisiones(casa).find((m) => m.id === 'casa_personal_max').hecha, true);
+  // Sin la fachada y el personal al máximo no se sube aunque lo demás esté hecho.
+  const e = nuevo();
+  cumplirMisiones(e.locales[0]);
+  e.locales[0].niveles.camarero = maxMejora('camarero', e.locales[0]) - 1;
+  assert.match(aplicarAccion(e, { tipo: 'subirCategoria' }).error, /misiones/);
+});
+
+test('los bots respetan los límites de su categoría (y siguen siendo deterministas)', () => {
+  const jugar = () => {
+    const e = nuevo({ bots: BOTS_POR_CALLE });
+    // Un jugador con mucha carrera para que el techo no frene a los bots: así llegan a los límites.
+    e.locales[0].historial = [{ categoria: 0, clientes: 0, ingresos: 0, invertido: 1e8 }];
+    for (const b of e.locales.filter((x) => x.bot)) b.dinero = 5e6;
+    return avanzar(e, e.intervalo + 2 * INTERVALOS_POR_DIA).estado;
+  };
+  const e = jugar();
+  assert.deepEqual(jugar(), e);
+  let alguno = false;
+  for (const b of e.locales.filter((x) => x.bot)) {
+    for (const id of IDS_MEJORAS) {
+      assert.ok(b.niveles[id] <= maxMejora(id, b), `${b.nombre} (${CATEGORIAS[b.categoria].id}): ${id} ${b.niveles[id]} > ${maxMejora(id, b)}`);
+      if (b.niveles[id] > 0 && b.niveles[id] === maxMejora(id, b)) alguno = true;
+    }
+  }
+  assert.ok(alguno, 'algún bot llega al máximo de su categoría en algo');
 });

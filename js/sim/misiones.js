@@ -3,6 +3,15 @@ import { CATEGORIAS, ULTIMA_CATEGORIA } from './datos/categorias.js';
 import { MEJORAS, IDS_MEJORAS } from './datos/mejoras.js';
 import { OBJETOS } from './datos/objetos.js';
 import { analizarPlano } from './plano.js';
+import { maxMejora, mejoraAlMaximo } from './local.js';
+
+/** Nombre de los grupos de mejoras de las misiones `grupoMax` (el campo `categoria` de datos/mejoras.js). */
+const NOMBRES_GRUPO = { fachada: 'Fachada', personal: 'Personal' };
+
+/** Mejoras de un grupo (por ejemplo, 'fachada': rótulo, toldo, escaparate y luces). */
+export function mejorasDelGrupo(grupo) {
+  return IDS_MEJORAS.filter((id) => MEJORAS[id].categoria === grupo);
+}
 
 /** Texto corto de una misión (para la interfaz). */
 export function textoMision(m) {
@@ -12,7 +21,8 @@ export function textoMision(m) {
     case 'clientesTotales': return `Atiende a ${m.valor} clientes en este local`;
     case 'fama': return `Llega a ${String(m.valor).replace('.', ',')} estrellas de fama`;
     case 'mejora': return `${MEJORAS[m.mejora].nombre}: nivel ${m.nivel}`;
-    case 'mejorasMax': return `Lleva ${m.valor} mejoras al máximo`;
+    case 'mejorasMax': return `Lleva ${m.valor} mejoras al máximo de la categoría`;
+    case 'grupoMax': return `${NOMBRES_GRUPO[m.grupo] ?? m.grupo} al máximo de la categoría`;
     case 'objetos': return `Coloca ${m.valor} × ${OBJETOS[m.objeto].nombre.toLowerCase()}`;
     case 'plazas': return `Ten ${m.valor} plazas en uso`;
     case 'recetas': return `Conoce ${m.valor} recetas`;
@@ -29,7 +39,10 @@ function valorActual(local, m, analisis) {
     case 'clientesTotales': return local.stats?.clientesTotales ?? 0;
     case 'fama': return Math.max(r.mejorFama ?? 0, local.fama); // basta con llegar una vez
     case 'mejora': return local.niveles[m.mejora];
-    case 'mejorasMax': return IDS_MEJORAS.filter((id) => local.niveles[id] >= MEJORAS[id].max).length;
+    // Al máximo de la categoría; las que la categoría no deja comprar (límite 0) no cuentan.
+    case 'mejorasMax': return IDS_MEJORAS.filter((id) => maxMejora(id, local) > 0 && mejoraAlMaximo(id, local)).length;
+    // Cuántas mejoras del grupo están al máximo de la categoría (con límite 0, ya lo están).
+    case 'grupoMax': return mejorasDelGrupo(m.grupo).filter((id) => mejoraAlMaximo(id, local)).length;
     case 'objetos': return analisis.colocados[m.objeto] ?? 0;
     case 'plazas': return analisis.plazas;
     case 'recetas': return Object.values(local.platos).filter((p) => p.desbloqueado).length;
@@ -37,7 +50,11 @@ function valorActual(local, m, analisis) {
   }
 }
 
-const objetivo = (m) => (m.tipo === 'mejora' ? m.nivel : m.valor);
+function objetivo(m) {
+  if (m.tipo === 'mejora') return m.nivel;
+  if (m.tipo === 'grupoMax') return mejorasDelGrupo(m.grupo).length;
+  return m.valor;
+}
 
 /** Progreso de las misiones de la categoría actual: [{ id, tipo, texto, actual, objetivo, hecha }]. */
 export function progresoMisiones(local, analisis = analizarPlano(local)) {

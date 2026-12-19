@@ -51,6 +51,21 @@ export function costeInvestigacion(idPlato, local) {
   return escalar(PLATOS[idPlato].investigacion, multiplicadorCostes(local));
 }
 
+/**
+ * Nivel máximo de la mejora `id` en este local: el límite de su categoría (datos/categorias.js) o, si la
+ * categoría no la limita, su máximo real (datos/mejoras.js). Nunca pasa del máximo real.
+ */
+export function maxMejora(id, local) {
+  const real = MEJORAS[id].max;
+  const limite = datosCategoria(local).limites?.[id];
+  return limite === undefined ? real : Math.min(limite, real);
+}
+
+/** ¿Está la mejora al máximo de este local? (Un nivel por encima del límite, de una partida antigua, también.) */
+export function mejoraAlMaximo(id, local) {
+  return local.niveles[id] >= maxMejora(id, local);
+}
+
 /** Sueldo por día y por nivel de una mejora de personal en este local (céntimos; 0 si no es personal). */
 export function sueldoMejora(id, local) {
   return escalar(MEJORAS[id].sueldo, multiplicadorCostes(local));
