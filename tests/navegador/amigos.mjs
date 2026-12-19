@@ -39,7 +39,7 @@ async function pasarServidor(de, a) {
   await a.evaluate(([k, v]) => localStorage.setItem(k, v), [SERVIDOR, datos]);
 }
 async function entrar(p, email) {
-  await p.keyboard.press('7');
+  await p.click('[data-pestana="amigos"]'); // la pestaña Amigos es la 8 desde que existe Misiones
   await p.waitForSelector('form[data-amigos="enlace"]');
   await p.fill('form[data-amigos="enlace"] input[name="email"]', email);
   await p.click('form[data-amigos="enlace"] button[type="submit"]');
@@ -126,7 +126,7 @@ try {
   console.log('✔ el dinero inventado en el navegador no cuela');
 
   // 6. Ana vuelve a su partida en solitario.
-  await ana.keyboard.press('7');
+  await ana.click('[data-pestana="amigos"]');
   await ana.waitForSelector('button[data-amigos="solo"]');
   await ana.screenshot({ path: 'capturas/11-amigos-calle.png' });
   await ana.click('button[data-amigos="solo"]');

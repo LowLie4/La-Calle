@@ -270,6 +270,87 @@ try {
   await pagina.screenshot({ path: 'capturas/5-local.png' });
   console.log('✔ simulación en directo');
 
+  // 6b. Misiones y categorías: seis misiones sin cumplir, cumplirlas, traspasar el local y ver el cambio.
+  const misionesDe = () => pagina.evaluate(async () => {
+    const { progresoMisiones } = await import('/js/sim/misiones.js');
+    return progresoMisiones(window.laCalle.estado().locales[0]);
+  });
+  const pendientes = await misionesDe();
+  await pagina.click('[data-pestana="misiones"]');
+  assert.equal(await pagina.locator('.mision').count(), pendientes.length, 'una fila por misión');
+  assert.equal(await pagina.locator('.mision').count(), 6, 'el bar de barrio tiene 6 misiones');
+  assert.match(await pagina.textContent('.categoria-actual'), /Bar de barrio/);
+  assert.equal(await pagina.locator('.recorrido .paso').count(), 5);
+  assert.equal(await pagina.isDisabled('button[data-accion="traspasar"]'), true, 'sin misiones cumplidas no se puede traspasar');
+  assert.match(await pagina.textContent('#categoria-local'), /Bar de barrio/);
+  // Cumplimos todas las misiones en la partida guardada (sin depender de cifras concretas).
+  await modificarPartida(pagina, async () => {
+    const { progresoMisiones } = await import('/js/sim/misiones.js');
+    const { CATEGORIAS } = await import('/js/sim/datos/categorias.js');
+    const { MEJORAS, IDS_MEJORAS } = await import('/js/sim/datos/mejoras.js');
+    const { autocolocar, insertarObjeto } = await import('/js/sim/plano.js');
+    const d = JSON.parse(localStorage.getItem('la-calle:partida'));
+    const l = d.estado.locales[0];
+    for (const id of IDS_MEJORAS) l.niveles[id] = MEJORAS[id].max; // más obras = más sitio para mesas
+    for (const p of Object.values(l.platos)) p.desbloqueado = true;
+    l.fama = 5;
+    for (const m of CATEGORIAS[l.categoria].misiones) {
+      if (m.tipo === 'clientesDia') l.records.mejorDiaClientes = Math.max(l.records.mejorDiaClientes, m.valor);
+      if (m.tipo === 'ingresosDia') l.records.mejorDiaIngresos = Math.max(l.records.mejorDiaIngresos, m.valor);
+      if (m.tipo === 'clientesTotales') l.stats.clientesTotales = Math.max(l.stats.clientesTotales, m.valor);
+      if (m.tipo === 'objetos') {
+        for (let i = 0; i < m.valor; i++) {
+          const p = autocolocar(l, m.objeto);
+          if (p) { insertarObjeto(l, m.objeto, p.zona, p.x, p.y, p.rot); l.poseidos[m.objeto] = (l.poseidos[m.objeto] ?? 0) + 1; }
+        }
+      }
+    }
+    for (let i = 0; i < 40 && !progresoMisiones(l).every((m) => m.hecha); i++) { // plazas: mesas hasta llegar
+      const p = autocolocar(l, 'mesa_4');
+      if (p) { insertarObjeto(l, 'mesa_4', p.zona, p.x, p.y, p.rot); l.poseidos.mesa_4 = (l.poseidos.mesa_4 ?? 0) + 1; }
+    }
+    if (!progresoMisiones(l).every((m) => m.hecha)) throw new Error(`no se pudieron cumplir las misiones: ${JSON.stringify(progresoMisiones(l))}`);
+    localStorage.setItem('la-calle:partida', JSON.stringify(d));
+  });
+  await pagina.waitForSelector('#categoria-local');
+  await pagina.click('[data-pestana="misiones"]');
+  assert.equal(await pagina.locator('.mision.hecha').count(), 6, 'las seis misiones salen cumplidas');
+  assert.equal(await pagina.isDisabled('button[data-accion="traspasar"]'), false, 'con todas cumplidas se puede traspasar');
+  assert.equal(await pagina.locator('.dock .punto-aviso').count(), 1, 'punto de aviso en la pestaña Misiones');
+  assert.match(await pagina.textContent('button[data-accion="traspasar"]'), /Casa de comidas/);
+  await pagina.waitForTimeout(500);
+  await pagina.screenshot({ path: 'capturas/10-misiones.png' });
+  await pagina.click('button[data-accion="traspasar"]');
+  await pagina.waitForSelector('#traspaso[open]');
+  assert.match(await pagina.textContent('#traspaso'), /Empiezas de cero/);
+  await pagina.screenshot({ path: 'capturas/10b-traspaso.png' });
+  await pagina.click('#traspaso button[value="cancelar"]'); // cancelar no cambia nada
+  assert.equal((await estadoDe()).locales[0].categoria, 0);
+  await pagina.click('button[data-accion="traspasar"]');
+  await pagina.click('#traspaso button[value="confirmar"]');
+  await pagina.waitForFunction(() => /Casa de comidas/.test(document.querySelector('#categoria-local')?.textContent ?? ''), null, { timeout: 5000 });
+  estado = await estadoDe();
+  assert.equal(estado.locales[0].categoria, 1);
+  assert.equal(estado.locales[0].historial.length, 1);
+  assert.match(await pagina.textContent('#registro'), /Enhorabuena/);
+  assert.equal(await pagina.locator('.mision.hecha').count() < 6, true, 'el local nuevo empieza sin misiones cumplidas');
+  assert.equal(await pagina.locator('.dock .punto-aviso').count(), 0);
+  await pagina.screenshot({ path: 'capturas/10c-misiones-casa.png' });
+  // La calle y el interior se dibujan con la categoría nueva.
+  await pagina.keyboard.press('6');
+  assert.match(await pagina.textContent('.fila-local'), /Casa de comidas|Bar de barrio/); // la lista muestra la categoría
+  assert.match(await pagina.textContent('.fila-local.tuyo'), /Casa de comidas/);
+  assert.equal(await pagina.locator('.fila-local').first().getAttribute('data-local'), String(estado.jugador), 'el local de más categoría va primero');
+  await pagina.keyboard.press('Escape');
+  await pagina.waitForTimeout(1200);
+  await pagina.screenshot({ path: 'capturas/10d-calle-categoria.png' });
+  await pagina.keyboard.press('e');
+  await pagina.waitForFunction(() => window.laCalle.vista().vista === 'interior' && window.laCalle.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 20000 });
+  await pagina.waitForTimeout(800);
+  await pagina.screenshot({ path: 'capturas/10e-interior-categoria.png' });
+  await pagina.keyboard.press('e');
+  console.log('✔ misiones y categorías');
+
   // 7. Partida guardada corrupta: se empieza de cero sin errores.
   await modificarPartida(pagina, () => localStorage.setItem('la-calle:partida', '{roto'));
   await pagina.waitForFunction(() => /destartalado/.test(document.querySelector('#registro')?.textContent ?? ''), null, { timeout: 15000 });

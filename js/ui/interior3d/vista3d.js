@@ -272,6 +272,9 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     muro(puerta.x + 1, finSala, W + MURO, finSala + MURO, hf, { interior: '-z', texturaInterior: paredSala, exterior: ladrillo });
     suelo(puerta.x, finSala, 1, MURO, superficie(estiloSuelo, 1, MURO, texturaSuelo(estilo)), 0.001);
 
+    ambienteCategoria(local.categoria ?? 0, W, origen.sala, finSala, puerta.x,
+      { izq: recortado(-1, 0), der: recortado(1, 0), fre: recortado(0, 1) });
+
     // Mostrador del pase con platos listos.
     const pase = new THREE.Group();
     const encimera = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, MURO + 0.12), mat({ color: '#8a6a4a' }));
@@ -307,7 +310,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     const sinAcceso = new Set(d.analisis.mesas.filter((m) => !m.usable).map((m) => m.uid));
     for (const o of local.plano.objetos) {
       if (d.modo?.uid === o.uid) continue; // el que se mueve se dibuja como fantasma
-      const c = construirObjeto(o.tipo, { estilo, manteles: d.manteles });
+      const c = construirObjeto(o.tipo, { estilo, manteles: d.manteles || (local.categoria ?? 0) >= 3 });
       const { w, h } = dimensiones(o.tipo, o.rot);
       const angulo = o.rot ? Math.PI / 2 : 0;
       c.grupo.position.set(o.x + w / 2, 0, origen[o.zona] + o.y + h / 2);
@@ -334,6 +337,62 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
 
     limites = { x0: -MURO, x1: W + MURO, z0: -MURO, z1: finTerraza + 0.6 };
     centro.set(W / 2, 0, (finTerraza + 0.6 - MURO) / 2);
+  }
+
+  /**
+   * Ambiente según la categoría del local (sin tocar el estilo elegido): 1 zócalo de madera, 2 moldura,
+   * 3 alfombra desde la puerta (y manteles en todas las mesas), 4 filetes dorados, apliques y alfombra roja.
+   */
+  function ambienteCategoria(cat, W, zSala0, zSala1, xPuerta, cortada) {
+    if (cat < 1) return;
+    const largo = zSala1 - zSala0;
+    const bloque = (ancho, alto, fondo, color, x, y, z, extra = {}) => {
+      const g = new THREE.BoxGeometry(ancho, alto, fondo);
+      desechables.push(g);
+      const m = new THREE.Mesh(g, mat({ color, ...extra }));
+      m.position.set(x, y, z);
+      m.receiveShadow = true;
+      grupo.add(m);
+      return m;
+    };
+    const dorado = { metalness: 0.7, roughness: 0.3 };
+    const zocalo = cat >= 3 ? '#3a2418' : cat === 2 ? '#5a3a24' : '#7a5a3a';
+    // Los muros que tapan la vista están recortados: ahí solo se pone lo que cabe (nada flota en el aire).
+    const hz = (c) => (c ? Math.min(0.3, ALTO_CORTE) : 0.3);
+    // Zócalo en las tres paredes de la sala (la de la calle, con el hueco de la puerta).
+    const zocalos = [
+      [0.05, hz(cortada.izq), largo, 0.025, zSala0 + largo / 2],
+      [0.05, hz(cortada.der), largo, W - 0.025, zSala0 + largo / 2],
+      [xPuerta - 0.05, hz(cortada.fre), 0.05, (xPuerta - 0.05) / 2, zSala1 - 0.025],
+      [W - xPuerta - 1.05, hz(cortada.fre), 0.05, xPuerta + 1.05 + (W - xPuerta - 1.05) / 2, zSala1 - 0.025],
+    ];
+    for (const [a, h, f, x, z] of zocalos) if (a > 0.01) bloque(a, h, f, zocalo, x, h / 2, z);
+    if (cat >= 2) { // moldura de yeso arriba
+      const c = cat >= 4 ? '#f4efe2' : '#e8dcc4';
+      if (!cortada.izq) bloque(0.06, 0.07, largo, c, 0.03, ALTO_MURO - 0.06, zSala0 + largo / 2);
+      if (!cortada.der) bloque(0.06, 0.07, largo, c, W - 0.03, ALTO_MURO - 0.06, zSala0 + largo / 2);
+    }
+    if (cat >= 3) { // alfombra del pasillo de la puerta
+      const roja = cat >= 4;
+      bloque(0.8, 0.004, largo - 0.1, roja ? '#7a1f2b' : '#8a3a2a', xPuerta + 0.5, 0.002, zSala0 + largo / 2);
+      bloque(0.8, 0.006, 0.05, roja ? '#e0b84a' : '#d9c9a0', xPuerta + 0.5, 0.003, zSala0 + 0.12);
+    }
+    if (cat >= 4) { // filetes dorados y apliques de pared
+      if (!cortada.izq) bloque(0.04, 0.035, largo, '#e0b84a', 0.02, 0.33, zSala0 + largo / 2, dorado);
+      if (!cortada.der) bloque(0.04, 0.035, largo, '#e0b84a', W - 0.02, 0.33, zSala0 + largo / 2, dorado);
+      const n = Math.max(2, Math.floor(largo / 3));
+      for (let i = 0; i < n; i++) {
+        const z = zSala0 + (largo / n) * (i + 0.5);
+        for (const [x, oculto] of [[0.07, cortada.izq], [W - 0.07, cortada.der]]) {
+          if (oculto) continue;
+          const g = new THREE.SphereGeometry(0.07, 10, 8);
+          desechables.push(g);
+          const m = new THREE.Mesh(g, mat({ color: '#fff1c0', emissive: '#ffd27a', emissiveIntensity: 1.4 }));
+          m.position.set(x, 1.0, z);
+          grupo.add(m);
+        }
+      }
+    }
   }
 
   function marcarSinAcceso(o, w, h) {
@@ -380,10 +439,10 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
       }
       return;
     }
-    const clave = `${d.modo.objeto}|${local.estilo}|${modelosListos}|${d.manteles}`;
+    const clave = `${d.modo.objeto}|${local.estilo}|${modelosListos}|${d.manteles}|${local.categoria ?? 0}`;
     if (clave !== claveFantasma) {
       if (fantasma) escena.remove(fantasma);
-      fantasma = construirObjeto(d.modo.objeto, { estilo: local.estilo, manteles: d.manteles }).grupo;
+      fantasma = construirObjeto(d.modo.objeto, { estilo: local.estilo, manteles: d.manteles || (local.categoria ?? 0) >= 3 }).grupo;
       escena.add(fantasma);
       claveFantasma = clave;
     }
@@ -717,7 +776,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     ultimo = ahoraMs;
     const t = ahoraMs / 1000;
     const { local } = d;
-    const nuevaFirma = JSON.stringify([local.plano.objetos, local.niveles.ampliacion, local.niveles.terraza, local.estilo,
+    const nuevaFirma = JSON.stringify([local.plano.objetos, local.niveles.ampliacion, local.niveles.terraza, local.estilo, local.categoria ?? 0,
       d.manteles, modelosListos, texturasPBRListas(), giro, d.modo?.uid ?? null, d.analisis.mesas.map((m) => m.usable)]);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const nuevoTamano = `${w}x${h}x${renderer.getPixelRatio()}`;

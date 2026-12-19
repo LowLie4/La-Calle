@@ -4,6 +4,8 @@ import { crearEstado, avanzar } from '../sim/estado.js';
 import { aplicarAccion } from '../sim/acciones.js';
 import { ponerseAlDia } from '../sim/sinConexion.js';
 import { estadisticasLocal } from '../sim/local.js';
+import { CATEGORIAS } from '../sim/datos/categorias.js';
+import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
 import { curvaEnMinuto } from '../sim/intervalo.js';
 import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PLATOS } from '../sim/datos/platos.js';
@@ -119,12 +121,42 @@ function registrar(texto) {
 }
 
 let temporizadorAviso = 0;
-function avisar(texto) {
+function avisar(texto, ms = 2200) {
   const el = $('aviso-flotante');
   el.textContent = texto;
   el.classList.add('visible');
   clearTimeout(temporizadorAviso);
-  temporizadorAviso = setTimeout(() => el.classList.remove('visible'), 2200);
+  temporizadorAviso = setTimeout(() => el.classList.remove('visible'), ms);
+}
+
+// ---------- Misiones de la categoría ----------
+let categoriaVigilada = null; // categoría cuyas misiones se están vigilando
+const misionesAvisadas = new Set(); // misiones de esa categoría que ya se han anunciado como cumplidas
+let avisadoTodas = false;
+
+/** Avisa de las misiones que se acaban de cumplir (y de que ya se puede subir). Sin `avisos`, solo apunta el estado. */
+function revisarMisiones(avisos = true) {
+  const l = local();
+  const cat = l.categoria ?? 0;
+  if (cat !== categoriaVigilada) { // primera vez o local nuevo: lo ya cumplido no es noticia
+    categoriaVigilada = cat;
+    misionesAvisadas.clear();
+    avisadoTodas = false;
+    avisos = false;
+  }
+  const progreso = progresoMisiones(l);
+  const nuevas = progreso.filter((m) => m.hecha && !misionesAvisadas.has(m.id));
+  for (const m of nuevas) misionesAvisadas.add(m.id);
+  const todas = motivoNoSubir(l) === null;
+  const anunciarTodas = todas && !avisadoTodas;
+  if (todas) avisadoTodas = true;
+  if (!avisos) return;
+  for (const m of nuevas) registrar(`🎯 Misión cumplida: ${m.texto}.`);
+  if (anunciarTodas) {
+    registrar(`🎉 ¡Has cumplido todas las misiones! Ya puedes subir de categoría (pestaña Misiones).`);
+    avisar('🎉 ¡Misiones completas! Ya puedes subir de categoría', 4000);
+  } else if (nuevas.length === 1) avisar(`🎯 Misión cumplida: ${nuevas[0].texto}`, 3200);
+  else if (nuevas.length > 1) avisar(`🎯 ${nuevas.length} misiones cumplidas`, 3200);
 }
 
 // ---------- Simulación ----------
@@ -186,6 +218,7 @@ function ponerAlDia(ahora) {
   }
   comprobarCambioDeDia(diaAntes);
   contarNovedades();
+  revisarMisiones();
   return true;
 }
 
@@ -199,6 +232,9 @@ function minutoActual(ahora) {
 function actualizarBarra(ahora) {
   const l = local();
   $('nombre-local').textContent = l.nombre;
+  const cat = CATEGORIAS[l.categoria ?? 0];
+  $('categoria-local').textContent = `${cat.icono} ${cat.nombre}`;
+  $('categoria-local').title = `Categoría del local: ${cat.nombre}. Pulsa para ver las misiones.`;
   $('dinero').textContent = formatearMonedas(l.dinero);
   $('fama').textContent = formatearEstrellas(l.fama);
   $('clientes-hoy').textContent = formatearNumero(Math.floor(l.stats.hoy.clientes));
@@ -218,7 +254,8 @@ function renderPanel(forzar = false) {
     return;
   }
   const scroll = contenido.scrollTop;
-  $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null);
+  const puedeSubir = motivoNoSubir(local()) === null;
+  $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null, puedeSubir ? { misiones: '¡Ya puedes subir de categoría!' } : {});
   $('ventana').hidden = !ventanaAbierta;
   document.body.classList.toggle('con-ventana', ventanaAbierta);
   if (!ventanaAbierta) return;
@@ -263,6 +300,10 @@ function mensajeExito(accion, nuevo) {
     }
     case 'investigarPlato': return `Nueva receta en la carta: ${PLATOS[accion.id].nombre}.`;
     case 'cambiarEstilo': return `Has redecorado el local en estilo ${ESTILOS[accion.estilo].nombre.toLowerCase()}.`;
+    case 'subirCategoria': {
+      const c = CATEGORIAS[l.categoria ?? 0];
+      return `🎉 ¡Enhorabuena! Has traspasado el local y abres como ${c.nombre.toLowerCase()} ${c.icono}: empiezas de cero, pero ahora ganas más.`;
+    }
     case 'renombrar': return `Tu restaurante ahora se llama «${l.nombre}».`;
     case 'comprarObjeto': return `Has comprado: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
     case 'guardarObjeto': return 'Guardado en el almacén.';
@@ -282,6 +323,14 @@ function ejecutar(accion) {
   estado = r.estado;
   const texto = mensajeExito(accion, estado);
   if (texto) registrar(texto);
+  if (accion.tipo === 'subirCategoria') {
+    modo = null;
+    seleccion = null;
+    actualizarEdicion();
+    avisar(texto, 5000);
+    pestana = 'misiones';
+  }
+  revisarMisiones();
   if (enLinea) {
     enLinea.anotar(estado.intervalo, accion);
     programarSync();
@@ -308,7 +357,29 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'colocarAlmacen') empezarModo({ tipo: 'colocar', objeto, rot: 0 });
   else if (accion === 'venderObjeto') ejecutar({ tipo: 'venderObjeto', objeto });
   else if (accion === 'cancelarModo') terminarModo();
+  else if (accion === 'traspasar') pedirTraspaso();
 });
+
+// Subir de categoría: se pide confirmación con un diálogo del juego, porque se empieza de cero.
+function pedirTraspaso() {
+  const l = local();
+  const motivo = motivoNoSubir(l);
+  if (motivo) { avisar(motivo); return; }
+  const actual = CATEGORIAS[l.categoria ?? 0];
+  const siguiente = CATEGORIAS[(l.categoria ?? 0) + 1];
+  $('traspaso-texto').textContent = `Vas a traspasar «${l.nombre}» (${actual.nombre.toLowerCase()}) y a abrir una nueva categoría: ${siguiente.nombre.toLowerCase()} ${siguiente.icono}.`;
+  $('traspaso-detalle').innerHTML = `
+    <li><b>Empiezas de cero:</b> pierdes el dinero, los muebles y las mejoras de ahora.</li>
+    <li>Conservas el nombre, tus récords en el historial y a tus vecinos de la calle.</li>
+    <li><b>A cambio</b>, un local de ${siguiente.nombre.toLowerCase()} gana más dinero (×${String(siguiente.multiplicador / 100).replace('.', ',')}).</li>`;
+  $('traspaso-confirmar').textContent = `Traspasar y abrir ${siguiente.nombre.toLowerCase()}`;
+  $('traspaso').showModal();
+}
+$('traspaso').addEventListener('close', () => {
+  if ($('traspaso').returnValue === 'confirmar') ejecutar({ tipo: 'subirCategoria' });
+  $('traspaso').returnValue = '';
+});
+$('categoria-local').addEventListener('click', () => cambiarPestana('misiones'));
 
 $('contenido').addEventListener('change', (ev) => {
   const el = ev.target;
@@ -768,6 +839,7 @@ function fotograma() {
           nombre: x.nombre,
           niveles: x.niveles,
           estilo: x.estilo,
+          categoria: x.categoria ?? 0,
           mesas: s.mesas,
           terrazaMesas: s.analisis.colocados.mesa_terraza ?? 0,
           ocupacion: s.capacidad > 0 ? Math.min(1, c / s.capacidad) : 0,
@@ -792,6 +864,7 @@ else {
   ponerAlDia(Date.now());
 }
 if (!enLinea) for (const t of avisosInicio) registrar(t);
+revisarMisiones(false);
 guardarAhora();
 actualizarEdicion();
 actualizarIndicadorRed();

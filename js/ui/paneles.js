@@ -6,20 +6,22 @@ import { OBJETOS, IDS_OBJETOS } from '../sim/datos/objetos.js';
 import { costeMejora, costeEstilo, costeObjeto, valorVenta, precioMaximo, PRECIO_MINIMO } from '../sim/acciones.js';
 import { estadisticasLocal, limitesCapacidad, cumpleRequisito } from '../sim/local.js';
 import { zonasDelLocal } from '../sim/plano.js';
+import { CATEGORIAS, ULTIMA_CATEGORIA } from '../sim/datos/categorias.js';
+import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T } from '../textos.js';
 import { ESTRATEGIAS } from '../sim/datos/bots.js';
 import { redDisponible } from '../red/config.js';
 
 // «Amigos» solo aparece si esta copia del juego tiene servidor (js/red/config.js).
-export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', ...(redDisponible ? ['amigos'] : [])];
+export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', 'misiones', ...(redDisponible ? ['amigos'] : [])];
 
 const NOMBRES_FRANJA = { desayuno: 'desayuno', comida: 'comida', merienda: 'merienda', cena: 'cena' };
 const BASE = import.meta.env?.BASE_URL ?? './'; // carpeta pública (miniaturas del catálogo)
 
 /** Icono de cada menú de la barra de abajo. */
 export const ICONOS_PESTANA = {
-  mobiliario: '🛋️', personal: '👨‍🍳', menu: '📜', fachada: '🏪', local: '📊', calle: '🏙️', amigos: '👥',
+  mobiliario: '🛋️', personal: '👨‍🍳', menu: '📜', fachada: '🏪', local: '📊', calle: '🏙️', misiones: '🎯', amigos: '👥',
 };
 // Icono y color de fondo de cada mejora (solo aspecto: los ids son los de datos/mejoras.js).
 const ICONOS_MEJORA = {
@@ -279,9 +281,10 @@ function precioMedio(local) {
 }
 
 function panelCalle(estado, elegido) {
-  const filas = estado.locales.map((l, k) => ({ l, k, hoy: l.stats.hoy.clientes, ayer: l.stats.ayer?.clientes ?? 0 }));
+  const filas = estado.locales.map((l, k) => ({ l, k, hoy: l.stats.hoy.clientes, ayer: l.stats.ayer?.clientes ?? 0, cat: l.categoria ?? 0 }));
   const total = filas.reduce((a, f) => a + f.hoy, 0);
-  filas.sort((a, b) => b.hoy - a.hoy || b.l.fama - a.l.fama);
+  // Quien tiene un local de más categoría va por delante; a igual categoría, quien tiene más clientes hoy.
+  filas.sort((a, b) => b.cat - a.cat || b.hoy - a.hoy || b.l.fama - a.l.fama);
   const lista = filas.map((f, puesto) => {
     const tuyo = f.k === estado.jugador;
     const etiqueta = tuyo ? '<span class="etiqueta tuya">Tú</span>'
@@ -292,6 +295,7 @@ function panelCalle(estado, elegido) {
       <span class="puesto">${puesto + 1}</span>
       <div>
         <b>${escapar(f.l.nombre)}</b> ${etiqueta}
+        <span class="categoria-fila" title="${escapar(CATEGORIAS[f.cat].nombre)}">${CATEGORIAS[f.cat].icono} ${escapar(CATEGORIAS[f.cat].nombre)}</span>
         <div class="barra-cuota" title="${cuota} % de los clientes de la calle hoy"><span style="width:${cuota}%"></span></div>
         <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
           · precio medio 🪙 ${formatearMonedas(Math.round(precioMedio(f.l)))} · ${plazas} plazas · estilo ${ESTILOS[f.l.estilo]?.nombre.toLowerCase() ?? ''}</small>
@@ -311,6 +315,62 @@ function panelCalle(estado, elegido) {
     <ul class="novedades">${novedades}</ul>`;
 }
 
+
+/** Cifra de una misión para mostrarla: monedas, estrellas con coma decimal o número entero. */
+function valorMision(tipo, v) {
+  if (tipo === 'ingresosDia') return `🪙 ${formatearMonedas(v)}`;
+  if (tipo === 'fama') return formatearEstrellas(Math.floor(v * 10) / 10);
+  return formatearNumero(Math.floor(v));
+}
+
+function filaMision(m) {
+  const pct = Math.min(100, Math.round((100 * m.actual) / m.objetivo));
+  return `<article class="mision${m.hecha ? ' hecha' : ''}" data-mision="${escapar(m.id)}">
+    <span class="mision-check" aria-label="${m.hecha ? 'Cumplida' : 'Pendiente'}">${m.hecha ? '✔' : ''}</span>
+    <h3>${escapar(m.texto)}</h3>
+    <div class="niveles"><span class="barra-nivel" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></span>
+      <span class="texto-nivel">${valorMision(m.tipo, m.actual)} / ${valorMision(m.tipo, m.objetivo)}</span></div>
+  </article>`;
+}
+
+function panelMisiones(local, analisis) {
+  const actual = local.categoria ?? 0;
+  const cat = CATEGORIAS[actual];
+  const misiones = progresoMisiones(local, analisis);
+  const hechas = misiones.filter((m) => m.hecha).length;
+  const motivo = motivoNoSubir(local, analisis);
+  const pasos = CATEGORIAS.map((c, i) => {
+    const estado = i < actual ? 'hecho' : i === actual ? 'actual' : 'bloqueado';
+    return `<li class="paso ${estado}" title="${escapar(c.nombre)}${i < actual ? ' (superada)' : i > actual ? ' (por desbloquear)' : ' (la de ahora)'}">
+      <span class="paso-icono" aria-hidden="true">${i < actual ? '✔' : i > actual ? '🔒' : c.icono}</span><small>${escapar(c.nombre)}</small></li>`;
+  }).join('');
+  const siguiente = CATEGORIAS[actual + 1];
+  const historial = (local.historial ?? []).length
+    ? `<h4 class="seccion">Locales anteriores</h4><ul class="novedades">${local.historial.map((h) =>
+      `<li>${CATEGORIAS[h.categoria]?.icono ?? ''} ${escapar(CATEGORIAS[h.categoria]?.nombre ?? '')}: ${formatearNumero(Math.floor(h.clientes))} clientes · 🪙 ${formatearMonedas(h.ingresos)}</li>`).join('')}</ul>`
+    : '';
+  let cierre;
+  if (actual >= ULTIMA_CATEGORIA) {
+    cierre = `<div class="enhorabuena"><span aria-hidden="true">🏆</span><p><b>¡Enhorabuena!</b> Tienes el local de más categoría de la calle.
+      Ya no hay a dónde subir: ahora toca ser el mejor restaurante del barrio.</p></div>`;
+  } else {
+    cierre = `<button class="boton comprar traspaso" data-accion="traspasar" ${motivo ? 'disabled' : ''}>
+        <small>${motivo ? 'Cuando cumplas todas las misiones' : '¡Todo listo!'}</small><b>Traspasar y abrir: ${escapar(siguiente.nombre)} ${siguiente.icono}</b></button>
+      <p class="nota">${motivo ? `${escapar(motivo)} (${hechas} de ${misiones.length}).` : 'Empiezas de cero, pero tu nuevo local ganará más dinero.'}</p>`;
+  }
+  return `<article class="mejora categoria-actual">
+      <div class="mejora-icono" style="--tono:#f2d28a" aria-hidden="true">${cat.icono}</div>
+      <h3>${escapar(cat.nombre)}</h3>
+      <p>${escapar(cat.descripcion)}</p>
+      <p class="sueldo">📈 Ingresos ×${String(cat.multiplicador / 100).replace('.', ',')} · categoría ${actual + 1} de ${CATEGORIAS.length}</p>
+    </article>
+    <ol class="recorrido" aria-label="Recorrido de categorías">${pasos}</ol>
+    <h4 class="seccion">Misiones (${hechas}/${misiones.length})</h4>
+    <div class="misiones">${misiones.map(filaMision).join('')}</div>
+    ${cierre}
+    ${historial}`;
+}
+
 export function renderPestana(id, estado, modo = null, elegido = null) {
   const local = estado.locales[estado.jugador];
   const stats = estadisticasLocal(local);
@@ -323,15 +383,16 @@ export function renderPestana(id, estado, modo = null, elegido = null) {
       (ahora <b>×${stats.visibilidad.toFixed(2).replace('.', ',')}</b>) entran más clientes. Los cambios se ven en la calle.</p>${listaMejoras(local, 'fachada')}`;
     case 'local': return panelLocal(estado, local, stats);
     case 'calle': return panelCalle(estado, elegido);
+    case 'misiones': return panelMisiones(local, stats.analisis);
     default: return '';
   }
 }
 
-/** Botones de la barra de menús de abajo. `activa` es el menú abierto (o null si no hay ninguno). */
-export function renderPestanas(activa) {
+/** Botones de la barra de menús de abajo. `activa` es el menú abierto (o null); `conAviso` { menú: texto } pone un punto. */
+export function renderPestanas(activa, conAviso = {}) {
   return PESTANAS.map((id, i) =>
-    `<button role="tab" data-pestana="${id}" aria-selected="${id === activa}" title="${T.pestanas[id]} (${i + 1})">
-      <span class="icono" aria-hidden="true">${ICONOS_PESTANA[id] ?? '•'}</span>
+    `<button role="tab" data-pestana="${id}" aria-selected="${id === activa}" title="${T.pestanas[id]} (${i + 1})${conAviso[id] ? ' · ' + conAviso[id] : ''}">
+      <span class="icono" aria-hidden="true">${ICONOS_PESTANA[id] ?? '•'}</span>${conAviso[id] ? '<span class="punto-aviso" aria-hidden="true"></span>' : ''}
       <span class="nombre-pestana">${T.pestanas[id]}</span><kbd>${i + 1}</kbd></button>`).join('');
 }
 
