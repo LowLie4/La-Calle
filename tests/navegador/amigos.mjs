@@ -91,7 +91,7 @@ try {
   console.log(`✔ copiar enlace de invitación (${enlace})`);
 
   // 2. Beto abre el enlace (sin sesión): se abre Amigos, entra y el código ya está puesto. La calle crece.
-  const beto = await jugador(enlace.replace(codigo, codigo.toLowerCase()));
+  const beto = globalThis.__beto = await jugador(enlace.replace(codigo, codigo.toLowerCase()));
   assert.equal(beto.url(), URL, 'el parámetro ?unirse= se limpia de la dirección');
   await beto.waitForSelector('.invitacion');
   assert.match(await beto.textContent('.invitacion'), new RegExp(`invitado a una calle \\(código ${codigo}\\)`));
@@ -208,6 +208,147 @@ try {
   await ana.keyboard.press('e'); // a la calle
   console.log('✔ visitar el local de un amigo y volver');
 
+  // 4e. Chat de calle: Ana escribe, Beto lo ve con su punto de «sin leer»; el HTML se escapa y el texto tiene límite.
+  // (El «servidor» de cada navegador es su localStorage: se pasa de uno a otro como hace la red.)
+  const pestanaChat = (p) => p.locator('#pestanas [data-pestana="chat"]');
+  assert.equal(await pestanaChat(ana).count(), 1, 'con amigos aparece la pestaña Chat');
+  assert.equal(await pestanaChat(beto).count(), 1);
+  const alChat = async (p) => { await p.click('#pestanas [data-pestana="chat"]'); await p.waitForSelector('.chat-form'); };
+  const escribir = async (p, texto) => { await p.fill('.chat-campo', texto); await p.press('.chat-campo', 'Enter'); };
+  await alChat(ana);
+  assert.equal(await ana.evaluate(() => document.activeElement?.className), 'chat-campo', 'al abrir el chat con el ratón el campo ya está enfocado');
+  await escribir(ana, '  Hola   vecino  ');
+  await ana.waitForSelector('.chat-mensaje.mio');
+  assert.equal(await ana.textContent('.chat-mensaje.mio .chat-texto'), 'Hola vecino', 'el texto se recorta y junta espacios');
+  assert.equal(await ana.textContent('.chat-mensaje.mio .chat-autor'), 'Tú');
+  assert.match(await ana.textContent('.chat-mensaje.mio .chat-hora'), /^\d{2}:\d{2}$/);
+  assert.equal(await ana.inputValue('.chat-campo'), '', 'el campo se vacía al enviar');
+  await ana.screenshot({ path: 'capturas/20-chat-ana.png' });
+  // Beto (con el chat cerrado) recibe el aviso: punto rojo con «1», sin tocar nada más.
+  await pasarServidor(ana, beto);
+  await beto.evaluate(() => window.laCalle.actualizarChat());
+  await beto.waitForSelector('#pestanas [data-pestana="chat"] .punto-aviso.con-numero');
+  assert.equal((await beto.textContent('#pestanas [data-pestana="chat"] .punto-aviso')).trim(), '1');
+  assert.equal((await beto.evaluate(() => window.laCalle.chat())).noLeidos, 1);
+  // Lo abre con la tecla 0: se lee, el punto desaparece y el mensaje es «de otro».
+  await beto.keyboard.press('0');
+  await beto.waitForSelector('.chat-mensaje.ajeno');
+  assert.equal(await beto.textContent('.chat-mensaje.ajeno .chat-texto'), 'Hola vecino');
+  assert.match(await beto.textContent('.chat-mensaje.ajeno .chat-autor'), /Casa Ana/, 'sale el nombre del autor');
+  assert.equal(await beto.locator('#pestanas [data-pestana="chat"] .punto-aviso').count(), 0, 'abierto, el punto se va');
+  assert.equal((await beto.evaluate(() => window.laCalle.chat())).noLeidos, 0);
+  assert.equal(await beto.inputValue('.chat-campo'), '', 'la tecla 0 no se escribe en el campo');
+  const claseMio = await beto.getAttribute('.chat-mensaje.ajeno', 'class');
+  assert.ok(!claseMio.includes('mio'), 'los de otros se distinguen de los tuyos');
+  await beto.screenshot({ path: 'capturas/21-chat-beto.png' });
+  console.log('✔ chat: Ana escribe, Beto lo recibe con el punto de «sin leer» y lo lee');
+
+  // El HTML se escapa: ni <b> ni <img> existen como elementos y el texto sale tal cual.
+  await escribir(beto, '<b>x</b> <img src=x onerror="window.hackeado=1">');
+  await beto.waitForSelector('.chat-mensaje.mio');
+  assert.equal(await beto.textContent('.chat-mensaje.mio .chat-texto'), '<b>x</b> <img src=x onerror="window.hackeado=1">');
+  assert.equal(await beto.locator('.chat-texto b, .chat-texto img').count(), 0, 'el HTML no se interpreta');
+  assert.equal(await beto.evaluate(() => window.hackeado), undefined);
+  console.log('✔ chat: el HTML se escapa (<b> no crea ningún elemento)');
+
+  // Límite de 280: el campo no deja escribir más y, si se salta (texto pegado por script), se rechaza sin perderlo.
+  await beto.waitForTimeout(1100); // un mensaje por segundo
+  await beto.click('.chat-campo');
+  await beto.keyboard.insertText('y'.repeat(300));
+  assert.equal((await beto.inputValue('.chat-campo')).length, 280, 'el campo corta en 280');
+  assert.match(await beto.textContent('.chat-contador'), /^280\/280$/);
+  await beto.press('.chat-campo', 'Enter');
+  await beto.waitForFunction(() => document.querySelectorAll('.chat-mensaje.mio').length === 2);
+  assert.equal((await beto.textContent('.chat-mensaje.mio:last-child .chat-texto')).length, 280);
+  await beto.waitForTimeout(1100);
+  await beto.evaluate(() => { document.querySelector('.chat-campo').value = 'z'.repeat(281); }); // por script se salta el maxlength
+  await beto.press('.chat-campo', 'Enter');
+  await beto.waitForFunction(() => /demasiado largo/.test(document.querySelector('.chat-aviso')?.textContent ?? ''));
+  assert.equal((await beto.inputValue('.chat-campo')).length, 281, 'lo rechazado se queda en el campo');
+  assert.equal(await beto.locator('.chat-mensaje.mio').count(), 2);
+  await beto.fill('.chat-campo', '   ');
+  await beto.press('.chat-campo', 'Enter');
+  assert.equal(await beto.locator('.chat-mensaje.mio').count(), 2, 'un mensaje vacío no se envía');
+  console.log('✔ chat: límite de 280 caracteres y mensaje vacío');
+
+  // Un mensaje por segundo: el segundo seguido se rechaza con un aviso claro y el texto se conserva.
+  await beto.waitForTimeout(1100);
+  await escribir(beto, 'uno');
+  await beto.waitForFunction(() => document.querySelectorAll('.chat-mensaje.mio').length === 3);
+  await escribir(beto, 'dos');
+  await beto.waitForFunction(() => /Vas muy rápido, espera un momento/.test(document.querySelector('.chat-aviso')?.textContent ?? ''));
+  assert.equal(await beto.inputValue('.chat-campo'), 'dos');
+  await beto.waitForTimeout(1100);
+  await beto.press('.chat-campo', 'Enter');
+  await beto.waitForFunction(() => document.querySelectorAll('.chat-mensaje.mio').length === 4);
+  assert.equal(await beto.inputValue('.chat-campo'), '');
+  console.log('✔ chat: «Vas muy rápido» si escribes más de uno por segundo');
+
+  // Sin conexión (el «servidor» no puede guardar): aviso claro, el texto se queda y, al volver, se envía.
+  await beto.waitForTimeout(1100);
+  await beto.evaluate((k) => {
+    window.__setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (clave, v) { if (clave === k) throw new Error('sin red (prueba)'); return window.__setItem.call(this, clave, v); };
+  }, SERVIDOR);
+  await escribir(beto, 'desde el túnel');
+  await beto.waitForFunction(() => /Sin conexión/.test(document.querySelector('.chat-aviso')?.textContent ?? ''));
+  assert.equal(await beto.inputValue('.chat-campo'), 'desde el túnel');
+  assert.equal((await beto.evaluate(() => window.laCalle.chat())).sinRed, true);
+  await beto.evaluate(() => { Storage.prototype.setItem = window.__setItem; });
+  await beto.evaluate(() => window.laCalle.actualizarChat()); // vuelve la conexión: el aviso se va solo
+  await beto.waitForFunction(() => document.querySelector('.chat-aviso')?.textContent === '');
+  await beto.press('.chat-campo', 'Enter');
+  await beto.waitForFunction(() => document.querySelectorAll('.chat-mensaje.mio').length === 5);
+  console.log('✔ chat: sin conexión avisa, conserva el texto y se recupera al volver');
+
+  // Ana lo recibe (con el chat abierto no hay punto) y, si sube a leer, la lista no salta: sale «↓ n mensajes nuevos».
+  await pasarServidor(beto, ana);
+  await ana.evaluate(() => window.laCalle.actualizarChat());
+  await ana.waitForFunction(() => document.querySelectorAll('.chat-mensaje').length === 6);
+  assert.equal(await ana.locator('#pestanas [data-pestana="chat"] .punto-aviso').count(), 0);
+  assert.match(await ana.textContent('.chat-mensaje.ajeno:last-child .chat-texto'), /^desde el túnel$/);
+  const bajado = () => ana.evaluate(() => { const l = document.querySelector('.chat-lista'); return l.scrollHeight - l.scrollTop - l.clientHeight; });
+  // Beto «escribe» 30 mensajes más (se meten directamente en su servidor de prueba).
+  const masMensajes = (p, n, desde) => p.evaluate(([k, n, desde]) => {
+    const datos = JSON.parse(localStorage.getItem(k));
+    const c = datos.find((x) => x.mensajes?.length);
+    for (let i = 1; i <= n; i++) c.mensajes.push({ id: c.ultimoMensaje + i, usuario: 'prueba-beto@prueba.es', texto: `relleno ${desde + i}`, creado: Date.now() });
+    c.ultimoMensaje += n;
+    localStorage.setItem(k, JSON.stringify(datos));
+  }, [SERVIDOR, n, desde]);
+  await pasarServidor(ana, beto);
+  await masMensajes(beto, 30, 0);
+  await pasarServidor(beto, ana);
+  await ana.evaluate(() => window.laCalle.actualizarChat());
+  await ana.waitForFunction(() => document.querySelectorAll('.chat-mensaje').length === 36);
+  assert.ok((await bajado()) <= 2, 'iba al final: baja sola con los mensajes nuevos');
+  await ana.evaluate(() => { document.querySelector('.chat-lista').scrollTop = 0; });
+  await ana.waitForTimeout(100);
+  await pasarServidor(ana, beto);
+  await masMensajes(beto, 3, 30);
+  await pasarServidor(beto, ana);
+  await ana.evaluate(() => window.laCalle.actualizarChat());
+  await ana.waitForFunction(() => document.querySelectorAll('.chat-mensaje').length === 39);
+  assert.equal(await ana.evaluate(() => document.querySelector('.chat-lista').scrollTop), 0, 'si has subido a leer, la lista no salta');
+  assert.equal((await ana.textContent('.chat-nuevos')).trim(), '↓ 3 mensajes nuevos');
+  await ana.screenshot({ path: 'capturas/22-chat-subido.png' });
+  await ana.click('.chat-nuevos');
+  assert.ok((await bajado()) <= 2);
+  assert.equal(await ana.locator('.chat-nuevos:visible').count(), 0);
+  // Ana cierra el chat; llegan mensajes: punto con el número. Al recargar, el recuento se conserva (último leído guardado).
+  await ana.click('#pestanas [data-pestana="chat"]');
+  await pasarServidor(ana, beto);
+  await masMensajes(beto, 2, 100);
+  await pasarServidor(beto, ana);
+  await ana.evaluate(() => window.laCalle.actualizarChat());
+  await ana.waitForSelector('#pestanas [data-pestana="chat"] .punto-aviso.con-numero');
+  assert.equal((await ana.textContent('#pestanas [data-pestana="chat"] .punto-aviso')).trim(), '2');
+  await ana.screenshot({ path: 'capturas/23-chat-punto.png' });
+  console.log('✔ chat: autoscroll, «↓ mensajes nuevos» si has subido a leer y recuento de no leídos');
+  await ana.click('#pestanas [data-pestana="chat"]'); // lo lee
+  await ana.waitForFunction(() => window.laCalle.chat().noLeidos === 0);
+  await ana.click('#pestanas [data-pestana="chat"]'); // lo cierra
+
   // 5. Trampa: dinero inventado en la copia del navegador. El servidor manda.
   await beto.evaluate((i) => {
     const guardarDeVerdad = Storage.prototype.setItem;
@@ -235,6 +376,10 @@ try {
   assert.equal(e.locales[e.jugador].nombre, 'El Rincón de la Esquina');
   assert.equal(await ana.evaluate(() => window.laCalle.enLinea()), null);
   assert.equal(await ana.isVisible('#en-linea'), false);
+  assert.equal(await pestanaChat(ana).count(), 0, 'en solitario no hay pestaña Chat');
+  await ana.keyboard.press('0');
+  assert.equal(await ana.isVisible('#ventana'), false, 'ni la tecla 0 abre nada');
+  assert.equal(await ana.evaluate(() => window.laCalle.chat()), null);
   console.log('✔ volver al solitario');
 
   // 6b. Entrar con Google (en el modo de prueba entra directo) y no queda ningún rastro de Discord.
@@ -282,6 +427,10 @@ try {
   console.log('✔ consola sin errores');
 } catch (err) {
   console.error('✘', err.message);
+  if (process.env.DEPURAR && globalThis.__beto) {
+    console.error(await globalThis.__beto.textContent('#contenido').catch(() => '?'));
+    await globalThis.__beto.screenshot({ path: 'capturas/error-beto.png' }).catch(() => {});
+  }
   if (errores.length) console.error(errores.join('\n'));
   process.exitCode = 1;
 } finally {

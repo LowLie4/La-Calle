@@ -59,6 +59,34 @@ export function crearAlmacenPostgres(sql) {
       }));
       await sql`insert into public.acciones ${sql(filas, 'calle_id', 'usuario_id', 'intervalo', 'accion', 'aceptada', 'motivo')}`;
     },
+    async guardarMensaje(calle, usuario, texto, ahoraMs, esperaMs) {
+      // Una sola sentencia: se inserta solo si ese usuario no escribió en esta calle hace menos de esperaMs.
+      const [f] = await sql`
+        with nuevo as (
+          insert into public.mensajes (calle_id, usuario_id, texto, creado)
+          select ${calle}, ${usuario}, ${texto}, ${new Date(ahoraMs)}
+          where not exists (
+            select 1 from public.mensajes
+            where calle_id = ${calle} and usuario_id = ${usuario} and creado > ${new Date(ahoraMs - esperaMs)})
+          returning id, creado)
+        select n.id, n.creado, p.nombre from nuevo n left join public.perfiles p on p.id = ${usuario}`;
+      return f ? { id: Number(f.id), creado: new Date(f.creado).getTime(), nombre: f.nombre || null } : null;
+    },
+    async listarMensajes(calle, { desde = 0, limite = 100 }) {
+      const filas = await sql`
+        select * from (
+          select m.id, m.usuario_id, mi.indice, p.nombre, m.texto, m.creado
+          from public.mensajes m
+            left join public.miembros mi on mi.calle_id = m.calle_id and mi.usuario_id = m.usuario_id
+            left join public.perfiles p on p.id = m.usuario_id
+          where m.calle_id = ${calle} and m.id > ${desde}
+          order by m.creado desc, m.id desc limit ${limite}) t
+        order by t.creado, t.id`;
+      return filas.map((f) => ({
+        id: Number(f.id), usuario: f.usuario_id, indice: f.indice ?? null, nombre: f.nombre || null,
+        texto: f.texto, creado: new Date(f.creado).getTime(),
+      }));
+    },
     async callesDe(usuario) {
       const filas = await sql`
         select c.id, c.nombre, c.codigo, m.indice from public.miembros m join public.calles c on c.id = m.calle_id

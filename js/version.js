@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.15.0';
+export const VERSION = '0.16.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.16.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Chat de calle: nueva pestaña «Chat» (tecla 0) cuando juegas en una calle con amigos. Escribe y pulsa Enter (o «Enviar») y lo ven todos los de la calle al momento. Mensajes de hasta 280 caracteres, con el nombre de quien escribe y la hora; los tuyos salen a la derecha y en verde. Al entrar se cargan los últimos 100 mensajes y se guardan en el servidor. Es solo un chat de calle: no hay mensajes privados, y en solitario la pestaña no aparece.',
+      'Un punto rojo con el número de mensajes sin leer avisa en la pestaña, y si el chat está cerrado suena un pitido suave cuando llega un mensaje de otro jugador (respeta el silencio). La lista baja sola con los mensajes nuevos salvo que hayas subido a leer; entonces sale «↓ n mensajes nuevos».',
+      'Límite de un mensaje por segundo («Vas muy rápido, espera un momento»). Si pierdes la conexión el chat avisa, conserva lo que estabas escribiendo y se pone al día solo al volver. Todo se pinta como texto, así que un «<b>» no hace nada.',
+      'En el móvil la hoja sube por encima del teclado y el campo y el botón miden 44 px.',
+      'Para quien despliega: hay una migración nueva (tabla `mensajes`, solo legible por los miembros de la calle) y dos operaciones nuevas en la función `sync` (`enviarMensaje` y `listarMensajes`): tras mezclar hay que volver a lanzar el workflow «Desplegar Supabase». El chat no forma parte de la partida: no cambia el estado ni su versión.',
+    ],
+  },
   {
     version: '0.15.0',
     fecha: '2026-12-20',

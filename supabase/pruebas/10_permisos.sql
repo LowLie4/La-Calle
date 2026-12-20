@@ -23,6 +23,21 @@ exception when unique_violation then null;
 end $$;
 -- Última conexión (fase E): la apunta la función Edge.
 update public.miembros set ultima_conexion = now() where usuario_id = '00000000-0000-0000-0000-00000000000a';
+-- Chat (fase F): solo la función Edge guarda mensajes, y la tabla vigila el largo del texto.
+insert into public.mensajes (calle_id, usuario_id, texto) values
+  ((select id from public.calles), '00000000-0000-0000-0000-00000000000a', 'Hola, vecinos'),
+  ((select id from public.calles), '00000000-0000-0000-0000-00000000000b', 'Buenas');
+do $$ begin
+  insert into public.mensajes (calle_id, usuario_id, texto) values ((select id from public.calles), '00000000-0000-0000-0000-00000000000a', '');
+  raise exception 'un mensaje vacío debía fallar';
+exception when check_violation then null;
+end $$;
+do $$ begin
+  insert into public.mensajes (calle_id, usuario_id, texto) values ((select id from public.calles), '00000000-0000-0000-0000-00000000000a', repeat('x', 281));
+  raise exception 'un mensaje de 281 caracteres debía fallar';
+exception when check_violation then null;
+end $$;
+insert into public.mensajes (calle_id, usuario_id, texto) values ((select id from public.calles), '00000000-0000-0000-0000-00000000000a', repeat('ñ', 280));
 reset role;
 
 -- Perfil automático.
@@ -64,6 +79,30 @@ do $$ begin
   raise exception 'Beto no debía poder llamar a guardar_estado';
 exception when insufficient_privilege then null;
 end $$;
+-- Chat: Beto lee los mensajes de su calle, pero no puede escribir, cambiar ni borrar nada (ni en su nombre ni en el de otro).
+do $$ begin
+  if (select count(*) from public.mensajes) <> 3 then raise exception 'Beto debía ver los 3 mensajes de su calle'; end if;
+end $$;
+do $$ begin
+  insert into public.mensajes (calle_id, usuario_id, texto) values ((select id from public.calles), '00000000-0000-0000-0000-00000000000b', 'a mano');
+  raise exception 'Beto no debía poder insertar un mensaje directamente';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  insert into public.mensajes (calle_id, usuario_id, texto) values ((select id from public.calles), '00000000-0000-0000-0000-00000000000a', 'suplantando a Ana');
+  raise exception 'Beto no debía poder escribir en nombre de Ana';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  update public.mensajes set texto = 'editado';
+  raise exception 'Beto no debía poder editar mensajes';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  delete from public.mensajes;
+  raise exception 'Beto no debía poder borrar mensajes';
+exception when insufficient_privilege then null;
+end $$;
 update public.perfiles set nombre = 'Beto el del bar' where id = '00000000-0000-0000-0000-00000000000b';
 update public.perfiles set nombre = 'pirateado' where id = '00000000-0000-0000-0000-00000000000a'; -- RLS: no toca nada
 do $$ begin
@@ -74,13 +113,24 @@ end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 do $$ begin
   if (select count(*) from public.calles) + (select count(*) from public.estados) + (select count(*) from public.miembros)
-     + (select count(*) from public.acciones) <> 0 then raise exception 'Cris no debía ver nada'; end if;
+     + (select count(*) from public.acciones) + (select count(*) from public.mensajes) <> 0 then raise exception 'Cris no debía ver nada'; end if;
   if (select count(*) from public.perfiles) <> 1 then raise exception 'Cris solo debía ver su perfil'; end if;
+end $$;
+
+do $$ begin
+  insert into public.mensajes (calle_id, usuario_id, texto) values ((select id from public.calles), '00000000-0000-0000-0000-00000000000c', 'me cuelo');
+  raise exception 'Cris no debía poder escribir en una calle ajena';
+exception when insufficient_privilege then null;
 end $$;
 
 -- Anónimo: nada de nada.
 reset role;
 set role anon;
+do $$ begin
+  perform count(*) from public.mensajes;
+  raise exception 'anon no debía poder leer los mensajes';
+exception when insufficient_privilege then null;
+end $$;
 do $$ begin
   perform count(*) from public.estados;
   raise exception 'anon no debía poder leer';
