@@ -4,7 +4,22 @@ export const T = {
   titulo: 'La Calle',
   nombrePorDefecto: 'El Rincón de la Esquina',
   pestanas: {
-    mobiliario: 'Tienda', personal: 'Personal', menu: 'Menú', fachada: 'Fachada', local: 'Local', calle: 'Calle', misiones: 'Misiones', opiniones: 'Opiniones', amigos: 'Amigos',
+    mobiliario: 'Tienda', personal: 'Personal', menu: 'Menú', fachada: 'Fachada', local: 'Local', calle: 'Calle', misiones: 'Misiones', opiniones: 'Opiniones', amigos: 'Amigos', chat: 'Chat',
+  },
+  chat: {
+    soloAmigos: 'El chat está disponible cuando juegas con amigos.',
+    soloAmigosAyuda: 'Abre o únete a una calle en la pestaña Amigos y podréis hablar aquí.',
+    vacio: 'Aún no hay mensajes. ¡Saluda a tus vecinos!',
+    cargando: 'Cargando los mensajes…',
+    placeholder: 'Escribe un mensaje…',
+    etiquetaCampo: 'Mensaje para la calle',
+    enviar: 'Enviar',
+    tu: 'Tú',
+    vecino: 'Vecino',
+    nuevos: (n) => (n === 1 ? '↓ 1 mensaje nuevo' : `↓ ${n} mensajes nuevos`),
+    sinLeer: (n) => (n === 1 ? '1 mensaje sin leer' : `${n} mensajes sin leer`),
+    enviando: 'Enviando…',
+    ayuda: 'Solo lo leen los miembros de esta calle. Máximo 280 caracteres.',
   },
   franjas: {
     noche: '🌙 Noche', desayuno: '☕ Desayunos', entrehoras: '🕐 Entre horas',
