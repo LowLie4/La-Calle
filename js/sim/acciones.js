@@ -10,6 +10,7 @@ import {
 } from './local.js';
 import { motivoNoSubir } from './misiones.js';
 import { reclamarDiaria } from './diarias.js';
+import { cobrarMinijuego } from './minijuegos.js';
 
 // Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
 // opcional: sin él se dan las cifras del bar de barrio.
@@ -261,6 +262,8 @@ const MANEJADORES = {
     // Las misiones diarias y la racha son del jugador, no del local: siguen igual en el nuevo.
     if (local.diaria !== undefined) nuevo.diaria = local.diaria;
     if (local.racha !== undefined) nuevo.racha = local.racha;
+    // Los límites de los minijuegos también son de la persona: traspasar no reinicia el cupo del día.
+    if (local.minijuegos !== undefined) nuevo.minijuegos = local.minijuegos;
     for (const k of Object.keys(local)) delete local[k];
     Object.assign(local, nuevo);
     return null;
@@ -269,6 +272,13 @@ const MANEJADORES = {
   reclamarDiaria(local, { id }) {
     if (typeof id !== 'string') return 'Esa misión diaria no existe.';
     return reclamarDiaria(local, id);
+  },
+  /**
+   * Cobra un minijuego de ayuda ({ juego, resultado: 'bien' | 'perfecto' }). Depende del reloj (cupo diario y espera
+   * entre cobros), así que necesita el intervalo en el contexto: lo ponen aplicarAccion y el servidor; sin él, no cobra.
+   */
+  cobrarMinijuego(local, accion, contexto) {
+    return cobrarMinijuego(local, accion, contexto?.intervalo);
   },
   renombrar(local, { nombre }) {
     const limpio = typeof nombre === 'string' ? nombre.trim() : '';
@@ -282,16 +292,16 @@ const MANEJADORES = {
  * Aplica una acción directamente sobre un local (lo muta). Devuelve null si va bien o el motivo del fallo.
  * La usan los bots dentro de la simulación, donde clonar toda la calle en cada compra sería caro.
  */
-export function aplicarEnLocal(local, accion) {
+export function aplicarEnLocal(local, accion, contexto = {}) {
   const manejador = accion && Object.hasOwn(MANEJADORES, accion.tipo) ? MANEJADORES[accion.tipo] : null;
   if (!manejador) return 'Acción desconocida.';
-  return manejador(local, accion);
+  return manejador(local, accion, contexto);
 }
 
 export function aplicarAccion(estado, accion, indiceLocal = estado.jugador) {
   const manejador = accion && Object.hasOwn(MANEJADORES, accion.tipo) ? MANEJADORES[accion.tipo] : null;
   if (!manejador) return error('Acción desconocida.');
   const nuevo = structuredClone(estado);
-  const fallo = manejador(nuevo.locales[indiceLocal], accion);
+  const fallo = manejador(nuevo.locales[indiceLocal], accion, { intervalo: estado.intervalo });
   return fallo ? error(fallo) : { ok: true, estado: nuevo };
 }

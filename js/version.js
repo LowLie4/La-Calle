@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.17.0';
+export const VERSION = '0.18.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.18.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Minijuegos de ayuda: de vez en cuando sale una burbuja 🫧 sobre alguien del local (el friegaplatos, un cocinero, un camarero, un cliente, un fogón o una mancha del suelo) que pide una mano. Púlsala (o toca el aviso de arriba a la izquierda, o pulsa B) y se abre un minijuego corto; si lo haces bien cobras monedas y, si lo haces perfecto, un 50 % más. Si la ignoras, se va a los 60 segundos sin ningún castigo.',
+      'Seis minijuegos: lavar dos platos con la esponja, dar la vuelta a la comida en el momento justo, llevar una bandeja en equilibrio, cobrar y devolver el cambio exacto, fregar las manchas del suelo y apagar una sartén en llamas. Se juegan con ratón, con el dedo y, casi todos, también con teclado; Esc cierra sin recompensa y fallar no cuesta nada.',
+      'Recompensas modestas y con tope: de 4 a 5 monedas de bar de barrio por minijuego (escaladas con la categoría, como los ingresos), como mucho 4 cobros por día de juego y al menos unos 3 minutos entre dos. El máximo diario no llega al 8 % de lo que ingresa un día muy flojo.',
+      'El servidor valida el cobro (acción nueva cobrarMinijuego): sólo ids y resultados conocidos, con el cupo del día y la espera entre cobros, así que no se puede hacer trampa. En Ajustes puedes apagarlos («Minijuegos de ayuda: No»).',
+      'Partidas v8 → v9: cada local lleva ahora sus límites de minijuegos (local.minijuegos = { dia, hechos, ultimo }).',
+    ],
+  },
   {
     version: '0.17.0',
     fecha: '2026-12-20',

@@ -148,6 +148,36 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   *Ajustes*. Se guardan en `la-calle:sonido`. En el interior 3D, al cobrar salen monedas y «+importe» sobre la mesa,
   hay confeti al cumplir misiones o subir de categoría y los muebles rebotan al colocarse.
 
+## Minijuegos
+
+De vez en cuando alguien del local pide una mano: sale una **burbuja 🫧** con un icono flotando sobre el friegaplatos
+(el fregadero), un cocinero, un camarero, un cliente, un fogón o una mancha del suelo, en la vista 3D del interior.
+Se pulsa la burbuja (con el dedo, también) o el aviso **«🫧 Alguien necesita ayuda»** de arriba a la izquierda (o la
+tecla **B**) y se abre un minijuego de 10 a 20 segundos en un diálogo. **Esc** o ✕ lo cierran sin recompensa.
+
+- **Los seis minijuegos** (cada uno en su módulo, `js/ui/minijuegos/<id>.js`): 🧽 *lavaplatos* (frotar dos platos con
+  la esponja: arrastrar, o flechas), 🥘 *cocina* (dar la vuelta a la comida con el cursor en la zona verde, tres
+  veces: botón, Espacio o Intro), 🥂 *camarero* (mantener la copa de la bandeja en la zona verde: mover el ratón o el
+  dedo a un lado, o ← →), 💶 *cliente* (cobrar y dar el cambio exacto con monedas y billetes: tocar, o teclas 1–6 e
+  Intro), 🧹 *suelo* (fregar 4 o 5 manchas: arrastrar, o flechas) y 🧯 *sartén* (apagar las llamas pulsando rápido).
+- **Resultado**: «perfecto», «bien» o fallo. El fallo no cuesta nada (no hay recompensa) y deja reintentar.
+- **Recompensa**: base del minijuego (400–500 céntimos en un bar de barrio) × multiplicador de la categoría
+  (`escalar(base, multiplicadorLocal(local))`, como los ingresos); «perfecto» paga un 50 % más. Se registra en el
+  registro del local («¡Ayudaste al friegaplatos! +…»).
+- **Límites** (en `js/sim/minijuegos.js`, que valida el servidor): como mucho **4 cobros por día de juego** y al
+  menos **30 intervalos** (unos 3 minutos reales) entre dos. Con eso, el máximo diario es el 7,5 % de lo que ingresa un
+  día muy flojo de la categoría. Se guardan por local en `local.minijuegos = { dia, hechos, ultimo }` (estado v9).
+- **Aparición**: una sola burbuja a la vez; la primera, entre 1,5 y 3 minutos después de abrir el juego y luego una
+  cada 5 a 9 minutos; dura 60 segundos y se va sin castigo. No sale con el tutorial en marcha, otro diálogo abierto,
+  de visita en un local ajeno ni con la pestaña oculta, ni con el cupo del día lleno.
+- **Ajuste**: en *Ajustes → Minijuegos de ayuda* (clave `la-calle:minijuegos`, `si` por defecto o `no`).
+- **En línea**: cobrar es la acción `cobrarMinijuego { juego, resultado: 'bien' | 'perfecto' }`, como cualquier otra:
+  el navegador la aplica y la manda; el servidor la rehace con `aplicarEnLocal(local, accion, { intervalo })` y rechaza
+  ids o resultados desconocidos, el cupo lleno o el cobro demasiado pronto.
+- **Añadir uno nuevo**: módulo con el contrato descrito en `js/ui/minijuegos/ayudas.js`, alta en
+  `js/ui/minijuegos/index.js` y en `MINIJUEGOS` de `js/sim/minijuegos.js` (id y base). Para probar a mano, desde la
+  consola: `laCalle.minijuegos.forzar('cocina')` saca una burbuja ya.
+
 ## Tutorial
 
 - En el primer arranque aparece la tarjeta flotante **Tutorial** (arriba a la izquierda) con el objetivo actual, el
@@ -258,6 +288,7 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
   - `eventos.js` y `datos/eventos.js`: eventos de calle (el de cada día sale de la semilla y el día; se guarda en
     `estado.barrio.evento = { dia, id, proximo }`) y sus efectos sobre la simulación. Textos en
     `js/ui/textosEventos.js`; el ambiente 3D, en `js/ui/calle3d/ambienteEvento.js`.
+  - `minijuegos.js`: minijuegos de ayuda: ids, recompensas y límites diarios que valida el servidor (acción `cobrarMinijuego`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
@@ -282,12 +313,13 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 - `css/estilo.css`: la interfaz de juego (HUD, barra de menús, ventanas, tarjetas de mejora y catálogo).
 - Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
   `la-calle:tutorial` (progreso del tutorial), `la-calle:sonido` (silencio y volúmenes),
-  `la-calle:modo` (calle con amigos en la que juegas) y `la-calle:calle:<id>` (copia de cada calle con los cambios
+  `la-calle:minijuegos` (minijuegos de ayuda: `si` o `no`), `la-calle:modo` (calle con amigos en la que juegas), `la-calle:calle:<id>` (copia de cada calle con los cambios
   aún sin enviar) y `la-calle:chat-leido:<id de calle>` (último mensaje del chat que viste). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
 - `js/ui/dispositivo.js`: detección de móvil/tableta/escritorio y del modo de controles; `js/ui/instalacion.js`: botón de instalar, registro del service worker y aviso de versión nueva.
 - `js/ui/tutorial.js`: tutorial por objetivos del primer arranque.
+- `js/ui/minijuegos/`: minijuegos de ayuda (`index.js` con la lista, `controlador.js` con la aparición de las burbujas y el diálogo, `ayudas.js` con lo común y un módulo por minijuego).
 - `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright (`comprobar.mjs`, `amigos.mjs`, `movil.mjs`, la prueba en móvil, y `pwa.mjs`).
 
 ## Próximas fases

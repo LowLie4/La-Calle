@@ -228,8 +228,8 @@ test('migración v7 → v8: el barrio recibe el evento del día (el mismo que da
   v7.version = 7;
   delete v7.barrio.evento;
   const m = migrarEstado(7, structuredClone(v7));
-  assert.equal(VERSION_ESTADO, 8);
-  assert.equal(m.version, 8);
+  assert.ok(VERSION_ESTADO >= 8); // las migraciones siguientes (v9: minijuegos) no tocan el evento
+  assert.equal(m.version, VERSION_ESTADO);
   assert.deepEqual(m.barrio.evento, estadoEvento(77, diaDeIntervalo(e.intervalo)));
   const { evento, ...barrio } = m.barrio;
   assert.ok(evento);

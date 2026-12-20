@@ -43,6 +43,9 @@ import { crearPanelChat } from './panelChat.js';
 import { crearTutorial } from './tutorial.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
+import { crearControlador } from './minijuegos/controlador.js';
+import { MINIJUEGOS_UI } from './minijuegos/index.js';
+import { recompensaMinijuego, motivoNoMinijuego } from '../sim/minijuegos.js';
 
 const UMBRAL_RESUMEN = 48; // intervalos (5 min reales): a partir de aquí se muestra «Mientras no estabas»
 const $ = (id) => document.getElementById(id);
@@ -555,6 +558,11 @@ function mensajeExito(accion, nuevo) {
     }
     case 'renombrar': return `Tu restaurante ahora se llama «${l.nombre}».`;
     case 'reclamarDiaria': return accion.id === 'bonus' ? '🎁 Has cobrado el premio extra de las tres misiones diarias.' : '📅 Has cobrado el premio de una misión diaria.';
+    case 'cobrarMinijuego': {
+      const ui = MINIJUEGOS_UI[accion.juego];
+      const premio = formatearMonedas(recompensaMinijuego(l, accion.juego, accion.resultado));
+      return `🫧 ¡${ui?.ayudaste ?? 'Ayudaste'}! +🪙 ${premio}${accion.resultado === 'perfecto' ? ' (¡perfecto!)' : ''}`;
+    }
     case 'comprarObjeto': return `Has comprado: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
     case 'guardarObjeto': return 'Guardado en el almacén.';
     case 'mejorarObjeto': {
@@ -611,6 +619,16 @@ function ejecutar(accion) {
   renderPanel(true);
   actualizarBarra(Date.now());
   return true;
+}
+
+/** Cobra un minijuego (lo llama el controlador): la acción pasa por ejecutar(), así también va al servidor en línea. */
+function cobrarMinijuego(juego, resultado) {
+  ponerAlDia(Date.now());
+  const motivo = motivoNoMinijuego(local(), estado.intervalo);
+  if (motivo) return { ok: false, ganado: 0, motivo };
+  const antes = local().dinero;
+  const ok = ejecutar({ tipo: 'cobrarMinijuego', juego, resultado });
+  return { ok, ganado: ok ? local().dinero - antes : 0, motivo: ok ? null : 'Esta vez no ha podido cobrarse.' };
 }
 
 // ---------- Eventos ----------
@@ -922,6 +940,11 @@ function alHacerClic(ev) {
   if (vista3d && ev.currentTarget.id === 'interior3d' && vista3d.ignorarClic()) return; // fue un arrastre
   if (visitando !== null) return; // de visita: no se edita nada
   if (largoPulsado) { largoPulsado = false; return; } // el toque largo ya canceló lo que hubiera: ese clic no cuenta
+  // La bolita de ayuda (minijuegos) se pulsa antes que cualquier otra cosa, salvo mientras se coloca un mueble.
+  if (!modo && vista3d && ev.currentTarget.id === 'interior3d' && minijuegos.bolitaVisible() && vista3d.bolitaBajo(ev.clientX, ev.clientY)) {
+    minijuegos.abrir();
+    return;
+  }
   const c = casillaBajo(ev);
   if (modo) {
     if (!c) return;
@@ -1043,6 +1066,7 @@ document.addEventListener('keydown', (ev) => {
     ev.preventDefault(); // que el dígito no se escriba en el campo del chat que se enfoca al abrirlo
     if (idPestana !== 'chat' || enLinea) alternarPestana(idPestana);
   } else if (tecla === 'f') alternarPantallaCompleta();
+  else if (tecla === 'b' && minijuegos.bolitaVisible()) minijuegos.abrir();
   else if (tecla === 'm' && !(vistaActual === 'interior' && seleccion !== null)) sonido.alternar(); // con un mueble elegido, M lo mueve
   else if (tecla === 'e') cambiarVista();
   else if (tecla === 'r' && vistaActual === 'interior') girar();
@@ -1327,6 +1351,9 @@ Object.defineProperty(window, 'laCalle', {
       return h ? { x: r.left + ((h.x + h.ancho / 2) / 1600) * r.width, y: r.top + (450 / 900) * r.height } : null;
     },
     sonido: () => sonido.estado(),
+    /** Minijuegos de ayuda (para probar a mano): info(), forzar(id) saca una bolita ya, abrir() la pulsa. */
+    minijuegos: { info: () => minijuegos.info(), forzar: (id) => minijuegos.forzar(id), abrir: () => minijuegos.abrir(),
+      pantallaDeBolita: () => vista3d?.pantallaDeBolita() ?? null },
     dispositivo: () => ({ ...dispositivo.actual(), controlesElegidos: dispositivo.controles() }),
     instalacion: () => ({ hayEvento: instalacion.hayEvento() }),
     vista: () => (vistaActual === 'interior'
@@ -1340,6 +1367,7 @@ function fotograma() {
   const ahora = Date.now();
   if (ponerAlDia(ahora)) renderPanel();
   actualizarBarra(ahora);
+  minijuegos.actualizar(); // bolitas de ayuda: aparecen, caducan y muestran su aviso
   const l = local();
   const stats = estadisticasLocal(l);
   const minuto = minutoActual(ahora);
@@ -1370,6 +1398,7 @@ function fotograma() {
       oscuridad: minuto < 7 * 60 || minuto > 21 * 60 ? 1 : 0,
       textoCobro: editable && ultimoResumen.porCliente > 0 ? (n) => `+${formatearMonedas(Math.round(ultimoResumen.porCliente * n))}` : null,
       resenaAlSalir: editable ? sacarResena : null,
+      bolita: editable ? minijuegos.bolitaVisible() : null, // minijuegos de ayuda: la burbuja sobre quien pide ayuda
     });
   } else {
     vistaCalle().dibujar(performance.now(), {
@@ -1400,6 +1429,30 @@ function fotograma() {
 
 // Tutorial del primer arranque: una partida avanzada que se abre por primera vez con él no lo ve (ya sabe jugar).
 const tutorial = crearTutorial({ almacen, leerEstado: () => estado, tactil: dispositivo.tactil, avisar: (texto) => { registrar(texto); avisar(texto, 3200); } });
+
+// ---------- Minijuegos de ayuda (js/ui/minijuegos): bolitas que piden una mano y pagan unas monedas ----------
+// No salen de visita, ni con el tutorial en marcha ni con otro diálogo abierto.
+const tutorialAbierto = () => {
+  const p = tutorial.progreso();
+  return !p.completado && !p.saltado && !p.oculto;
+};
+const minijuegos = crearControlador({
+  almacen,
+  dialogo: $('minijuego'),
+  boton: $('aviso-ayuda'),
+  leerEstado: () => estado,
+  bloqueado: () => visitando !== null || tutorialAbierto() || Boolean(document.querySelector('dialog[open]')),
+  cobrar: cobrarMinijuego,
+  tactil: () => dispositivo.tactil(),
+  sonido,
+  alExito: (resultado) => { if (resultado === 'perfecto') vista3d?.celebrar(); },
+});
+$('aviso-ayuda').addEventListener('click', () => minijuegos.abrir());
+$('minijuegos-ajuste').value = minijuegos.activado() ? 'si' : 'no';
+$('minijuegos-ajuste').addEventListener('change', (ev) => {
+  minijuegos.fijarActivado(ev.target.value === 'si');
+  ev.target.blur();
+});
 
 // ---------- Dispositivo y controles (táctil / ratón y teclado) ----------
 function pintarControles() {

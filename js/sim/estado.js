@@ -12,7 +12,8 @@ import { estadoEvento } from './eventos.js';
 // 5: misiones diarias y racha. 6: reseñas de los clientes (local.opiniones). 7: niveles de los muebles
 // (campo `nivel` de cada objeto del plano, 1 si no está; local.almacenNiveles para los guardados mejorados).
 // 8: eventos de calle (estado.barrio.evento = { dia, id, proximo }, eventos.js).
-export const VERSION_ESTADO = 8;
+// 9: minijuegos de ayuda (local.minijuegos = { dia, hechos, ultimo }, minijuegos.js).
+export const VERSION_ESTADO = 9;
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };

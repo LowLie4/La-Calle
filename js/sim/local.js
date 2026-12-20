@@ -114,6 +114,7 @@ export function crearLocal(nombre, categoria = 0) {
     categoria, // índice en CATEGORIAS; sube con la acción subirCategoria
     records: { mejorDiaClientes: 0, mejorDiaIngresos: 0, mejorFama: 0 }, // de este local (para las misiones)
     historial: [], // locales anteriores: { categoria, clientes, ingresos, invertido }
+    minijuegos: { dia: -1, hechos: 0, ultimo: null }, // límites de los minijuegos de ayuda (minijuegos.js)
   };
 }
 

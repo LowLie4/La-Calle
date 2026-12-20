@@ -9,7 +9,7 @@
 //      volumenMusica(v), volumenEfectos(v), estado(), alCambiar(fn).
 
 export const CLAVE_SONIDO = 'la-calle:sonido';
-export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje'];
+export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje', 'burbuja'];
 
 const POR_DEFECTO = { silencio: false, musica: 0.5, efectos: 0.8 };
 const limitar = (v, d) => (Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : d);
@@ -150,6 +150,12 @@ export function crearSonido({ contexto, almacen } = {}) {
         tono(d, { f: hz(m), t: t + k, dur, vol: 0.2, tipo: 'sawtooth', filtro: 2500, ataque: 0.01 });
         tono(d, { f: hz(m - 12), t: t + k, dur, vol: 0.12, tipo: 'triangle' });
       }
+    },
+    // Aparece una bolita de ayuda: un «blup» de burbuja que sube y un tintineo suave.
+    burbuja(d, t) {
+      tono(d, { f: 420, f2: 900, t, dur: 0.14, vol: 0.2, tipo: 'sine', ataque: 0.004 });
+      tono(d, { f: hz(91), t: t + 0.12, dur: 0.3, vol: 0.09, tipo: 'triangle' });
+      soplo(d, { t, dur: 0.05, vol: 0.06, frec: 3600, q: 3 });
     },
     // Mensaje de un vecino en el chat: dos notas suaves y cortas, para no molestar.
     mensaje(d, t) {
