@@ -3,9 +3,10 @@ import { crearLocal } from './local.js';
 import { crearBots, turnoBots } from './bots.js';
 import { simularIntervalo, statsVacias } from './intervalo.js';
 import { IDS_PERFILES } from './datos/perfiles.js';
-import { intervaloDesdeMs, diaDeIntervalo } from './tiempo.js';
+import { intervaloDesdeMs, diaDeIntervalo, minutoDelDia } from './tiempo.js';
+import { asegurarDiaria, resumenDiaria } from './diarias.js';
 
-export const VERSION_ESTADO = 4; // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro. 4: categorías y misiones
+export const VERSION_ESTADO = 5; // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro. 4: categorías y misiones. 5: misiones diarias y racha
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };
@@ -16,6 +17,7 @@ export function crearEstado({ semilla, nombre, ahoraMs, bots = 0 }) {
   const intervalo = intervaloDesdeMs(ahoraMs);
   const local = crearLocal(nombre);
   local.stats = statsIniciales(intervalo);
+  asegurarDiaria(local, semilla >>> 0, 0, diaDeIntervalo(intervalo));
   return {
     version: VERSION_ESTADO,
     semilla: semilla >>> 0,
@@ -28,8 +30,14 @@ export function crearEstado({ semilla, nombre, ahoraMs, bots = 0 }) {
   };
 }
 
+// Además de las cifras, el resumen guarda lo que hace falta para los momentos destacados de «Mientras no
+// estabas»: ingresos por hora del día (porHora[0..23]), raciones de cada plato y cómo acabaron las misiones
+// diarias de cada día que terminó por el camino (diarias: resumenDiaria de diarias.js).
 function resumenVacio() {
-  return { intervalos: 0, cerrados: 0, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0, valoracionMedia: 0 };
+  return {
+    intervalos: 0, cerrados: 0, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0, valoracionMedia: 0,
+    porHora: new Array(24).fill(0), platos: {}, diarias: [],
+  };
 }
 
 /**
@@ -50,9 +58,16 @@ export function avanzar(estadoEntrada, hastaIntervalo, { limiteIntervalos = Infi
       l.espera = 0;
     }
   }
+  let diaria = estado.locales[estado.jugador].diaria;
   while (estado.intervalo < hastaIntervalo) {
     turnoBots(estado);
+    const hora = Math.floor(minutoDelDia(estado.intervalo) / 60);
     const r = simularIntervalo(estado)[estado.jugador];
+    const nueva = estado.locales[estado.jugador].diaria;
+    if (diaria && nueva !== diaria) resumen.diarias.push(resumenDiaria(diaria));
+    diaria = nueva;
+    resumen.porHora[hora] += r.ingresos;
+    if (r.platos) for (const p of Object.keys(r.platos)) resumen.platos[p] = (resumen.platos[p] ?? 0) + r.platos[p];
     estado.intervalo += 1;
     resumen.intervalos += 1;
     resumen.clientes += r.clientes;

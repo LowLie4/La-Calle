@@ -8,6 +8,7 @@ import {
   cumpleRequisito, crearLocal, escalar, multiplicadorCostes, precioReferencia, costeInvestigacion, maxMejora,
 } from './local.js';
 import { motivoNoSubir } from './misiones.js';
+import { reclamarDiaria } from './diarias.js';
 
 // Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
 // opcional: sin él se dan las cifras del bar de barrio.
@@ -184,9 +185,17 @@ const MANEJADORES = {
       : undefined;
     if (local.bot) nuevo.bot = local.bot;
     if (local.abiertoHasta !== undefined) nuevo.abiertoHasta = local.abiertoHasta;
+    // Las misiones diarias y la racha son del jugador, no del local: siguen igual en el nuevo.
+    if (local.diaria !== undefined) nuevo.diaria = local.diaria;
+    if (local.racha !== undefined) nuevo.racha = local.racha;
     for (const k of Object.keys(local)) delete local[k];
     Object.assign(local, nuevo);
     return null;
+  },
+  /** Cobra el premio de una misión diaria cumplida ({ id: 'd0' | 'd1' | 'd2' | 'bonus' }). Solo una vez. */
+  reclamarDiaria(local, { id }) {
+    if (typeof id !== 'string') return 'Esa misión diaria no existe.';
+    return reclamarDiaria(local, id);
   },
   renombrar(local, { nombre }) {
     const limpio = typeof nombre === 'string' ? nombre.trim() : '';

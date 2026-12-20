@@ -3,6 +3,17 @@ export const VERSION = '0.11.0';
 
 export const CHANGELOG = [
   {
+    version: '0.12.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Misiones diarias: cada día de juego (30 minutos reales) tu local recibe tres misiones cortas —fácil, media y difícil— como atender clientes, cobrar, mantener la valoración o servir raciones de un plato de tu carta. Las cifras se ajustan a lo que hiciste ayer y los premios en monedas, a la categoría del local; con las tres hay un premio extra. Se cumplen solas mientras el local trabaja (también sin ti), pero el premio hay que reclamarlo en la pestaña Misiones antes de que acabe el día.',
+      'Racha: días seguidos cumpliendo al menos una misión diaria. Desde el segundo día cada día de racha sube los premios diarios un 10 % (hasta +30 %). Se pierde si pasa un día sin cumplir ninguna, por ejemplo si tu local cierra por pasar su límite sin conexión.',
+      'Punto rojo en la pestaña Misiones cuando hay premios por reclamar, y aviso al cumplir cada misión diaria.',
+      '«Mientras no estabas» trae momentos destacados: tu mejor hora, el plato más pedido, récords batidos, misiones de categoría cumplidas, cómo fueron las misiones diarias (y los premios que se perdieron) y tu racha. En una calle con amigos, también qué vecino te ha adelantado en la clasificación o a quién has adelantado tú.',
+      'Partidas v4 → v5: se añaden las misiones diarias y la racha (los vecinos automáticos no llevan). El servidor rehace la acción de reclamar como las demás.',
+    ],
+  },
+  {
     version: '0.11.0',
     fecha: '2026-12-20',
     cambios: [

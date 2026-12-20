@@ -53,7 +53,14 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   su tope de mejoras; en el lujo, el máximo real). Al cumplirlos todos traspasas el local y vuelves a empezar en la categoría siguiente (casa de
   comidas, marisquería, cocina de autor y restaurante de lujo), que cobra más. Cada amigo sube a su ritmo, los
   vecinos automáticos también, y la clasificación de la calle va por categoría. `node herramientas/equilibrar-categorias.mjs`
-  simula cuántos días de juego cuesta cada una (unos 38 en total).
+  simula cuántos días de juego cuesta cada una (unos 38 en total; unos 36 si se cobran todas las misiones diarias).
+- **Misiones diarias y racha**: en **Misiones** hay además tres misiones del día (fácil, media y difícil: atender
+  clientes, cobrar, mantener la valoración media o servir raciones de un plato), que se ajustan a lo que hizo tu local
+  ayer y dan monedas según la categoría; con las tres, premio extra. Se cumplen solas mientras el local trabaja,
+  también sin ti, pero el premio se **reclama** antes de que acabe el día de juego (si no, se pierde). Un punto rojo en
+  la pestaña avisa de que hay algo por reclamar. La **racha** cuenta los días seguidos con al menos una misión diaria
+  cumplida: cada día desde el segundo sube los premios un 10 % (hasta +30 %) y se pierde si pasa un día sin cumplir
+  ninguna (por ejemplo, porque el local cerró al pasar su límite sin conexión).
 - **Dentro se ve el servicio**: en la barra cada taburete va por libre (gente sola, cada uno a su ritmo); los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
   limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
@@ -71,7 +78,10 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   haz clic en una fachada para ver ese local.
 - Contrata en **Personal**, fija precios e investiga recetas en **Menú** (las recetas piden su equipo colocado),
   mejora la **Fachada** y mira qué te frena en **Local**.
-- Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
+- Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche). Al volver,
+  «Mientras no estabas» resume clientes, monedas y estrellas, y los momentos destacados: la mejor hora, el plato más
+  pedido, los récords, las misiones cumplidas (de categoría y diarias, y los premios diarios perdidos), la racha y, en
+  una calle con amigos, quién te ha adelantado en la clasificación o a quién has adelantado.
 - La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
 
 ## Calles con amigos
@@ -107,6 +117,7 @@ node herramientas/miniaturas.mjs # vuelve a sacar las fotos del catálogo (publi
 npm run build                    # web estática en dist/
 node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato durante 60 días, para ver el ritmo
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
+node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría (SIN_DIARIAS=1: sin cobrar las misiones diarias)
 ```
 
 ## Estructura
@@ -119,6 +130,8 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
   - `migraciones.js`: conversión de partidas guardadas entre versiones.
   - `local.js`, `clientes.js`, `intervalo.js`: capacidad, decisión del cliente y simulación de un intervalo.
   - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
+  - `misiones.js` y `diarias.js`: misiones de la categoría y misiones diarias con su racha (elegidas con una
+    semilla de la partida, el local y el día, para que el servidor saque las mismas).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o

@@ -11,6 +11,10 @@ import {
 import { zonasDelLocal } from '../sim/plano.js';
 import { CATEGORIAS, ULTIMA_CATEGORIA } from '../sim/datos/categorias.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
+import {
+  textoDiaria, valorDiaria, premioDiaria, rachaVigente, extraRacha, todasHechas, RACHA_TOPE,
+} from '../sim/diarias.js';
+import { INTERVALOS_POR_DIA, MS_POR_INTERVALO, diaDeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T } from '../textos.js';
 import { ESTRATEGIAS } from '../sim/datos/bots.js';
@@ -451,7 +455,67 @@ function filaMision(m) {
   </article>`;
 }
 
-function panelMisiones(local, analisis) {
+const NOMBRES_NIVEL = { facil: 'Fácil', media: 'Media', dificil: 'Difícil' };
+
+/** Cifra de una misión diaria: monedas, estrellas o número entero. */
+function valorDiariaTexto(m, v) {
+  if (m.tipo === 'ingresosDia') return `🪙 ${formatearMonedas(v)}`;
+  if (m.tipo === 'valoracionDia') return `${formatearEstrellas(Math.floor(v * 10) / 10)} ★`;
+  return formatearNumero(Math.floor(v));
+}
+
+function filaDiaria(local, d, m) {
+  const actual = valorDiaria(d, m);
+  // La de valoración avanza con los clientes que faltan para el mínimo (la media se enseña al lado).
+  const pct = m.hecha ? 100 : m.tipo === 'valoracionDia'
+    ? Math.min(actual >= m.objetivo ? 99 : 90, Math.round((100 * Math.min(d.cuenta.clientes, m.minClientes)) / m.minClientes))
+    : Math.min(99, Math.round((100 * actual) / m.objetivo));
+  const premio = premioDiaria(local, m.nivel);
+  const boton = m.reclamada ? '<span class="etiqueta reclamada">✔ Reclamada</span>'
+    : `<button class="boton comprar reclamar" data-accion="reclamarDiaria" data-id="${escapar(m.id)}" ${m.hecha ? '' : 'disabled'}>
+        <small>${m.hecha ? 'Reclamar' : 'Premio'}</small><b>🪙 ${formatearMonedas(premio)}</b></button>`;
+  const progreso = m.tipo === 'valoracionDia'
+    ? `${valorDiariaTexto(m, actual)} / ${valorDiariaTexto(m, m.objetivo)} · ${formatearNumero(Math.floor(d.cuenta.clientes))} / ${formatearNumero(m.minClientes)} clientes`
+    : `${valorDiariaTexto(m, actual)} / ${valorDiariaTexto(m, m.objetivo)}`;
+  return `<article class="diaria nivel-${m.nivel}${m.hecha ? ' hecha' : ''}${m.reclamada ? ' reclamada' : ''}" data-diaria="${escapar(m.id)}">
+    <span class="mision-check" aria-label="${m.hecha ? 'Cumplida' : 'Pendiente'}">${m.hecha ? '✔' : ''}</span>
+    <h3><span class="nivel-diaria">${NOMBRES_NIVEL[m.nivel] ?? ''}</span> ${escapar(textoDiaria(m))}</h3>
+    <div class="niveles"><span class="barra-nivel" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></span>
+      <span class="texto-nivel">${progreso}</span></div>
+    ${boton}
+  </article>`;
+}
+
+/** Tarjeta de las misiones diarias y la racha (arriba de la pestaña Misiones). */
+function tarjetaDiarias(local, intervalo) {
+  const d = local.diaria;
+  if (!d) return '';
+  const dia = diaDeIntervalo(intervalo);
+  const racha = rachaVigente(local, dia);
+  const extra = extraRacha(racha);
+  const quedanMin = Math.max(1, Math.ceil(((INTERVALOS_POR_DIA - (intervalo - dia * INTERVALOS_POR_DIA)) * MS_POR_INTERVALO) / 60000));
+  const todas = todasHechas(d);
+  const bonus = d.bonus ? '<span class="etiqueta reclamada">✔ Reclamado</span>'
+    : `<button class="boton comprar reclamar" data-accion="reclamarDiaria" data-id="bonus" ${todas ? '' : 'disabled'}>
+        <small>${todas ? 'Reclamar' : 'Con las tres'}</small><b>🪙 ${formatearMonedas(premioDiaria(local, 'bonus'))}</b></button>`;
+  const textoRacha = racha > 0
+    ? `🔥 Racha de <b>${racha} ${racha === 1 ? 'día' : 'días'}</b>${extra > 0 ? ` · premios <b>+${extra} %</b>` : ''}`
+    : '🔥 Sin racha: cumple una misión diaria hoy para empezarla';
+  return `<section class="tarjeta-diarias" aria-label="Misiones diarias">
+    <header><h4 class="seccion">📅 Misiones diarias</h4><span class="racha${racha > 0 ? ' activa' : ''}" title="Días seguidos cumpliendo al menos una misión diaria. Cada día a partir del segundo sube los premios un 10 % (hasta +${RACHA_TOPE} %). Se pierde si pasa un día sin cumplir ninguna.">${textoRacha}</span></header>
+    <div class="misiones">${d.misiones.map((m) => filaDiaria(local, d, m)).join('')}
+      <article class="diaria bonus${todas ? ' hecha' : ''}${d.bonus ? ' reclamada' : ''}" data-diaria="bonus">
+        <span class="mision-check" aria-hidden="true">🎁</span>
+        <h3>Premio extra por cumplir las tres</h3>
+        <div class="niveles"><span class="texto-nivel">${d.misiones.filter((m) => m.hecha).length} de ${d.misiones.length} cumplidas</span></div>
+        ${bonus}
+      </article>
+    </div>
+    <p class="nota">Se cumplen solas mientras tu local trabaja, también sin ti. Se renuevan en ${quedanMin} min (cada día de juego): lo que no reclames antes se pierde.</p>
+  </section>`;
+}
+
+function panelMisiones(local, analisis, intervalo = 0) {
   const actual = local.categoria ?? 0;
   const cat = CATEGORIAS[actual];
   const misiones = progresoMisiones(local, analisis);
@@ -483,7 +547,8 @@ function panelMisiones(local, analisis) {
       <p class="sueldo">📈 Ingresos ×${String(cat.multiplicador / 100).replace('.', ',')} · categoría ${actual + 1} de ${CATEGORIAS.length}</p>
     </article>
     <ol class="recorrido" aria-label="Recorrido de categorías">${pasos}</ol>
-    <h4 class="seccion">Misiones (${hechas}/${misiones.length})</h4>
+    ${tarjetaDiarias(local, intervalo)}
+    <h4 class="seccion">Misiones de la categoría (${hechas}/${misiones.length})</h4>
     <div class="misiones">${misiones.map(filaMision).join('')}</div>
     ${cierre}
     ${historial}`;
@@ -501,7 +566,7 @@ export function renderPestana(id, estado, modo = null, elegido = null, opcionesC
       (ahora <b>×${stats.visibilidad.toFixed(2).replace('.', ',')}</b>) entran más clientes. Los cambios se ven en la calle.</p>${listaMejoras(local, 'fachada')}`;
     case 'local': return panelLocal(estado, local, stats);
     case 'calle': return panelCalle(estado, elegido, opcionesCalle);
-    case 'misiones': return panelMisiones(local, stats.analisis);
+    case 'misiones': return panelMisiones(local, stats.analisis, estado.intervalo);
     default: return '';
   }
 }
