@@ -175,8 +175,8 @@ test('migración v5 → v6: opiniones vacías solo para personas, nada más camb
   v5.version = 5;
   for (const l of v5.locales) delete l.opiniones;
   const m = migrarEstado(5, structuredClone(v5));
-  assert.equal(VERSION_ESTADO, 6);
-  assert.equal(m.version, 6);
+  assert.ok(VERSION_ESTADO >= 6); // las migraciones siguientes (v7: niveles de muebles) no tocan las opiniones
+  assert.equal(m.version, VERSION_ESTADO);
   assert.deepEqual(m.locales[0].opiniones, opinionesVacias());
   assert.ok(m.locales.slice(1).every((b) => b.opiniones === undefined));
   const sinOpiniones = structuredClone(m);

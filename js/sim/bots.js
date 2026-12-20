@@ -21,6 +21,7 @@ import {
 import { analizarPlano, autocolocar } from './plano.js';
 import {
   aplicarEnLocal, costeMejora, costeObjeto, PRECIO_MINIMO, precioMaximo, inversionBase, inversionCarrera,
+  invertidoEnMuebles,
 } from './acciones.js';
 import { motivoNoSubir, mejorasDelGrupo } from './misiones.js';
 import { crearPrng, mezclarSemilla } from './prng.js';
@@ -76,7 +77,7 @@ export function valorInvertido(local) {
   for (const id of IDS_MEJORAS) for (let k = 0; k < local.niveles[id]; k++) total += costeMejora(id, k, local);
   for (const tipo of IDS_OBJETOS) for (let k = 0; k < (local.poseidos[tipo] ?? 0); k++) total += costeObjeto(tipo, k, local);
   for (const id of IDS_PLATOS) if (local.platos[id].desbloqueado && !PLATOS[id].inicial) total += costeInvestigacion(id, local);
-  return total;
+  return total + invertidoEnMuebles(local, local);
 }
 
 /**
