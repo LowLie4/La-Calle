@@ -93,6 +93,8 @@ try {
       localStorage.setItem('la-calle:partida', JSON.stringify(d));
     });
     await pt.waitForSelector('#tutorial:not([hidden])');
+    // Al recargar puede salir «Mientras no estabas» (según el reloj): es modal y taparía los clics.
+    if (await pt.locator('#ausencia[open]').count()) await pt.keyboard.press('Escape');
     // Con la Tienda abierta el resaltado pasa al botón de la mesa.
     await pt.keyboard.press('1');
     await pt.waitForSelector('#contenido button[data-accion="elegirObjeto"][data-objeto="mesa_2"].tut-resalte');
