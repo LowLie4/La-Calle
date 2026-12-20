@@ -866,11 +866,34 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   // ---------- Ratón: arrastrar recorre la calle; la rueda acerca ----------
   let arrastre = null;
   let arrastrado = false;
+  // Dedos apoyados en el lienzo: con uno se recorre la calle; con dos, el pellizco acerca o aleja la cámara.
+  const punteros = new Map();
+  let distanciaPellizco = 0;
+  const distanciaEntrePunteros = () => {
+    const [a, b] = [...punteros.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
   canvas.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0) return;
-    arrastre = { x: ev.clientX, inicioX: deseo.x, movido: false };
+    punteros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (punteros.size === 2) { // pellizco: ya no es un clic ni un arrastre
+      distanciaPellizco = distanciaEntrePunteros();
+      arrastre = null;
+      arrastrado = true;
+      return;
+    }
+    if (punteros.size > 2) return;
+    arrastrado = false;
+    arrastre = { x: ev.clientX, inicioX: deseo.x, movido: false, id: ev.pointerId };
   });
   window.addEventListener('pointermove', (ev) => {
+    if (punteros.has(ev.pointerId)) punteros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (punteros.size === 2) {
+      const d = distanciaEntrePunteros();
+      if (distanciaPellizco > 8 && d > 8) { deseo.distancia *= distanciaPellizco / d; limitar(); }
+      distanciaPellizco = d;
+      return;
+    }
     if (!arrastre) return;
     const dx = ev.clientX - arrastre.x;
     if (Math.abs(dx) > 4) arrastre.movido = true;
@@ -879,10 +902,17 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     deseo.x = arrastre.inicioX - dx * unidadesPorPixel;
     limitar();
   });
-  window.addEventListener('pointerup', () => {
+  const soltar = (ev) => {
+    const eraPellizco = punteros.size >= 2;
+    punteros.delete(ev.pointerId);
+    if (eraPellizco) { arrastre = null; arrastrado = true; return; }
     if (arrastre?.movido) arrastrado = true;
     arrastre = null;
-  });
+  };
+  window.addEventListener('pointerup', soltar);
+  window.addEventListener('pointercancel', soltar);
+  // El navegador no debe hacer zoom de página ni scroll con los gestos sobre el lienzo (también en iOS, que ignora touch-action).
+  canvas.addEventListener('touchmove', (ev) => ev.preventDefault(), { passive: false });
   canvas.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     deseo.distancia *= 1 + Math.sign(ev.deltaY) * 0.12;
@@ -1076,6 +1106,8 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       camaraX: Number(actual.x.toFixed(2)),
       giro: Number(actual.giro.toFixed(2)),
       distancia: Number(actual.distancia.toFixed(2)),
+      distanciaMin: DIST_MIN,
+      distanciaMax: DIST_MAX,
       raiL: { ...raiL },
       peatones: peatones.length,
       coches: coches.length,

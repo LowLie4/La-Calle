@@ -14,6 +14,16 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.13.3',
+    fecha: '2026-12-20',
+    cambios: [
+      'Móvil: los filtros de la Tienda ya no desaparecen. Se aplastaban hasta quedar de 12 px de alto cuando el catálogo era largo; ahora son una fila desplazable de 44 px, con el filtro activo siempre a la vista.',
+      'Móvil: pellizca para acercar o alejar la calle y el interior (con los mismos límites que la rueda), arrastra con un dedo para moverte y usa los nuevos botones − + junto a ⟲ ⟳. La página no hace zoom ni se desplaza con esos gestos.',
+      'Móvil: los menús son una hoja inferior (46 % de la altura) con el restaurante visible encima, agarradera para ampliarla, reducirla o cerrarla, y los controles de cámara siempre a la vista. La barra de pestañas ocupa todo el ancho con iconos grandes y etiqueta corta. En horizontal, la hoja pasa a una columna a la derecha.',
+      'Móvil: el HUD cabe en 360 px, los diálogos (Ajustes, Traspaso, Mientras no estabas) caben y su botón de cerrar queda pegado abajo, y los botones y campos tienen tamaño de dedo.',
+    ],
+  },
+  {
     version: '0.13.2',
     fecha: '2026-12-20',
     cambios: [

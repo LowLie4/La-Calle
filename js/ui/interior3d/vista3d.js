@@ -770,12 +770,35 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
 
   let arrastre = null;
   let ignorarClic = false;
+  // Dedos (o punteros) apoyados en el lienzo: con uno se desplaza; con dos, el pellizco acerca o aleja.
+  const punteros = new Map();
+  let distanciaPellizco = 0;
+  const distanciaEntrePunteros = () => {
+    const [a, b] = [...punteros.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
   canvas.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 && ev.button !== 1) return;
+    punteros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (punteros.size === 2) { // empieza un pellizco: ya no es un clic ni un arrastre
+      distanciaPellizco = distanciaEntrePunteros();
+      if (arrastre) arrastre.movido = true;
+      ignorarClic = true;
+      return;
+    }
+    if (punteros.size > 2) return;
     arrastre = { x: ev.clientX, y: ev.clientY, movido: false, id: ev.pointerId };
     ignorarClic = false;
+    try { canvas.setPointerCapture(ev.pointerId); } catch { /* puntero ya liberado */ }
   });
   canvas.addEventListener('pointermove', (ev) => {
+    if (punteros.has(ev.pointerId)) punteros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (punteros.size === 2) {
+      const d = distanciaEntrePunteros();
+      if (distanciaPellizco > 8 && d > 8) acercar(d / distanciaPellizco);
+      distanciaPellizco = d;
+      return;
+    }
     if (!arrastre || arrastre.id !== ev.pointerId) return;
     const dx = ev.clientX - arrastre.x, dy = ev.clientY - arrastre.y;
     if (!arrastre.movido && Math.hypot(dx, dy) < 6) return;
@@ -791,10 +814,15 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     colocarCamara();
   });
   const soltar = (ev) => {
+    const eraPellizco = punteros.size >= 2;
+    punteros.delete(ev.pointerId);
+    if (eraPellizco) { arrastre = null; ignorarClic = true; return; } // al levantar un dedo del pellizco no se hace clic
     if (arrastre && arrastre.id === ev.pointerId) { ignorarClic = arrastre.movido; arrastre = null; }
   };
   canvas.addEventListener('pointerup', soltar);
   canvas.addEventListener('pointercancel', soltar);
+  // El navegador no debe hacer zoom de página ni scroll con los gestos sobre el lienzo (también en iOS, que ignora touch-action).
+  canvas.addEventListener('touchmove', (ev) => ev.preventDefault(), { passive: false });
   canvas.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     acercar(Math.exp(-ev.deltaY * 0.0015));
@@ -1100,6 +1128,6 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   return {
     dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad, celebrar,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
   };
 }

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2f2620">
   <title>La Calle</title>
   <meta name="description" content="Idle de restaurantes entre amigos en la misma calle.">
@@ -48,6 +48,7 @@
     <header class="ventana-cabecera">
       <span id="ventana-icono" class="ventana-icono" aria-hidden="true"></span>
       <h2 id="ventana-titulo"></h2>
+      <button id="ampliar-ventana" class="cerrar solo-movil" title="Ampliar o reducir la ventana" aria-label="Ampliar la ventana" aria-pressed="false">⤢</button>
       <button id="cerrar-ventana" class="cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
     </header>
     <div id="contenido" class="contenido" role="tabpanel"></div>
@@ -58,6 +59,8 @@
     <nav id="pestanas" class="dock" role="tablist" aria-label="Menús"></nav>
   </div>
   <div id="controles-3d" class="controles-3d" hidden>
+    <button class="boton-redondo solo-tactil" data-camara="alejar" title="Alejar (−)" aria-label="Alejar">−</button>
+    <button class="boton-redondo solo-tactil" data-camara="acercar" title="Acercar (+)" aria-label="Acercar">+</button>
     <button class="boton-redondo" data-camara="izquierda" title="Girar la cámara a la izquierda (Z)" aria-label="Girar a la izquierda">⟲</button>
     <button class="boton-redondo" data-camara="derecha" title="Girar la cámara a la derecha (X)" aria-label="Girar a la derecha">⟳</button>
   </div>
@@ -85,6 +88,7 @@
       <li><kbd>E</kbd> entrar o salir del local · <kbd>M</kbd> sonido (sin mueble elegido)</li>
       <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca</li>
       <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza</li>
+      <li>En el móvil: pellizca para acercar o alejar, arrastra con un dedo para desplazarte y usa los botones ⟲ ⟳ − + de la esquina</li>
       <li>Muebles: clic para colocar, <kbd>R</kbd> gira, <kbd>M</kbd> mueve, <kbd>Supr</kbd> guarda</li>
     </ul>
     <p class="nota"><span id="version"></span> · <button id="ver-creditos" class="enlace">Créditos</button></p>
