@@ -100,7 +100,9 @@ try {
     await pt.waitForSelector('#contenido button[data-accion="elegirObjeto"][data-objeto="mesa_2"].tut-resalte');
     await pt.screenshot({ path: 'capturas/10b-tutorial-tienda.png' });
     // Completar el paso: comprar la mesa y colocarla en un hueco libre.
-    await pt.click('#contenido button[data-accion="elegirObjeto"][data-objeto="mesa_2"]');
+    // Clic directo (sin esperar a que el botón esté «estable»): si el panel se repinta justo entonces, Playwright reintenta sin fin.
+    await pt.waitForFunction(() => document.querySelector('#contenido button[data-accion="elegirObjeto"][data-objeto="mesa_2"]:not([disabled])'));
+    await pt.evaluate(() => document.querySelector('#contenido button[data-accion="elegirObjeto"][data-objeto="mesa_2"]').click());
     const sitio = await pt.evaluate(async () => {
       const { autocolocar } = await import('/js/sim/plano.js');
       return autocolocar(window.laCalle.estado().locales[0], 'mesa_2');
@@ -258,7 +260,8 @@ try {
   await clicEnCasilla(pagina, 'sala', 0, 0);
   await pagina.waitForTimeout(100);
   assert.match(await pagina.textContent('#aviso-flotante'), /libre/);
-  assert.equal((await estadoDe()).locales[0].dinero, dineroAntes);
+  // «No cobra»: puede subir si entre las dos lecturas paga un cliente, pero nunca bajar.
+  assert.ok((await estadoDe()).locales[0].dinero >= dineroAntes, 'colocar encima del pase no cobra');
   await pagina.keyboard.press('Escape');
   // Seleccionar, girar y guardar.
   await clicEnCasilla(pagina, 'sala', 1, 2);
