@@ -86,6 +86,13 @@ try {
     assert.match(await tarjeta.textContent(), /Coloca una mesa/);
     assert.equal(await pt.locator('#pestanas [data-pestana="mobiliario"].tut-resalte').count(), 1, 'se resalta la pestaña Tienda');
     await pt.screenshot({ path: 'capturas/10-tutorial.png' });
+    // La partida nueva empieza con 20 monedas y la mesa puede costar más: damos algo de caja para que el paso no dependa del reloj.
+    await modificarPartida(pt, () => {
+      const d = JSON.parse(localStorage.getItem('la-calle:partida'));
+      d.estado.locales[0].dinero = 100000;
+      localStorage.setItem('la-calle:partida', JSON.stringify(d));
+    });
+    await pt.waitForSelector('#tutorial:not([hidden])');
     // Con la Tienda abierta el resaltado pasa al botón de la mesa.
     await pt.keyboard.press('1');
     await pt.waitForSelector('#contenido button[data-accion="elegirObjeto"][data-objeto="mesa_2"].tut-resalte');
