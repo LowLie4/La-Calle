@@ -1,4 +1,4 @@
-// Conexión real con Supabase: cuentas (enlace mágico por correo y Discord) y llamadas a la función `sync`.
+// Conexión real con Supabase: cuentas (enlace mágico por correo y Google) y llamadas a la función `sync`.
 // La librería se carga solo cuando hace falta, para no hacer más pesado el juego en solitario.
 import { URL_SUPABASE, CLAVE_ANONIMA } from './config.js';
 
@@ -47,10 +47,10 @@ export function crearConexionSupabase() {
       if (error) return { ok: false, error: error.message };
       return { ok: true, mensaje: `Te hemos enviado un enlace a ${email}. Ábrelo para entrar.` };
     },
-    async entrarConDiscord() {
+    async entrarConGoogle() {
       const c = await obtenerCliente();
-      const { error } = await c.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: urlVuelta() } });
-      return error ? { ok: false, error: error.message } : { ok: true }; // si va bien, el navegador se va a Discord
+      const { error } = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: urlVuelta() } });
+      return error ? { ok: false, error: error.message } : { ok: true }; // si va bien, el navegador se va a Google
     },
     async salir() {
       const c = await obtenerCliente();

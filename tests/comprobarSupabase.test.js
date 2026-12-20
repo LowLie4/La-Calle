@@ -19,14 +19,14 @@ const BIEN = {
   '/rest/v1/rpc/latido': [200, true],
   '/rest/v1/estados': [401, { code: '42501', message: 'permission denied for table estados' }],
   '/functions/v1/sync': [401, { msg: 'Missing authorization header' }],
-  '/auth/v1/settings': [200, { external: { email: true, discord: false } }],
+  '/auth/v1/settings': [200, { external: { email: true, google: false } }],
 };
 
-test('un proyecto bien desplegado pasa todas las comprobaciones (Discord es opcional)', async () => {
+test('un proyecto bien desplegado pasa todas las comprobaciones (Google es opcional)', async () => {
   const { pedir, pedidas } = supabaseFalso(BIEN);
   const r = await comprobar('https://abc.supabase.co/', 'clave-anon', pedir);
   assert.deepEqual(r.filter((x) => !x.ok && !x.aviso), []);
-  assert.ok(r.find((x) => x.nombre === 'Entrar con Discord').aviso);
+  assert.ok(r.find((x) => x.nombre === 'Entrar con Google').aviso);
   const sync = pedidas.find((p) => p.ruta === '/functions/v1/sync');
   assert.equal(sync.opciones.headers.Authorization, undefined, 'sync se llama sin sesión');
   assert.equal(pedidas.find((p) => p.ruta === '/rest/v1/rpc/latido').opciones.headers.apikey, 'clave-anon');

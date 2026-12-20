@@ -44,7 +44,7 @@ Todo es original: nombres, marcas, arte y textos.
 | Control | Precio por plato con sugerencia, **interior montado a mano** (ver «Interior del local»), personal por puestos y fachada por niveles. Más adelante, un jefe de sala que ajusta precios. |
 | Acciones contra el vecino (fase 5) | 3 al día, efecto de 1 a 2 h reales, desvían como mucho un 5 % de la demanda del otro, máximo 2 recibidas al día. Ajuste por calle: desactivadas, suaves (por defecto) o normales. |
 | Jugadores por calle | De 4 a 8 locales; los bots ocupan los huecos. Calles públicas en la fase 6. |
-| Cuentas (fase 4) | Enlace mágico por correo y Discord; Google en la fase 5. |
+| Cuentas (fase 4) | Enlace mágico por correo y Google. |
 | Social | Reacciones con emojis y frases predefinidas. Comer en casa del amigo con tu personaje, en la fase 6 (antes, un «cliente VIP» con tu nombre). |
 | Idioma | Español; los textos de la interfaz van centralizados para poder traducirlos. |
 | Partidas | De 3 a 6 entradas al día de pocos minutos. |
@@ -120,7 +120,7 @@ Todo es original: nombres, marcas, arte y textos.
 - **Base de datos**: `perfiles`, `calles`, `miembros`, `estados` (JSON del estado + versión) y `acciones`
   (registro de lo aceptado y lo rechazado). RLS en todo: un jugador solo lee las calles en las que está y nadie
   escribe directamente; escribe la función con funciones `security definer` reservadas a `service_role`.
-- **Cuentas**: enlace mágico por correo y Discord (Supabase Auth). Un latido semanal desde GitHub Actions evita
+- **Cuentas**: enlace mágico por correo y Google (Supabase Auth). Un latido semanal desde GitHub Actions evita
   que el proyecto gratuito se pause.
 - Pendiente de la fase 5: Realtime (ver al momento lo que hacen los demás), visitas y clasificaciones.
 

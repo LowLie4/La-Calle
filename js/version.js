@@ -1,7 +1,15 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.10.2';
+export const VERSION = '0.11.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.11.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Entrar con tu cuenta de Google en la pestaña Amigos, en lugar de Discord. El enlace al correo sigue funcionando; si usas el mismo correo con las dos formas, es la misma cuenta.',
+      'Guía de Supabase y herramienta de comprobación actualizadas para Google.',
+    ],
+  },
   {
     version: '0.10.2',
     fecha: '2026-12-20',

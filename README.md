@@ -76,7 +76,7 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 
 ## Calles con amigos
 
-- Pestaña **Amigos** (tecla 8): entra con tu correo (te llega un enlace, sin contraseña) o con Discord.
+- Pestaña **Amigos** (tecla 8): entra con tu correo (te llega un enlace, sin contraseña) o con tu cuenta de Google.
 - **Abre una calle** eligiendo cuántos vecinos automáticos quieres (de 0 a 5) y pasa a tus amigos el código de 6
   letras o el **enlace de invitación**, o **únete** con el de otro. Cabéis hasta seis locales: cada amigo nuevo
   abre uno al final de la calle y, si ya está llena, ocupa el hueco del vecino automático que menos ha invertido.
