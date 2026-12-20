@@ -4,12 +4,13 @@ import { IDS_MEJORAS, MEJORAS } from './datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from './datos/platos.js';
 import { IDS_PERFILES } from './datos/perfiles.js';
 import { CATEGORIAS } from './datos/categorias.js';
-import { analizarPlano, planoInicial } from './plano.js';
+import { analizarPlano, planoInicial, MAX_CAMARAS_UTILES } from './plano.js';
+import { NIVEL_MAX_OBJETO } from './datos/objetos.js';
 
 export const DINERO_INICIAL = 2000; // 20 monedas
 export const FAMA_INICIAL = 3;
 export const DURACION_COMIDA = 35; // minutos de juego que ocupa una mesa
-export const MAX_CAMARAS_UTILES = 5;
+export { MAX_CAMARAS_UTILES };
 
 // --- Economía por categoría ---------------------------------------------------------------------------
 // Un local de más categoría cobra más por lo mismo (multiplicadorLocal) y también le cuesta más montarse
@@ -64,6 +65,11 @@ export function maxMejora(id, local) {
 /** ¿Está la mejora al máximo de este local? (Un nivel por encima del límite, de una partida antigua, también.) */
 export function mejoraAlMaximo(id, local) {
   return local.niveles[id] >= maxMejora(id, local);
+}
+
+/** Nivel máximo al que se pueden mejorar los muebles en este local (`nivelMueble` de su categoría). */
+export function maxNivelObjeto(local) {
+  return Math.min(NIVEL_MAX_OBJETO, datosCategoria(local).nivelMueble ?? NIVEL_MAX_OBJETO);
 }
 
 /** Sueldo por día y por nivel de una mejora de personal en este local (céntimos; 0 si no es personal). */
@@ -131,11 +137,12 @@ function estadisticasBase(local, analisis) {
   return {
     asientos: analisis.plazas,
     rotacion: (analisis.plazas * 5) / DURACION_COMIDA,
-    velocidad: (1 + 0.1 * n.utensilios) * (1 + 0.1 * n.jefe),
+    // Los fuegos mejorados (factorFogones, 1 sin mejoras) cocinan más rápido.
+    velocidad: (1 + 0.1 * n.utensilios) * (1 + 0.1 * n.jefe) * analisis.factorFogones,
     fogones: analisis.fogones,
     cocineros: 1 + n.cocinero, // el dueño también cocina
     sala: (1 + n.camarero) * 1.2 * factorDistancia(analisis.distanciaMedia),
-    fregado: 1.5 * analisis.fregaderos + 2.5 * Math.min(n.friegaplatos, analisis.fregaderos),
+    fregado: (1.5 * analisis.fregaderos + 2.5 * Math.min(n.friegaplatos, analisis.fregaderos)) * analisis.factorFregado,
   };
 }
 
@@ -162,10 +169,11 @@ export function estadisticasLocal(local, analisis = analizarPlano(local)) {
     analisis,
     mesas: analisis.mesas.filter((m) => m.usable).length,
     capacidad: capacidad(local, 8, analisis),
-    calidad: (1 + 0.06 * Math.min(analisis.camaras, MAX_CAMARAS_UTILES)) * (1 + 0.1 * n.jefe) * (1 + 0.03 * n.manteles),
+    calidad: (1 + 0.06 * Math.min(analisis.camaras, MAX_CAMARAS_UTILES) * analisis.factorCamaras) * (1 + 0.1 * n.jefe) * (1 + 0.03 * n.manteles),
     ambiente: (20 + analisis.ambienteObjetos + 3 * n.manteles) * analisis.agobio,
     visibilidad: visibilidad(local, 'comida'),
     sueldoDia,
     limiteHoras: Math.min(24, 4 + 2 * n.turno_noche),
+    propina: analisis.propina, // multiplica lo que paga cada cliente (mesas mejoradas); 1 sin mejoras
   };
 }

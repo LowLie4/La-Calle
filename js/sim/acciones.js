@@ -2,10 +2,11 @@
 // El servidor podrá reaplicarlas para validar la partida.
 import { MEJORAS, IDS_MEJORAS, ESTILOS } from './datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from './datos/platos.js';
-import { OBJETOS, IDS_OBJETOS } from './datos/objetos.js';
+import { OBJETOS, IDS_OBJETOS, COSTE_NIVEL_OBJETO, NIVEL_MAX_OBJETO, nivelObjeto } from './datos/objetos.js';
 import { comprobarColocacion, insertarObjeto } from './plano.js';
 import {
   cumpleRequisito, crearLocal, escalar, multiplicadorCostes, precioReferencia, costeInvestigacion, maxMejora,
+  maxNivelObjeto,
 } from './local.js';
 import { motivoNoSubir } from './misiones.js';
 import { reclamarDiaria } from './diarias.js';
@@ -29,9 +30,49 @@ export function costeObjeto(tipo, poseidos, local) {
   return escalar(c, multiplicadorCostes(local));
 }
 
-/** Lo que te dan por vender una unidad guardada: la mitad de lo que costó la última. */
-export function valorVenta(tipo, poseidos, local) {
-  return poseidos > 0 ? Math.floor(costeObjeto(tipo, poseidos - 1, local) / 2) : 0;
+/** Coste de mejorar un mueble de `tipo` desde `nivel` hasta nivel + 1 (COSTE_NIVEL_OBJETO × su costeBase). */
+export function costeMejoraObjeto(tipo, nivel, local) {
+  const porCien = COSTE_NIVEL_OBJETO[nivel - 1];
+  if (porCien === undefined) return 0;
+  return escalar(Math.floor((OBJETOS[tipo].costeBase * porCien) / 100), multiplicadorCostes(local));
+}
+
+/** Lo invertido en mejorar un mueble de `tipo` hasta `nivel` (a los precios de este local). */
+export function invertidoEnNivel(tipo, nivel, local) {
+  let total = 0;
+  for (let k = 1; k < nivel; k++) total += costeMejoraObjeto(tipo, k, local);
+  return total;
+}
+
+/**
+ * Lo que te dan por vender una unidad guardada: la mitad de lo que costó la última y, si estaba mejorada
+ * (`nivel`), también la mitad de lo invertido en sus mejoras.
+ */
+export function valorVenta(tipo, poseidos, local, nivel = 1) {
+  if (!(poseidos > 0)) return 0;
+  return Math.floor(costeObjeto(tipo, poseidos - 1, local) / 2) + Math.floor(invertidoEnNivel(tipo, nivel, local) / 2);
+}
+
+// Muebles mejorados guardados en el almacén: local.almacenNiveles = { tipo: [nivel, …] } con los niveles (> 1)
+// de las unidades guardadas que estaban mejoradas; el resto de las unidades de local.almacen son de nivel 1. Al
+// colocar se saca primero la de más nivel; al vender, primero las de nivel 1 y luego la de menos nivel.
+
+/** Nivel de la unidad que se vendería ahora del almacén. */
+export function nivelAVender(local, tipo) {
+  const lista = local.almacenNiveles?.[tipo] ?? [];
+  if ((local.almacen[tipo] ?? 0) > lista.length || lista.length === 0) return 1;
+  return Math.min(...lista);
+}
+
+function sacarNivelGuardado(local, tipo, mayor) {
+  const lista = local.almacenNiveles?.[tipo];
+  if (!lista || lista.length === 0) return 1;
+  if (!mayor && (local.almacen[tipo] ?? 0) > lista.length) return 1;
+  let k = 0;
+  for (let i = 1; i < lista.length; i++) if (mayor ? lista[i] > lista[k] : lista[i] < lista[k]) k = i;
+  const [nivel] = lista.splice(k, 1);
+  if (lista.length === 0) delete local.almacenNiveles[tipo];
+  return nivel;
 }
 
 export function costeEstilo(local) {
@@ -54,6 +95,20 @@ export function inversionBase(local) {
   for (const id of IDS_MEJORAS) for (let k = 0; k < local.niveles[id]; k++) total += costeMejora(id, k);
   for (const tipo of IDS_OBJETOS) for (let k = 0; k < (local.poseidos[tipo] ?? 0); k++) total += costeObjeto(tipo, k);
   for (const id of IDS_PLATOS) if (local.platos[id].desbloqueado && !PLATOS[id].inicial) total += PLATOS[id].investigacion;
+  return total + invertidoEnMuebles(local);
+}
+
+/** Lo invertido en mejorar los muebles (colocados y guardados). Sin local en `precios`, a precios del bar. */
+export function invertidoEnMuebles(local, precios = undefined) {
+  let total = 0;
+  for (const o of local.plano.objetos) {
+    const n = nivelObjeto(o);
+    if (n > 1) total += invertidoEnNivel(o.tipo, n, precios);
+  }
+  for (const [tipo, lista] of Object.entries(local.almacenNiveles ?? {})) {
+    if (!Object.hasOwn(OBJETOS, tipo)) continue;
+    for (const n of lista) total += invertidoEnNivel(tipo, n, precios);
+  }
   return total;
 }
 
@@ -130,9 +185,11 @@ const MANEJADORES = {
     if (!(local.almacen[tipo] > 0)) return 'No tienes ninguno guardado.';
     const fallo = comprobarColocacion(local, tipo, zona, x, y, rot);
     if (fallo) return fallo;
+    const nivel = sacarNivelGuardado(local, tipo, true);
     local.almacen[tipo] -= 1;
     if (local.almacen[tipo] === 0) delete local.almacen[tipo];
     insertarObjeto(local, tipo, zona, x, y, rot);
+    if (nivel > 1) local.plano.objetos[local.plano.objetos.length - 1].nivel = nivel;
     return null;
   },
   moverObjeto(local, { uid, x, y, rot }) {
@@ -148,12 +205,31 @@ const MANEJADORES = {
     if (i < 0) return 'Ese objeto no está en el local.';
     const [o] = local.plano.objetos.splice(i, 1);
     local.almacen[o.tipo] = (local.almacen[o.tipo] ?? 0) + 1;
+    const nivel = nivelObjeto(o);
+    if (nivel > 1) { // se guarda con su nivel: al colocarlo otra vez lo conserva
+      if (!local.almacenNiveles) local.almacenNiveles = {};
+      (local.almacenNiveles[o.tipo] ??= []).push(nivel);
+    }
+    return null;
+  },
+  /** Sube un nivel un mueble colocado ({ uid }), hasta el máximo que permite la categoría del local. */
+  mejorarObjeto(local, { uid }) {
+    const o = Number.isInteger(uid) ? local.plano.objetos.find((obj) => obj.uid === uid) : null;
+    if (!o) return 'Ese objeto no está en el local.';
+    const nivel = nivelObjeto(o);
+    if (nivel >= NIVEL_MAX_OBJETO) return 'Ya está al nivel máximo.';
+    if (nivel >= maxNivelObjeto(local)) return 'Ya está al máximo de esta categoría.';
+    const coste = costeMejoraObjeto(o.tipo, nivel, local);
+    if (local.dinero < coste) return 'No tienes dinero suficiente.';
+    local.dinero -= coste;
+    o.nivel = nivel + 1;
     return null;
   },
   venderObjeto(local, { objeto: tipo }) {
     if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
     if (!(local.almacen[tipo] > 0)) return 'Solo se puede vender lo que está en el almacén.';
-    local.dinero += valorVenta(tipo, local.poseidos[tipo], local);
+    const nivel = sacarNivelGuardado(local, tipo, false);
+    local.dinero += valorVenta(tipo, local.poseidos[tipo], local, nivel);
     local.poseidos[tipo] -= 1;
     local.almacen[tipo] -= 1;
     if (local.almacen[tipo] === 0) delete local.almacen[tipo];

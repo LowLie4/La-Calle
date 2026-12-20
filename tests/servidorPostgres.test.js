@@ -71,6 +71,19 @@ test('calles con amigos sobre Postgres: crear, unirse, sincronizar y choques de 
     assert.deepEqual(rec.estado.locales[0].opiniones.resenas.find((r) => r.frase === 7 && r.autor === 3), resena, 'la reseña guardada sigue ahí');
     const [tras] = await sql`select estado from public.estados where calle_id = ${c.calle.id}`;
     assert.deepEqual(tras.estado.locales[0].opiniones, rec.estado.locales[0].opiniones);
+    // Niveles de los muebles (v7): mejorarObjeto se repite en el servidor y el `nivel` viaja en el JSON.
+    const [antesMejora] = await sql`select version, estado from public.estados where calle_id = ${c.calle.id}`;
+    const conCaja = structuredClone(antesMejora.estado);
+    conCaja.locales[0].dinero = 1000000;
+    assert.equal(await almacen.guardarEstado(c.calle.id, conCaja, antesMejora.version), true);
+    const mej = await atender(almacen, ana, { op: 'sincronizar', calle: c.calle.id, acciones: [
+      { intervalo: rec.estado.intervalo, accion: { tipo: 'mejorarObjeto', uid: 3 } },
+      { intervalo: rec.estado.intervalo, accion: { tipo: 'mejorarObjeto', uid: 3 } }, // el bar solo llega al nivel 2
+    ] }, T0 + 10 * MS_POR_INTERVALO);
+    assert.deepEqual(mej.rechazadas.map((x) => x.motivo), ['Ya está al máximo de esta categoría.']);
+    const [conNivel] = await sql`select estado from public.estados where calle_id = ${c.calle.id}`;
+    assert.equal(conNivel.estado.locales[0].plano.objetos.find((o) => o.uid === 3).nivel, 2);
+    assert.deepEqual(conNivel.estado.locales[0].plano, mej.estado.locales[0].plano);
   } finally {
     await sql.end();
   }

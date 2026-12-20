@@ -1,5 +1,5 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.1';
 
 export const CHANGELOG = [
   {
@@ -7,6 +7,17 @@ export const CHANGELOG = [
     fecha: '2026-12-20',
     cambios: [
       'El estilo del restaurante ya no se cambia con dinero: se elige al traspasar el local a la siguiente categoría (en el diálogo de traspaso, con lo que gusta más a cada tipo de cliente). Si no eliges, se queda el de ahora. La pestaña Estilo de la Tienda solo muestra el estilo actual.',
+    ],
+  },
+  {
+    version: '0.13.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Mejorar muebles: elige un mueble colocado en el interior 3D y pulsa «Mejorar (nivel 2 · coste)». Cada mueble tiene hasta 3 niveles (★☆☆): el nivel 2 cuesta 3 veces su precio base y el 3, 8 veces (escalado por la categoría). El bar y la casa de comidas solo llegan al nivel 2; de la marisquería en adelante, al 3.',
+      'Cada nivel da +15 % del efecto del mueble (+30 % en el nivel 3): fogones, horno, freidora y fogón de arroces cocinan más rápido, el fregadero friega más, la cámara da más frescura (calidad) y la decoración más ambiente. Las mesas, la barra y la terraza dan propina: +5 % (o +10 %) de lo que paga quien se sienta en ellas, sin cambiar las sillas.',
+      'Los muebles mejorados se ven algo más grandes y con sus estrellas encima (también al visitar el local de un vecino), y al mejorarlos rebotan con confeti y suena el sonido de misión cumplida. Si guardas uno mejorado conserva su nivel en el almacén; al venderlo te devuelven también la mitad de lo invertido en mejorarlo.',
+      'Es progreso extra y opcional: ninguna misión lo pide y los días por categoría casi no cambian (4,0 / 4,6 / 6,3 / 8,2 / 13,0 con un jugador que mejora cuando le compensa).',
+      'Partidas v6 → v7: los muebles que ya tenías quedan en el nivel 1. El servidor repite la acción de mejorar como las demás y el nivel viaja con el estado a Postgres.',
     ],
   },
   {

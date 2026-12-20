@@ -33,6 +33,33 @@ export const OBJETOS = Object.fromEntries(LISTA.map((o) => [o.id, o]));
 export const IDS_OBJETOS = LISTA.map((o) => o.id);
 export const ZONAS = ['cocina', 'sala', 'terraza'];
 
+// --- Niveles de los muebles ------------------------------------------------------------------------------
+// Cada mueble colocado tiene un nivel (campo `nivel` de su instancia en el plano; si no está, es el 1). Mejorarlo
+// cuesta dinero (acción mejorarObjeto) y aumenta su efecto (plano.js): +15 % con el nivel 2 y +30 % con el 3.
+//  - fogón, horno, freidora y fogón de arroces: sus fuegos cocinan más rápido;
+//  - fregadero: friega más platos; cámara: más frescura (calidad);
+//  - lo que da ambiente (plantas, lámparas, vitrina, música, macetas y también la barra y la mesa de terraza):
+//    más ambiente;
+//  - lo que da plazas (mesas, barra, terraza): más propina de quien se sienta ahí (PROPINA_POR_NIVEL), sin
+//    cambiar las sillas ni la geometría del plano.
+// El nivel máximo depende además de la categoría del local (`nivelMueble` en datos/categorias.js).
+export const NIVEL_MAX_OBJETO = 3;
+/** Coste de pasar del nivel n al n + 1, en tantos por cien del costeBase del objeto (índice n − 1). */
+export const COSTE_NIVEL_OBJETO = [300, 800];
+export const BONUS_POR_NIVEL = 0.15; // +15 % del efecto por cada nivel por encima del 1
+export const PROPINA_POR_NIVEL = 0.05; // +5 % de lo que paga quien se sienta en una mesa por cada nivel
+
+/** Nivel de un mueble del plano (1 si no tiene o si el valor no es válido). */
+export function nivelObjeto(o) {
+  const n = o?.nivel;
+  return Number.isInteger(n) && n > 1 ? Math.min(n, NIVEL_MAX_OBJETO) : 1;
+}
+
+/** Multiplicador del efecto de un mueble de ese nivel: 1; 1,15; 1,3. */
+export function factorNivel(nivel) {
+  return 1 + BONUS_POR_NIVEL * (nivel - 1);
+}
+
 /** Tamaño de la sala y la cocina según el nivel de «Ampliar el local». La cocina mide lo mismo de ancho que la sala. */
 export const TAMANOS = [
   { ancho: 6, sala: 4, cocina: 2 },

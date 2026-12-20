@@ -49,6 +49,14 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En la **Tienda** (con filtros: sala, cocina, terraza, decoración, obras, equipo, estilo y almacén) compras mesas (de 2, 4 y 6),
   barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano. El **estilo** del local ya no se cambia con dinero: se elige en el diálogo de traspaso al pasar a la siguiente categoría (el filtro Estilo solo lo muestra).
+- **Mejorar muebles**: al elegir un mueble colocado aparece su nivel (★☆☆) y el botón **Mejorar (nivel 2 · coste)**.
+  Hay 3 niveles (el 2 cuesta 3 veces el precio base del mueble y el 3, 8 veces, con los precios de la categoría); el
+  bar y la casa de comidas solo llegan al nivel 2 y de la marisquería en adelante, al 3 (`nivelMueble` en
+  `datos/categorias.js`). Cada nivel da +15 % del efecto del mueble: los fuegos cocinan más rápido, el fregadero friega
+  más, la cámara da más frescura y la decoración más ambiente; las mesas, la barra y la terraza dan un 5 % de propina
+  por nivel a quien se sienta en ellas. En 3D el mueble crece un poco y lleva sus estrellas encima (también de
+  visita). Guardado conserva el nivel y, al venderlo, devuelve además la mitad de lo invertido en mejorarlo. Es
+  opcional: ninguna misión lo pide.
 - **Categorías y misiones**: empiezas con un bar de barrio. En **Misiones** (tecla 7) ves seis retos de cifras
   y de montaje, entre ellos tener la **fachada y el personal al máximo de la categoría** (cada categoría tiene
   su tope de mejoras; en el lujo, el máximo real). Al cumplirlos todos traspasas el local y vuelves a empezar en la categoría siguiente (casa de
@@ -150,7 +158,8 @@ node herramientas/miniaturas.mjs # vuelve a sacar las fotos del catálogo (publi
 npm run build                    # web estática en dist/
 node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato durante 60 días, para ver el ritmo
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
-node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría (SIN_DIARIAS=1: sin cobrar las misiones diarias)
+node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría (SIN_DIARIAS=1: sin cobrar las misiones diarias;
+                                 # SIN_MUEBLES=1: sin mejorar muebles; MUEBLES_AGRESIVO=1: mejorándolos de más)
 ```
 
 ## Estructura
@@ -159,7 +168,8 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
   (`+ − × ÷`, `sqrt`, `floor`) y un generador aleatorio repetible, para que el servidor pueda recalcular la partida.
   - `tiempo.js`: reloj común (intervalos de 5 minutos de juego = 6,25 s reales).
   - `datos/`: perfiles de cliente, platos, mejoras, objetos del plano y estilos. **Sus ids no se renombran nunca.**
-  - `plano.js`: cuadrícula del interior, colocación, acceso, distancias, agobio y autocolocación.
+  - `plano.js`: cuadrícula del interior, colocación, acceso, distancias, agobio y autocolocación; también suma los
+    efectos de los muebles según su nivel (campo `nivel` de cada objeto del plano; sin él, nivel 1).
   - `migraciones.js`: conversión de partidas guardadas entre versiones.
   - `local.js`, `clientes.js`, `intervalo.js`: capacidad, decisión del cliente y simulación de un intervalo.
   - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.

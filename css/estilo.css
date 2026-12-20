@@ -107,6 +107,9 @@ input, select, textarea { user-select: text; }
 .estado-edicion .boton { padding: 0.3rem 0.7rem; }
 .estado-edicion.visitando { background: rgba(47, 74, 110, 0.92); }
 .estado-edicion kbd { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+/* Nivel del mueble elegido (★ por nivel) y lo que da */
+.estado-edicion .nivel-mueble { color: #ffd23f; letter-spacing: 0.08em; font-size: 1.05rem; text-shadow: 0 1px 0 #3a2a1e; }
+.estado-edicion .efecto-nivel { opacity: 0.9; font-size: 0.8rem; }
 
 /* ---------- Registro de lo que pasa (abajo a la izquierda) ---------- */
 .registro {

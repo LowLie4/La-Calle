@@ -1,7 +1,8 @@
 // Plano del local: cuadrícula por zonas, colocación de objetos y las tres reglas de la distribución
 // (acceso desde la puerta y el pase, distancia del pase a las mesas y agobio).
-import { OBJETOS, TAMANOS } from './datos/objetos.js';
+import { OBJETOS, TAMANOS, nivelObjeto, factorNivel, PROPINA_POR_NIVEL } from './datos/objetos.js';
 
+export const MAX_CAMARAS_UTILES = 5; // cámaras que suman calidad (las demás solo cuentan para las recetas)
 export const DENSIDAD_COMODA = 0.5; // plazas por casilla de sala a partir de las cuales la gente come agobiada
 // La puerta está siempre en la columna 4 de la última fila de la sala. Como la sala crece hacia la derecha
 // y hacia abajo, al ampliar la casilla de la puerta siempre cae en una fila nueva (vacía) o sigue reservada.
@@ -123,7 +124,7 @@ const CODIGO_ZONA = { cocina: 1, sala: 2, terraza: 3 };
 function huellaPlano(local) {
   let h = Math.imul(local.niveles.ampliacion + 1, 0x9e3779b1) ^ Math.imul(local.niveles.terraza + 7, 0x85ebca6b);
   for (const o of local.plano.objetos) {
-    const v = (((o.uid * 64 + o.x) * 64 + o.y) * 2 + o.rot) * 4 + CODIGO_ZONA[o.zona];
+    const v = ((((o.uid * 64 + o.x) * 64 + o.y) * 2 + o.rot) * 4 + CODIGO_ZONA[o.zona]) * 4 + nivelObjeto(o);
     h = Math.imul(h ^ v, 0x27d4eb2f) ^ (h >>> 15);
     h = Math.imul(h ^ o.tipo.length, 0x165667b1);
   }
@@ -133,6 +134,16 @@ function huellaPlano(local) {
 /**
  * Análisis del plano (mesas usables, distancias, agobio, equipo colocado). Devuelve un objeto compartido
  * con la caché: no se debe modificar.
+ *
+ * Niveles de los muebles (datos/objetos.js): `fogones`, `fregaderos` y `camaras` siguen contando el equipo sin
+ * mejorar (de ellos dependen las reglas de personal: cada cocinero necesita fuegos, cada friegaplatos un
+ * fregadero), y los niveles se dan aparte como multiplicadores medios, que valen exactamente 1 sin mejoras:
+ *  - factorFogones: media de los factores de nivel de los fuegos, ponderada por sus fogones equivalentes;
+ *  - factorFregado: media de los fregaderos;
+ *  - factorCamaras: media de las MAX_CAMARAS_UTILES cámaras de más nivel (las demás no suman calidad);
+ *  - propina: 1 + PROPINA_POR_NIVEL × (niveles por encima del 1 de las mesas usables, ponderados por plazas);
+ *  - ambienteObjetos ya suma el ambiente de cada objeto multiplicado por su factor de nivel.
+ * mejorados: cuántos muebles colocados están por encima del nivel 1.
  */
 export function analizarPlano(local) {
   const huella = huellaPlano(local);
@@ -149,6 +160,7 @@ function analizarPlanoSinCache(local) {
   const r = {
     mesas: [], plazas: 0, plazasSala: 0, sinAcceso: 0, distanciaMedia: 0, densidad: 0, agobio: 1,
     fogones: 0, fregaderos: 0, camaras: 0, colocados: {}, ambienteObjetos: 0,
+    factorFogones: 1, factorFregado: 1, factorCamaras: 1, propina: 1, mejorados: 0,
   };
   const s = zonas.sala;
   const mapaSala = mapaZona(local, zonas, 'sala');
@@ -167,6 +179,9 @@ function analizarPlanoSinCache(local) {
   }
 
   let sumaDist = 0;
+  // Sumas para los multiplicadores de nivel (solo se usan si hay algún mueble mejorado).
+  let fogonesNivel = 0, fregaderosNivel = 0, plazasExtra = 0;
+  const nivelesCamaras = [];
   for (const o of local.plano.objetos) {
     const def = OBJETOS[o.tipo];
     const z = zonas[o.zona];
@@ -174,10 +189,16 @@ function analizarPlanoSinCache(local) {
     if (o.x + w > z.ancho || o.y + h > z.alto) continue; // fuera del plano (no debería pasar)
     r.colocados[o.tipo] = (r.colocados[o.tipo] ?? 0) + 1;
     const e = def.efectos;
-    r.ambienteObjetos += e.ambiente ?? 0;
+    const nivel = nivelObjeto(o);
+    const f = factorNivel(nivel);
+    if (nivel > 1) r.mejorados += 1;
+    r.ambienteObjetos += nivel > 1 ? (e.ambiente ?? 0) * f : e.ambiente ?? 0;
     r.fogones += e.fogones ?? 0;
     r.fregaderos += e.fregadero ?? 0;
     r.camaras += e.camara ?? 0;
+    fogonesNivel += (e.fogones ?? 0) * f;
+    fregaderosNivel += (e.fregadero ?? 0) * f;
+    if (e.camara) nivelesCamaras.push(f);
     if (!e.plazas) continue;
     let distancia = -1;
     if (o.zona === 'sala') {
@@ -192,6 +213,17 @@ function analizarPlanoSinCache(local) {
     r.plazas += e.plazas;
     if (o.zona === 'sala') r.plazasSala += e.plazas;
     sumaDist += distancia * e.plazas;
+    plazasExtra += e.plazas * (nivel - 1);
+  }
+  if (r.mejorados > 0) {
+    if (r.fogones > 0) r.factorFogones = fogonesNivel / r.fogones;
+    if (r.fregaderos > 0) r.factorFregado = fregaderosNivel / r.fregaderos;
+    if (nivelesCamaras.length > 0) {
+      nivelesCamaras.sort((a, b) => b - a);
+      const utiles = nivelesCamaras.slice(0, MAX_CAMARAS_UTILES);
+      r.factorCamaras = utiles.reduce((a, b) => a + b, 0) / utiles.length;
+    }
+    if (r.plazas > 0) r.propina = 1 + (PROPINA_POR_NIVEL * plazasExtra) / r.plazas;
   }
   r.distanciaMedia = r.plazas > 0 ? sumaDist / r.plazas : 0;
   r.densidad = r.plazasSala / (s.ancho * s.alto);

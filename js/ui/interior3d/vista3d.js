@@ -2,7 +2,7 @@
 // código), personajes chibi y el editor del plano (fantasma verde/rojo, selección y avisos).
 // Una casilla del plano = 1 unidad. x crece hacia la derecha; z hacia la calle (cocina → sala → terraza).
 import * as THREE from 'three';
-import { OBJETOS } from '../../sim/datos/objetos.js';
+import { OBJETOS, nivelObjeto } from '../../sim/datos/objetos.js';
 import { zonasDelLocal, reservadas, dimensiones } from '../../sim/plano.js';
 import { crearServicio } from '../servicio.js';
 import { cargarModelos, construirObjeto, platoServido } from './modelos.js';
@@ -150,6 +150,27 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
 
   cargarModelos(base).then((n) => { modelosListos = n > 0; firma = ''; });
 
+  // Distintivo de los muebles mejorados: estrellas flotantes (una textura y un material por nivel, creados una
+  // vez y compartidos por todos los muebles; no se desechan al reconstruir). El mueble crece un 3 % por nivel.
+  const ESCALA_POR_NIVEL = 0.03;
+  const materialesNivel = [2, 3].map((nivel) => {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 48;
+    const g = c.getContext('2d');
+    g.font = '700 38px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 6; g.strokeStyle = '#3a2a1e'; g.lineJoin = 'round';
+    const texto = '★'.repeat(nivel);
+    g.strokeText(texto, 64, 26);
+    g.fillStyle = nivel === 3 ? '#ffb02e' : '#ffd23f';
+    g.fillText(texto, 64, 26);
+    const tx = new THREE.CanvasTexture(c);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false });
+  });
+  let estrellasVisibles = 0;
+  const caja = new THREE.Box3();
+
   function textura(fabrica, rx, ry, ox = 0) {
     const t = fabrica.clone();
     t.repeat.set(rx, ry);
@@ -223,6 +244,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     grupo = new THREE.Group();
     escena.add(grupo);
     objetos3d = new Map();
+    estrellasVisibles = 0;
 
     const zonas = zonasDelLocal(local);
     zonasActuales = zonas;
@@ -316,6 +338,18 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       c.grupo.position.set(o.x + w / 2, 0, origen[o.zona] + o.y + h / 2);
       c.grupo.rotation.y = angulo;
       c.grupo.userData.uid = o.uid;
+      const nivel = nivelObjeto(o);
+      c.grupo.userData.escala = 1 + ESCALA_POR_NIVEL * (nivel - 1);
+      if (nivel > 1) { // mejorado: algo más grande y con sus estrellas encima
+        const alto = caja.setFromObject(c.grupo).max.y;
+        c.grupo.scale.setScalar(c.grupo.userData.escala);
+        const estrellas = new THREE.Sprite(materialesNivel[nivel - 2]);
+        estrellas.scale.set(0.52, 0.2, 1);
+        estrellas.position.set(0, Math.max(0.5, alto) + 0.22, 0);
+        estrellas.renderOrder = 6;
+        c.grupo.add(estrellas);
+        estrellasVisibles += 1;
+      }
       grupo.add(c.grupo);
       const asientos = c.asientos.map((s) => {
         const p = new THREE.Vector3(s.x, 0, s.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, angulo).add(c.grupo.position);
@@ -970,21 +1004,53 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     for (const [uid, t0] of rebotes) {
       const k = ahoraS - t0;
       const o = objetos3d.get(uid);
-      if (k > 0.55 || !o) { rebotes.delete(uid); if (o) { o.grupo.scale.set(1, 1, 1); o.grupo.position.y = 0; } continue; }
+      const e = o?.grupo.userData.escala ?? 1; // los mejorados son algo más grandes
+      if (k > 0.55 || !o) { rebotes.delete(uid); if (o) { o.grupo.scale.setScalar(e); o.grupo.position.y = 0; } continue; }
       const f = Math.exp(-5 * k) * Math.cos(k * 18);
-      o.grupo.scale.set(1 - 0.12 * f, 1 + 0.2 * f, 1 - 0.12 * f);
+      o.grupo.scale.set(e * (1 - 0.12 * f), e * (1 + 0.2 * f), e * (1 - 0.12 * f));
       o.grupo.position.y = Math.max(0, 0.12 * f);
     }
   }
 
-  /** Tras (re)construir: los muebles nuevos rebotan. No cuenta la primera construcción ni los cambios grandes (otro local). */
+  /**
+   * Tras (re)construir: los muebles nuevos rebotan, y los que acaban de subir de nivel rebotan con chispas y un
+   * «★ Nivel N». No cuenta la primera construcción ni los cambios grandes (otro local).
+   */
+  let nivelesPrevios = null; // uid → nivel en la construcción anterior
   function detectarMueblesNuevos(local) {
     const uids = new Set(local.plano.objetos.map((o) => o.uid));
+    const niveles = new Map(local.plano.objetos.map((o) => [o.uid, nivelObjeto(o)]));
     if (uidsPrevios) {
       const nuevos = [...uids].filter((u) => !uidsPrevios.has(u));
       if (nuevos.length > 0 && nuevos.length <= 2) for (const u of nuevos) rebotes.set(u, ahoraS);
+      if (nuevos.length <= 2) {
+        for (const [u, n] of niveles) {
+          if (!nivelesPrevios?.has(u) || n <= nivelesPrevios.get(u)) continue;
+          rebotes.set(u, ahoraS);
+          const o3 = objetos3d.get(u);
+          if (!o3) continue;
+          const p = o3.grupo.position;
+          textoFlotante(`★ Nivel ${n}`, p.x, 1.4, p.z);
+          chispasEn(p.x, 0.9, p.z);
+        }
+      }
     }
     uidsPrevios = uids;
+    nivelesPrevios = niveles;
+  }
+
+  /** Un puñado de confeti que sale del mueble mejorado (de la misma piscina que el de las celebraciones). */
+  function chispasEn(x, y, z) {
+    let n = 0;
+    for (const m of confeti) {
+      if (m.visible) continue;
+      m.position.set(x + (Math.random() - 0.5) * 0.4, y, z + (Math.random() - 0.5) * 0.4);
+      m.userData.v.set((Math.random() - 0.5) * 1.4, 1.6 + Math.random() * 1.2, (Math.random() - 0.5) * 1.4);
+      m.userData.giro.set(Math.random() * 8, Math.random() * 8, Math.random() * 8);
+      m.userData.vida = 1.2 + Math.random() * 0.4;
+      m.visible = true;
+      if (++n >= 16) break;
+    }
   }
 
   // ---------- Bucle ----------
@@ -1034,6 +1100,6 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   return {
     dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad, celebrar,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
   };
 }
