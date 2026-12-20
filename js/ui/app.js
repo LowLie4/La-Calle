@@ -281,6 +281,7 @@ function actualizarBarra(ahora) {
   $('categoria-local').textContent = `${cat.icono} ${cat.nombre}`;
   $('categoria-local').title = `Categoría del local: ${cat.nombre}. Pulsa para ver las misiones.`;
   $('dinero').textContent = formatearMonedas(l.dinero);
+  $('dinero').classList.toggle('deuda', l.dinero < 0);
   $('fama').textContent = formatearEstrellas(l.fama);
   $('clientes-hoy').textContent = formatearNumero(Math.floor(l.stats.hoy.clientes));
   const min = minutoActual(ahora);

@@ -129,7 +129,7 @@ export function simularIntervalo(estado) {
     const entero = Math.floor(total);
     local.restoCentimos = total - entero;
     local.dinero += entero;
-    if (local.dinero < 0) { local.dinero = 0; local.restoCentimos = 0; }
+    // El dinero puede quedar en negativo (deuda): los sueldos se pagan aunque no haya caja y se compensa con los ingresos.
 
     if (r.clientes > 0) {
       const media = r.sumaValoraciones / r.clientes;

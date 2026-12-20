@@ -111,10 +111,14 @@ test('los sueldos se descuentan', () => {
   assert.ok(b.resumen.gastos > a.resumen.gastos);
 });
 
-test('el dinero nunca baja de cero', () => {
+test('sin caja los sueldos dejan el dinero en negativo (deuda)', () => {
   const e = nuevo();
-  local(e).niveles.jefe = 5;
+  local(e).niveles.camarero = 5;
+  local(e).niveles.cocinero = 3;
   local(e).dinero = 0;
-  const { estado } = avanzar(e, e.intervalo + INTERVALOS_POR_DIA);
-  assert.ok(local(estado).dinero >= 0);
+  local(e).cola = Object.fromEntries(Object.keys(local(e).cola).map((k) => [k, 0]));
+  const { estado, resumen } = avanzar(e, e.intervalo + 1);
+  assert.ok(resumen.gastos > 0);
+  assert.ok(resumen.ingresos < resumen.gastos, "sin clientes solo hay gasto");
+  assert.ok(local(estado).dinero < 0, `dinero ${local(estado).dinero}`);
 });

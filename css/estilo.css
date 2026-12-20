@@ -530,3 +530,5 @@ dialog form { margin-top: 0.8rem; }
 }
 @keyframes tut-flecha { 0%, 100% { top: -1.5rem; } 50% { top: -1.9rem; } }
 @media (prefers-reduced-motion: reduce) { .tut-resalte, .dock button.tut-resalte::after { animation: none; } }
+
+.recurso.monedas b.deuda { color: #e5484d; }
