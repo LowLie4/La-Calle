@@ -74,6 +74,22 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 - Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
 - La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
 
+## Tutorial
+
+- En el primer arranque aparece la tarjeta flotante **Tutorial** (arriba a la izquierda) con el objetivo actual, el
+  progreso (n/6) y un resaltado pulsante sobre la pestaña o el botón que toca. Seis pasos: colocar una mesa, ajustar la
+  carta (cambiar un precio o investigar una receta), contratar un camarero, mejorar la fachada, abrir **Misiones** y
+  abrir **Calle** (o **Amigos**).
+- Cada paso se detecta leyendo el estado de la partida (la simulación no sabe nada del tutorial), así que avanza solo
+  al cumplirlo, también si ya lo habías hecho antes.
+- La **✕** de la tarjeta la oculta, **Saltar tutorial** lo abandona y **Repetir tutorial** (en Ajustes y en la pestaña
+  **Local**) lo muestra de nuevo: si estaba en marcha, sigue donde iba; si no, empieza otra vez y los pasos se pasan
+  con **Siguiente**.
+- Una partida ya avanzada (más de 30 clientes servidos, personal contratado o categoría superior) no lo ve al
+  actualizar. Su progreso va en la clave `la-calle:tutorial` (`{ paso, saltado, completado }`, más `oculto` y `repaso`).
+- Código en `js/ui/tutorial.js`; los textos, en `js/textos.js`. Por ahora no da monedas de premio (eso exigiría una
+  acción nueva en la simulación).
+
 ## Calles con amigos
 
 - Pestaña **Amigos** (tecla 8): entra con tu correo (te llega un enlace, sin contraseña) o con tu cuenta de Google.
@@ -140,10 +156,11 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
   es Fredoka (OFL). Licencias y autores en [`ASSETS.md`](ASSETS.md).
 - `css/estilo.css`: la interfaz de juego (HUD, barra de menús, ventanas, tarjetas de mejora y catálogo).
 - Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
-  `la-calle:modo` (calle con amigos en la que juegas) y `la-calle:calle:<id>` (copia de cada calle con los cambios
+  `la-calle:tutorial` (progreso del tutorial), `la-calle:modo` (calle con amigos en la que juegas) y `la-calle:calle:<id>` (copia de cada calle con los cambios
   aún sin enviar). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
+- `js/ui/tutorial.js`: tutorial por objetivos del primer arranque.
 - `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright.
 
 ## Próximas fases

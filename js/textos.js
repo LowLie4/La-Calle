@@ -24,6 +24,24 @@ export const T = {
     `Cierre del día ${dia}: ${clientes} clientes, ${monedas} monedas de beneficio, ${estrellas} ⭐ de media.`,
   bienvenida: 'Has abierto un local pequeño y destartalado: 2 mesas, un fogón y 3 platos. En la calle hay otros cinco restaurantes: ¡a por ellos!',
   llegaCalle: 'Ahora tu local comparte calle con cinco vecinos. Mira la pestaña Calle (tecla 6) para ver cómo os repartís los clientes.',
+  tutorial: {
+    titulo: 'Tutorial',
+    saltar: 'Saltar tutorial',
+    ocultar: 'Ocultar el tutorial (puedes volver con «Repetir tutorial» en Ajustes o en la pestaña Local)',
+    siguiente: 'Siguiente ›',
+    repetir: 'Repetir tutorial',
+    repetirAyuda: 'Vuelve a mostrar la guía de primeros pasos.',
+    terminado: '¡Tutorial completado! Ya sabes lo básico: ahora, a hacer crecer tu local.',
+    hecho: (titulo) => `✔ Tutorial: ${titulo}`,
+    pasos: {
+      mesa: { titulo: 'Coloca una mesa', texto: 'Abre la Tienda (tecla 1), pulsa «Comprar» en una mesa y haz clic en el plano para colocarla (R la gira).' },
+      carta: { titulo: 'Ajusta la carta', texto: 'En Menú (tecla 3) cambia el precio de un plato o investiga una receta nueva.' },
+      camarero: { titulo: 'Contrata un camarero', texto: 'En Personal (tecla 2) contrata a tu primer camarero. Si aún no te llega, sigue sirviendo y vuelve cuando tengas monedas.' },
+      fachada: { titulo: 'Mejora la fachada', texto: 'En Fachada (tecla 4) mejora el rótulo, el toldo, el escaparate o las luces: atraen a más clientes.' },
+      misiones: { titulo: 'Mira las misiones', texto: 'Abre Misiones (tecla 7): cumpliéndolas traspasas el local a una categoría mejor.' },
+      calle: { titulo: 'Asómate a la calle', texto: 'Abre Calle (tecla 6) para ver cómo te va frente a tus vecinos; si hay servidor, en Amigos juegas con otras personas.' },
+    },
+  },
   ausenciaCalle: (n) => (n === 1 ? 'En la calle ha habido 1 novedad.' : `En la calle ha habido ${n} novedades.`),
 };
 

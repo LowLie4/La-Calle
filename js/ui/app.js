@@ -30,6 +30,7 @@ import { redDisponible, modoPrueba } from '../red/config.js';
 import { obtenerConexion, vuelveDeEntrar } from '../red/conexion.js';
 import { crearPartidaEnLinea } from '../red/enLinea.js';
 import { renderAmigos } from '../red/panelAmigos.js';
+import { crearTutorial } from './tutorial.js';
 
 const UMBRAL_RESUMEN = 48; // intervalos (5 min reales): a partir de aquí se muestra «Mientras no estabas»
 const $ = (id) => document.getElementById(id);
@@ -286,6 +287,7 @@ function actualizarBarra(ahora) {
 }
 
 function renderPanel(forzar = false) {
+  tutorial.actualizar(estado, ventanaAbierta ? pestana : null); // tutorial por objetivos (js/ui/tutorial.js)
   const contenido = $('contenido');
   const escribiendo = contenido.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
   if (escribiendo && !forzar) {
@@ -979,6 +981,8 @@ function fotograma() {
   requestAnimationFrame(fotograma);
 }
 
+// Tutorial del primer arranque: una partida avanzada que se abre por primera vez con él no lo ve (ya sabe jugar).
+const tutorial = crearTutorial({ almacen, leerEstado: () => estado, avisar: (texto) => { registrar(texto); avisar(texto, 3200); } });
 $('version').textContent = `La Calle v${VERSION}`;
 $('teclas-pestanas').textContent = String(PESTANAS.length);
 if (enLinea) {

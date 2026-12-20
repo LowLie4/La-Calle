@@ -48,6 +48,12 @@ const errores = [];
 const navegador = await chromium.launch();
 try {
   const contexto = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: ESCALA });
+  // El tutorial (js/ui/tutorial.js) queda saltado en estas pruebas para que su tarjeta no tape nada; se comprueba aparte.
+  await contexto.addInitScript(() => {
+    try { // about:blank no deja leer localStorage
+      if (!localStorage.getItem('la-calle:tutorial')) localStorage.setItem('la-calle:tutorial', JSON.stringify({ paso: 6, saltado: true, completado: false }));
+    } catch { /* sin almacén */ }
+  });
   const pagina = await contexto.newPage();
   // «GL Driver Message … ReadPixels» lo emite el GPU por software del navegador headless al hacer capturas: no es del juego.
   pagina.on('console', (m) => {
@@ -63,6 +69,68 @@ try {
   assert.match(await pagina.textContent('#registro'), /destartalado/);
   await pagina.screenshot({ path: 'capturas/1-inicio.png' });
   console.log('✔ partida nueva');
+
+  // 1b. Tutorial del primer arranque (en otra partida nueva, para no tocar la de las pruebas siguientes).
+  {
+    const ct = await navegador.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: ESCALA });
+    const pt = await ct.newPage();
+    pt.on('console', (m) => {
+      if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errores.push(`[tutorial ${m.type()}] ${m.text()}`);
+    });
+    pt.on('pageerror', (e) => errores.push(`[pageerror tutorial] ${e.message}`));
+    await pt.goto(URL);
+    await pt.waitForFunction(() => /destartalado/.test(document.querySelector('#registro')?.textContent ?? ''), null, { timeout: 30000 });
+    const tarjeta = pt.locator('#tutorial');
+    assert.equal(await tarjeta.isVisible(), true, 'el tutorial aparece en una partida nueva');
+    assert.match(await tarjeta.textContent(), /1\/6/);
+    assert.match(await tarjeta.textContent(), /Coloca una mesa/);
+    assert.equal(await pt.locator('#pestanas [data-pestana="mobiliario"].tut-resalte').count(), 1, 'se resalta la pestaña Tienda');
+    await pt.screenshot({ path: 'capturas/10-tutorial.png' });
+    // Con la Tienda abierta el resaltado pasa al botón de la mesa.
+    await pt.keyboard.press('1');
+    await pt.waitForSelector('#contenido button[data-accion="elegirObjeto"][data-objeto="mesa_2"].tut-resalte');
+    await pt.screenshot({ path: 'capturas/10b-tutorial-tienda.png' });
+    // Completar el paso: comprar la mesa y colocarla en un hueco libre.
+    await pt.click('#contenido button[data-accion="elegirObjeto"][data-objeto="mesa_2"]');
+    const sitio = await pt.evaluate(async () => {
+      const { autocolocar } = await import('/js/sim/plano.js');
+      return autocolocar(window.laCalle.estado().locales[0], 'mesa_2');
+    });
+    await pt.waitForFunction(() => window.laCalle.vista().en3d, null, { timeout: 20000 });
+    await pt.waitForTimeout(800);
+    await clicEnCasilla(pt, sitio.zona, sitio.x, sitio.y);
+    await pt.waitForFunction(() => /2\/6/.test(document.querySelector('#tutorial')?.textContent ?? ''), null, { timeout: 5000 });
+    assert.match(await tarjeta.textContent(), /Ajusta la carta/);
+    assert.deepEqual(await pt.evaluate(() => JSON.parse(localStorage.getItem('la-calle:tutorial'))).then(({ paso, saltado, completado }) => ({ paso, saltado, completado })),
+      { paso: 1, saltado: false, completado: false });
+    // Recargar mantiene el estado.
+    await pt.waitForTimeout(500);
+    await pt.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await pt.reload();
+    await pt.waitForSelector('#tutorial:not([hidden])');
+    assert.match(await tarjeta.textContent(), /2\/6/);
+    // Ocultar y volver con «Repetir tutorial» (Ajustes).
+    await pt.click('#tutorial [data-tutorial="ocultar"]');
+    assert.equal(await tarjeta.isVisible(), false);
+    await pt.click('#abrir-ajustes');
+    await pt.click('#repetir-tutorial');
+    assert.equal(await tarjeta.isVisible(), true);
+    assert.match(await tarjeta.textContent(), /2\/6/); // en marcha y oculto: solo se vuelve a mostrar
+    // Saltar lo oculta, también tras recargar.
+    await pt.click('#tutorial [data-tutorial="saltar"]');
+    assert.equal(await tarjeta.isVisible(), false);
+    assert.equal(await pt.locator('.tut-resalte').count(), 0, 'sin tutorial no hay resaltado');
+    await pt.reload();
+    await pt.waitForTimeout(800);
+    assert.equal(await pt.locator('#tutorial').isVisible(), false);
+    assert.equal((await pt.evaluate(() => JSON.parse(localStorage.getItem('la-calle:tutorial')))).saltado, true);
+    // Repetir desde la pestaña Local lo reinicia en modo repaso (desde el paso 1).
+    await pt.keyboard.press('5');
+    await pt.click('#contenido [data-accion="repetirTutorial"]');
+    assert.match(await tarjeta.textContent(), /1\/6/);
+    await ct.close();
+  }
+  console.log('✔ tutorial: aparece, resalta, avanza, se oculta, se salta, se repite y recuerda su estado');
 
   // 2. Inyectar dinero y comprar una mesa.
   await modificarPartida(pagina, () => {

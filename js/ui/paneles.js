@@ -320,7 +320,8 @@ function panelLocal(estado, local, stats) {
     <h4 class="seccion">Ayer</h4>
     <dl class="datos">${filasAyer}</dl>
     <h4 class="seccion">Gestión</h4>
-    ${listaMejoras(local, 'general')}`;
+    ${listaMejoras(local, 'general')}
+    <p class="nota"><button class="enlace" data-accion="repetirTutorial" title="${T.tutorial.repetirAyuda}">🎓 ${T.tutorial.repetir}</button></p>`;
 }
 
 /** Texto de una novedad de la calle (lo que ha hecho un vecino). */

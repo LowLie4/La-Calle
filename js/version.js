@@ -3,6 +3,14 @@ export const VERSION = '0.11.0';
 
 export const CHANGELOG = [
   {
+    version: '0.12.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Tutorial por objetivos en el primer arranque: una tarjeta «Tutorial» con el objetivo actual y el progreso (n/6) te lleva por seis pasos (colocar una mesa, ajustar la carta, contratar un camarero, mejorar la fachada, ver las misiones y asomarte a la calle), con un resaltado pulsante sobre el botón o la pestaña que toca.',
+      'Se puede ocultar con la ✕, saltar con «Saltar tutorial» y volver a verlo con «Repetir tutorial» (en Ajustes y en la pestaña Local). Si ya tenías una partida avanzada no te aparece.',
+    ],
+  },
+  {
     version: '0.11.0',
     fecha: '2026-12-20',
     cambios: [
