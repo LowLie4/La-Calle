@@ -708,6 +708,115 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     }
   }
 
+  // ---------- Bolita de ayuda (minijuegos) ----------
+  // Una burbuja con un icono flotando sobre quien pide ayuda (d.bolita = { id, icono, ancla }, la decide
+  // minijuegos/controlador.js). La pulsa app.js con bolitaBajo(); si el picking falla, queda el aviso del HUD.
+  const texturasBolita = new Map(); // icono → textura
+  function texturaBolita(icono) {
+    if (texturasBolita.has(icono)) return texturasBolita.get(icono);
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(46, 44, 6, 64, 64, 58);
+    gr.addColorStop(0, 'rgba(255,255,255,0.98)');
+    gr.addColorStop(0.7, 'rgba(196,232,252,0.94)');
+    gr.addColorStop(1, 'rgba(126,192,238,0.96)');
+    g.fillStyle = gr; g.strokeStyle = '#3a2a1e'; g.lineWidth = 5;
+    g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath(); g.ellipse(40, 36, 11, 6, -0.7, 0, Math.PI * 2); g.fill();
+    g.font = '58px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(icono, 64, 70);
+    const tx = new THREE.CanvasTexture(c);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    texturasBolita.set(icono, tx);
+    return tx;
+  }
+  const spriteBolita = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false }));
+  spriteBolita.renderOrder = 14;
+  spriteBolita.scale.set(0.62, 0.62, 1);
+  spriteBolita.visible = false;
+  capaPersonajes.add(spriteBolita);
+  const puntoBolita = new THREE.Vector3();
+
+  /** Punto (centro, a la altura `y`) del primer mueble de ese tipo; false si no hay ninguno. */
+  function puntoDeMueble(tipo, y, v) {
+    for (const o of objetos3d.values()) {
+      if (o.objeto.tipo !== tipo) continue;
+      const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
+      v.set(o.objeto.x + w / 2, y, origen[o.objeto.zona] + o.objeto.y + h / 2);
+      return true;
+    }
+    return false;
+  }
+  const primeroVisible = (lista) => lista.find((m) => m && m.visible) ?? null;
+
+  /** Dónde flota la bolita según a quién (o qué) se refiere; si no está, en medio de la sala. */
+  function ponerPuntoBolita(b, v) {
+    const sala = zonasActuales.sala;
+    switch (b.ancla) {
+      case 'cocinero': {
+        const c = primeroVisible(cocineros);
+        if (c) { v.set(c.position.x, 1.6, c.position.z); return; }
+        if (puntoDeMueble('fogon', 1.7, v)) return;
+        break;
+      }
+      case 'camarero': {
+        const c = primeroVisible(camarerosMallas);
+        if (c) { v.set(c.position.x, 1.6, c.position.z); return; }
+        break;
+      }
+      case 'cliente': {
+        const c = primeroVisible([...mallasClientes.values()]);
+        if (c) { v.set(c.position.x, 1.6, c.position.z); return; }
+        break;
+      }
+      case 'fregadero':
+        if (puntoDeMueble('fregadero', 1.5, v)) return;
+        break;
+      case 'fogon':
+        if (puntoDeMueble('fogon', 1.7, v) || puntoDeMueble('paellera', 1.7, v)) return;
+        break;
+      case 'suelo': { // una mancha en un punto de la sala distinto en cada bolita
+        const k = Math.abs(Math.floor(b.id));
+        v.set(0.8 + (((k * 7) % 10) / 10) * Math.max(0.5, sala.ancho - 1.6), 0.55, origen.sala + 0.8 + (((k * 3) % 7) / 7) * Math.max(0.3, sala.alto - 1.6));
+        return;
+      }
+      default: break;
+    }
+    v.set(sala.ancho / 2, 1.6, origen.sala + sala.alto / 2);
+  }
+
+  function actualizarBolita(b, t) {
+    if (!b || !zonasActuales) { spriteBolita.visible = false; return; }
+    ponerPuntoBolita(b, puntoBolita);
+    const tx = texturaBolita(b.icono);
+    if (spriteBolita.material.map !== tx) { spriteBolita.material.map = tx; spriteBolita.material.needsUpdate = true; }
+    const pulso = 1 + Math.sin(t * 4) * 0.06;
+    spriteBolita.scale.set(0.62 * pulso, 0.62 * pulso, 1);
+    spriteBolita.position.set(puntoBolita.x, puntoBolita.y + Math.abs(Math.sin(t * 2.4)) * 0.14, puntoBolita.z);
+    spriteBolita.visible = true;
+  }
+
+  /** Posición de la bolita en coordenadas de cliente (o null si no se ve). */
+  function pantallaDeBolita() {
+    if (!spriteBolita.visible) return null;
+    camara.updateMatrixWorld();
+    const p = spriteBolita.position.clone().project(camara);
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  }
+
+  /** ¿Está la bolita bajo ese punto de la pantalla? El blanco es generoso (al menos 26 px de radio) para el dedo. */
+  function bolitaBajo(clientX, clientY) {
+    const s = pantallaDeBolita();
+    if (!s) return false;
+    const pxPorUnidad = canvas.clientHeight / ((camara.top - camara.bottom) / camara.zoom);
+    const radio = Math.max(26, (0.62 * pxPorUnidad) / 2 + 10);
+    return Math.hypot(clientX - s.x, clientY - s.y) <= radio;
+  }
+
   // ---------- Día y noche ----------
   function actualizarLuz(d) {
     const noche = d.oscuridad ?? 0;
@@ -1112,6 +1221,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     actualizarFantasma(local, d);
     actualizarSeleccion(local, d, t);
     actualizarPersonajes(local, d, t, dt);
+    actualizarBolita(d.bolita ?? null, t);
     actualizarLuz(d);
     actualizarEfectos(dt);
     renderer.render(escena, camara);
@@ -1126,8 +1236,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   aplicarCalidad();
 
   return {
-    dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad, celebrar,
+    dibujar, casillaEn, objetoBajo, pantallaDeCasilla, bolitaBajo, pantallaDeBolita, girar, acercar, fijarCalidad, celebrar,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio, bolita: spriteBolita.visible }),
   };
 }

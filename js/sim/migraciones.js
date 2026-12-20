@@ -134,5 +134,14 @@ export function migrarEstado(version, estado) {
     };
     v = 8;
   }
-  return v === 8 ? e : null;
+  if (v === 8) {
+    // v8 → v9: minijuegos de ayuda. Cada local empieza sin ningún cobro hecho (los que ya lo traigan no cambian).
+    e = {
+      ...e,
+      version: 9,
+      locales: e.locales.map((l) => ({ ...l, minijuegos: l.minijuegos ?? { dia: -1, hechos: 0, ultimo: null } })),
+    };
+    v = 9;
+  }
+  return v === 9 ? e : null;
 }

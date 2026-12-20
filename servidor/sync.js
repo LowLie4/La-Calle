@@ -129,7 +129,7 @@ export function procesar(estadoEntrada, indice, acciones, ahora, presupuesto = {
     estado = r.estado;
     if (!r.llegado) { sinProcesar = ordenadas.length - k; break; }
     local().abiertoHasta = Math.max(local().abiertoHasta, estado.intervalo + limite);
-    const motivo = aplicarEnLocal(local(), a.accion);
+    const motivo = aplicarEnLocal(local(), a.accion, { intervalo: estado.intervalo });
     if (motivo) rechazadas.push({ n: a.n, motivo });
     else {
       aceptadas.push(a.n);

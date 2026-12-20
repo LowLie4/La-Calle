@@ -48,6 +48,10 @@
   </header>
 
   <div id="estado-edicion" class="estado-edicion" aria-live="polite"></div>
+  <!-- Minijuegos de ayuda: aviso alternativo a la bolita 3D (js/ui/minijuegos/controlador.js). -->
+  <button id="aviso-ayuda" class="aviso-ayuda" hidden title="Alguien necesita ayuda: pulsa para ayudar (B)">
+    <span aria-hidden="true">🫧</span> <span class="aviso-texto">Alguien necesita ayuda</span> <kbd>B</kbd>
+  </button>
   <ul id="registro" class="registro" aria-live="polite"></ul>
 
   <!-- Ventana de la categoría elegida en la barra de abajo. -->
@@ -95,6 +99,12 @@
       </select>
       <small id="controles-estado" class="nota"></small>
     </label>
+    <label class="campo">Minijuegos de ayuda
+      <select id="minijuegos-ajuste">
+        <option value="si">Sí: de vez en cuando alguien pide ayuda y te paga</option>
+        <option value="no">No: sin minijuegos</option>
+      </select>
+    </label>
     <button id="ajustes-pantalla" class="boton secundario">⛶ Pantalla completa <kbd>F</kbd></button>
     <button id="repetir-tutorial" class="boton secundario">🎓 Repetir tutorial</button>
     <div id="instalar-bloque" class="instalar" hidden>
@@ -108,12 +118,14 @@
       <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca</li>
       <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza</li>
       <li>Muebles: clic para colocar, <kbd>R</kbd> gira, <kbd>M</kbd> mueve, <kbd>Supr</kbd> guarda</li>
+      <li>Cuando aparece una burbuja 🫧 de ayuda: clic en ella o <kbd>B</kbd> para ayudar · <kbd>Esc</kbd> cierra el minijuego</li>
     </ul>
     <ul class="ayuda ayuda-tactil">
       <li>Toca las pestañas de abajo para abrir y cerrar los menús; la hoja se amplía deslizándola hacia arriba</li>
       <li>Pellizca para acercar o alejar, arrastra con un dedo para desplazarte y usa los botones ⟲ ⟳ − + de la esquina</li>
       <li>Muebles: toca uno para elegirlo (Mover, Girar, Guardar, Vender). Al colocar o mover, toca una casilla para ver dónde queda y confirma con ✔ (o toca la misma casilla otra vez)</li>
       <li>Un toque largo cancela, como el clic derecho. Si tienes teclado, sus teclas también funcionan</li>
+      <li>Si aparece una burbuja 🫧 sobre alguien, tócala (o toca el aviso de arriba) para ayudar y ganar monedas</li>
     </ul>
     <p class="nota"><span id="version"></span> · <button id="ver-creditos" class="enlace">Créditos</button></p>
     <form method="dialog"><button class="boton principal">Volver al juego</button></form>
@@ -142,6 +154,18 @@
     <p id="ausencia-cerrado" class="aviso"></p>
     <p id="ausencia-calle" class="nota"></p>
     <form method="dialog"><button class="boton principal" autofocus>¡A trabajar!</button></form>
+  </dialog>
+
+  <!-- Minijuego de ayuda: el controlador rellena el título y el área de juego. -->
+  <dialog id="minijuego" class="dialogo minijuego" aria-labelledby="minijuego-titulo">
+    <header class="mj-cabecera">
+      <span class="mj-icono" aria-hidden="true"></span>
+      <h2 id="minijuego-titulo" class="mj-titulo"></h2>
+      <button type="button" class="cerrar mj-cerrar" title="Cerrar sin recompensa (Esc)" aria-label="Cerrar el minijuego">✕</button>
+    </header>
+    <p class="mj-instrucciones nota"></p>
+    <div class="mj-area" tabindex="-1"></div>
+    <div class="mj-resultado" hidden></div>
   </dialog>
 
   <dialog id="creditos" class="dialogo">
