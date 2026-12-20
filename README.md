@@ -33,7 +33,8 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 - **Pantalla completa como un juego**: el mundo ocupa toda la ventana y la interfaz flota encima. Arriba, el
   nombre de tu restaurante, las monedas, la fama, los clientes y la hora; ⛶ (o **F**) pone la pantalla completa y
   ⚙️ abre los ajustes (calidad de los gráficos, controles y créditos). Abajo, la **barra de menús**: un clic (o las
-  teclas **1–6**, y **7** con el juego en línea) abre la ventana de esa categoría y otro clic, **Esc** o ✕ la cierra.
+  teclas **1–8**: Misiones en el 7, Amigos en el 8 con el juego en línea y Opiniones en la siguiente, 8 o 9) abre la
+  ventana de esa categoría y otro clic, **Esc** o ✕ la cierra.
   Las mejoras salen como tarjetas con su icono, sus niveles y el precio; los muebles, como un **catálogo con la foto
   de cada artículo**. En el móvil, la ventana sube desde abajo.
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
@@ -53,7 +54,24 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   su tope de mejoras; en el lujo, el máximo real). Al cumplirlos todos traspasas el local y vuelves a empezar en la categoría siguiente (casa de
   comidas, marisquería, cocina de autor y restaurante de lujo), que cobra más. Cada amigo sube a su ritmo, los
   vecinos automáticos también, y la clasificación de la calle va por categoría. `node herramientas/equilibrar-categorias.mjs`
-  simula cuántos días de juego cuesta cada una (unos 38 en total).
+  simula cuántos días de juego cuesta cada una (unos 38 en total; unos 36 si se cobran todas las misiones diarias).
+- **Misiones diarias y racha**: en **Misiones** hay además tres misiones del día (fácil, media y difícil: atender
+  clientes, cobrar, mantener la valoración media o servir raciones de un plato), que se ajustan a lo que hizo tu local
+  ayer y dan monedas según la categoría; con las tres, premio extra. Se cumplen solas mientras el local trabaja,
+  también sin ti, pero el premio se **reclama** antes de que acabe el día de juego (si no, se pierde). Un punto rojo en
+  la pestaña avisa de que hay algo por reclamar. La **racha** cuenta los días seguidos con al menos una misión diaria
+  cumplida: cada día desde el segundo sube los premios un 10 % (hasta +30 %) y se pierde si pasa un día sin cumplir
+  ninguna (por ejemplo, porque el local cerró al pasar su límite sin conexión).
+- **Opiniones** (pestaña 💬, tras Misiones): reseñas de tus clientes al estilo de las de Google. De cada intervalo,
+  unos pocos clientes servidos (como mucho 3) dejan estrellas y un comentario; la causa sale de lo que pasó de verdad
+  en el local: **precio** (caro frente a lo que esperaban), **espera**, **agobio** (mesas apretadas), **calidad**,
+  **limpieza** (faltan platos limpios), alguna **graciosa** o **todo bien**. La pestaña enseña la nota media, las
+  reseñas recientes y un **diagnóstico** con barras por causa y un consejo concreto para la queja principal (qué
+  plato bajar de precio, qué frena el servicio…), o «Tus clientes están contentos». Una reseña nueva de 1–2 estrellas
+  enciende un punto rojo en la pestaña; con el local abierto, la reseña breve («⭐⭐ Tardaron mucho») flota sobre la
+  mesa en 3D cuando el cliente paga y se va. «Mientras no estabas» cuenta las reseñas nuevas, la mejor y la peor, y
+  al visitar el local de un amigo se ve su nota media y dos reseñas destacadas. Los vecinos automáticos no llevan
+  reseñas y las reseñas no cambian la economía (solo se leen los cálculos de la simulación).
 - **Dentro se ve el servicio**: en la barra cada taburete va por libre (gente sola, cada uno a su ritmo); los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
   limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
@@ -71,8 +89,33 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   haz clic en una fachada para ver ese local.
 - Contrata en **Personal**, fija precios e investiga recetas en **Menú** (las recetas piden su equipo colocado),
   mejora la **Fachada** y mira qué te frena en **Local**.
-- Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
+- Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche). Al volver,
+  «Mientras no estabas» resume clientes, monedas y estrellas, y los momentos destacados: la mejor hora, el plato más
+  pedido, los récords, las misiones cumplidas (de categoría y diarias, y los premios diarios perdidos), la racha y, en
+  una calle con amigos, quién te ha adelantado en la clasificación o a quién has adelantado.
 - La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
+- **Sonido**: música tranquila de fondo, murmullo de restaurante que crece con la gente que hay dentro y efectos
+  (cobro, campanilla de la puerta, clic, muebles, misión cumplida, subida de categoría, error). Todo se sintetiza con
+  WebAudio (`js/ui/sonido.js`, sin archivos de audio) y empieza con el primer clic o tecla. El botón del altavoz de la
+  barra (o **M**; con un mueble elegido, **M** lo mueve) lo silencia, y los volúmenes de música y efectos están en
+  *Ajustes*. Se guardan en `la-calle:sonido`. En el interior 3D, al cobrar salen monedas y «+importe» sobre la mesa,
+  hay confeti al cumplir misiones o subir de categoría y los muebles rebotan al colocarse.
+
+## Tutorial
+
+- En el primer arranque aparece la tarjeta flotante **Tutorial** (arriba a la izquierda) con el objetivo actual, el
+  progreso (n/6) y un resaltado pulsante sobre la pestaña o el botón que toca. Seis pasos: colocar una mesa, ajustar la
+  carta (cambiar un precio o investigar una receta), contratar un camarero, mejorar la fachada, abrir **Misiones** y
+  abrir **Calle** (o **Amigos**).
+- Cada paso se detecta leyendo el estado de la partida (la simulación no sabe nada del tutorial), así que avanza solo
+  al cumplirlo, también si ya lo habías hecho antes.
+- La **✕** de la tarjeta la oculta, **Saltar tutorial** lo abandona y **Repetir tutorial** (en Ajustes y en la pestaña
+  **Local**) lo muestra de nuevo: si estaba en marcha, sigue donde iba; si no, empieza otra vez y los pasos se pasan
+  con **Siguiente**.
+- Una partida ya avanzada (más de 30 clientes servidos, personal contratado o categoría superior) no lo ve al
+  actualizar. Su progreso va en la clave `la-calle:tutorial` (`{ paso, saltado, completado }`, más `oculto` y `repaso`).
+- Código en `js/ui/tutorial.js`; los textos, en `js/textos.js`. Por ahora no da monedas de premio (eso exigiría una
+  acción nueva en la simulación).
 
 ## Calles con amigos
 
@@ -107,6 +150,7 @@ node herramientas/miniaturas.mjs # vuelve a sacar las fotos del catálogo (publi
 npm run build                    # web estática en dist/
 node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato durante 60 días, para ver el ritmo
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
+node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría (SIN_DIARIAS=1: sin cobrar las misiones diarias)
 ```
 
 ## Estructura
@@ -119,6 +163,10 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
   - `migraciones.js`: conversión de partidas guardadas entre versiones.
   - `local.js`, `clientes.js`, `intervalo.js`: capacidad, decisión del cliente y simulación de un intervalo.
   - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
+  - `misiones.js` y `diarias.js`: misiones de la categoría y misiones diarias con su racha (elegidas con una
+    semilla de la partida, el local y el día, para que el servidor saque las mismas).
+  - `resenas.js`: reseñas de los clientes (estrellas, causa e ids de frase y autor; historial de 30 y contadores por
+    causa en `local.opiniones`) y su diagnóstico. Los textos están en `js/ui/textosResenas.js`.
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
@@ -140,10 +188,12 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
   es Fredoka (OFL). Licencias y autores en [`ASSETS.md`](ASSETS.md).
 - `css/estilo.css`: la interfaz de juego (HUD, barra de menús, ventanas, tarjetas de mejora y catálogo).
 - Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
+  `la-calle:tutorial` (progreso del tutorial), `la-calle:sonido` (silencio y volúmenes),
   `la-calle:modo` (calle con amigos en la que juegas) y `la-calle:calle:<id>` (copia de cada calle con los cambios
   aún sin enviar). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
+- `js/ui/tutorial.js`: tutorial por objetivos del primer arranque.
 - `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright.
 
 ## Próximas fases

@@ -160,3 +160,20 @@ test('el ciclo completo de un taburete, atendido por el camarero delante de él'
   assert.deepEqual([...tareas].sort(), ['limpiar', 'nota', 'servir']);
   assert.ok(cerca > 0, 'el camarero se coloca junto al taburete que atiende');
 });
+
+test('el servicio avisa de cada entrada de clientes y de cada cobro (para campanilla y monedas)', () => {
+  const s = crearServicio({ aleatorio: aleatorio(7) });
+  const local = crearLocal('A');
+  const zonas = zonasDelLocal(local);
+  const analisis = analizarPlano(local);
+  const vistos = { entra: 0, pago: 0 };
+  for (let t = 0; t < 120; t += 0.05) {
+    const est = s.actualizar({ local, zonas, analisis, ocupacion: 1, camareros: 1, cocineros: 1 }, 0.05);
+    for (const e of est.eventos) {
+      vistos[e.tipo]++;
+      assert.ok(e.comensales >= 1 && e.uid !== undefined);
+    }
+  }
+  assert.ok(vistos.entra > 0, 'entran clientes');
+  assert.ok(vistos.pago > 0, 'pagan al irse');
+});

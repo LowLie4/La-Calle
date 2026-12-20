@@ -10,6 +10,11 @@ import { motivoNoSubir, mejorasDelGrupo, progresoMisiones } from '../js/sim/misi
 import { IDS_MEJORAS } from '../js/sim/datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from '../js/sim/datos/platos.js';
 
+/** Reclama todos los premios de las misiones diarias que se puedan (el jugador razonable no se deja ninguno). */
+export function reclamarDiarias(l) {
+  for (const id of ['d0', 'd1', 'd2', 'bonus']) aplicarEnLocal(l, { tipo: 'reclamarDiaria', id });
+}
+
 /** Compra siempre lo más barato que pueda (hasta 20 compras seguidas). Devuelve el estado nuevo. */
 export function codicioso(e, indice = e.jugador) {
   for (let k = 0; k < 20; k++) {
@@ -91,6 +96,7 @@ function cuello(l, analisis) {
 /** Compra lo que más rinde, con prioridad para las misiones; sube de categoría en cuanto puede. Muta el estado. */
 export function razonable(e, indice = e.jugador) {
   const l = e.locales[indice];
+  if (process.env.SIN_DIARIAS !== '1') reclamarDiarias(l); // SIN_DIARIAS=1: como antes de las misiones diarias
   if (motivoNoSubir(l) === null) aplicarEnLocal(l, { tipo: 'subirCategoria' });
   for (let k = 0; k < 30; k++) {
     const analisis = analizarPlano(l);

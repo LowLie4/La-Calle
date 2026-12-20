@@ -271,6 +271,7 @@ function mirarA(a, objeto, punto = null) {
  *    aviso: 'carta' | 'llamando' | 'esperando' | null.
  *  - clientes: [{ id, semilla, zona, x, y, dx, dy, andando, mesa (uid del mueble), asiento, sentado }]
  *  - camareros: [{ zona, x, y, dx, dy, andando, bandeja, trabajando, visible }]
+ *  - eventos: sucesos de este fotograma, { tipo: 'entra' | 'pago', uid, asiento, comensales } (cobro y campanilla).
  *  - cocinando: comandas que se están preparando ahora; platosEnPase: platos listos esperando al camarero.
  */
 export function crearServicio({ aleatorio = Math.random } = {}) {
@@ -286,6 +287,8 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
   // Al abrir la vista el local ya está en marcha: en los primeros segundos (la ocupación puede tardar un
   // fotograma en llegar) se reparte gente ya sentada.
   let arranque = 2;
+  let eventos = []; // sucesos de este fotograma para los efectos: { tipo: 'entra' | 'pago', uid, asiento, comensales }
+  let precalentando = false;
 
   function reiniciar(local, zonas, analisis) {
     caminos = crearCaminos(local, zonas);
@@ -310,6 +313,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     listos = [];
     espera = 0;
     arranque = 2;
+    eventos = [];
   }
 
   /** Al empezar, sienta grupos en fases variadas del servicio hasta la ocupación que toca. */
@@ -319,7 +323,9 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     while (dentro < objetivo && libres.length) {
       const mesa = libres.splice(Math.floor(aleatorio() * libres.length), 1)[0];
       const tope = Math.min(mesa.plazas, objetivo - dentro, 4);
+      precalentando = true;
       llegaGrupo(mesa, 1 + Math.floor(aleatorio() * tope));
+      precalentando = false;
       for (const c of mesa.grupo) {
         const fin = c.camino.at(-1);
         c.zona = fin.zona; c.x = fin.x; c.y = fin.y; c.camino = null; c.retraso = 0; c.sentado = true;
@@ -350,11 +356,13 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
       clientes.push(c);
       mesa.grupo.push(c);
     }
+    if (!precalentando) eventos.push({ tipo: 'entra', uid: mesa.uid, asiento: mesa.asiento, comensales: tam });
   }
 
   function terminaGrupo(mesa) {
     const lado = aleatorio() < 0.5 ? -1 : 1;
     const camino = caminos.calleAMesa(mesa.objeto, lado, mesa.asiento).slice().reverse();
+    eventos.push({ tipo: 'pago', uid: mesa.uid, asiento: mesa.asiento, comensales: mesa.grupo.length }); // pagan y se van
     mesa.grupo.forEach((c, i) => {
       c.sentado = false;
       c.saliendo = true;
@@ -549,7 +557,10 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
         aviso: AVISOS[m.estado] ?? null,
       });
     }
+    const sucesos = eventos;
+    eventos = [];
     return {
+      eventos: sucesos,
       mesas: vistaMesas,
       clientes: clientes.filter((c) => c.retraso <= 0).map((c) => ({
         id: c.id, semilla: c.semilla, zona: c.zona, x: c.x, y: c.y, dx: c.dx, dy: c.dy,

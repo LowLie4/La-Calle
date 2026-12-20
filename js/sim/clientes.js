@@ -19,8 +19,10 @@ export function presupuestoEn(local, perfil) {
 /**
  * Pedido medio de un perfil en un local y franja: media de los platos ponderada por gusto y
  * por lo asequibles que le resultan. Devuelve null si no hay nada que pedir.
+ * Con `conReparto`, añade `reparto`: [[id del plato, parte del pedido (0–1)], …] (para contar raciones).
  */
-export function pedidoMedio(local, perfil, franja, calidadMult = estadisticasLocal(local).calidad) {
+export function pedidoMedio(local, perfil, franja, calidadMult = estadisticasLocal(local).calidad, conReparto = false) {
+  const reparto = conReparto ? [] : null;
   let sw = 0, precio = 0, coste = 0, calidad = 0, valor = 0, gusto = 0, preparacion = 0;
   const mult = multiplicadorLocal(local) / 100; // precios y costes de referencia de esta categoría
   const presupuesto = perfil.presupuesto * mult;
@@ -39,9 +41,12 @@ export function pedidoMedio(local, perfil, franja, calidadMult = estadisticasLoc
     valor += w * ((calidadMult * p.precioRef * mult) / estado.precio);
     gusto += w * g;
     preparacion += w * p.preparacion;
+    if (reparto) reparto.push([id, w]);
   }
   if (sw === 0) return null;
+  if (reparto) for (const r of reparto) r[1] /= sw;
   return {
+    ...(reparto ? { reparto } : {}),
     precio: precio / sw,
     coste: coste / sw,
     calidad: calidad / sw,

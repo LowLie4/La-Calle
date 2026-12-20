@@ -37,7 +37,7 @@ export function origenesZonas(zonas) {
 }
 
 /** Lanza un error si el navegador no puede crear un contexto WebGL. */
-export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
+export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento = null } = {}) {
   const ajustes = () => CALIDADES[calidad] ?? CALIDADES.media;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad !== 'baja', powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -541,6 +541,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
       local, zonas: zonasActuales, analisis: d.analisis, ocupacion: d.ocupacion,
       camareros: d.camareros, cocineros: d.cocineros, maxComensales: ajustes().comensales,
     }, dt);
+    for (const e of est.eventos) sucesoDeServicio(e, d);
     const porEstado = {};
     for (const m of est.mesas.values()) porEstado[m.estado] = (porEstado[m.estado] ?? 0) + 1;
     resumenServicio = {
@@ -776,6 +777,216 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     firma = ''; // los muros recortados dependen del ángulo
   }
 
+  // ---------- Sensación de juego: monedas, «+X», confeti y rebote de muebles ----------
+  // Todo sale de piscinas (pools) de objetos creados una vez: casi no hay geometría y no se crea nada por fotograma.
+  const capaEfectos = new THREE.Group();
+  escena.add(capaEfectos);
+  const geoMoneda = new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10);
+  const matMoneda = new THREE.MeshBasicMaterial({ color: '#ffc928' });
+  const monedas = Array.from({ length: 18 }, () => {
+    const m = new THREE.Mesh(geoMoneda, matMoneda);
+    m.visible = false;
+    m.userData.vida = 0;
+    capaEfectos.add(m);
+    return m;
+  });
+  const flotantes = Array.from({ length: 6 }, () => {
+    const c = document.createElement('canvas');
+    c.width = 192; c.height = 64;
+    const tx = new THREE.CanvasTexture(c);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false }));
+    sp.renderOrder = 12;
+    sp.scale.set(0.9, 0.3, 1);
+    sp.visible = false;
+    sp.userData = { vida: 0, canvas: c, textura: tx };
+    capaEfectos.add(sp);
+    return sp;
+  });
+  // Bocadillos con la reseña breve del cliente que se va («⭐⭐ Tardaron mucho»): pocos, más anchos y más lentos.
+  const burbujasResena = Array.from({ length: 3 }, () => {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 96;
+    const tx = new THREE.CanvasTexture(c);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false }));
+    sp.renderOrder = 13;
+    sp.scale.set(1.9, 0.36, 1);
+    sp.visible = false;
+    sp.userData = { vida: 0, canvas: c, textura: tx };
+    capaEfectos.add(sp);
+    return sp;
+  });
+  const geoConfeti = new THREE.PlaneGeometry(0.09, 0.06);
+  const matsConfeti = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#c77dff', '#ffffff']
+    .map((color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  const confeti = Array.from({ length: 70 }, (_, i) => {
+    const m = new THREE.Mesh(geoConfeti, matsConfeti[i % matsConfeti.length]);
+    m.visible = false;
+    m.userData = { vida: 0, v: new THREE.Vector3(), giro: new THREE.Vector3() };
+    capaEfectos.add(m);
+    return m;
+  });
+  const rebotes = new Map(); // uid → instante (s) en que se colocó el mueble
+  let uidsPrevios = null; // muebles de la construcción anterior (null = aún no se ha construido nada)
+  let celebracionPendiente = 0; // instante (ms) en que se pidió un confeti que aún no se ha podido ver
+  let ahoraS = 0;
+
+  function libre(lista) { return lista.find((o) => !o.visible) ?? null; }
+
+  function textoFlotante(texto, x, y, z) {
+    const sp = libre(flotantes);
+    if (!sp) return;
+    const g = sp.userData.canvas.getContext('2d');
+    g.clearRect(0, 0, 192, 64);
+    g.font = '700 40px "Fredoka Variable", system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 8; g.strokeStyle = '#3a2a1e'; g.lineJoin = 'round';
+    g.strokeText(texto, 96, 34);
+    g.fillStyle = '#ffd23f';
+    g.fillText(texto, 96, 34);
+    sp.userData.textura.needsUpdate = true;
+    sp.userData.vida = 1.3;
+    sp.userData.y0 = y;
+    sp.position.set(x, y, z);
+    sp.material.opacity = 1;
+    sp.visible = true;
+  }
+
+  function burbujaResena(texto, x, y, z) {
+    const sp = libre(burbujasResena);
+    if (!sp) return;
+    const g = sp.userData.canvas.getContext('2d');
+    g.clearRect(0, 0, 512, 96);
+    g.font = '600 38px "Fredoka Variable", system-ui, sans-serif';
+    const ancho = Math.min(500, g.measureText(texto).width + 40);
+    const x0 = (512 - ancho) / 2;
+    g.fillStyle = 'rgba(255, 252, 244, 0.96)';
+    g.strokeStyle = '#3a2a1e'; g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect(x0, 8, ancho, 66, 22);
+    g.moveTo(240, 74); g.lineTo(256, 92); g.lineTo(272, 74); // piquito del bocadillo
+    g.fill(); g.stroke();
+    g.fillStyle = '#3a2a1e';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(texto, 256, 42, 480);
+    sp.userData.textura.needsUpdate = true;
+    sp.userData.vida = 3.6;
+    sp.position.set(x, y, z);
+    sp.material.opacity = 1;
+    sp.visible = true;
+  }
+
+  function lanzarMonedas(x, y, z, n) {
+    for (let i = 0; i < n; i++) {
+      const m = libre(monedas);
+      if (!m) return;
+      m.position.set(x + (Math.random() - 0.5) * 0.25, y, z + (Math.random() - 0.5) * 0.25);
+      m.userData.vida = 0.9;
+      m.userData.vy = 1.8 + Math.random() * 0.8;
+      m.userData.vx = (Math.random() - 0.5) * 0.5;
+      m.userData.vz = (Math.random() - 0.5) * 0.5;
+      m.visible = true;
+    }
+  }
+
+  /** Confeti sobre el local (subida de categoría, misión cumplida). */
+  function celebrar() {
+    celebracionPendiente = performance.now();
+  }
+
+  function soltarConfeti() {
+    const cx = limites.x0 + (limites.x1 - limites.x0) / 2, cz = limites.z0 + (limites.z1 - limites.z0) / 2;
+    for (const m of confeti) {
+      m.position.set(cx + (Math.random() - 0.5) * 3, 3 + Math.random() * 1.2, cz + (Math.random() - 0.5) * 3);
+      m.userData.v.set((Math.random() - 0.5) * 1.6, Math.random() * 2.5, (Math.random() - 0.5) * 1.6);
+      m.userData.giro.set(Math.random() * 8, Math.random() * 8, Math.random() * 8);
+      m.userData.vida = 2.2 + Math.random() * 0.8;
+      m.visible = true;
+    }
+  }
+
+  /** Suceso del servicio: cobro (monedas y «+X» sobre la mesa) o cliente que entra (solo sonido). */
+  function sucesoDeServicio(e, d) {
+    if (e.tipo === 'pago') {
+      const o = objetos3d.get(e.uid);
+      if (o) {
+        const a = e.asiento !== null ? o.asientos[e.asiento]?.posicion : null;
+        const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
+        const x = a ? a.x : o.objeto.x + w / 2, z = a ? a.z : origen[o.objeto.zona] + o.objeto.y + h / 2;
+        const y = (o.alturaMesa ?? 0.8) + 0.1;
+        lanzarMonedas(x, y, z, Math.min(3, 1 + e.comensales));
+        const texto = d.textoCobro?.(e.comensales);
+        if (texto) textoFlotante(texto, x, y + 0.35, z);
+        const resena = d.resenaAlSalir?.(); // reseña del cliente que se va (app.js → pestaña Opiniones)
+        if (resena) burbujaResena(resena, x, y + 0.95, z);
+      }
+    }
+    alEvento?.(e.tipo);
+  }
+
+  function actualizarEfectos(dt) {
+    if (celebracionPendiente) { // vale durante unos segundos: si estabas en la calle, lo ves al entrar
+      if (performance.now() - celebracionPendiente < 6000) soltarConfeti();
+      celebracionPendiente = 0;
+    }
+    for (const m of monedas) {
+      if (!m.visible) continue;
+      const u = m.userData;
+      u.vida -= dt;
+      if (u.vida <= 0) { m.visible = false; continue; }
+      u.vy -= 4 * dt;
+      m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt;
+      m.rotation.x += dt * 9; m.rotation.z += dt * 5;
+      m.scale.setScalar(Math.min(1, u.vida * 3));
+    }
+    for (const sp of flotantes) {
+      if (!sp.visible) continue;
+      const u = sp.userData;
+      u.vida -= dt;
+      if (u.vida <= 0) { sp.visible = false; continue; }
+      sp.position.y += dt * 0.45;
+      sp.material.opacity = Math.min(1, u.vida * 2.5);
+    }
+    for (const sp of burbujasResena) {
+      if (!sp.visible) continue;
+      const u = sp.userData;
+      u.vida -= dt;
+      if (u.vida <= 0) { sp.visible = false; continue; }
+      sp.position.y += dt * 0.12;
+      sp.material.opacity = Math.min(1, u.vida * 1.5);
+    }
+    for (const m of confeti) {
+      if (!m.visible) continue;
+      const u = m.userData;
+      u.vida -= dt;
+      if (u.vida <= 0 || m.position.y < 0.02) { m.visible = false; continue; }
+      u.v.y -= 2.2 * dt;
+      u.v.multiplyScalar(1 - 0.6 * dt);
+      m.position.addScaledVector(u.v, dt);
+      m.rotation.x += u.giro.x * dt; m.rotation.y += u.giro.y * dt; m.rotation.z += u.giro.z * dt;
+    }
+    // Rebote al colocar un mueble: se aplasta, salta y se asienta.
+    for (const [uid, t0] of rebotes) {
+      const k = ahoraS - t0;
+      const o = objetos3d.get(uid);
+      if (k > 0.55 || !o) { rebotes.delete(uid); if (o) { o.grupo.scale.set(1, 1, 1); o.grupo.position.y = 0; } continue; }
+      const f = Math.exp(-5 * k) * Math.cos(k * 18);
+      o.grupo.scale.set(1 - 0.12 * f, 1 + 0.2 * f, 1 - 0.12 * f);
+      o.grupo.position.y = Math.max(0, 0.12 * f);
+    }
+  }
+
+  /** Tras (re)construir: los muebles nuevos rebotan. No cuenta la primera construcción ni los cambios grandes (otro local). */
+  function detectarMueblesNuevos(local) {
+    const uids = new Set(local.plano.objetos.map((o) => o.uid));
+    if (uidsPrevios) {
+      const nuevos = [...uids].filter((u) => !uidsPrevios.has(u));
+      if (nuevos.length > 0 && nuevos.length <= 2) for (const u of nuevos) rebotes.set(u, ahoraS);
+    }
+    uidsPrevios = uids;
+  }
+
   // ---------- Bucle ----------
   let ultimo = 0;
   let tamano = '';
@@ -783,6 +994,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     const dt = ultimo ? Math.min(0.1, (ahoraMs - ultimo) / 1000) : 0;
     ultimo = ahoraMs;
     const t = ahoraMs / 1000;
+    ahoraS = t;
     const { local } = d;
     const nuevaFirma = JSON.stringify([local.plano.objetos, local.niveles.ampliacion, local.niveles.terraza, local.estilo, local.categoria ?? 0,
       d.manteles, modelosListos, texturasPBRListas(), giro, d.modo?.uid ?? null, d.analisis.mesas.map((m) => m.usable)]);
@@ -796,6 +1008,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
       encuadrar();
       if (zoom > 1.001 && !cambioDeTamano) { objetivo.copy(objetivoPrevio); colocarCamara(); }
       firma = nuevaFirma;
+      detectarMueblesNuevos(local);
     }
     if (nuevoTamano !== tamano) {
       renderer.setSize(w, h, false);
@@ -806,6 +1019,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
     actualizarSeleccion(local, d, t);
     actualizarPersonajes(local, d, t, dt);
     actualizarLuz(d);
+    actualizarEfectos(dt);
     renderer.render(escena, camara);
   }
 
@@ -818,8 +1032,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media' } = {}) {
   aplicarCalidad();
 
   return {
-    dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad,
+    dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad, celebrar,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
   };
 }

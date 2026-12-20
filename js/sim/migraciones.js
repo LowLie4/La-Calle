@@ -6,6 +6,8 @@ import { BOTS_POR_CALLE } from './datos/bots.js';
 import { crearBots } from './bots.js';
 import { statsVacias } from './intervalo.js';
 import { diaDeIntervalo } from './tiempo.js';
+import { asegurarDiaria } from './diarias.js';
+import { opinionesVacias } from './resenas.js';
 
 /** v1 → v2: las mejoras por niveles de mesas y cocina pasan a ser objetos colocados en el plano. */
 function migrarLocalV1(viejo) {
@@ -75,5 +77,30 @@ export function migrarEstado(version, estado) {
     };
     v = 4;
   }
-  return v === 4 ? e : null;
+  if (v === 4) {
+    // v4 → v5: misiones diarias y racha. Cada local de una persona empieza sin racha y con las misiones del
+    // día en curso (generadas con la misma semilla que usaría la simulación); los bots no llevan.
+    const dia = diaDeIntervalo(e.intervalo);
+    e = {
+      ...e,
+      version: 5,
+      locales: e.locales.map((l, k) => {
+        if (l.bot) return l;
+        const nuevo = { ...l, racha: l.racha ?? { dias: 0, ultimoDia: null } };
+        asegurarDiaria(nuevo, e.semilla >>> 0, k, dia);
+        return nuevo;
+      }),
+    };
+    v = 5;
+  }
+  if (v === 5) {
+    // v5 → v6: reseñas de los clientes. Cada local de una persona empieza sin reseñas; los bots no llevan.
+    e = {
+      ...e,
+      version: 6,
+      locales: e.locales.map((l) => (l.bot ? l : { ...l, opiniones: l.opiniones ?? opinionesVacias() })),
+    };
+    v = 6;
+  }
+  return v === 6 ? e : null;
 }

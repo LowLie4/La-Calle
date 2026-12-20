@@ -1,7 +1,29 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.12.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Si al acabar el día no tienes dinero para pagar los sueldos, el contador de monedas se queda en negativo (en rojo) en lugar de quedarse en 0. Es una deuda: no puedes comprar hasta recuperarte con los ingresos.',
+      'Sonido: música tranquila de fondo, murmullo de restaurante que crece con la gente que hay dentro y efectos (cobro, campanilla de la puerta, clic, muebles, misión cumplida, subida de categoría y error). Todo se genera en el navegador, sin archivos de audio.',
+      'Botón de sonido en la barra de arriba (tecla M) y volúmenes de música y efectos en Ajustes. Se guardan en tu navegador; el sonido empieza con el primer clic. Con un mueble elegido, M sigue moviéndolo.',
+      'Sensación de juego en 3D: monedas y «+importe» que flotan sobre la mesa cuando un cliente paga, confeti al cumplir una misión o subir de categoría y un pequeño rebote al colocar un mueble.',
+      'Tutorial por objetivos en el primer arranque: una tarjeta «Tutorial» con el objetivo actual y el progreso (n/6) te lleva por seis pasos (colocar una mesa, ajustar la carta, contratar un camarero, mejorar la fachada, ver las misiones y asomarte a la calle), con un resaltado pulsante sobre el botón o la pestaña que toca.',
+      'Se puede ocultar con la ✕, saltar con «Saltar tutorial» y volver a verlo con «Repetir tutorial» (en Ajustes y en la pestaña Local). Si ya tenías una partida avanzada no te aparece.',
+      'Misiones diarias: cada día de juego (30 minutos reales) tu local recibe tres misiones cortas —fácil, media y difícil— como atender clientes, cobrar, mantener la valoración o servir raciones de un plato de tu carta. Las cifras se ajustan a lo que hiciste ayer y los premios en monedas, a la categoría del local; con las tres hay un premio extra. Se cumplen solas mientras el local trabaja (también sin ti), pero el premio hay que reclamarlo en la pestaña Misiones antes de que acabe el día.',
+      'Racha: días seguidos cumpliendo al menos una misión diaria. Desde el segundo día cada día de racha sube los premios diarios un 10 % (hasta +30 %). Se pierde si pasa un día sin cumplir ninguna, por ejemplo si tu local cierra por pasar su límite sin conexión.',
+      'Punto rojo en la pestaña Misiones cuando hay premios por reclamar, y aviso al cumplir cada misión diaria.',
+      '«Mientras no estabas» trae momentos destacados: tu mejor hora, el plato más pedido, récords batidos, misiones de categoría cumplidas, cómo fueron las misiones diarias (y los premios que se perdieron) y tu racha. En una calle con amigos, también qué vecino te ha adelantado en la clasificación o a quién has adelantado tú.',
+      'Partidas v4 → v5: se añaden las misiones diarias y la racha (los vecinos automáticos no llevan). El servidor rehace la acción de reclamar como las demás.',
+      'Opiniones: nueva pestaña (💬, tras Misiones; tecla 8, o 9 con el juego en línea porque Amigos sigue en el 8) con las reseñas de tus clientes al estilo de Google: nota media, reseñas recientes con estrellas, texto y autor, y un diagnóstico por causa (precio, espera, agobio, calidad y limpieza) con barras y un consejo concreto para la queja principal, o «Tus clientes están contentos».',
+      'Las reseñas salen de lo que de verdad pasa en el local (precio frente a lo que esperaban, espera, mesas apretadas, calidad del plato y platos limpios), unas pocas por intervalo, y alguna es graciosa. No cambian la economía: los días por categoría son los mismos.',
+      'Punto rojo en Opiniones cuando llega una reseña de 1–2 estrellas (y aviso en el registro); en el interior 3D la reseña breve («⭐⭐ Tardaron mucho») flota sobre la mesa cuando el cliente paga y se va.',
+      '«Mientras no estabas» cuenta las reseñas nuevas con la mejor y la peor, y al visitar el local de un amigo se ve su nota media y dos reseñas destacadas.',
+      'Partidas v5 → v6: se añaden las opiniones del local (los vecinos automáticos no llevan). Viajan con el estado al servidor y a Postgres.',
+    ],
+  },
   {
     version: '0.11.0',
     fecha: '2026-12-20',
