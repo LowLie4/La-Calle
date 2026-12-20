@@ -25,6 +25,7 @@ import { diagnostico, notaMedia, CAUSAS_QUEJA } from '../sim/resenas.js';
 import {
   textoResena, autorResena, estrellasTexto, CONSEJOS, CONSEJO_ESPERA, CONTENTOS, SIN_RESENAS, NOMBRES_CAUSA, ICONOS_CAUSA,
 } from './textosResenas.js';
+import { tarjetaEvento } from './textosEventos.js';
 
 // «Amigos» solo aparece si esta copia del juego tiene servidor (js/red/config.js).
 export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', 'misiones', 'opiniones', ...(redDisponible ? ['amigos'] : [])];
@@ -426,6 +427,24 @@ export function ingresosCarrera(local) {
   return (local.historial ?? []).reduce((a, h) => a + (h.ingresos ?? 0), 0) + (local.stats?.ingresosTotales ?? 0);
 }
 
+/** Sección «Evento de hoy» de la pestaña Calle: el evento de calle (eventos.js), cómo te afecta y el de mañana. */
+function seccionEvento(estado) {
+  const t = tarjetaEvento(estado);
+  if (!t) return '';
+  return `<h4 class="seccion">Evento de hoy</h4>
+    <div class="evento-hoy${t.id ? '' : ' normal'}" data-evento="${escapar(t.id ?? 'normal')}">
+      <span class="evento-icono" aria-hidden="true">${t.icono}</span>
+      <div>
+        <b>${escapar(t.nombre)}</b>
+        <p>${escapar(t.descripcion)}</p>
+        ${t.efecto ? `<p class="evento-efecto">${escapar(t.efecto)}</p>` : ''}
+        ${t.consejo ? `<p class="nota">💡 ${escapar(t.consejo)}</p>` : ''}
+        <p class="evento-manana"><b>Mañana:</b> ${escapar(t.manana)}${t.consejoManana ? ` · 💡 ${escapar(t.consejoManana)}` : ''}</p>
+      </div>
+    </div>
+    <p class="nota">Cada día puede pasar algo que afecta a toda la calle a la vez (también a los vecinos). El de mañana se anuncia la víspera: prepárate.</p>`;
+}
+
 /**
  * opciones: { miembros: [{ indice, nombre, ultimaConexion }] (calle con amigos), ahora (ms), visitando (índice o null) }
  */
@@ -473,6 +492,7 @@ function panelCalle(estado, elegido, { miembros = [], ahora = Date.now(), visita
       Lo que gana un local lo pierde otro, pero cada mejora de cualquiera sube la <b>fama del barrio</b> y trae más gente para todos.
       Haz clic en una fachada para ver ese local aquí.</p>
     <dl class="datos"><dt>Fama del barrio</dt><dd>×${estado.barrio.fama.toFixed(2).replace('.', ',')} paseantes</dd></dl>
+    ${seccionEvento(estado)}
     <h4 class="seccion">Hoy en la calle</h4>
     <ol class="clasificacion">${lista}</ol>
     <h4 class="seccion">Clasificación de carrera</h4>

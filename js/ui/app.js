@@ -8,6 +8,7 @@ import { CATEGORIAS } from '../sim/datos/categorias.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
 import { diariaPorReclamar, textoDiaria, premioDiaria } from '../sim/diarias.js';
 import { momentosDestacados, cambiosClasificacion } from './resumenAusencia.js';
+import { tarjetaEvento, textoInicioDia } from './textosEventos.js';
 import { curvaEnMinuto } from '../sim/intervalo.js';
 import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
@@ -285,12 +286,50 @@ function mostrarAusencia(resumen, ausenciaMs, antes = null) {
 
 function comprobarCambioDeDia(diaAntes) {
   const l = local();
+  if (diaDeIntervalo(estado.intervalo - 1) !== diaAntes) anunciarEvento(true);
   if (diaDeIntervalo(estado.intervalo - 1) !== diaAntes && l.stats.ayer && l.stats.ayer.clientes > 0) {
     const a = l.stats.ayer;
     const n = a.dia - diaDeIntervalo(estado.inicio) + 1;
     registrar(T.nuevoDia(n, formatearNumero(Math.floor(a.clientes)), formatearMonedas(a.ingresos - a.gastos),
       formatearEstrellas(a.sumaValoraciones / a.clientes)));
   }
+}
+
+// ---------- Evento de calle (js/sim/eventos.js): tarjeta del HUD y aviso al empezar el día ----------
+let claveEvento = null;
+
+/** Pinta la tarjeta del evento de hoy en el HUD (solo si ha cambiado algo). */
+function actualizarEvento() {
+  const t = tarjetaEvento(estado);
+  const boton = $('evento-calle');
+  if (!t) { boton.hidden = true; return; }
+  const clave = [t.id, t.proximo, t.efecto].join('|');
+  if (clave === claveEvento) return;
+  claveEvento = clave;
+  boton.hidden = false;
+  boton.dataset.evento = t.id ?? 'normal';
+  boton.classList.toggle('normal', !t.id);
+  boton.querySelector('.evento-icono').textContent = t.icono;
+  boton.querySelector('.evento-nombre').textContent = t.nombre;
+  boton.querySelector('.evento-manana').textContent = `Mañana: ${t.manana}`;
+  boton.querySelector('.evento-detalle').textContent = [t.descripcion, t.efecto, t.consejo && `💡 ${t.consejo}`, `Mañana: ${t.manana}.`]
+    .filter(Boolean).join(' ');
+  boton.setAttribute('aria-label', `Evento de hoy: ${t.nombre}. Mañana: ${t.manana}. Pulsa para ver la calle.`);
+}
+
+/** Al empezar un día (o al abrir el juego): lo apunta en el registro y, si es un día nuevo, lo destaca. */
+let diaAnunciado = null;
+function anunciarEvento(diaNuevo) {
+  const texto = textoInicioDia(estado);
+  if (!texto || estado.barrio.evento.dia === diaAnunciado) return;
+  diaAnunciado = estado.barrio.evento.dia;
+  registrar(texto);
+  if (!diaNuevo) return;
+  if (estado.barrio.evento?.id) sonido.efecto('campanilla');
+  const boton = $('evento-calle');
+  boton.classList.remove('nuevo');
+  void boton.offsetWidth; // reinicia la animación
+  boton.classList.add('nuevo');
 }
 
 function clientesHoy(e) {
@@ -360,6 +399,7 @@ function actualizarBarra(ahora) {
   const mm = String(Math.floor(min % 60)).padStart(2, '0');
   $('reloj').textContent = `Día ${dia} · ${hh}:${mm}`;
   $('franja').textContent = T.franjas[franjaDeMinuto(Math.floor(min))];
+  actualizarEvento();
 }
 
 function renderPanel(forzar = false) {
@@ -534,6 +574,7 @@ $('traspaso').addEventListener('close', () => {
   $('traspaso').returnValue = '';
 });
 $('categoria-local').addEventListener('click', () => cambiarPestana('misiones'));
+$('evento-calle').addEventListener('click', () => cambiarPestana('calle'));
 
 $('contenido').addEventListener('change', (ev) => {
   const el = ev.target;
@@ -1124,6 +1165,7 @@ function fotograma() {
       elegido: localElegido,
       encima: localEncima,
       afluencia: curvaEnMinuto(Math.floor(minuto)) * Math.min(1, estado.barrio.fama / 3),
+      evento: estado.barrio.evento?.id ?? null, // evento de calle: lluvia, banderines, calor… (vistaCalle3d)
       locales: estado.locales.map((x, k) => {
         const s = k === estado.jugador ? stats : estadisticasLocal(x);
         const c = k === estado.jugador ? ultimoResumen.clientes : (clientesUltimos[k] ?? 0);
@@ -1159,6 +1201,7 @@ else {
   ponerAlDia(Date.now());
 }
 if (!enLinea) for (const t of avisosInicio) registrar(t);
+anunciarEvento(false);
 revisarMisiones(false);
 guardarAhora();
 actualizarEdicion();

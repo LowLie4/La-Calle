@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.13.1';
+export const VERSION = '0.14.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.14.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Eventos de calle: unos 6 de cada 10 días de juego pasa algo que afecta a toda la calle a la vez, también a los vecinos: partido de fútbol, lluvia, fiesta del barrio, inspección de sanidad, ola de calor, turistas, día de mercado o crítico de paso. Cada uno cambia la afluencia, la terraza, la prisa, la valoración o el coste de los ingredientes.',
+      'El evento de mañana se anuncia la víspera: la tarjeta del HUD (junto a la hora) dice el de hoy, cómo te afecta a ti (tu barra, tu terraza, tu fregado, tu cámara…) y el de mañana. Púlsala para ver la sección «Evento de hoy» de la pestaña Calle.',
+      'Al empezar el día el registro lo anuncia; en la calle 3D llueve, cuelgan banderines (fiesta y fútbol) o hace calima con el calor; algunas reseñas mencionan el evento y «Mientras no estabas» cuenta los eventos de los días que pasaron y cómo te fue cada uno.',
+      'De media es casi neutro: los días por categoría quedan como antes (4,2 / 4,7 / 6,3 / 8,1 / 13,1 de media con 8 partidas; antes 4,1 / 4,6 / 6,3 / 8,2 / 13,0).',
+      'Partidas v7 → v8: el barrio recibe el evento del día. El evento sale de la semilla de la calle y el día, así que el servidor y el navegador sacan el mismo.',
+    ],
+  },
   {
     version: '0.13.1',
     fecha: '2026-12-20',

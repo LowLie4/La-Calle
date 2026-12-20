@@ -47,4 +47,16 @@ test('valor de referencia tras un día (si cambia, la economía ha cambiado)', (
   );
 });
 
-const REFERENCIA = { dinero: 40006, fama: '2.360714', clientes: '113.188370' };
+// Semilla 1, día 0: llegan turistas (evento de calle). Antes de los eventos: 40006, '2.360714', '113.188370'.
+const REFERENCIA = { dinero: 40103, fama: '2.311031', clientes: '113.442423' };
+
+test('un día normal (sin evento de calle) da exactamente lo mismo que antes de existir los eventos', () => {
+  // Semilla 42, día 0: día normal. Valores de la versión 0.13.0 (sin eventos), con y sin vecinos.
+  for (const [bots, dinero, fama, clientes] of [[0, 40175, '2.265191', '113.629647'], [5, 40152, '2.276371', '113.569713']]) {
+    const inicio = crearEstado({ semilla: 42, nombre: 'Prueba', ahoraMs: EPOCA_MS, bots });
+    assert.equal(inicio.barrio.evento.id, null);
+    const { estado, resumen } = avanzar(inicio, INTERVALOS_POR_DIA);
+    const l = estado.locales[0];
+    assert.deepEqual({ dinero: l.dinero, fama: l.fama.toFixed(6), clientes: resumen.clientes.toFixed(6) }, { dinero, fama, clientes });
+  }
+});

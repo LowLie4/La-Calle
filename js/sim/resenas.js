@@ -15,7 +15,8 @@
 //
 // Estado (por local de persona):
 //   local.opiniones = {
-//     resenas: [{ intervalo, estrellas (1–5), causa, frase, autor }],  // las MAX_RESENAS últimas, la más nueva al final
+//     resenas: [{ intervalo, estrellas (1–5), causa, frase, autor, evento? }],  // las MAX_RESENAS últimas, la más nueva al final
+//                                                         // (evento: id del evento de calle de ese día, si lo hubo)
 //     causas: { precio, espera, agobio, calidad, limpieza, gracia, todoBien },  // reseñas acumuladas de cada causa
 //     total, sumaEstrellas,  // acumulados (enteros)
 //   }
@@ -117,7 +118,7 @@ export function faltaLimpieza(local, preparacionMedia, analisis, saturacion) {
 /**
  * Reseñas de un local en un intervalo (lo llama simularIntervalo con lo servido). No muta nada; devuelve la lista.
  * muestras: [{ perfil, s (clientes servidos), pedido, f, relacionPrecio, valoracion }].
- * ctx: { semilla, indice, intervalo, espera, agobio, limpieza }.
+ * ctx: { semilla, indice, intervalo, espera, agobio, limpieza, evento? (id del evento de calle del día) }.
  */
 export function generarResenas(muestras, ctx) {
   let clientes = 0;
@@ -142,6 +143,7 @@ export function generarResenas(muestras, ctx) {
       causa: gracia ? 'gracia' : elegirCausa(estrellas, motivos, azar),
       frase: Math.floor(prng() * VARIANTES),
       autor: Math.floor(prng() * VARIANTES),
+      ...(ctx.evento ? { evento: ctx.evento } : {}), // evento de calle de ese día (la interfaz puede mencionarlo)
     });
   }
   return resenas;

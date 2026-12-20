@@ -141,8 +141,23 @@ function bancoDe(r) {
   return FRASES[r.causa] ?? FRASES_NORMAL;
 }
 
+// Reseñas de un día con evento de calle (r.evento): una de cada tres empieza mencionándolo.
+export const PREFIJOS_EVENTO = {
+  futbol: ['Vinimos a ver el partido.', 'Día de fútbol: el local lleno de bufandas.'],
+  lluvia: ['Entramos huyendo de la lluvia.', 'Con el chaparrón que caía, se agradecía un techo.'],
+  fiesta: ['En plenas fiestas del barrio.', 'Con la verbena en la calle, aquello era un no parar.'],
+  sanidad: ['Coincidimos con la inspección de sanidad, qué nervios.', 'Había un inspector con carpeta mirándolo todo.'],
+  calor: ['Con el calor que hacía, solo queríamos algo fresquito.', 'Día de horno en la calle.'],
+  turistas: ['Llegamos con el autobús de turistas.', 'De visita en la ciudad, entramos por probar.'],
+  mercado: ['Bajamos después del mercado.', 'Día de mercado en la plaza.'],
+  critico: ['Dicen que hoy pasaba un crítico por la calle.', 'En la mesa de al lado, un señor tomaba notas en una libreta.'],
+};
+
 export function textoResena(r) {
-  return elegir(bancoDe(r), r.frase ?? 0);
+  const texto = elegir(bancoDe(r), r.frase ?? 0);
+  const prefijos = r.evento ? PREFIJOS_EVENTO[r.evento] : null;
+  if (!prefijos || Math.floor(r.autor ?? 0) % 3 !== 0) return texto;
+  return `${elegir(prefijos, Math.floor((r.autor ?? 0) / 3))} ${texto}`;
 }
 
 export function autorResena(r) {

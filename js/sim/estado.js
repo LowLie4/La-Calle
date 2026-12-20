@@ -6,11 +6,13 @@ import { IDS_PERFILES } from './datos/perfiles.js';
 import { intervaloDesdeMs, diaDeIntervalo, minutoDelDia } from './tiempo.js';
 import { asegurarDiaria, resumenDiaria } from './diarias.js';
 import { asegurarOpiniones } from './resenas.js';
+import { estadoEvento } from './eventos.js';
 
 // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro. 4: categorías y misiones.
 // 5: misiones diarias y racha. 6: reseñas de los clientes (local.opiniones). 7: niveles de los muebles
-// (campo `nivel` de cada objeto del plano, 1 si no está; local.almacenNiveles para los guardados mejorados)
-export const VERSION_ESTADO = 7;
+// (campo `nivel` de cada objeto del plano, 1 si no está; local.almacenNiveles para los guardados mejorados).
+// 8: eventos de calle (estado.barrio.evento = { dia, id, proximo }, eventos.js).
+export const VERSION_ESTADO = 8;
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };
@@ -30,7 +32,7 @@ export function crearEstado({ semilla, nombre, ahoraMs, bots = 0 }) {
     inicio: intervalo, // intervalo en que se abrió el local (para contar los días)
     jugador: 0,
     locales: [local, ...crearBots(semilla >>> 0, statsIniciales(intervalo), bots)],
-    barrio: { fama: 1 },
+    barrio: { fama: 1, evento: estadoEvento(semilla >>> 0, diaDeIntervalo(intervalo)) },
     registro: [], // novedades de la calle: { intervalo, local, tipo, id, nivel? }
   };
 }
@@ -38,12 +40,25 @@ export function crearEstado({ semilla, nombre, ahoraMs, bots = 0 }) {
 // Además de las cifras, el resumen guarda lo que hace falta para los momentos destacados de «Mientras no
 // estabas»: ingresos por hora del día (porHora[0..23]), raciones de cada plato y cómo acabaron las misiones
 // diarias de cada día que terminó por el camino (diarias: resumenDiaria de diarias.js) y las reseñas que dejaron
-// los clientes (resenas: cuántas, y la mejor y la peor; con empate, la más reciente).
+// los clientes (resenas: cuántas, y la mejor y la peor; con empate, la más reciente). eventos: un elemento por cada
+// día de juego que tocó el tramo simulado, con su evento de calle y cómo le fue ese día al local del jugador
+// ({ dia, id (null: día normal), clientes, neto } con lo que llevaba el local ese día al acabar el tramo o el día).
 function resumenVacio() {
   return {
+    eventos: [],
     intervalos: 0, cerrados: 0, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0, valoracionMedia: 0,
     porHora: new Array(24).fill(0), platos: {}, diarias: [], resenas: { total: 0, sumaEstrellas: 0, mejor: null, peor: null },
   };
+}
+
+/** Apunta (o actualiza) en el resumen el día en curso: su evento de calle y lo que lleva hoy el local del jugador. */
+function anotarDiaEvento(eventos, estado) {
+  const ev = estado.barrio.evento;
+  const hoy = estado.locales[estado.jugador].stats.hoy;
+  const fila = { dia: ev.dia, id: ev.id, clientes: hoy.clientes, neto: hoy.ingresos - hoy.gastos };
+  const ultima = eventos[eventos.length - 1];
+  if (ultima && ultima.dia === fila.dia) eventos[eventos.length - 1] = fila;
+  else eventos.push(fila);
 }
 
 /**
@@ -70,6 +85,7 @@ export function avanzar(estadoEntrada, hastaIntervalo, { limiteIntervalos = Infi
     const hora = Math.floor(minutoDelDia(estado.intervalo) / 60);
     const r = simularIntervalo(estado)[estado.jugador];
     const nueva = estado.locales[estado.jugador].diaria;
+    anotarDiaEvento(resumen.eventos, estado);
     if (diaria && nueva !== diaria) resumen.diarias.push(resumenDiaria(diaria));
     diaria = nueva;
     resumen.porHora[hora] += r.ingresos;

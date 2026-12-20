@@ -80,6 +80,16 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   mesa en 3D cuando el cliente paga y se va. «Mientras no estabas» cuenta las reseñas nuevas, la mejor y la peor, y
   al visitar el local de un amigo se ve su nota media y dos reseñas destacadas. Los vecinos automáticos no llevan
   reseñas y las reseñas no cambian la economía (solo se leen los cálculos de la simulación).
+- **Eventos de calle**: cada día de juego, unos 6 de cada 10 días pasa algo que afecta a toda la calle a la vez
+  (también a los vecinos automáticos): ⚽ partido de fútbol (más gente en cenas y madrugada, sobre todo con barra),
+  🌧️ lluvia (sale menos gente y la terraza solo se usa al 40 %), 🎉 fiesta del barrio (+25 % de gente, pero con prisa),
+  🧑‍⚕️ inspección de sanidad (premia fregar con holgura y castiga ir al límite), 🥵 ola de calor (postres y platos ligeros;
+  sin cámara frigorífica se nota), 📸 turistas, 🧺 día de mercado (ingredientes un 10 % más baratos) y 🧐 crítico de paso
+  (más gourmets; premia la fama de 4 ⭐). La tarjeta del HUD dice el evento de hoy, cómo te afecta y el de **mañana**
+  (se anuncia la víspera para que te prepares); la pestaña Calle tiene la sección «Evento de hoy», el registro lo
+  anuncia al empezar el día, la calle en 3D se moja (lluvia), se llena de banderines (fiesta y fútbol) o se calienta,
+  algunas reseñas lo mencionan y «Mientras no estabas» cuenta los eventos de cada día y cómo te fue. El evento sale
+  de la semilla de la calle y el día: navegador y servidor sacan el mismo. De media su efecto es casi neutro.
 - **Dentro se ve el servicio**: en la barra cada taburete va por libre (gente sola, cada uno a su ritmo); los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
   limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
@@ -177,6 +187,9 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
     semilla de la partida, el local y el día, para que el servidor saque las mismas).
   - `resenas.js`: reseñas de los clientes (estrellas, causa e ids de frase y autor; historial de 30 y contadores por
     causa en `local.opiniones`) y su diagnóstico. Los textos están en `js/ui/textosResenas.js`.
+  - `eventos.js` y `datos/eventos.js`: eventos de calle (el de cada día sale de la semilla y el día; se guarda en
+    `estado.barrio.evento = { dia, id, proximo }`) y sus efectos sobre la simulación. Textos en
+    `js/ui/textosEventos.js`; el ambiente 3D, en `js/ui/calle3d/ambienteEvento.js`.
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
@@ -208,5 +221,5 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 
 ## Próximas fases
 
-5. Visitas, clasificaciones, registro de la calle y eventos.
+5. Visitas, clasificaciones y registro de la calle (los eventos de calle ya están).
 6. Prestigio, temporadas, equilibrio y pulido.

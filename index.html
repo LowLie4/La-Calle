@@ -26,6 +26,12 @@
       <span class="recurso fama" title="Fama: media de las valoraciones recientes"><i aria-hidden="true">⭐</i><b id="fama">3,0</b></span>
       <span class="recurso clientes" title="Clientes servidos hoy"><i aria-hidden="true">🧑‍🤝‍🧑</i><b id="clientes-hoy">0</b></span>
     </div>
+    <!-- Evento de calle de hoy (y el anunciado para mañana): lo rellena app.js con textosEventos.js. -->
+    <button id="evento-calle" class="evento-hud" hidden aria-describedby="evento-detalle">
+      <span class="evento-icono" aria-hidden="true"></span>
+      <span class="evento-textos"><b class="evento-nombre"></b><small class="evento-manana"></small></span>
+      <span id="evento-detalle" class="evento-detalle" role="tooltip"></span>
+    </button>
     <span class="reloj" title="Hora de la calle (un día dura 30 minutos reales)"><b id="reloj">Día 1 · 00:00</b> <span id="franja"></span></span>
     <div class="botones-sistema">
       <button id="sonido-boton" class="boton-redondo" title="Silenciar el sonido (M)" aria-label="Silenciar el sonido" aria-pressed="false">🔊</button>

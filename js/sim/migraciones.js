@@ -9,6 +9,7 @@ import { diaDeIntervalo } from './tiempo.js';
 import { asegurarDiaria } from './diarias.js';
 import { opinionesVacias } from './resenas.js';
 import { NIVEL_MAX_OBJETO } from './datos/objetos.js';
+import { estadoEvento } from './eventos.js';
 
 /** v1 → v2: las mejoras por niveles de mesas y cocina pasan a ser objetos colocados en el plano. */
 function migrarLocalV1(viejo) {
@@ -123,5 +124,15 @@ export function migrarEstado(version, estado) {
     };
     v = 7;
   }
-  return v === 7 ? e : null;
+  if (v === 7) {
+    // v7 → v8: eventos de calle. El evento del día en curso (y el anunciado para mañana) se saca de la semilla de la
+    // calle y del día, como lo haría la simulación; el resto del barrio no cambia.
+    e = {
+      ...e,
+      version: 8,
+      barrio: { ...(e.barrio ?? { fama: 1 }), evento: estadoEvento(e.semilla >>> 0, diaDeIntervalo(e.intervalo)) },
+    };
+    v = 8;
+  }
+  return v === 8 ? e : null;
 }

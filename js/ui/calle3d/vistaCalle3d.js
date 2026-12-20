@@ -16,6 +16,7 @@ import {
   texturaEtiqueta, crearEtiqueta, texturaCebra,
 } from './texturasCalle.js';
 import { formatearMonedas } from '../../formato.js';
+import { crearAmbienteEvento } from './ambienteEvento.js';
 
 const ALTO_PB = 2.0; // planta baja (el restaurante)
 const ALTO_PISO = 1.3; // pisos de viviendas
@@ -140,6 +141,8 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   sol.shadow.normalBias = 0.03;
   escena.add(sol, sol.target);
   let lucesFarola = [];
+  // Ambiente del evento de calle del día (lluvia, banderines, calor): ambienteEvento.js.
+  const ambiente = crearAmbienteEvento(escena, { zFondo: 0.2, zFrente: ACERA + CALZADA + ACERA_ENFRENTE - 0.2, altura: ALTO_PB + 1.1 });
 
   // ---------- Cámara en raíl ----------
   const camara = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 160);
@@ -937,7 +940,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   }
 
   /**
-   * escena: { minuto, afluencia, jugador, elegido, encima,
+   * escena: { minuto, afluencia, jugador, elegido, encima, evento (id del evento de calle o null),
    *           locales: [{ nombre, niveles, estilo, mesas, terrazaMesas, ocupacion, esJugador }] }
    */
   function dibujar(ahoraMs, e) {
@@ -956,7 +959,8 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       firma = f;
     }
     colocarCamara(dt);
-    iluminar(e.minuto);
+    const noche = iluminar(e.minuto);
+    ambiente.actualizar(e.evento ?? null, dt, actual.x, { hemi, sol, renderer, noche });
 
     // Comensales visibles según la ocupación de cada local (solo se animan los que están cerca de la vista).
     const rango = mediaVista() + 3;
@@ -1078,6 +1082,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       maqueta: Boolean(destino),
       llamadas: renderer.info.render.calls,
       triangulos: renderer.info.render.triangles,
+      ambiente: ambiente.info(),
     };
   }
 

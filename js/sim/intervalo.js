@@ -3,13 +3,17 @@
 import { anotarRecords } from './misiones.js';
 import { asegurarDiaria, anotarDiaria, llevaDiarias } from './diarias.js';
 import {
-  PERFILES, IDS_PERFILES, MEZCLA_POR_FRANJA, CURVA_HORARIA, PASEANTES_BASE, PUNTUACION_FUERA,
+  IDS_PERFILES, MEZCLA_POR_FRANJA, CURVA_HORARIA, PASEANTES_BASE, PUNTUACION_FUERA,
 } from './datos/perfiles.js';
 import { IDS_MEJORAS } from './datos/mejoras.js';
-import { estadisticasLocal, capacidad } from './local.js';
+import { estadisticasLocal, capacidad, limitesCapacidad } from './local.js';
 import { pedidoMedio, factores, puntuacion, cuotas, presupuestoEn } from './clientes.js';
 import { asegurarOpiniones, generarResenas, anotarResenas, faltaLimpieza } from './resenas.js';
 import { crearPrng, mezclarSemilla } from './prng.js';
+import {
+  asegurarEvento, efectosDelDia, factorDemanda, analisisConEvento, factorAtraccion, factorEspera, factorCoste,
+  holguraFregado, ajusteSanidad,
+} from './eventos.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
 const PESO_FAMA = 40; // cuántos clientes hacen falta para mover la fama a la mitad del camino
@@ -42,8 +46,9 @@ export function statsVacias(dia) {
   return { dia, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0, platos: {} };
 }
 
-function valoracion(f, espera) {
-  const v = 1.5 + 1.1 * Math.min(f.calidad, 2.5) + 0.35 * Math.min(f.ambiente, 2.5) - 0.35 * Math.min(espera, 3);
+/** factorEspera: cuánto más resta la espera hoy (eventos de calle: la fiesta del barrio); extra: suma del evento. */
+function valoracion(f, espera, factorEspera = 1, extra = 0) {
+  const v = 1.5 + 1.1 * Math.min(f.calidad, 2.5) + 0.35 * Math.min(f.ambiente, 2.5) - 0.35 * factorEspera * Math.min(espera, 3) + extra;
   return Math.min(5, Math.max(1, v));
 }
 
@@ -61,6 +66,9 @@ export function simularIntervalo(estado) {
   const dia = diaDeIntervalo(i);
   const franja = franjaDeMinuto(minutoDelDia(i));
   const locales = estado.locales;
+  // Evento de calle del día (el mismo para todos los locales); se rota al empezar el día.
+  const ev = efectosDelDia(asegurarEvento(estado, dia).id);
+  const perfiles = ev.perfiles;
 
   const barrio = factorBarrio(locales);
   estado.barrio.fama = barrio;
@@ -81,21 +89,23 @@ export function simularIntervalo(estado) {
     if (!abierto(local, i)) return { local, cerrado: true, pedidos: {} };
     const stats = estadisticasLocal(local);
     const pedidos = {};
-    for (const id of IDS_PERFILES) pedidos[id] = pedidoMedio(local, PERFILES[id], franja, stats.calidad, persona);
-    return { local, stats, pedidos, persona };
+    for (const id of IDS_PERFILES) pedidos[id] = pedidoMedio(local, perfiles[id], franja, stats.calidad, persona);
+    // Con evento: plazas que se usan hoy (la lluvia deja la terraza casi vacía) y cuánto atrae el local.
+    const analisis = analisisConEvento(ev, stats.analisis);
+    return { local, stats, pedidos, persona, analisis, atraccion: factorAtraccion(ev, local, stats.analisis) };
   });
 
   // 2. Reparto de la demanda de cada perfil entre los locales de la calle.
   for (const id of IDS_PERFILES) {
-    const demanda = (paseantes * MEZCLA_POR_FRANJA[franja][id]) / 100;
+    const demanda = (paseantes * MEZCLA_POR_FRANJA[franja][id] * factorDemanda(ev, franja, id)) / 100;
     if (demanda <= 0) continue;
-    const punt = datos.map((d) => (d.pedidos[id] ? puntuacion(d.local, PERFILES[id], franja, d.stats) : 0));
+    const punt = datos.map((d) => (d.pedidos[id] ? puntuacion(d.local, perfiles[id], franja, d.stats) * d.atraccion : 0));
     const c = cuotas(punt, PUNTUACION_FUERA, n);
     datos.forEach((d, k) => { d.local.cola[id] += demanda * c[k]; });
   }
 
   // 3. Servicio, cobro, valoraciones y fama.
-  return datos.map(({ local, stats, pedidos, cerrado, persona }, k) => {
+  return datos.map(({ local, stats, pedidos, cerrado, persona, analisis }, k) => {
     if (cerrado) { // cerrado: ni clientes ni sueldos; la cola se va
       for (const id of IDS_PERFILES) local.cola[id] = 0;
       local.espera = 0;
@@ -107,7 +117,11 @@ export function simularIntervalo(estado) {
       enCola += local.cola[id];
       prep += local.cola[id] * pedidos[id].preparacion;
     }
-    const cap = capacidad(local, enCola > 0 ? prep / enCola : 8, stats.analisis);
+    const cap = capacidad(local, enCola > 0 ? prep / enCola : 8, analisis);
+    // Inspección de sanidad: el fregado con holgura suma valoración; al límite, resta.
+    const extra = ev.efectos.sanidad ? ajusteSanidad(ev, holguraFregado(limitesCapacidad(local, enCola > 0 ? prep / enCola : 8, analisis))) : 0;
+    const espera = factorEspera(ev);
+    const coste = factorCoste(ev);
     const servidos = Math.min(enCola, cap);
     const proporcion = enCola > 0 ? servidos / enCola : 0;
 
@@ -120,17 +134,17 @@ export function simularIntervalo(estado) {
       if (!p) continue;
       const s = local.cola[id] * proporcion;
       local.cola[id] -= s;
-      const marchan = local.cola[id] * PERFILES[id].abandono;
+      const marchan = local.cola[id] * perfiles[id].abandono;
       local.cola[id] -= marchan;
       r.perdidos += marchan;
       if (s > 0) {
         r.clientes += s;
         r.ingresos += s * p.precio * stats.propina; // propina de las mesas mejoradas (1 sin mejoras)
-        r.gastos += s * p.coste;
-        const f = factores(local, PERFILES[id], franja, p, stats);
-        const v = valoracion(f, local.espera);
+        r.gastos += s * p.coste * coste; // el día de mercado, ingredientes más baratos
+        const f = factores(local, perfiles[id], franja, p, stats);
+        const v = valoracion(f, local.espera, espera, extra);
         r.sumaValoraciones += s * v;
-        if (muestras) muestras.push({ perfil: PERFILES[id], s, pedido: p, valoracion: v, relacionPrecio: p.precio / presupuestoEn(local, PERFILES[id]) });
+        if (muestras) muestras.push({ perfil: perfiles[id], s, pedido: p, valoracion: v, relacionPrecio: p.precio / presupuestoEn(local, perfiles[id]) });
         if (persona) for (const [plato, parte] of p.reparto) r.platos[plato] = (r.platos[plato] ?? 0) + s * parte;
       }
     }
@@ -166,7 +180,8 @@ export function simularIntervalo(estado) {
       if (r.clientes > 0) {
         r.resenas = generarResenas(muestras, {
           semilla: estado.semilla, indice: k, intervalo: i, espera: esperaAntes, agobio: stats.analisis.agobio,
-          limpieza: faltaLimpieza(local, enCola > 0 ? prep / enCola : 8, stats.analisis, cap > 0 ? enCola / cap : 0),
+          limpieza: faltaLimpieza(local, enCola > 0 ? prep / enCola : 8, analisis, cap > 0 ? enCola / cap : 0),
+          evento: ev.id,
         });
         anotarResenas(local, r.resenas);
       }

@@ -8,6 +8,7 @@ import { rachaVigente, diariaPorReclamar } from '../sim/diarias.js';
 import { diaDeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { textoResena, autorResena, estrellasTexto } from './textosResenas.js';
+import { eventosAusencia } from './textosEventos.js';
 
 const plural = (n, uno, varios) => (n === 1 ? uno : varios);
 
@@ -75,6 +76,9 @@ export function momentosDestacados(antes, despues, resumen) {
   if (rachaAntes > 0 && rachaAhora < rachaAntes) { // si siguiera, no podría ser menor
     textos.push(`💔 Has perdido tu racha de ${rachaAntes} ${plural(rachaAntes, 'día', 'días')}: un día sin cumplir ninguna misión diaria.`);
   } else if (rachaAhora > 1) textos.push(`🔥 Racha de ${rachaAhora} días seguidos cumpliendo misiones diarias.`);
+
+  // Eventos de calle de los días que pasaron y cómo le fue al local cada uno.
+  textos.push(...eventosAusencia(resumen, despues));
 
   // Reseñas que dejaron los clientes mientras tanto: cuántas, la mejor y la peor.
   const rs = resumen.resenas;
