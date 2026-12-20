@@ -12,7 +12,7 @@ export async function obtenerConexion() {
   return conexion;
 }
 
-/** ¿Vuelve el jugador de entrar (enlace del correo o Discord)? Entonces hay que cargar Supabase enseguida. */
+/** ¿Vuelve el jugador de entrar (enlace del correo o Google)? Entonces hay que cargar Supabase enseguida. */
 export function vuelveDeEntrar() {
   return typeof location !== 'undefined' && /access_token=|error_description=/.test(location.hash);
 }

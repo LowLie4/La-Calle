@@ -235,6 +235,18 @@ try {
   assert.equal(await ana.isVisible('#en-linea'), false);
   console.log('✔ volver al solitario');
 
+  // 6b. Entrar con Google (en el modo de prueba entra directo) y no queda ningún rastro de Discord.
+  const gg = await jugador();
+  await gg.click('[data-pestana="amigos"]');
+  await gg.waitForSelector('button[data-amigos="google"]');
+  assert.equal(await gg.locator('button[data-amigos="discord"]').count(), 0, 'ya no hay botón de Discord');
+  assert.match(await gg.textContent('button[data-amigos="google"]'), /Entrar con Google/);
+  await gg.screenshot({ path: 'capturas/18-amigos-google.png' });
+  await gg.click('button[data-amigos="google"]');
+  await gg.waitForSelector('form[data-amigos="crear"]');
+  assert.match(await gg.textContent('#contenido'), /Jugador de Google/);
+  console.log('✔ entrar con Google');
+
   // 7. En solitario, con WebGL: visitar en 3D el local de un vecino automático.
   const nav3d = await chromium.launch();
   try {

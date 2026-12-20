@@ -15,17 +15,28 @@ Esto lo tiene que hacer quien sea dueño del proyecto (lleva cuentas y claves). 
    **anon / publishable**. Esta clave es pública: va dentro del juego y los datos los protege la RLS.
    **No** copies la `service_role` / `secret` en ningún sitio del repositorio.
 
-## 2. Cuentas: enlace mágico y Discord
+## 2. Cuentas: enlace mágico y Google
 
 1. **Authentication → URL Configuration**:
    - *Site URL*: `https://lowlie4.github.io/La-Calle/`
    - *Redirect URLs*: añade `https://lowlie4.github.io/La-Calle/` y, para probar en local, `http://localhost:5173/`.
 2. **Authentication → Providers → Email**: déjalo activado (el enlace mágico viene de serie). El correo gratuito de
    Supabase manda pocos correos por hora; para más, configura un SMTP propio en **Authentication → Emails**.
-3. **Discord** (opcional):
-   1. En <https://discord.com/developers/applications> crea una aplicación → **OAuth2**.
-   2. Añade como *Redirect* `https://<ref>.supabase.co/auth/v1/callback`.
-   3. Copia el *Client ID* y el *Client Secret* en **Authentication → Providers → Discord** de Supabase y actívalo.
+3. **Google** (opcional, y lo más cómodo para los amigos: sin correos ni límites):
+   1. En <https://console.cloud.google.com/> crea un proyecto (o usa uno que ya tengas).
+   2. **APIs y servicios → Pantalla de consentimiento de OAuth**: tipo *Externo*, pon el nombre «La Calle» y tu
+      correo. Deja los permisos por defecto (`email`, `profile` y `openid`).
+      Mientras la app esté en modo *Prueba*, solo entran los correos que añadas como *Usuarios de prueba*:
+      púlsala a **Producción** («Publicar la aplicación») para que entre cualquiera; con estos permisos básicos
+      Google no pide revisión.
+   3. **Credenciales → Crear credenciales → ID de cliente de OAuth** → tipo *Aplicación web*:
+      - *Orígenes de JavaScript autorizados*: `https://lowlie4.github.io` (sin barra ni ruta) y, para probar en
+        local, `http://localhost:5173`.
+      - *URI de redireccionamiento autorizados*: `https://<ref>.supabase.co/auth/v1/callback`.
+   4. Copia el *ID de cliente* y el *Secreto de cliente* en **Authentication → Providers → Google** de Supabase
+      y actívalo.
+   Si alguien ya había entrado con el enlace del correo y luego entra con Google usando el mismo correo, Supabase
+   une las dos formas en la misma cuenta.
 
 ## 3. Claves en GitHub
 
@@ -63,7 +74,7 @@ espera el juego:
 - la base de datos contesta a `latido()` (las migraciones están aplicadas);
 - las partidas **no** se pueden leer sin cuenta (los permisos están bien);
 - la función Edge `sync` existe (sin sesión responde 401; si responde 404, no está desplegada);
-- qué formas de entrar están activadas (enlace al correo y, opcional, Discord).
+- qué formas de entrar están activadas (enlace al correo y, opcional, Google).
 
 ```bash
 SUPABASE_URL=https://<ref>.supabase.co SUPABASE_ANON_KEY=<clave anon> node herramientas/comprobar-supabase.mjs

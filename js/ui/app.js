@@ -876,9 +876,9 @@ $('contenido').addEventListener('click', (ev) => {
     const enlace = enlaceInvitacion(calleGuardada.codigo);
     const copiado = navigator.clipboard?.writeText(enlace) ?? Promise.reject(new Error('sin portapapeles'));
     copiado.then(() => avisar('Enlace de invitación copiado: mándaselo a tus amigos.', 3000), () => avisar(`Enlace: ${enlace}`, 8000));
-  } else if (tipo === 'discord') {
+  } else if (tipo === 'google') {
     operacionAmigos(async (conexion) => {
-      const r = await conexion.entrarConDiscord();
+      const r = await conexion.entrarConGoogle();
       if (!r.ok) amigos.error = r.error;
       else if (r.entrado) await refrescarAmigos();
     });
@@ -999,6 +999,6 @@ actualizarEdicion();
 actualizarIndicadorRed();
 renderPanel(true);
 requestAnimationFrame(fotograma);
-// Al volver de entrar con el enlace o con Discord, o al llegar con un enlace de invitación: abrir la pestaña
+// Al volver de entrar con el enlace o con Google, o al llegar con un enlace de invitación: abrir la pestaña
 // Amigos (y que Supabase recoja la sesión). Con invitación, el código ya va puesto en «Unirte con un código».
 if (redDisponible && (vuelveDeEntrar() || leerInvitacion())) cambiarPestana('amigos');

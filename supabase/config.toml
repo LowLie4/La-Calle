@@ -1,5 +1,5 @@
 # Configuración del proyecto de Supabase para la CLI (supabase link / db push / functions deploy).
-# La autenticación (enlace mágico, Discord, URLs de vuelta) se configura en el panel: mira docs/supabase.md.
+# La autenticación (enlace mágico, Google, URLs de vuelta) se configura en el panel: mira docs/supabase.md.
 project_id = "la-calle"
 
 [functions.sync]

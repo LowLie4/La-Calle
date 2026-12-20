@@ -34,7 +34,7 @@ export function renderAmigos(info) {
         <button class="boton" type="submit" ${info.ocupado ? 'disabled' : ''}>Enviarme un enlace para entrar</button>
       </form>
       <p class="nota separador">o bien</p>
-      <button class="boton secundario" data-amigos="discord" ${info.ocupado ? 'disabled' : ''}>Entrar con Discord</button>
+      <button class="boton secundario" data-amigos="google" ${info.ocupado ? 'disabled' : ''}>Entrar con Google</button>
       <p class="nota">Sin contraseñas: te llega un enlace al correo y con abrirlo ya estás dentro.</p>`;
   }
   const actual = info.actual;

@@ -34,8 +34,8 @@ export function crearConexionPrueba() {
       entrar(`prueba-${email}`, email, email.split('@')[0]);
       return { ok: true, entrado: true, mensaje: 'Modo de prueba: has entrado sin enlace.' };
     },
-    async entrarConDiscord() {
-      entrar('prueba-discord', null, 'Jugador de Discord');
+    async entrarConGoogle() {
+      entrar('prueba-google', null, 'Jugador de Google');
       return { ok: true, entrado: true };
     },
     async salir() {

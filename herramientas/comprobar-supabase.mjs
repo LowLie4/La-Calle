@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 /**
  * Hace las comprobaciones y devuelve [{ nombre, ok, detalle, aviso? }]. `pedir` es fetch (se cambia en los tests).
- * aviso: true marca lo que conviene mirar pero no impide jugar (p. ej. Discord sin activar).
+ * aviso: true marca lo que conviene mirar pero no impide jugar (p. ej. Google sin activar).
  */
 export async function comprobar(url, clave, pedir = fetch) {
   const base = url.replace(/\/+$/, '');
@@ -58,7 +58,7 @@ export async function comprobar(url, clave, pedir = fetch) {
   if (ajustes.estado === 200 && ajustes.cuerpo && typeof ajustes.cuerpo === 'object') {
     const ext = ajustes.cuerpo.external ?? {};
     apunta('Entrar con enlace al correo', Boolean(ext.email), ext.email ? 'activado' : 'desactivado: actívalo en Authentication → Providers → Email');
-    apunta('Entrar con Discord', Boolean(ext.discord), ext.discord ? 'activado' : 'desactivado (es opcional)', !ext.discord);
+    apunta('Entrar con Google', Boolean(ext.google), ext.google ? 'activado' : 'desactivado (es opcional)', !ext.google);
   } else {
     apunta('Cuentas', false, `no se pudieron leer los ajustes de Auth (${ajustes.estado})`, true);
   }
