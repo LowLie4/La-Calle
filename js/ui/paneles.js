@@ -274,7 +274,8 @@ function panelMobiliario(local, analisis, modo, filtroElegido = FILTRO_TIENDA_IN
       .map((id) => tarjetaObjeto(local, id, analisis.colocados, modo, zonas[OBJETOS[id].zona].alto > 0)).join('');
     cuerpo = `<div class="catalogo">${tarjetas}</div>`;
   }
-  return `<p class="nota">Entra al local con <kbd>E</kbd>. Compra algo y haz clic en el plano para colocarlo
+  return `<p class="nota ayuda-tactil">Entra al local con el botón «Entrar al local». Compra algo y toca el plano para colocarlo; toca un objeto para moverlo, girarlo o guardarlo.</p>
+    <p class="nota ayuda-teclado">Entra al local con <kbd>E</kbd>. Compra algo y haz clic en el plano para colocarlo
       (<kbd>R</kbd> gira, <kbd>Esc</kbd> termina). Haz clic en un objeto para moverlo (<kbd>M</kbd>),
       girarlo (<kbd>R</kbd>) o guardarlo (<kbd>Supr</kbd>).</p>
     ${aviso}
@@ -677,11 +678,14 @@ export function renderPestana(id, estado, modo = null, elegido = null, opcionesC
 }
 
 /** Botones de la barra de menús de abajo. `activa` es el menú abierto (o null); `conAviso` { menú: texto } pone un punto. */
+/** Etiquetas de una sola palabra corta para la barra de pestañas del móvil (solo se ven allí). */
+const NOMBRES_CORTOS = { mobiliario: 'Tienda', personal: 'Equipo', menu: 'Carta', fachada: 'Fachada', local: 'Local', calle: 'Calle', misiones: 'Metas', opiniones: 'Reseñas', amigos: 'Amigos' };
+
 export function renderPestanas(activa, conAviso = {}) {
   return PESTANAS.map((id) =>
     `<button role="tab" data-pestana="${id}" aria-selected="${id === activa}" title="${T.pestanas[id]} (${teclaDe(id)})${conAviso[id] ? ' · ' + conAviso[id] : ''}">
       <span class="icono" aria-hidden="true">${ICONOS_PESTANA[id] ?? '•'}</span>${conAviso[id] ? '<span class="punto-aviso" aria-hidden="true"></span>' : ''}
-      <span class="nombre-pestana">${T.pestanas[id]}</span><kbd>${teclaDe(id)}</kbd></button>`).join('');
+      <span class="nombre-pestana" data-corto="${NOMBRES_CORTOS[id] ?? T.pestanas[id]}">${T.pestanas[id]}</span><kbd>${teclaDe(id)}</kbd></button>`).join('');
 }
 
 /** Actualiza solo los botones de compra (sin redibujar el panel, para no perder el foco en un campo). */

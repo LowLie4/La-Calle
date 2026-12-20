@@ -37,6 +37,19 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   ventana de esa categoría y otro clic, **Esc** o ✕ la cierra.
   Las mejoras salen como tarjetas con su icono, sus niveles y el precio; los muebles, como un **catálogo con la foto
   de cada artículo**. En el móvil, la ventana sube desde abajo.
+- **Móvil (pantalla táctil)**: el juego se maneja con el dedo, aunque el teclado y el ratón siguen siendo lo principal.
+  En vertical, la barra de menús ocupa todo el ancho con iconos grandes y una etiqueta corta (Tienda, Equipo, Carta,
+  Fachada, Local, Calle, Metas, Reseñas); el menú sube como una **hoja inferior** de un 46 % de la altura, con el mundo
+  visible encima, una agarradera en la cabecera (deslizar hacia arriba la **amplía**, hacia abajo la reduce y, ya
+  reducida, la cierra), el botón ⤢ para ampliarla y ✕ para cerrarla. En horizontal la hoja es una columna a la
+  derecha y el mundo se queda con el resto. En la calle y en el interior: **pellizcar** acerca o aleja (con los mismos
+  límites que la rueda), **arrastrar con un dedo** recorre la calle o desplaza el interior, y en la esquina hay
+  botones **− +** y ⟲ ⟳ para el zoom y el giro (solo en pantallas táctiles o estrechas; también van **+/−** del
+  teclado en el interior). Los filtros de la Tienda son una fila desplazable con el filtro activo siempre a la
+  vista y objetivos de 44 px. Los diálogos caben en 360×740 y su botón de cerrar queda pegado abajo.
+  *Pendiente del móvil (tareas grandes):* el pellizco acerca al centro de la vista (no al punto entre los dedos), no
+  hay giro libre con dos dedos, el tutorial y las tarjetas de edición de muebles no están rediseñados para el dedo, y
+  en tabletas de 900 px o más en vertical se usa el diseño de escritorio.
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
 - Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
   la espera, el ambiente y la fama con «comer en otra parte».
@@ -46,7 +59,7 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   toldo, guirnaldas, pizarra, terraza) y por el escaparate se ve a la gente comiendo. Clic en una fachada para ver
   ese local en la pestaña **Calle**; doble clic en la tuya para entrar. Sin WebGL, la calle se ve en 2D.
 - **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
-  **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
+  **Z** y **X** giran la cámara, la rueda (o **+/−**) acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En la **Tienda** (con filtros: sala, cocina, terraza, decoración, obras, equipo, estilo y almacén) compras mesas (de 2, 4 y 6),
   barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano. El **estilo** del local ya no se cambia con dinero: se elige en el diálogo de traspaso al pasar a la siguiente categoría (el filtro Estilo solo lo muestra).
 - **Mejorar muebles**: al elegir un mueble colocado aparece su nivel (★☆☆) y el botón **Mejorar (nivel 2 · coste)**.
@@ -152,6 +165,7 @@ npm run dev                      # servidor de desarrollo
 npm test                         # tests de la lógica (node --test)
 npm run navegador                # comprobación en Chromium headless con Playwright (arranca Vite); capturas en capturas/
 npm run navegador:amigos         # solo la parte de calles con amigos (dos jugadores con el servidor de prueba)
+node tests/navegador/movil.mjs   # solo la parte móvil (pantalla táctil emulada: filtros, hoja, pellizco); lo lanza también npm run navegador
 npm run probar-bd                # migraciones, permisos y servidor contra un Postgres en Docker
 npm run preparar-funcion         # copia js/sim y servidor/ junto a la función Edge antes de desplegarla
 node herramientas/miniaturas.mjs # vuelve a sacar las fotos del catálogo (public/miniaturas/) de los modelos 3D
@@ -204,7 +218,7 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
 - `js/ui/tutorial.js`: tutorial por objetivos del primer arranque.
-- `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright.
+- `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright (`comprobar.mjs`, `amigos.mjs` y `movil.mjs`, la prueba en móvil).
 
 ## Próximas fases
 

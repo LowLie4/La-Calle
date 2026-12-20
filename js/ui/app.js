@@ -372,6 +372,7 @@ function renderPanel(forzar = false) {
     return;
   }
   const scroll = contenido.scrollTop;
+  const scrollFiltros = contenido.querySelector('.filtros')?.scrollLeft ?? 0; // la fila de filtros de la Tienda se desplaza en el móvil
   const filtroConFoco = document.activeElement?.dataset?.filtro ?? null; // chip de la Tienda con el foco del teclado
   const puedeSubir = motivoNoSubir(local()) === null;
   const avisoMisiones = puedeSubir ? '¡Ya puedes subir de categoría!' : diariaPorReclamar(local()) ? 'Tienes premios diarios por reclamar' : null;
@@ -382,13 +383,30 @@ function renderPanel(forzar = false) {
   $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null, avisos);
   $('ventana').hidden = !ventanaAbierta;
   document.body.classList.toggle('con-ventana', ventanaAbierta);
-  if (!ventanaAbierta) return;
+  if (!ventanaAbierta) { filtroVisto = null; return; }
   $('ventana-icono').textContent = ICONOS_PESTANA[pestana] ?? '';
   $('ventana-titulo').textContent = T.pestanas[pestana];
   contenido.innerHTML = pestana === 'amigos' ? renderAmigos(infoAmigos())
     : renderPestana(pestana, estado, modo, localElegido, { miembros: enLinea ? enLinea.miembros() : [], ahora: Date.now(), visitando }, filtroTienda);
   contenido.scrollTop = scroll;
-  if (filtroConFoco) contenido.querySelector(`button[data-filtro="${filtroConFoco}"]`)?.focus();
+  if (filtroConFoco) contenido.querySelector(`button[data-filtro="${filtroConFoco}"]`)?.focus({ preventScroll: true });
+  mostrarFiltroActivo(contenido.querySelector('.filtros'), scrollFiltros);
+}
+
+/**
+ * Devuelve a la fila de filtros de la Tienda su desplazamiento tras redibujar el panel y, si el chip activo
+ * ha quedado fuera de la vista (al abrir la Tienda o al cambiar de filtro), lo centra sin mover nada más.
+ */
+let filtroVisto = null;
+function mostrarFiltroActivo(fila, scrollAnterior) {
+  if (!fila) { filtroVisto = null; return; }
+  fila.scrollLeft = scrollAnterior;
+  const activo = fila.querySelector('.filtro[aria-pressed="true"]');
+  if (!activo) return;
+  const cambio = filtroVisto !== activo.dataset.filtro;
+  filtroVisto = activo.dataset.filtro;
+  const fuera = activo.offsetLeft < fila.scrollLeft || activo.offsetLeft + activo.offsetWidth > fila.scrollLeft + fila.clientWidth;
+  if (cambio && fuera) fila.scrollLeft = activo.offsetLeft - (fila.clientWidth - activo.offsetWidth) / 2;
 }
 
 /** Abre la ventana de un menú (o la deja abierta si ya lo estaba). */
@@ -407,7 +425,40 @@ function cambiarPestana(id) {
 function cerrarVentana() {
   if (!ventanaAbierta) return;
   ventanaAbierta = false;
+  ponerHojaGrande(false);
   renderPanel(true);
+}
+
+/** En el móvil la ventana es una hoja que sube desde abajo: normal (~55 % de la altura) o ampliada. */
+function ponerHojaGrande(grande) {
+  document.body.classList.toggle('hoja-grande', grande);
+  const b = $('ampliar-ventana');
+  b.setAttribute('aria-pressed', String(grande));
+  b.setAttribute('aria-label', grande ? 'Reducir la ventana' : 'Ampliar la ventana');
+  b.textContent = grande ? '⤡' : '⤢';
+}
+$('ampliar-ventana').addEventListener('click', () => ponerHojaGrande(!document.body.classList.contains('hoja-grande')));
+// Gesto sobre la cabecera de la hoja: deslizar hacia arriba la amplía, hacia abajo la reduce y, ya reducida, la cierra.
+{
+  let inicio = null;
+  const cab = document.querySelector('.ventana-cabecera');
+  cab.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('button')) inicio = { y: ev.clientY, id: ev.pointerId }; });
+  cab.addEventListener('pointerup', (ev) => {
+    if (!inicio || inicio.id !== ev.pointerId) return;
+    const dy = ev.clientY - inicio.y;
+    inicio = null;
+    if (Math.abs(dy) < 40) return;
+    const grande = document.body.classList.contains('hoja-grande');
+    if (dy < 0) ponerHojaGrande(true);
+    else if (grande) ponerHojaGrande(false);
+    else cerrarVentana();
+  });
+  cab.addEventListener('pointercancel', () => { inicio = null; });
+}
+
+// La interfaz de arriba mide lo que mide en cada móvil: la hoja deja al mundo el hueco que queda debajo de ella.
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => document.documentElement.style.setProperty('--alto-hud', `${$('barra').offsetHeight}px`)).observe($('barra'));
 }
 
 /** Barra de abajo y teclas 1–7: el mismo botón abre y cierra. */
@@ -762,9 +813,18 @@ for (const lienzo of [$('calle'), $('interior3d')]) {
 
 $('controles-3d').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-camara]');
-  const sentido = b?.dataset.camara === 'izquierda' ? -1 : 1;
-  if (b && vistaActual === 'interior') vista3d?.girar(sentido);
-  else if (b) calle3d?.girar(sentido);
+  if (!b) return;
+  const orden = b.dataset.camara;
+  const enInterior = vistaActual === 'interior';
+  if (orden === 'acercar' || orden === 'alejar') {
+    // Mismos pasos que el zoom del teclado: en el interior el factor >1 acerca; en la calle, la distancia <1 acerca.
+    if (enInterior) vista3d?.acercar(orden === 'acercar' ? 1.25 : 0.8);
+    else calle3d?.acercar(orden === 'acercar' ? 0.8 : 1.25);
+    return;
+  }
+  const sentido = orden === 'izquierda' ? -1 : 1;
+  if (enInterior) vista3d?.girar(sentido);
+  else calle3d?.girar(sentido);
 });
 $('calidad').addEventListener('change', (ev) => {
   calidad = ev.target.value;
@@ -835,6 +895,7 @@ document.addEventListener('keydown', (ev) => {
     calle3d.desplazar(ev.key === 'ArrowLeft' || tecla === 'a' ? -1 : 1);
   }
   else if ((tecla === '+' || tecla === '-') && vistaActual === 'calle' && calle3d) calle3d.acercar(tecla === '+' ? 0.85 : 1.18);
+  else if ((tecla === '+' || tecla === '-') && vistaActual === 'interior' && vista3d) vista3d.acercar(tecla === '+' ? 1.18 : 0.85);
   else if ((ev.key === 'Delete' || ev.key === 'Backspace') && vistaActual === 'interior') { ev.preventDefault(); guardarSeleccion(); }
   else if (ev.key === 'Escape') {
     if (visitando !== null && vistaActual === 'interior') volverAMiLocal();
