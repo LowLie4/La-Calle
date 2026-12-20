@@ -14,6 +14,13 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.13.2',
+    fecha: '2026-12-20',
+    cambios: [
+      'Opiniones menos repetitivas: el doble de frases por cada motivo (precio, espera, agobio, calidad, limpieza, graciosas y contentos), más reseñas «normales», más frases cortas sobre las mesas y 62 nombres de clientes distintos.',
+    ],
+  },
+  {
     version: '0.13.1',
     fecha: '2026-12-20',
     cambios: [
