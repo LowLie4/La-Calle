@@ -24,8 +24,10 @@ import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
 import { sonido } from './sonido.js';
 import {
-  PESTANAS, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
+  PESTANAS, TECLAS_PESTANAS, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
 } from './paneles.js';
+import { notaMedia } from '../sim/resenas.js';
+import { textoResena, autorResena, estrellasTexto, resenaBreve } from './textosResenas.js';
 import { crearVistaCalle, disposicionCalle } from './vistaCalle.js';
 import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
@@ -220,6 +222,35 @@ function revisarDiarias() {
   else if (nuevas.length > 1) avisar(`📅 ${nuevas.length} misiones diarias cumplidas: ¡reclámalas en Misiones!`, 3200);
 }
 
+// ---------- Reseñas de los clientes (pestaña Opiniones) ----------
+// Las reseñas con intervalo mayor que ultimaResena son nuevas. Las de 1–2 estrellas encienden el punto de la
+// pestaña Opiniones hasta que se abre; las que llegan con el local abierto flotan sobre una mesa en 3D al cobrar.
+const ultimaDe = (l) => (l?.opiniones?.resenas ?? []).reduce((m, r) => Math.max(m, r.intervalo), -1);
+let ultimaResena = ultimaDe(estado.locales[estado.jugador]);
+let avisoResena = false;
+let colaResenas = []; // reseñas por enseñar en 3D: { r, hasta (ms) }
+
+function revisarResenas(enDirecto) {
+  const nuevas = (local().opiniones?.resenas ?? []).filter((r) => r.intervalo > ultimaResena);
+  if (!nuevas.length) return;
+  ultimaResena = nuevas[nuevas.length - 1].intervalo;
+  const malas = nuevas.filter((r) => r.estrellas <= 2);
+  if (malas.length && !(ventanaAbierta && pestana === 'opiniones')) avisoResena = true;
+  if (enDirecto) {
+    const peor = malas[malas.length - 1];
+    if (peor) registrar(`💬 Reseña de ${estrellasTexto(peor.estrellas)}: «${textoResena(peor)}» — ${autorResena(peor)}`);
+    const hasta = Date.now() + 45000;
+    colaResenas = [...colaResenas.filter((c) => c.hasta > Date.now()), ...nuevas.map((r) => ({ r, hasta }))].slice(-3);
+  }
+}
+
+/** Texto breve de la próxima reseña pendiente (lo pide la vista 3D cuando un cliente paga y se va). */
+function sacarResena() {
+  while (colaResenas.length && colaResenas[0].hasta < Date.now()) colaResenas.shift();
+  const c = colaResenas.shift();
+  return c ? resenaBreve(c.r) : null;
+}
+
 // ---------- Simulación ----------
 let ausenciaAntes = null; // en una calle con amigos: el estado de antes de la ausencia, para comparar con el del servidor
 
@@ -300,6 +331,7 @@ function ponerAlDia(ahora) {
   contarNovedades();
   revisarMisiones();
   revisarDiarias();
+  revisarResenas(faltan < UMBRAL_RESUMEN);
   return true;
 }
 
@@ -340,7 +372,11 @@ function renderPanel(forzar = false) {
   const filtroConFoco = document.activeElement?.dataset?.filtro ?? null; // chip de la Tienda con el foco del teclado
   const puedeSubir = motivoNoSubir(local()) === null;
   const avisoMisiones = puedeSubir ? '¡Ya puedes subir de categoría!' : diariaPorReclamar(local()) ? 'Tienes premios diarios por reclamar' : null;
-  $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null, avisoMisiones ? { misiones: avisoMisiones } : {});
+  if (ventanaAbierta && pestana === 'opiniones') avisoResena = false;
+  const avisos = {};
+  if (avisoMisiones) avisos.misiones = avisoMisiones;
+  if (avisoResena) avisos.opiniones = 'Hay una reseña mala nueva';
+  $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null, avisos);
   $('ventana').hidden = !ventanaAbierta;
   document.body.classList.toggle('con-ventana', ventanaAbierta);
   if (!ventanaAbierta) return;
@@ -604,6 +640,18 @@ function guardarSeleccion() {
   if (ejecutar({ tipo: 'guardarObjeto', uid: o.uid })) { seleccion = null; actualizarEdicion(); }
 }
 
+/** Nota media y dos reseñas destacadas (la mejor y la peor recientes) del local que se visita. */
+function resenasDeVisita(l) {
+  const media = notaMedia(l?.opiniones);
+  if (media === null) return `<span class="resenas-visita">${l?.bot ? '' : '💬 Aún sin reseñas'}</span>`;
+  const rs = l.opiniones.resenas;
+  let mejor = rs[0], peor = rs[0];
+  for (const r of rs) { if (r.estrellas >= mejor.estrellas) mejor = r; if (r.estrellas <= peor.estrellas) peor = r; }
+  const cita = (r) => `<q title="${escapar(autorResena(r))}">${estrellasTexto(r.estrellas)} ${escapar(textoResena(r))}</q>`;
+  return `<span class="resenas-visita">💬 <b>${formatearEstrellas(media)} ★</b> (${formatearNumero(l.opiniones.total)})
+    ${cita(mejor)}${peor !== mejor ? ` ${cita(peor)}` : ''}</span>`;
+}
+
 function actualizarEdicion() {
   const en3d = vistaActual === 'interior' && Boolean(vista3d);
   const calleEn3d = vistaActual === 'calle' && Boolean(calle3d);
@@ -621,6 +669,7 @@ function actualizarEdicion() {
   if (vistaActual !== 'interior') { el.innerHTML = ''; return; }
   if (visitando !== null) {
     el.innerHTML = `<span>👀 Visitando: <b>${escapar(estado.locales[visitando]?.nombre ?? '')}</b> · solo mirar</span>
+      ${resenasDeVisita(estado.locales[visitando])}
       <button class="boton secundario" data-edicion="volver">🏠 Volver a mi local <kbd>Esc</kbd></button>`;
     return;
   }
@@ -757,7 +806,7 @@ document.addEventListener('keydown', (ev) => {
   if (document.querySelector('dialog[open]')) return; // con un diálogo abierto, las teclas son suyas
   const tecla = ev.key.toLowerCase();
   const n = Number(ev.key);
-  if (n >= 1 && n <= PESTANAS.length) alternarPestana(PESTANAS[n - 1]);
+  if (n >= 1 && n <= TECLAS_PESTANAS.length) alternarPestana(TECLAS_PESTANAS[n - 1]);
   else if (tecla === 'f') alternarPantallaCompleta();
   else if (tecla === 'm' && !(vistaActual === 'interior' && seleccion !== null)) sonido.alternar(); // con un mueble elegido, M lo mueve
   else if (tecla === 'e') cambiarVista();
@@ -1050,6 +1099,7 @@ function fotograma() {
       seleccion: editable ? seleccion : null,
       oscuridad: minuto < 7 * 60 || minuto > 21 * 60 ? 1 : 0,
       textoCobro: editable && ultimoResumen.porCliente > 0 ? (n) => `+${formatearMonedas(Math.round(ultimoResumen.porCliente * n))}` : null,
+      resenaAlSalir: editable ? sacarResena : null,
     });
   } else {
     vistaCalle().dibujar(performance.now(), {
@@ -1080,7 +1130,7 @@ function fotograma() {
 // Tutorial del primer arranque: una partida avanzada que se abre por primera vez con él no lo ve (ya sabe jugar).
 const tutorial = crearTutorial({ almacen, leerEstado: () => estado, avisar: (texto) => { registrar(texto); avisar(texto, 3200); } });
 $('version').textContent = `La Calle v${VERSION}`;
-$('teclas-pestanas').textContent = String(PESTANAS.length);
+$('teclas-pestanas').textContent = String(TECLAS_PESTANAS.length);
 if (enLinea) {
   registrar(`👥 Juegas en la calle «${calleGuardada.nombre}» con tus amigos. Código para invitar: ${calleGuardada.codigo}.`);
   for (const t of avisosInicio) registrar(t);

@@ -33,7 +33,8 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 - **Pantalla completa como un juego**: el mundo ocupa toda la ventana y la interfaz flota encima. Arriba, el
   nombre de tu restaurante, las monedas, la fama, los clientes y la hora; ⛶ (o **F**) pone la pantalla completa y
   ⚙️ abre los ajustes (calidad de los gráficos, controles y créditos). Abajo, la **barra de menús**: un clic (o las
-  teclas **1–6**, y **7** con el juego en línea) abre la ventana de esa categoría y otro clic, **Esc** o ✕ la cierra.
+  teclas **1–8**: Misiones en el 7, Amigos en el 8 con el juego en línea y Opiniones en la siguiente, 8 o 9) abre la
+  ventana de esa categoría y otro clic, **Esc** o ✕ la cierra.
   Las mejoras salen como tarjetas con su icono, sus niveles y el precio; los muebles, como un **catálogo con la foto
   de cada artículo**. En el móvil, la ventana sube desde abajo.
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
@@ -61,6 +62,16 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   la pestaña avisa de que hay algo por reclamar. La **racha** cuenta los días seguidos con al menos una misión diaria
   cumplida: cada día desde el segundo sube los premios un 10 % (hasta +30 %) y se pierde si pasa un día sin cumplir
   ninguna (por ejemplo, porque el local cerró al pasar su límite sin conexión).
+- **Opiniones** (pestaña 💬, tras Misiones): reseñas de tus clientes al estilo de las de Google. De cada intervalo,
+  unos pocos clientes servidos (como mucho 3) dejan estrellas y un comentario; la causa sale de lo que pasó de verdad
+  en el local: **precio** (caro frente a lo que esperaban), **espera**, **agobio** (mesas apretadas), **calidad**,
+  **limpieza** (faltan platos limpios), alguna **graciosa** o **todo bien**. La pestaña enseña la nota media, las
+  reseñas recientes y un **diagnóstico** con barras por causa y un consejo concreto para la queja principal (qué
+  plato bajar de precio, qué frena el servicio…), o «Tus clientes están contentos». Una reseña nueva de 1–2 estrellas
+  enciende un punto rojo en la pestaña; con el local abierto, la reseña breve («⭐⭐ Tardaron mucho») flota sobre la
+  mesa en 3D cuando el cliente paga y se va. «Mientras no estabas» cuenta las reseñas nuevas, la mejor y la peor, y
+  al visitar el local de un amigo se ve su nota media y dos reseñas destacadas. Los vecinos automáticos no llevan
+  reseñas y las reseñas no cambian la economía (solo se leen los cálculos de la simulación).
 - **Dentro se ve el servicio**: en la barra cada taburete va por libre (gente sola, cada uno a su ritmo); los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
   limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
@@ -154,6 +165,8 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
   - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
   - `misiones.js` y `diarias.js`: misiones de la categoría y misiones diarias con su racha (elegidas con una
     semilla de la partida, el local y el día, para que el servidor saque las mismas).
+  - `resenas.js`: reseñas de los clientes (estrellas, causa e ids de frase y autor; historial de 30 y contadores por
+    causa en `local.opiniones`) y su diagnóstico. Los textos están en `js/ui/textosResenas.js`.
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o

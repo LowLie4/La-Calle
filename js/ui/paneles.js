@@ -19,16 +19,24 @@ import { formatearMonedas, formatearNumero, formatearEstrellas } from '../format
 import { T } from '../textos.js';
 import { ESTRATEGIAS } from '../sim/datos/bots.js';
 import { redDisponible } from '../red/config.js';
+import { diagnostico, notaMedia, CAUSAS_QUEJA } from '../sim/resenas.js';
+import {
+  textoResena, autorResena, estrellasTexto, CONSEJOS, CONSEJO_ESPERA, CONTENTOS, SIN_RESENAS, NOMBRES_CAUSA, ICONOS_CAUSA,
+} from './textosResenas.js';
 
 // «Amigos» solo aparece si esta copia del juego tiene servidor (js/red/config.js).
-export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', 'misiones', ...(redDisponible ? ['amigos'] : [])];
+export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', 'misiones', 'opiniones', ...(redDisponible ? ['amigos'] : [])];
+// Teclas numéricas: las de siempre no cambian (Amigos sigue en el 8); Opiniones va en la siguiente libre.
+export const TECLAS_PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', 'misiones', ...(redDisponible ? ['amigos'] : []), 'opiniones'];
+/** Tecla (1, 2…) que abre una pestaña. */
+export const teclaDe = (id) => TECLAS_PESTANAS.indexOf(id) + 1;
 
 const NOMBRES_FRANJA = { desayuno: 'desayuno', comida: 'comida', merienda: 'merienda', cena: 'cena' };
 const BASE = import.meta.env?.BASE_URL ?? './'; // carpeta pública (miniaturas del catálogo)
 
 /** Icono de cada menú de la barra de abajo. */
 export const ICONOS_PESTANA = {
-  mobiliario: '🛒', personal: '👨‍🍳', menu: '📜', fachada: '🏪', local: '📊', calle: '🏙️', misiones: '🎯', amigos: '👥',
+  mobiliario: '🛒', personal: '👨‍🍳', menu: '📜', fachada: '🏪', local: '📊', calle: '🏙️', misiones: '🎯', opiniones: '💬', amigos: '👥',
 };
 // Icono y color de fondo de cada mejora (solo aspecto: los ids son los de datos/mejoras.js).
 const ICONOS_MEJORA = {
@@ -555,6 +563,65 @@ function panelMisiones(local, analisis, intervalo = 0) {
     ${historial}`;
 }
 
+// ---------- Opiniones: reseñas de los clientes (js/sim/resenas.js) ----------
+
+/** Una reseña: estrellas, texto y autor. */
+export function filaResena(r) {
+  return `<li class="resena causa-${escapar(r.causa)}${r.estrellas <= 2 ? ' mala' : ''}" data-causa="${escapar(r.causa)}">
+    <span class="resena-estrellas" aria-label="${r.estrellas} de 5 estrellas">${estrellasTexto(r.estrellas)}</span>
+    <p>«${escapar(textoResena(r))}»</p>
+    <small>— ${escapar(autorResena(r))} · ${ICONOS_CAUSA[r.causa] ?? ''} ${escapar(NOMBRES_CAUSA[r.causa] ?? '')}</small>
+  </li>`;
+}
+
+/** Detalle concreto del consejo: el plato más caro frente a su precio de referencia, o qué frena el servicio. */
+function detalleConsejo(causa, local, stats) {
+  if (causa === 'precio') {
+    let peor = null, ratio = 0;
+    for (const id of IDS_PLATOS) {
+      const e = local.platos[id];
+      if (!e?.desbloqueado || !e.activo) continue;
+      const r = e.precio / precioReferencia(id, local);
+      if (r > ratio) { ratio = r; peor = id; }
+    }
+    return peor && ratio > 1.05 ? `${PLATOS[peor].nombre.toLowerCase()}, que está un ${Math.round((ratio - 1) * 100)} % por encima de lo normal` : null;
+  }
+  if (causa === 'espera') {
+    const lim = limitesCapacidad(local, 8, stats.analisis);
+    let cuello = 'mesas';
+    for (const k of ['cocina', 'sala', 'fregado']) if (lim[k] < lim[cuello]) cuello = k;
+    return CONSEJO_ESPERA[cuello];
+  }
+  return null;
+}
+
+function panelOpiniones(local, stats) {
+  const o = local.opiniones;
+  const media = notaMedia(o);
+  if (!o || media === null) return `<p class="nota sin-resenas">${SIN_RESENAS}</p>`;
+  const d = diagnostico(o);
+  const barras = CAUSAS_QUEJA.map((c) => {
+    const pct = d.porcentaje[c];
+    return `<li class="barra-causa${c === d.dominante ? ' dominante' : ''}" data-causa="${c}">
+      <span class="nombre-causa">${ICONOS_CAUSA[c]} ${NOMBRES_CAUSA[c]}</span>
+      <span class="barra-nivel" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></span>
+      <span class="texto-nivel">${pct} %</span></li>`;
+  }).join('');
+  const consejo = d.dominante ? CONSEJOS[d.dominante](d.porcentaje[d.dominante], detalleConsejo(d.dominante, local, stats)) : CONTENTOS;
+  const recientes = o.resenas.slice().reverse();
+  return `<section class="opiniones-resumen" aria-label="Nota media">
+      <div class="nota-media"><b>${formatearEstrellas(media)}</b><span class="resena-estrellas" aria-hidden="true">${estrellasTexto(media)}</span>
+        <small>${formatearNumero(o.total)} ${o.total === 1 ? 'reseña' : 'reseñas'}</small></div>
+      <p class="nota">Lo que tus clientes cuentan al salir. El diagnóstico mira las ${d.recientes} más recientes
+        (${formatearEstrellas(d.mediaReciente)} ★ de media).</p>
+    </section>
+    <h4 class="seccion">🩺 Diagnóstico</h4>
+    <ul class="diagnostico">${barras}</ul>
+    <p class="consejo${d.dominante ? '' : ' contentos'}" data-dominante="${d.dominante ?? 'ninguna'}">${d.dominante ? '💡 ' : '😊 '}${escapar(consejo)}</p>
+    <h4 class="seccion">Reseñas recientes</h4>
+    <ul class="resenas">${recientes.map(filaResena).join('')}</ul>`;
+}
+
 export function renderPestana(id, estado, modo = null, elegido = null, opcionesCalle = {}, filtroTienda = FILTRO_TIENDA_INICIAL) {
   const local = estado.locales[estado.jugador];
   const stats = estadisticasLocal(local);
@@ -568,16 +635,17 @@ export function renderPestana(id, estado, modo = null, elegido = null, opcionesC
     case 'local': return panelLocal(estado, local, stats);
     case 'calle': return panelCalle(estado, elegido, opcionesCalle);
     case 'misiones': return panelMisiones(local, stats.analisis, estado.intervalo);
+    case 'opiniones': return panelOpiniones(local, stats);
     default: return '';
   }
 }
 
 /** Botones de la barra de menús de abajo. `activa` es el menú abierto (o null); `conAviso` { menú: texto } pone un punto. */
 export function renderPestanas(activa, conAviso = {}) {
-  return PESTANAS.map((id, i) =>
-    `<button role="tab" data-pestana="${id}" aria-selected="${id === activa}" title="${T.pestanas[id]} (${i + 1})${conAviso[id] ? ' · ' + conAviso[id] : ''}">
+  return PESTANAS.map((id) =>
+    `<button role="tab" data-pestana="${id}" aria-selected="${id === activa}" title="${T.pestanas[id]} (${teclaDe(id)})${conAviso[id] ? ' · ' + conAviso[id] : ''}">
       <span class="icono" aria-hidden="true">${ICONOS_PESTANA[id] ?? '•'}</span>${conAviso[id] ? '<span class="punto-aviso" aria-hidden="true"></span>' : ''}
-      <span class="nombre-pestana">${T.pestanas[id]}</span><kbd>${i + 1}</kbd></button>`).join('');
+      <span class="nombre-pestana">${T.pestanas[id]}</span><kbd>${teclaDe(id)}</kbd></button>`).join('');
 }
 
 /** Actualiza solo los botones de compra (sin redibujar el panel, para no perder el foco en un campo). */

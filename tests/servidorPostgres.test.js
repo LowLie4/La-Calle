@@ -50,8 +50,15 @@ test('calles con amigos sobre Postgres: crear, unirse, sincronizar y choques de 
     // Misiones diarias y racha (v5): viajan en el JSON del estado tal cual, y reclamar pasa por el servidor.
     assert.deepEqual(fila.estado.locales[0].diaria, s.estado.locales[0].diaria);
     assert.deepEqual(fila.estado.locales[0].racha, s.estado.locales[0].racha);
+    // Reseñas (v6): local.opiniones viaja en el JSON; los vecinos automáticos no llevan.
+    assert.ok(fila.estado.locales[0].opiniones);
+    assert.deepEqual(fila.estado.locales[0].opiniones, s.estado.locales[0].opiniones);
+    assert.ok(fila.estado.locales.filter((l) => l.bot).every((l) => l.opiniones === undefined));
     const conHecha = structuredClone(fila.estado);
     conHecha.locales[0].diaria.misiones[0].hecha = true;
+    const resena = { intervalo: s.estado.intervalo - 1, estrellas: 2, causa: 'espera', frase: 7, autor: 3 };
+    conHecha.locales[0].opiniones.resenas.push(resena);
+    conHecha.locales[0].opiniones.total += 1;
     assert.equal(await almacen.guardarEstado(c.calle.id, conHecha, fila.version), true);
     const dinero = conHecha.locales[0].dinero;
     const rec = await atender(almacen, ana, { op: 'sincronizar', calle: c.calle.id, acciones: [
@@ -61,6 +68,9 @@ test('calles con amigos sobre Postgres: crear, unirse, sincronizar y choques de 
     assert.equal(rec.rechazadas.length, 1);
     assert.equal(rec.estado.locales[0].diaria.misiones[0].reclamada, true);
     assert.ok(rec.estado.locales[0].dinero > dinero);
+    assert.deepEqual(rec.estado.locales[0].opiniones.resenas.find((r) => r.frase === 7 && r.autor === 3), resena, 'la reseña guardada sigue ahí');
+    const [tras] = await sql`select estado from public.estados where calle_id = ${c.calle.id}`;
+    assert.deepEqual(tras.estado.locales[0].opiniones, rec.estado.locales[0].opiniones);
   } finally {
     await sql.end();
   }

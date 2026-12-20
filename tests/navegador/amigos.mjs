@@ -187,6 +187,8 @@ try {
   assert.equal(v.vista, 'interior');
   assert.equal(v.visitando, indiceBeto);
   assert.match(await ana.textContent('#estado-edicion'), /Visitando: Bar Beto/);
+  // Nota media y reseñas destacadas del vecino (o «Aún sin reseñas» si acaba de abrir).
+  assert.match(await ana.textContent('#estado-edicion .resenas-visita'), /★|Aún sin reseñas/);
   await ana.screenshot({ path: 'capturas/14-amigos-visita.png' });
   await ana.keyboard.press('1'); // Tienda: comprar no se puede de visita
   await ana.click('#contenido button[data-filtro="decoracion"]'); // artículos baratos, que Ana sí puede pagar

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   atender, crearAlmacenMemoria, procesar, ErrorServidor, MAX_ACCIONES, MAX_LOCALES, nuevoCodigo, normalizarCodigo, huecoLibre,
 } from '../servidor/sync.js';
-import { avanzar } from '../js/sim/estado.js';
+import { avanzar, VERSION_ESTADO } from '../js/sim/estado.js';
 import { aplicarAccion, costeMejora } from '../js/sim/acciones.js';
 import { EPOCA_MS, MS_POR_INTERVALO, INTERVALOS_POR_HORA_REAL } from '../js/sim/tiempo.js';
 import { limiteIntervalos } from '../js/sim/sinConexion.js';
@@ -303,7 +303,7 @@ test('una calle guardada en v3 se migra al leerla y se puede subir de categoría
   guardada.estado.version = 3;
   for (const l of guardada.estado.locales) { delete l.categoria; delete l.records; delete l.historial; }
   const s1 = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [] }, T0 + ms(2));
-  assert.equal(s1.estado.version, 5);
+  assert.equal(s1.estado.version, VERSION_ESTADO);
   assert.ok(s1.estado.locales.every((l) => l.categoria === 0 && Array.isArray(l.historial) && l.records));
   cumplirMisiones(almacen.calles.get(id).estado.locales[0]);
   const s2 = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [

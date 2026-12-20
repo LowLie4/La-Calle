@@ -803,6 +803,20 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     capaEfectos.add(sp);
     return sp;
   });
+  // Bocadillos con la reseña breve del cliente que se va («⭐⭐ Tardaron mucho»): pocos, más anchos y más lentos.
+  const burbujasResena = Array.from({ length: 3 }, () => {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 96;
+    const tx = new THREE.CanvasTexture(c);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false }));
+    sp.renderOrder = 13;
+    sp.scale.set(1.9, 0.36, 1);
+    sp.visible = false;
+    sp.userData = { vida: 0, canvas: c, textura: tx };
+    capaEfectos.add(sp);
+    return sp;
+  });
   const geoConfeti = new THREE.PlaneGeometry(0.09, 0.06);
   const matsConfeti = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#c77dff', '#ffffff']
     .map((color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
@@ -834,6 +848,30 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     sp.userData.textura.needsUpdate = true;
     sp.userData.vida = 1.3;
     sp.userData.y0 = y;
+    sp.position.set(x, y, z);
+    sp.material.opacity = 1;
+    sp.visible = true;
+  }
+
+  function burbujaResena(texto, x, y, z) {
+    const sp = libre(burbujasResena);
+    if (!sp) return;
+    const g = sp.userData.canvas.getContext('2d');
+    g.clearRect(0, 0, 512, 96);
+    g.font = '600 38px "Fredoka Variable", system-ui, sans-serif';
+    const ancho = Math.min(500, g.measureText(texto).width + 40);
+    const x0 = (512 - ancho) / 2;
+    g.fillStyle = 'rgba(255, 252, 244, 0.96)';
+    g.strokeStyle = '#3a2a1e'; g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect(x0, 8, ancho, 66, 22);
+    g.moveTo(240, 74); g.lineTo(256, 92); g.lineTo(272, 74); // piquito del bocadillo
+    g.fill(); g.stroke();
+    g.fillStyle = '#3a2a1e';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(texto, 256, 42, 480);
+    sp.userData.textura.needsUpdate = true;
+    sp.userData.vida = 3.6;
     sp.position.set(x, y, z);
     sp.material.opacity = 1;
     sp.visible = true;
@@ -880,6 +918,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
         lanzarMonedas(x, y, z, Math.min(3, 1 + e.comensales));
         const texto = d.textoCobro?.(e.comensales);
         if (texto) textoFlotante(texto, x, y + 0.35, z);
+        const resena = d.resenaAlSalir?.(); // reseña del cliente que se va (app.js → pestaña Opiniones)
+        if (resena) burbujaResena(resena, x, y + 0.95, z);
       }
     }
     alEvento?.(e.tipo);
@@ -907,6 +947,14 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       if (u.vida <= 0) { sp.visible = false; continue; }
       sp.position.y += dt * 0.45;
       sp.material.opacity = Math.min(1, u.vida * 2.5);
+    }
+    for (const sp of burbujasResena) {
+      if (!sp.visible) continue;
+      const u = sp.userData;
+      u.vida -= dt;
+      if (u.vida <= 0) { sp.visible = false; continue; }
+      sp.position.y += dt * 0.12;
+      sp.material.opacity = Math.min(1, u.vida * 1.5);
     }
     for (const m of confeti) {
       if (!m.visible) continue;
@@ -986,6 +1034,6 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   return {
     dibujar, casillaEn, objetoBajo, pantallaDeCasilla, girar, acercar, fijarCalidad, celebrar,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio }),
   };
 }

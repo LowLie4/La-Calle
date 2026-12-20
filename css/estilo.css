@@ -386,6 +386,28 @@ kbd {
 .mision .barra-nivel, .diaria .barra-nivel { max-width: none; }
 .mision.hecha .barra-nivel span, .diaria.hecha .barra-nivel span { background: linear-gradient(90deg, var(--oliva-claro), var(--oliva)); }
 /* Misiones diarias y racha */
+/* ---------- Opiniones: reseñas de los clientes ---------- */
+.opiniones-resumen { display: flex; gap: 0.8rem; align-items: center; background: var(--papel); border: 2px solid var(--borde); border-radius: 16px; padding: 0.6rem 0.8rem; }
+.opiniones-resumen .nota { margin: 0; }
+.nota-media { display: flex; flex-direction: column; align-items: center; min-width: 5.5rem; }
+.nota-media b { font-size: 2rem; line-height: 1; color: var(--madera); }
+.nota-media small { color: var(--gris); }
+.resena-estrellas { color: #e8a317; letter-spacing: 1px; white-space: nowrap; }
+.diagnostico { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.barra-causa { display: grid; grid-template-columns: 7rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
+.barra-causa .barra-nivel { max-width: none; }
+.barra-causa .barra-nivel span { background: linear-gradient(90deg, #f3a37f, var(--terracota)); }
+.barra-causa.dominante { font-weight: 700; }
+.barra-causa .texto-nivel { text-align: right; }
+.consejo { margin: 0.5rem 0 0; padding: 0.55rem 0.7rem; border-radius: 12px; background: #fff1dc; border: 2px solid #f0c98e; font-weight: 600; }
+.consejo.contentos { background: #eef4dc; border-color: var(--oliva-claro); }
+.resenas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.resena { background: var(--papel); border: 2px solid var(--borde); border-radius: 14px; padding: 0.45rem 0.7rem; }
+.resena p { margin: 0.15rem 0; }
+.resena small { color: var(--gris); }
+.resena.mala { border-color: #f0b8a4; }
+.resenas-visita { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; font-size: 0.85rem; }
+.resenas-visita q { opacity: 0.9; font-style: italic; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tarjeta-diarias { display: flex; flex-direction: column; gap: 0.4rem; background: linear-gradient(#fffaf0, #fff1dc); border: 2px solid #f0c98e; border-radius: 16px; padding: 0.6rem; }
 .tarjeta-diarias header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.3rem; }
 .tarjeta-diarias header .seccion { margin: 0; }

@@ -7,7 +7,8 @@ import {
 } from './datos/perfiles.js';
 import { IDS_MEJORAS } from './datos/mejoras.js';
 import { estadisticasLocal, capacidad } from './local.js';
-import { pedidoMedio, factores, puntuacion, cuotas } from './clientes.js';
+import { pedidoMedio, factores, puntuacion, cuotas, presupuestoEn } from './clientes.js';
+import { asegurarOpiniones, generarResenas, anotarResenas, faltaLimpieza } from './resenas.js';
 import { crearPrng, mezclarSemilla } from './prng.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
@@ -76,7 +77,7 @@ export function simularIntervalo(estado) {
     }
     // Los locales de personas llevan misiones diarias y cuentan las raciones de cada plato.
     const persona = llevaDiarias(local);
-    if (persona) asegurarDiaria(local, estado.semilla, k, dia);
+    if (persona) { asegurarDiaria(local, estado.semilla, k, dia); asegurarOpiniones(local); }
     if (!abierto(local, i)) return { local, cerrado: true, pedidos: {} };
     const stats = estadisticasLocal(local);
     const pedidos = {};
@@ -94,7 +95,7 @@ export function simularIntervalo(estado) {
   }
 
   // 3. Servicio, cobro, valoraciones y fama.
-  return datos.map(({ local, stats, pedidos, cerrado, persona }) => {
+  return datos.map(({ local, stats, pedidos, cerrado, persona }, k) => {
     if (cerrado) { // cerrado: ni clientes ni sueldos; la cola se va
       for (const id of IDS_PERFILES) local.cola[id] = 0;
       local.espera = 0;
@@ -112,6 +113,8 @@ export function simularIntervalo(estado) {
 
     const r = { clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 };
     if (persona) r.platos = {};
+    const muestras = persona ? [] : null; // lo servido a cada perfil, para las reseñas (resenas.js)
+    const esperaAntes = local.espera;
     for (const id of IDS_PERFILES) {
       const p = pedidos[id];
       if (!p) continue;
@@ -124,7 +127,10 @@ export function simularIntervalo(estado) {
         r.clientes += s;
         r.ingresos += s * p.precio;
         r.gastos += s * p.coste;
-        r.sumaValoraciones += s * valoracion(factores(local, PERFILES[id], franja, p, stats), local.espera);
+        const f = factores(local, PERFILES[id], franja, p, stats);
+        const v = valoracion(f, local.espera);
+        r.sumaValoraciones += s * v;
+        if (muestras) muestras.push({ perfil: PERFILES[id], s, pedido: p, valoracion: v, relacionPrecio: p.precio / presupuestoEn(local, PERFILES[id]) });
         if (persona) for (const [plato, parte] of p.reparto) r.platos[plato] = (r.platos[plato] ?? 0) + s * parte;
       }
     }
@@ -157,6 +163,13 @@ export function simularIntervalo(estado) {
       if (!hoy.platos) hoy.platos = {};
       for (const plato of Object.keys(r.platos)) hoy.platos[plato] = (hoy.platos[plato] ?? 0) + r.platos[plato];
       anotarDiaria(local, r);
+      if (r.clientes > 0) {
+        r.resenas = generarResenas(muestras, {
+          semilla: estado.semilla, indice: k, intervalo: i, espera: esperaAntes, agobio: stats.analisis.agobio,
+          limpieza: faltaLimpieza(local, enCola > 0 ? prep / enCola : 8, stats.analisis, cap > 0 ? enCola / cap : 0),
+        });
+        anotarResenas(local, r.resenas);
+      }
     }
     anotarRecords(local);
     return r;

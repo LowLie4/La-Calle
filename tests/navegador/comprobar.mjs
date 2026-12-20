@@ -392,7 +392,7 @@ try {
     Storage.prototype.setItem = () => {}; // en la misma llamada: que el guardado periódico no lo pise
   });
   await pagina.waitForSelector('#categoria-local');
-  await pagina.waitForSelector('.dock .punto-aviso', { timeout: 5000 }); // algo por reclamar: punto en Misiones
+  await pagina.waitForSelector('.dock [data-pestana="misiones"] .punto-aviso', { timeout: 5000 }); // algo por reclamar: punto en Misiones
   await pagina.click('[data-pestana="misiones"]');
   await pagina.waitForSelector('.tarjeta-diarias');
   assert.equal(await pagina.locator('.tarjeta-diarias .diaria[data-diaria^="d"]').count(), 3, 'tres misiones diarias');
@@ -414,6 +414,37 @@ try {
   assert.equal(await pagina.locator('.diaria[data-diaria="d0"] .etiqueta.reclamada').count(), 1);
   await pagina.keyboard.press('Escape');
   console.log('✔ misiones diarias');
+
+  // 6c. Opiniones: reseñas de los clientes, nota media, diagnóstico con barras y consejo según la queja principal.
+  await modificarPartida(pagina, () => {
+    const d = JSON.parse(localStorage.getItem('la-calle:partida'));
+    const o = d.estado.locales[0].opiniones;
+    const i = d.estado.intervalo - 1;
+    const r = (causa, estrellas, k) => ({ intervalo: i, estrellas, causa, frase: k, autor: k });
+    o.resenas = [r('espera', 2, 0), r('espera', 1, 1), r('espera', 2, 2), r('precio', 2, 3), r('todoBien', 5, 4), r('gracia', 4, 5)];
+    o.causas = { precio: 1, espera: 3, agobio: 0, calidad: 0, limpieza: 0, gracia: 1, todoBien: 1 };
+    o.total = 6;
+    o.sumaEstrellas = 16;
+    localStorage.setItem('la-calle:partida', JSON.stringify(d));
+    Storage.prototype.setItem = () => {};
+  });
+  await pagina.waitForSelector('#categoria-local');
+  const teclaOpiniones = await pagina.textContent('[data-pestana="opiniones"] kbd');
+  assert.equal(Number(teclaOpiniones), Number(await pagina.textContent('#teclas-pestanas')), 'Opiniones va en la última tecla');
+  assert.equal(await pagina.textContent('[data-pestana="misiones"] kbd'), '7', 'Misiones sigue en el 7');
+  await pagina.keyboard.press(teclaOpiniones);
+  await pagina.waitForSelector('.opiniones-resumen');
+  assert.equal(await pagina.textContent('#ventana-titulo'), 'Opiniones');
+  assert.ok(await pagina.locator('.resenas .resena').count() >= 6, 'lista de reseñas recientes');
+  assert.equal(await pagina.locator('.diagnostico .barra-causa').count(), 5, 'barras de precio, espera, agobio, calidad y limpieza');
+  assert.equal(await pagina.getAttribute('.consejo', 'data-dominante'), 'espera');
+  assert.match(await pagina.textContent('.consejo'), /espera/);
+  assert.match(await pagina.textContent('.nota-media'), /reseñas/);
+  assert.match(await pagina.textContent('.resenas'), /★/);
+  await pagina.screenshot({ path: 'capturas/9b-opiniones.png' });
+  await pagina.keyboard.press(teclaOpiniones); // la misma tecla la cierra
+  assert.equal(await pagina.isHidden('#ventana'), true);
+  console.log('✔ opiniones');
 
   // 6b. Misiones y categorías: seis misiones sin cumplir, cumplirlas, traspasar el local y ver el cambio.
   const misionesDe = () => pagina.evaluate(async () => {
@@ -464,7 +495,7 @@ try {
   await pagina.click('[data-pestana="misiones"]');
   assert.equal(await pagina.locator('.mision.hecha').count(), 6, 'las seis misiones salen cumplidas');
   assert.equal(await pagina.isDisabled('button[data-accion="traspasar"]'), false, 'con todas cumplidas se puede traspasar');
-  assert.equal(await pagina.locator('.dock .punto-aviso').count(), 1, 'punto de aviso en la pestaña Misiones');
+  assert.equal(await pagina.locator('.dock [data-pestana="misiones"] .punto-aviso').count(), 1, 'punto de aviso en la pestaña Misiones');
   assert.match(await pagina.textContent('button[data-accion="traspasar"]'), /Casa de comidas/);
   await pagina.waitForTimeout(500);
   await pagina.screenshot({ path: 'capturas/10-misiones.png' });
@@ -482,7 +513,7 @@ try {
   assert.equal(estado.locales[0].historial.length, 1);
   assert.match(await pagina.textContent('#registro'), /Enhorabuena/);
   assert.equal(await pagina.locator('.mision.hecha').count() < 6, true, 'el local nuevo empieza sin misiones cumplidas');
-  assert.equal(await pagina.locator('.dock .punto-aviso').count(), 0);
+  assert.equal(await pagina.locator('.dock [data-pestana="misiones"] .punto-aviso').count(), 0);
   await pagina.screenshot({ path: 'capturas/10c-misiones-casa.png' });
   // La calle y el interior se dibujan con la categoría nueva.
   await pagina.keyboard.press('6');

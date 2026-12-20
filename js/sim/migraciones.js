@@ -7,6 +7,7 @@ import { crearBots } from './bots.js';
 import { statsVacias } from './intervalo.js';
 import { diaDeIntervalo } from './tiempo.js';
 import { asegurarDiaria } from './diarias.js';
+import { opinionesVacias } from './resenas.js';
 
 /** v1 → v2: las mejoras por niveles de mesas y cocina pasan a ser objetos colocados en el plano. */
 function migrarLocalV1(viejo) {
@@ -92,5 +93,14 @@ export function migrarEstado(version, estado) {
     };
     v = 5;
   }
-  return v === 5 ? e : null;
+  if (v === 5) {
+    // v5 → v6: reseñas de los clientes. Cada local de una persona empieza sin reseñas; los bots no llevan.
+    e = {
+      ...e,
+      version: 6,
+      locales: e.locales.map((l) => (l.bot ? l : { ...l, opiniones: l.opiniones ?? opinionesVacias() })),
+    };
+    v = 6;
+  }
+  return v === 6 ? e : null;
 }

@@ -69,7 +69,7 @@ test('migración v4 → v5: racha a cero y las misiones del día en curso solo p
   for (const l of v4.locales) { delete l.diaria; delete l.racha; }
   const m = migrarEstado(4, structuredClone(v4));
   assert.equal(m.version, VERSION_ESTADO);
-  assert.equal(VERSION_ESTADO, 5);
+  assert.ok(VERSION_ESTADO >= 5);
   assert.deepEqual(m.locales[0].racha, { dias: 0, ultimoDia: null });
   assert.deepEqual(m.locales[0].diaria, e.locales[0].diaria, 'las mismas que generaría la simulación');
   assert.ok(m.locales.slice(1).every((b) => b.diaria === undefined && b.racha === undefined));

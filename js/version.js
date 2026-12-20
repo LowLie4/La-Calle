@@ -17,6 +17,11 @@ export const CHANGELOG = [
       'Punto rojo en la pestaña Misiones cuando hay premios por reclamar, y aviso al cumplir cada misión diaria.',
       '«Mientras no estabas» trae momentos destacados: tu mejor hora, el plato más pedido, récords batidos, misiones de categoría cumplidas, cómo fueron las misiones diarias (y los premios que se perdieron) y tu racha. En una calle con amigos, también qué vecino te ha adelantado en la clasificación o a quién has adelantado tú.',
       'Partidas v4 → v5: se añaden las misiones diarias y la racha (los vecinos automáticos no llevan). El servidor rehace la acción de reclamar como las demás.',
+      'Opiniones: nueva pestaña (💬, tras Misiones; tecla 8, o 9 con el juego en línea porque Amigos sigue en el 8) con las reseñas de tus clientes al estilo de Google: nota media, reseñas recientes con estrellas, texto y autor, y un diagnóstico por causa (precio, espera, agobio, calidad y limpieza) con barras y un consejo concreto para la queja principal, o «Tus clientes están contentos».',
+      'Las reseñas salen de lo que de verdad pasa en el local (precio frente a lo que esperaban, espera, mesas apretadas, calidad del plato y platos limpios), unas pocas por intervalo, y alguna es graciosa. No cambian la economía: los días por categoría son los mismos.',
+      'Punto rojo en Opiniones cuando llega una reseña de 1–2 estrellas (y aviso en el registro); en el interior 3D la reseña breve («⭐⭐ Tardaron mucho») flota sobre la mesa cuando el cliente paga y se va.',
+      '«Mientras no estabas» cuenta las reseñas nuevas con la mejor y la peor, y al visitar el local de un amigo se ve su nota media y dos reseñas destacadas.',
+      'Partidas v5 → v6: se añaden las opiniones del local (los vecinos automáticos no llevan). Viajan con el estado al servidor y a Postgres.',
     ],
   },
   {

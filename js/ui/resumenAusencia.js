@@ -7,6 +7,7 @@ import { progresoMisiones } from '../sim/misiones.js';
 import { rachaVigente, diariaPorReclamar } from '../sim/diarias.js';
 import { diaDeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
+import { textoResena, autorResena, estrellasTexto } from './textosResenas.js';
 
 const plural = (n, uno, varios) => (n === 1 ? uno : varios);
 
@@ -74,6 +75,15 @@ export function momentosDestacados(antes, despues, resumen) {
   if (rachaAntes > 0 && rachaAhora < rachaAntes) { // si siguiera, no podría ser menor
     textos.push(`💔 Has perdido tu racha de ${rachaAntes} ${plural(rachaAntes, 'día', 'días')}: un día sin cumplir ninguna misión diaria.`);
   } else if (rachaAhora > 1) textos.push(`🔥 Racha de ${rachaAhora} días seguidos cumpliendo misiones diarias.`);
+
+  // Reseñas que dejaron los clientes mientras tanto: cuántas, la mejor y la peor.
+  const rs = resumen.resenas;
+  if (rs && rs.total > 0) {
+    const cita = (r) => `${estrellasTexto(r.estrellas)} «${textoResena(r)}» — ${autorResena(r)}`;
+    textos.push(`💬 ${formatearNumero(rs.total)} ${plural(rs.total, 'reseña nueva', 'reseñas nuevas')} (${formatearEstrellas(rs.sumaEstrellas / rs.total)} ★ de media). Míralas en Opiniones.`);
+    if (rs.mejor) textos.push(`👍 La mejor: ${cita(rs.mejor)}`);
+    if (rs.peor && rs.peor !== rs.mejor && rs.peor.estrellas < rs.mejor.estrellas) textos.push(`👎 La peor: ${cita(rs.peor)}`);
+  }
   return textos;
 }
 
