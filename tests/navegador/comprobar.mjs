@@ -325,6 +325,7 @@ try {
   assert.equal(await hay('.articulo'), 0, 'Obras no muestra muebles');
   await pagina.click('button[data-filtro="estilo"]');
   assert.equal(await hay('.estilos'), 1);
+  assert.equal(await hay('.estilos button:not([disabled])'), 0, 'el estilo ya no se compra: se elige al traspasar');
   await pagina.click('button[data-filtro="todo"]');
   assert.equal(await hay('.articulo[data-objeto]'), await pagina.evaluate(async () => (await import('/js/sim/datos/objetos.js')).IDS_OBJETOS.length));
   assert.equal(await hay('button[data-accion="comprarMejora"]'), 0, 'Todo no muestra mejoras');
@@ -513,10 +514,13 @@ try {
   await pagina.click('#traspaso button[value="cancelar"]'); // cancelar no cambia nada
   assert.equal((await estadoDe()).locales[0].categoria, 0);
   await pagina.click('button[data-accion="traspasar"]');
+  assert.equal(await pagina.locator('#traspaso input[name="estilo"]').count() > 1, true, 'el traspaso deja elegir el estilo');
+  await pagina.check('#traspaso input[name="estilo"][value="japones"]');
   await pagina.click('#traspaso button[value="confirmar"]');
   await pagina.waitForFunction(() => /Casa de comidas/.test(document.querySelector('#categoria-local')?.textContent ?? ''), null, { timeout: 5000 });
   estado = await estadoDe();
   assert.equal(estado.locales[0].categoria, 1);
+  assert.equal(estado.locales[0].estilo, 'japones', 'el estilo elegido al traspasar se aplica');
   assert.equal(estado.locales[0].historial.length, 1);
   assert.match(await pagina.textContent('#registro'), /Enhorabuena/);
   assert.equal(await pagina.locator('.mision.hecha').count() < 6, true, 'el local nuevo empieza sin misiones cumplidas');

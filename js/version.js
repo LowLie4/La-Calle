@@ -3,6 +3,13 @@ export const VERSION = '0.12.0';
 
 export const CHANGELOG = [
   {
+    version: '0.13.1',
+    fecha: '2026-12-20',
+    cambios: [
+      'El estilo del restaurante ya no se cambia con dinero: se elige al traspasar el local a la siguiente categoría (en el diálogo de traspaso, con lo que gusta más a cada tipo de cliente). Si no eliges, se queda el de ahora. La pestaña Estilo de la Tienda solo muestra el estilo actual.',
+    ],
+  },
+  {
     version: '0.12.0',
     fecha: '2026-12-20',
     cambios: [

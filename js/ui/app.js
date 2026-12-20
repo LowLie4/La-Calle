@@ -10,6 +10,7 @@ import { diariaPorReclamar, textoDiaria, premioDiaria } from '../sim/diarias.js'
 import { momentosDestacados, cambiosClasificacion } from './resumenAusencia.js';
 import { curvaEnMinuto } from '../sim/intervalo.js';
 import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
+import { PERFILES } from '../sim/datos/perfiles.js';
 import { PLATOS } from '../sim/datos/platos.js';
 import { OBJETOS } from '../sim/datos/objetos.js';
 import { comprobarColocacion } from '../sim/plano.js';
@@ -422,7 +423,6 @@ function mensajeExito(accion, nuevo) {
       return `${verbo}: ${m.nombre} (nivel ${l.niveles[accion.id]}).`;
     }
     case 'investigarPlato': return `Nueva receta en la carta: ${PLATOS[accion.id].nombre}.`;
-    case 'cambiarEstilo': return `Has redecorado el local en estilo ${ESTILOS[accion.estilo].nombre.toLowerCase()}.`;
     case 'subirCategoria': {
       const c = CATEGORIAS[l.categoria ?? 0];
       return `🎉 ¡Enhorabuena! Has traspasado el local y abres como ${c.nombre.toLowerCase()} ${c.icono}: empiezas de cero, pero ahora ganas más.`;
@@ -438,7 +438,7 @@ function mensajeExito(accion, nuevo) {
 
 // Sonido de cada acción que sale bien (y confeti al subir de categoría).
 const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto']);
-const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'cambiarEstilo']);
+const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato']);
 function sonidoDeAccion(tipo) {
   if (tipo === 'subirCategoria') { sonido.efecto('categoria'); vista3d?.celebrar(); }
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
@@ -491,9 +491,8 @@ $('pestanas').addEventListener('click', (ev) => {
 $('contenido').addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-accion]');
   if (!b || b.disabled) return;
-  const { accion, id, estilo, objeto } = b.dataset;
+  const { accion, id, objeto } = b.dataset;
   if (accion === 'comprarMejora' || accion === 'investigarPlato') ejecutar({ tipo: accion, id });
-  else if (accion === 'cambiarEstilo') ejecutar({ tipo: accion, estilo });
   else if (accion === 'elegirObjeto') empezarModo({ tipo: 'comprar', objeto, rot: 0 });
   else if (accion === 'colocarAlmacen') empezarModo({ tipo: 'colocar', objeto, rot: 0 });
   else if (accion === 'venderObjeto') ejecutar({ tipo: 'venderObjeto', objeto });
@@ -518,10 +517,13 @@ function pedirTraspaso() {
     <li>Conservas el nombre, tus récords en el historial y a tus vecinos de la calle.</li>
     <li><b>A cambio</b>, un local de ${siguiente.nombre.toLowerCase()} gana más dinero (×${String(siguiente.multiplicador / 100).replace('.', ',')}).</li>`;
   $('traspaso-confirmar').textContent = `Traspasar y abrir ${siguiente.nombre.toLowerCase()}`;
+  const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
+  $('traspaso-estilos').innerHTML = `<legend>🎨 Estilo del nuevo local (después ya no se cambia)</legend>`
+    + Object.values(ESTILOS).map((e) => `<label><input type="radio" name="estilo" value="${e.id}"${e.id === l.estilo ? ' checked' : ''}> <b>${e.nombre}</b> <small>gusta más a: ${gustan(e)}</small></label>`).join('');
   $('traspaso').showModal();
 }
 $('traspaso').addEventListener('close', () => {
-  if ($('traspaso').returnValue === 'confirmar') ejecutar({ tipo: 'subirCategoria' });
+  if ($('traspaso').returnValue === 'confirmar') ejecutar({ tipo: 'subirCategoria', estilo: $('traspaso').querySelector('input[name="estilo"]:checked')?.value });
   $('traspaso').returnValue = '';
 });
 $('categoria-local').addEventListener('click', () => cambiarPestana('misiones'));

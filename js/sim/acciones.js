@@ -106,14 +106,9 @@ const MANEJADORES = {
     local.platos[plato].activo = Boolean(activo);
     return null;
   },
-  cambiarEstilo(local, { estilo }) {
-    if (!ESTILOS[estilo]) return 'Ese estilo no existe.';
-    if (local.estilo === estilo) return 'Ya tienes ese estilo.';
-    const coste = costeEstilo(local);
-    if (local.dinero < coste) return 'No tienes dinero suficiente.';
-    local.dinero -= coste;
-    local.estilo = estilo;
-    return null;
+  /** Ya no se puede redecorar: el estilo se elige al traspasar el local a la siguiente categoría (subirCategoria). */
+  cambiarEstilo() {
+    return 'El estilo solo se cambia al traspasar el local a la siguiente categoría.';
   },
   comprarObjeto(local, { objeto: tipo, posicion }) {
     if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
@@ -169,9 +164,10 @@ const MANEJADORES = {
    * siguiente (que da más dinero). Se conservan el nombre, el historial, el día en curso de las estadísticas
    * y lo que no es del local en sí (si es un bot y hasta cuándo abre en una calle con amigos).
    */
-  subirCategoria(local) {
+  subirCategoria(local, { estilo } = {}) {
     const motivo = motivoNoSubir(local);
     if (motivo) return motivo;
+    if (estilo !== undefined && !ESTILOS[estilo]) return 'Ese estilo no existe.';
     const anterior = {
       categoria: local.categoria,
       clientes: Math.floor(local.stats?.clientesTotales ?? 0),
@@ -179,6 +175,7 @@ const MANEJADORES = {
       invertido: inversionBase(local),
     };
     const nuevo = crearLocal(local.nombre, local.categoria + 1);
+    nuevo.estilo = estilo ?? local.estilo; // el estilo del nuevo local se elige al traspasar (por defecto, el de ahora)
     nuevo.historial = [...(local.historial ?? []), anterior];
     nuevo.stats = local.stats
       ? { clientesTotales: 0, ingresosTotales: 0, hoy: { ...local.stats.hoy, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 }, ayer: null }
