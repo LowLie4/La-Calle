@@ -42,20 +42,23 @@ export function crearConexionPrueba() {
       sessionStorage.removeItem(CLAVE_USUARIO);
     },
     // Avisos entre pestañas (lo que en Supabase hace Realtime): un BroadcastChannel por calle.
-    escucharCalle(calleId, alAviso) {
+    escucharCalle(calleId, alAviso, alMensaje = () => {}) {
       canal?.close();
       canal = typeof BroadcastChannel === 'function' ? new BroadcastChannel(`la-calle:prueba-calle:${calleId}`) : null;
-      if (canal) canal.onmessage = () => alAviso();
+      if (canal) canal.onmessage = (ev) => (ev.data === 'mensajes' ? alMensaje() : alAviso());
     },
     avisarCalle() {
       canal?.postMessage('cambios');
+    },
+    avisarMensajes() {
+      canal?.postMessage('mensajes');
     },
     async llamar(peticion) {
       const usuario = await this.sesion();
       const almacen = cargarAlmacen();
       try {
         const r = await atender(almacen, usuario?.id ?? null, structuredClone(peticion));
-        guardarAlmacen(almacen);
+        if (peticion.op !== 'listarMensajes') guardarAlmacen(almacen); // consultar el chat no cambia nada
         return structuredClone(r);
       } catch (e) {
         if (e instanceof ErrorServidor) return { ok: false, error: e.message, estadoHttp: e.estadoHttp };

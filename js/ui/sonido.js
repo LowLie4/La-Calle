@@ -9,7 +9,7 @@
 //      volumenMusica(v), volumenEfectos(v), estado(), alCambiar(fn).
 
 export const CLAVE_SONIDO = 'la-calle:sonido';
-export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error'];
+export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje'];
 
 const POR_DEFECTO = { silencio: false, musica: 0.5, efectos: 0.8 };
 const limitar = (v, d) => (Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : d);
@@ -150,6 +150,11 @@ export function crearSonido({ contexto, almacen } = {}) {
         tono(d, { f: hz(m), t: t + k, dur, vol: 0.2, tipo: 'sawtooth', filtro: 2500, ataque: 0.01 });
         tono(d, { f: hz(m - 12), t: t + k, dur, vol: 0.12, tipo: 'triangle' });
       }
+    },
+    // Mensaje de un vecino en el chat: dos notas suaves y cortas, para no molestar.
+    mensaje(d, t) {
+      tono(d, { f: hz(79), t, dur: 0.14, vol: 0.12, tipo: 'sine', ataque: 0.004 });
+      tono(d, { f: hz(84), t: t + 0.09, dur: 0.26, vol: 0.11, tipo: 'sine', ataque: 0.004 });
     },
     error(d, t) {
       tono(d, { f: 220, f2: 150, t, dur: 0.22, vol: 0.2, tipo: 'square', filtro: 1200 });

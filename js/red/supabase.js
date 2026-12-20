@@ -56,12 +56,15 @@ export function crearConexionSupabase() {
       const c = await obtenerCliente();
       await c.auth.signOut();
     },
-    async escucharCalle(calleId, alAviso) {
+    // alAviso: «ha cambiado algo de la partida»; alMensaje: «hay mensajes nuevos en el chat». Ninguno lleva datos
+    // (los mensajes se piden a la función `sync`, que comprueba que eres de la calle), así que el canal público es seguro.
+    async escucharCalle(calleId, alAviso, alMensaje = () => {}) {
       try {
         const c = await obtenerCliente();
         if (canalCalle) await c.removeChannel(canalCalle);
         canalCalle = c.channel(`calle:${calleId}`, { config: { broadcast: { self: false, ack: false } } })
           .on('broadcast', { event: 'cambios' }, () => alAviso())
+          .on('broadcast', { event: 'mensajes' }, () => alMensaje())
           .subscribe();
       } catch (e) {
         console.info('Sin avisos en tiempo real: se sincroniza cada pocos segundos.', e?.message ?? e);
@@ -71,6 +74,11 @@ export function crearConexionSupabase() {
       try {
         await canalCalle?.send({ type: 'broadcast', event: 'cambios', payload: {} });
       } catch { /* sin aviso: los demás lo verán en su próxima sincronización */ }
+    },
+    async avisarMensajes() {
+      try {
+        await canalCalle?.send({ type: 'broadcast', event: 'mensajes', payload: {} });
+      } catch { /* sin aviso: los demás verán el mensaje en su próxima consulta */ }
     },
     async llamar(peticion) {
       const c = await obtenerCliente();
