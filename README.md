@@ -48,7 +48,7 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 - **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
   **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En la **Tienda** (con filtros: sala, cocina, terraza, decoración, obras, equipo, estilo y almacén) compras mesas (de 2, 4 y 6),
-  barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano.
+  barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano. El **estilo** del local ya no se cambia con dinero: se elige en el diálogo de traspaso al pasar a la siguiente categoría (el filtro Estilo solo lo muestra).
 - **Mejorar muebles**: al elegir un mueble colocado aparece su nivel (★☆☆) y el botón **Mejorar (nivel 2 · coste)**.
   Hay 3 niveles (el 2 cuesta 3 veces el precio base del mueble y el 3, 8 veces, con los precios de la categoría); el
   bar y la casa de comidas solo llegan al nivel 2 y de la marisquería en adelante, al 3 (`nivelMueble` en

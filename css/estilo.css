@@ -574,3 +574,7 @@ dialog form { margin-top: 0.8rem; }
 @media (prefers-reduced-motion: reduce) { .tut-resalte, .dock button.tut-resalte::after { animation: none; } }
 
 .recurso.monedas b.deuda { color: #e5484d; }
+
+.estilos-traspaso { border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 0.6rem; margin: 0.6rem 0; padding: 0.5rem 0.7rem; display: grid; gap: 0.3rem; }
+.estilos-traspaso label { cursor: pointer; }
+.estilos-traspaso small { opacity: 0.75; }

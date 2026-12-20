@@ -80,14 +80,13 @@ test('un plato no desbloqueado no se puede activar', () => {
   assert.equal(r.ok, false);
 });
 
-test('cambiar el estilo cuesta dinero y renombrar valida el nombre', () => {
+test('el estilo ya no se cambia con dinero y renombrar valida el nombre', () => {
   const e = nuevo();
   local(e).dinero = 1e6;
   const r = aplicarAccion(e, { tipo: 'cambiarEstilo', estilo: 'japones' });
-  assert.equal(r.ok, true);
-  assert.equal(local(r.estado).estilo, 'japones');
-  assert.ok(local(r.estado).dinero < 1e6);
-  assert.equal(aplicarAccion(e, { tipo: 'cambiarEstilo', estilo: 'marciano' }).ok, false);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /traspasar/);
+  assert.equal(local(e).estilo, 'taberna');
   assert.equal(aplicarAccion(e, { tipo: 'renombrar', nombre: '   ' }).ok, false);
   assert.equal(local(aplicarAccion(e, { tipo: 'renombrar', nombre: '  Casa Lola ' }).estado).nombre, 'Casa Lola');
 });

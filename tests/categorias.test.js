@@ -371,3 +371,16 @@ test('los bots respetan los límites de su categoría (y siguen siendo determini
   }
   assert.ok(alguno, 'algún bot llega al máximo de su categoría en algo');
 });
+
+test('al traspasar se elige el estilo del nuevo local (por defecto, el de ahora)', () => {
+  const crear = () => {
+    const e = nuevo();
+    const l = e.locales[0];
+    l.estilo = 'rustico';
+    cumplirMisiones(l);
+    return e;
+  };
+  assert.equal(aplicarAccion(crear(), { tipo: 'subirCategoria', estilo: 'marciano' }).ok, false);
+  assert.equal(aplicarAccion(crear(), { tipo: 'subirCategoria' }).estado.locales[0].estilo, 'rustico');
+  assert.equal(aplicarAccion(crear(), { tipo: 'subirCategoria', estilo: 'japones' }).estado.locales[0].estilo, 'japones');
+});

@@ -4,7 +4,7 @@ import { PLATOS, IDS_PLATOS } from '../sim/datos/platos.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
 import { OBJETOS, IDS_OBJETOS, NIVEL_MAX_OBJETO, BONUS_POR_NIVEL, PROPINA_POR_NIVEL, nivelObjeto } from '../sim/datos/objetos.js';
 import {
-  costeMejora, costeEstilo, costeObjeto, valorVenta, nivelAVender, costeMejoraObjeto, precioMaximo, PRECIO_MINIMO,
+  costeMejora, costeObjeto, valorVenta, nivelAVender, costeMejoraObjeto, precioMaximo, PRECIO_MINIMO,
 } from '../sim/acciones.js';
 import {
   estadisticasLocal, limitesCapacidad, cumpleRequisito, precioReferencia, costePlato, costeInvestigacion, sueldoMejora,
@@ -263,14 +263,11 @@ function panelMobiliario(local, analisis, modo, filtroElegido = FILTRO_TIENDA_IN
   } else if (filtro === 'obras' || filtro === 'equipo') {
     cuerpo = `<h4 class="seccion">${filtro === 'obras' ? '🏗️ Obras' : '🔪 Equipo'}</h4>${listaMejoras(local, filtro)}`;
   } else if (filtro === 'estilo') {
-    const coste = costeEstilo(local);
-    const estilos = Object.values(ESTILOS).map((e) => {
-      if (e.id === local.estilo) return `<button class="boton secundario" disabled>✔ ${e.nombre}</button>`;
-      return botonCompra(e.nombre, coste, local.dinero, { accion: 'cambiarEstilo', estilo: e.id });
-    }).join('');
     const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
+    const estilos = Object.values(ESTILOS).map((e) => `<button class="boton secundario" disabled>${e.id === local.estilo ? '✔ ' : ''}${e.nombre}</button>`).join('');
     cuerpo = `<h4 class="seccion">🎨 Estilo de decoración</h4>
     <p class="nota">Ahora: <b>${ESTILOS[local.estilo].nombre}</b>, que gusta más a: ${gustan(ESTILOS[local.estilo])}.</p>
+    <p class="nota">El estilo ya no se puede cambiar con dinero: <b>lo eliges al traspasar el local</b> a la siguiente categoría.</p>
     <div class="estilos">${estilos}</div>`;
   } else {
     const tarjetas = IDS_OBJETOS.filter((id) => articuloEnFiltro(OBJETOS[id], filtro))
