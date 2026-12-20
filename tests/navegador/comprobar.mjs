@@ -489,6 +489,31 @@ try {
   await pm.screenshot({ path: 'capturas/7-movil.png', fullPage: true });
   console.log('✔ noche y móvil');
 
+  // Sonido: botón de silencio (y tecla M), ajuste guardado en la-calle:sonido y recuperado al recargar.
+  const sn = await navegador.newContext({ viewport: { width: 1440, height: 900 } });
+  const ps = await sn.newPage();
+  ps.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errores.push(`[sonido ${m.type()}] ${m.text()}`); });
+  ps.on('pageerror', (e) => errores.push(`[pageerror sonido] ${e.message}`));
+  await ps.goto(URL);
+  await ps.waitForSelector('#sonido-boton');
+  assert.equal(await ps.getAttribute('#sonido-boton', 'aria-pressed'), 'false', 'el sonido empieza activado');
+  await ps.click('#sonido-boton');
+  assert.equal(await ps.getAttribute('#sonido-boton', 'aria-pressed'), 'true', 'el botón silencia');
+  assert.equal(JSON.parse(await ps.evaluate(() => localStorage.getItem('la-calle:sonido'))).silencio, true, 'el silencio se guarda');
+  await ps.keyboard.press('m');
+  assert.equal(await ps.getAttribute('#sonido-boton', 'aria-pressed'), 'false', 'la tecla M lo reactiva');
+  await ps.click('#sonido-boton');
+  await ps.evaluate(() => { document.querySelector('#vol-musica').value = 20; document.querySelector('#vol-musica').dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.equal(JSON.parse(await ps.evaluate(() => localStorage.getItem('la-calle:sonido'))).musica, 0.2, 'el volumen se guarda');
+  await ps.evaluate(() => { Storage.prototype.setItem = () => {}; }); // el guardado de la partida al salir no pisa nada
+  await ps.reload();
+  await ps.waitForSelector('#sonido-boton');
+  assert.equal(await ps.getAttribute('#sonido-boton', 'aria-pressed'), 'true', 'el silencio persiste al recargar');
+  assert.equal(await ps.inputValue('#vol-musica'), '20', 'el volumen persiste al recargar');
+  await ps.waitForTimeout(500);
+  await sn.close();
+  console.log('✔ sonido: botón, tecla M y ajustes guardados');
+
   assert.deepEqual(errores, [], 'sin errores en la consola');
   console.log('✔ consola sin errores');
 } catch (e) {

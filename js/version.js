@@ -3,6 +3,15 @@ export const VERSION = '0.11.0';
 
 export const CHANGELOG = [
   {
+    version: '0.12.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Sonido: música tranquila de fondo, murmullo de restaurante que crece con la gente que hay dentro y efectos (cobro, campanilla de la puerta, clic, muebles, misión cumplida, subida de categoría y error). Todo se genera en el navegador, sin archivos de audio.',
+      'Botón de sonido en la barra de arriba (tecla M) y volúmenes de música y efectos en Ajustes. Se guardan en tu navegador; el sonido empieza con el primer clic. Con un mueble elegido, M sigue moviéndolo.',
+      'Sensación de juego en 3D: monedas y «+importe» que flotan sobre la mesa cuando un cliente paga, confeti al cumplir una misión o subir de categoría y un pequeño rebote al colocar un mueble.',
+    ],
+  },
+  {
     version: '0.11.0',
     fecha: '2026-12-20',
     cambios: [
