@@ -1,7 +1,14 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.18.0';
+export const VERSION = '0.18.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.18.1',
+    fecha: '2026-12-21',
+    cambios: [
+      'El sonido de fondo del local (el murmullo de la gente, que sonaba a olas del mar) tiene ahora su propio volumen en Ajustes, 40 % más bajo por defecto, con un vaivén mucho más suave y se puede quitar del todo poniéndolo a 0. Antes colgaba del volumen de la música.',
+    ],
+  },
   {
     version: '0.18.0',
     fecha: '2026-12-20',

@@ -6,12 +6,14 @@
 // Sin AudioContext (Node, navegadores antiguos) todo funciona como un «no hacer nada» sin lanzar errores.
 //
 // API: activar(), efecto(nombre), ambiente(ocupacion 0..1), silenciar(bool), alternar(),
-//      volumenMusica(v), volumenEfectos(v), estado(), alCambiar(fn).
+//      volumenMusica(v), volumenEfectos(v), volumenAmbiente(v), estado(), alCambiar(fn).
 
 export const CLAVE_SONIDO = 'la-calle:sonido';
 export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje', 'burbuja'];
 
-const POR_DEFECTO = { silencio: false, musica: 0.5, efectos: 0.8 };
+// ambiente: el murmullo de fondo del local (ruido filtrado que sube con la gente). Antes colgaba del volumen de la
+// música y con su vaivén lento sonaba a olas; ahora tiene su propio volumen, más bajo por defecto, y se puede quitar.
+const POR_DEFECTO = { silencio: false, musica: 0.5, efectos: 0.8, ambiente: 0.3 };
 const limitar = (v, d) => (Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : d);
 
 // Notas (Hz) de una progresión tranquila en do mayor: Cmaj7 · Am7 · Fmaj7 · G6.
@@ -38,12 +40,12 @@ export function crearSonido({ contexto, almacen } = {}) {
   try {
     const g = JSON.parse(memoria?.getItem(CLAVE_SONIDO) ?? 'null');
     if (g && typeof g === 'object') {
-      ajustes = { silencio: Boolean(g.silencio), musica: limitar(g.musica, POR_DEFECTO.musica), efectos: limitar(g.efectos, POR_DEFECTO.efectos) };
+      ajustes = { silencio: Boolean(g.silencio), musica: limitar(g.musica, POR_DEFECTO.musica), efectos: limitar(g.efectos, POR_DEFECTO.efectos), ambiente: limitar(g.ambiente, POR_DEFECTO.ambiente) };
     }
   } catch { /* guardado ilegible: se usan los valores por defecto */ }
 
   let ctx = null;
-  let nodos = null; // { maestro, musica, efectos, murmullo }
+  let nodos = null; // { maestro, musica, efectos, bus, murmullo }
   let temporizador = null;
   let proximoPulso = 0; // instante (del contexto) del siguiente compás por programar
   let compas = 0;
@@ -64,6 +66,7 @@ export function crearSonido({ contexto, almacen } = {}) {
     nodos.maestro.gain.setTargetAtTime(ajustes.silencio ? 0 : 1, t, 0.03);
     nodos.musica.gain.setTargetAtTime(ajustes.musica * 0.5, t, 0.05);
     nodos.efectos.gain.setTargetAtTime(ajustes.efectos, t, 0.03);
+    nodos.bus.gain.setTargetAtTime(ajustes.ambiente * 0.5, t, 0.05); // por defecto (0,3) queda un 40 % más bajo que antes
   }
 
   // ---------- Bloques de síntesis ----------
@@ -207,7 +210,7 @@ export function crearSonido({ contexto, almacen } = {}) {
     const lfo = ctx.createOscillator();
     const lfoGan = ctx.createGain();
     lfo.frequency.value = 0.3;
-    lfoGan.gain.value = 0.25;
+    lfoGan.gain.value = 0.08; // vaivén suave: con más profundidad sonaba a oleaje
     lfo.connect(lfoGan);
     lfoGan.connect(nodos.murmullo.gain);
     s.connect(b);
@@ -232,13 +235,15 @@ export function crearSonido({ contexto, almacen } = {}) {
         const maestro = ctx.createGain();
         const musica = ctx.createGain();
         const efectos = ctx.createGain();
+        const bus = ctx.createGain(); // volumen propio del murmullo
         const murmullo = ctx.createGain();
         murmullo.gain.value = 0;
         musica.connect(maestro);
-        murmullo.connect(musica);
+        murmullo.connect(bus);
+        bus.connect(maestro);
         efectos.connect(maestro);
         maestro.connect(ctx.destination);
-        nodos = { maestro, musica, efectos, murmullo, ruido: null };
+        nodos = { maestro, musica, efectos, bus, murmullo, ruido: null };
         nodos.ruido = bufferRuido();
         maestro.gain.value = ajustes.silencio ? 0 : 1;
         aplicarVolumenes();
@@ -288,6 +293,12 @@ export function crearSonido({ contexto, almacen } = {}) {
     guardar();
   }
 
+  function volumenAmbiente(v) {
+    ajustes.ambiente = limitar(v, ajustes.ambiente);
+    aplicarVolumenes();
+    guardar();
+  }
+
   function volumenEfectos(v) {
     ajustes.efectos = limitar(v, ajustes.efectos);
     aplicarVolumenes();
@@ -303,7 +314,7 @@ export function crearSonido({ contexto, almacen } = {}) {
     ctx = null; nodos = null;
   }
 
-  return { activar, efecto, ambiente, silenciar, alternar, volumenMusica, volumenEfectos, estado, alCambiar, cerrar };
+  return { activar, efecto, ambiente, silenciar, alternar, volumenMusica, volumenEfectos, volumenAmbiente, estado, alCambiar, cerrar };
 }
 
 /** El sonido del juego (uno por página). */

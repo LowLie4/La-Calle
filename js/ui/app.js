@@ -1035,11 +1035,13 @@ function pintarSonido(e = sonido.estado()) {
   b.setAttribute('aria-pressed', String(e.silencio));
   $('vol-musica').value = Math.round(e.musica * 100);
   $('vol-efectos').value = Math.round(e.efectos * 100);
+  $('vol-ambiente').value = Math.round(e.ambiente * 100);
 }
 sonido.alCambiar(pintarSonido);
 pintarSonido();
 $('sonido-boton').addEventListener('click', () => { sonido.alternar(); $('sonido-boton').blur(); });
 $('vol-musica').addEventListener('input', (ev) => sonido.volumenMusica(ev.target.value / 100));
+$('vol-ambiente').addEventListener('input', (ev) => sonido.volumenAmbiente(ev.target.value / 100));
 $('vol-efectos').addEventListener('input', (ev) => sonido.volumenEfectos(ev.target.value / 100));
 $('vol-efectos').addEventListener('change', () => sonido.efecto('cobro')); // para oír cómo suena
 $('ver-creditos').addEventListener('click', () => $('creditos').showModal());
