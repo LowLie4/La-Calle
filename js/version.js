@@ -12,6 +12,11 @@ export const CHANGELOG = [
       'Sensación de juego en 3D: monedas y «+importe» que flotan sobre la mesa cuando un cliente paga, confeti al cumplir una misión o subir de categoría y un pequeño rebote al colocar un mueble.',
       'Tutorial por objetivos en el primer arranque: una tarjeta «Tutorial» con el objetivo actual y el progreso (n/6) te lleva por seis pasos (colocar una mesa, ajustar la carta, contratar un camarero, mejorar la fachada, ver las misiones y asomarte a la calle), con un resaltado pulsante sobre el botón o la pestaña que toca.',
       'Se puede ocultar con la ✕, saltar con «Saltar tutorial» y volver a verlo con «Repetir tutorial» (en Ajustes y en la pestaña Local). Si ya tenías una partida avanzada no te aparece.',
+      'Misiones diarias: cada día de juego (30 minutos reales) tu local recibe tres misiones cortas —fácil, media y difícil— como atender clientes, cobrar, mantener la valoración o servir raciones de un plato de tu carta. Las cifras se ajustan a lo que hiciste ayer y los premios en monedas, a la categoría del local; con las tres hay un premio extra. Se cumplen solas mientras el local trabaja (también sin ti), pero el premio hay que reclamarlo en la pestaña Misiones antes de que acabe el día.',
+      'Racha: días seguidos cumpliendo al menos una misión diaria. Desde el segundo día cada día de racha sube los premios diarios un 10 % (hasta +30 %). Se pierde si pasa un día sin cumplir ninguna, por ejemplo si tu local cierra por pasar su límite sin conexión.',
+      'Punto rojo en la pestaña Misiones cuando hay premios por reclamar, y aviso al cumplir cada misión diaria.',
+      '«Mientras no estabas» trae momentos destacados: tu mejor hora, el plato más pedido, récords batidos, misiones de categoría cumplidas, cómo fueron las misiones diarias (y los premios que se perdieron) y tu racha. En una calle con amigos, también qué vecino te ha adelantado en la clasificación o a quién has adelantado tú.',
+      'Partidas v4 → v5: se añaden las misiones diarias y la racha (los vecinos automáticos no llevan). El servidor rehace la acción de reclamar como las demás.',
     ],
   },
   {

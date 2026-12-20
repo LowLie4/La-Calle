@@ -47,7 +47,8 @@ function alMaximo(prefijo) {
 // cinco vecinos), ya con los límites y las misiones de fachada y de personal al máximo: unos 4 días de juego en
 // el bar, 4,9 en la casa de comidas, 7 en la marisquería, 8,5 en la cocina de autor y 13 hasta cumplir las del
 // restaurante de lujo, unos 38 en total (1 día de juego = 30 minutos reales). En el lujo lo último suele ser el
-// jefe de cocina al nivel 5.
+// jefe de cocina al nivel 5. Cobrando todos los premios de las misiones diarias (diarias.js), unos 36 (la
+// marisquería es la que más lo nota, de 7 a 6,3 días); SIN_DIARIAS=1 mide sin ellas.
 // Ids de misiones retirados (no se reutilizan con otro significado): bar_barra, bar_ampliacion,
 // casa_clientes_dia, casa_mejoras_max, mar_clientes_dia, mar_clientes_totales, autor_jefe, autor_mejoras_max,
 // lujo_mejoras_max y lujo_ampliacion. Las misiones nuevas de fachada y de personal ocupan su sitio.

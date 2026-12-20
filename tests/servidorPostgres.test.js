@@ -47,6 +47,20 @@ test('calles con amigos sobre Postgres: crear, unirse, sincronizar y choques de 
     const [fila] = await sql`select version, estado from public.estados where calle_id = ${c.calle.id}`;
     assert.equal(fila.version, s.version);
     assert.equal(fila.estado.locales[0].niveles.rotulo, 1);
+    // Misiones diarias y racha (v5): viajan en el JSON del estado tal cual, y reclamar pasa por el servidor.
+    assert.deepEqual(fila.estado.locales[0].diaria, s.estado.locales[0].diaria);
+    assert.deepEqual(fila.estado.locales[0].racha, s.estado.locales[0].racha);
+    const conHecha = structuredClone(fila.estado);
+    conHecha.locales[0].diaria.misiones[0].hecha = true;
+    assert.equal(await almacen.guardarEstado(c.calle.id, conHecha, fila.version), true);
+    const dinero = conHecha.locales[0].dinero;
+    const rec = await atender(almacen, ana, { op: 'sincronizar', calle: c.calle.id, acciones: [
+      { intervalo: s.estado.intervalo, accion: { tipo: 'reclamarDiaria', id: 'd0' } },
+      { intervalo: s.estado.intervalo, accion: { tipo: 'reclamarDiaria', id: 'd0' } },
+    ] }, T0 + 10 * MS_POR_INTERVALO);
+    assert.equal(rec.rechazadas.length, 1);
+    assert.equal(rec.estado.locales[0].diaria.misiones[0].reclamada, true);
+    assert.ok(rec.estado.locales[0].dinero > dinero);
   } finally {
     await sql.end();
   }

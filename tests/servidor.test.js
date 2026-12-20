@@ -303,7 +303,7 @@ test('una calle guardada en v3 se migra al leerla y se puede subir de categoría
   guardada.estado.version = 3;
   for (const l of guardada.estado.locales) { delete l.categoria; delete l.records; delete l.historial; }
   const s1 = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [] }, T0 + ms(2));
-  assert.equal(s1.estado.version, 4);
+  assert.equal(s1.estado.version, 5);
   assert.ok(s1.estado.locales.every((l) => l.categoria === 0 && Array.isArray(l.historial) && l.records));
   cumplirMisiones(almacen.calles.get(id).estado.locales[0]);
   const s2 = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones: [

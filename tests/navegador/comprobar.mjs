@@ -365,6 +365,9 @@ try {
   const textoAusencia = await pagina.textContent('#ausencia');
   assert.match(textoAusencia, /5 h/);
   assert.match(textoAusencia, /cerrado 1 h/);
+  assert.ok(await pagina.locator('#ausencia-destacados li').count() > 0, 'momentos destacados al volver');
+  assert.match(await pagina.textContent('#ausencia-destacados'), /mejor hora/);
+  assert.match(await pagina.textContent('#ausencia-destacados'), /Misiones diarias/);
   await pagina.screenshot({ path: 'capturas/4-ausencia.png' });
   await pagina.click('#ausencia button');
   console.log('✔ progreso sin conexión');
@@ -377,6 +380,40 @@ try {
   await pagina.keyboard.press('5');
   await pagina.screenshot({ path: 'capturas/5-local.png' });
   console.log('✔ simulación en directo');
+
+  // 6a. Misiones diarias: la tarjeta sale en Misiones y reclamar una cumplida suma monedas.
+  await modificarPartida(pagina, () => {
+    const d = JSON.parse(localStorage.getItem('la-calle:partida'));
+    const diaria = d.estado.locales[0].diaria;
+    for (const m of diaria.misiones) m.reclamada = false;
+    diaria.misiones[0].hecha = true; // la fácil, cumplida y sin reclamar
+    diaria.bonus = false;
+    localStorage.setItem('la-calle:partida', JSON.stringify(d));
+    Storage.prototype.setItem = () => {}; // en la misma llamada: que el guardado periódico no lo pise
+  });
+  await pagina.waitForSelector('#categoria-local');
+  await pagina.waitForSelector('.dock .punto-aviso', { timeout: 5000 }); // algo por reclamar: punto en Misiones
+  await pagina.click('[data-pestana="misiones"]');
+  await pagina.waitForSelector('.tarjeta-diarias');
+  assert.equal(await pagina.locator('.tarjeta-diarias .diaria[data-diaria^="d"]').count(), 3, 'tres misiones diarias');
+  assert.match(await pagina.textContent('.tarjeta-diarias'), /Racha|racha/);
+  assert.equal(await pagina.isDisabled('button[data-accion="reclamarDiaria"][data-id="d0"]'), false,
+    `la fácil se puede reclamar: ${JSON.stringify((await estadoDe()).locales[0].diaria)}`);
+  const premioDiaria = await pagina.evaluate(async () => {
+    const { premioDiaria } = await import('/js/sim/diarias.js');
+    return premioDiaria(window.laCalle.estado().locales[0], 'facil');
+  });
+  await pagina.screenshot({ path: 'capturas/9-diarias.png' });
+  const dineroAntesDiaria = (await estadoDe()).locales[0].dinero;
+  await pagina.click('button[data-accion="reclamarDiaria"][data-id="d0"]');
+  estado = await estadoDe();
+  assert.equal(estado.locales[0].diaria.misiones[0].reclamada, true, 'la misión queda reclamada');
+  // Entre medias puede pasar un intervalo (sueldos o ventas): basta con que suba más o menos el premio.
+  assert.ok(estado.locales[0].dinero - dineroAntesDiaria >= premioDiaria / 2, `reclamar suma monedas (${dineroAntesDiaria} → ${estado.locales[0].dinero}, premio ${premioDiaria})`);
+  assert.match(await pagina.textContent('#registro'), /premio de una misión diaria/);
+  assert.equal(await pagina.locator('.diaria[data-diaria="d0"] .etiqueta.reclamada').count(), 1);
+  await pagina.keyboard.press('Escape');
+  console.log('✔ misiones diarias');
 
   // 6b. Misiones y categorías: seis misiones sin cumplir, cumplirlas, traspasar el local y ver el cambio.
   const misionesDe = () => pagina.evaluate(async () => {
@@ -402,6 +439,9 @@ try {
     for (const id of IDS_MEJORAS) l.niveles[id] = MEJORAS[id].max; // más obras = más sitio para mesas
     for (const p of Object.values(l.platos)) p.desbloqueado = true;
     l.fama = 5;
+    // Los premios diarios, ya cobrados: así el punto de aviso de Misiones depende solo del traspaso.
+    for (const m of l.diaria.misiones) m.reclamada = true;
+    l.diaria.bonus = true;
     for (const m of CATEGORIAS[l.categoria].misiones) {
       if (m.tipo === 'clientesDia') l.records.mejorDiaClientes = Math.max(l.records.mejorDiaClientes, m.valor);
       if (m.tipo === 'ingresosDia') l.records.mejorDiaIngresos = Math.max(l.records.mejorDiaIngresos, m.valor);

@@ -6,6 +6,8 @@ import { ponerseAlDia } from '../sim/sinConexion.js';
 import { estadisticasLocal } from '../sim/local.js';
 import { CATEGORIAS } from '../sim/datos/categorias.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
+import { diariaPorReclamar, textoDiaria, premioDiaria } from '../sim/diarias.js';
+import { momentosDestacados, cambiosClasificacion } from './resumenAusencia.js';
 import { curvaEnMinuto } from '../sim/intervalo.js';
 import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PLATOS } from '../sim/datos/platos.js';
@@ -202,8 +204,37 @@ function revisarMisiones(avisos = true) {
   else if (nuevas.length > 1) avisar(`🎯 ${nuevas.length} misiones cumplidas`, 3200);
 }
 
+// ---------- Misiones diarias ----------
+const diariasAvisadas = new Set(); // «día:id» de las misiones diarias ya anunciadas como cumplidas
+let diariasVigiladas = false;
+
+/** Avisa de las misiones diarias que se acaban de cumplir (la primera vez solo apunta las que ya lo estaban). */
+function revisarDiarias() {
+  const d = local().diaria;
+  if (!d) return;
+  const nuevas = d.misiones.filter((m) => m.hecha && !diariasAvisadas.has(`${d.dia}:${m.id}`));
+  for (const m of nuevas) diariasAvisadas.add(`${d.dia}:${m.id}`);
+  if (!diariasVigiladas) { diariasVigiladas = true; return; }
+  for (const m of nuevas) registrar(`📅 Misión diaria cumplida: ${textoDiaria(m)}. Reclama 🪙 ${formatearMonedas(premioDiaria(local(), m.nivel))} en Misiones.`);
+  if (nuevas.length === 1) avisar(`📅 Misión diaria cumplida: ¡reclámala en Misiones!`, 3200);
+  else if (nuevas.length > 1) avisar(`📅 ${nuevas.length} misiones diarias cumplidas: ¡reclámalas en Misiones!`, 3200);
+}
+
 // ---------- Simulación ----------
-function mostrarAusencia(resumen, ausenciaMs) {
+let ausenciaAntes = null; // en una calle con amigos: el estado de antes de la ausencia, para comparar con el del servidor
+
+/** Pinta en «Mientras no estabas» los momentos destacados (y, si llegan, los cambios en la clasificación). */
+function anadirDestacados(textos) {
+  const ul = $('ausencia-destacados');
+  for (const t of textos) {
+    const li = document.createElement('li');
+    li.textContent = t;
+    ul.append(li);
+  }
+  ul.hidden = ul.children.length === 0;
+}
+
+function mostrarAusencia(resumen, ausenciaMs, antes = null) {
   $('ausencia-tiempo').textContent = `Has estado fuera ${textoDuracion(ausenciaMs)}.`;
   $('ausencia-clientes').textContent = formatearNumero(Math.floor(resumen.clientes));
   $('ausencia-monedas').textContent = formatearMonedas(resumen.ingresos - resumen.gastos);
@@ -213,6 +244,8 @@ function mostrarAusencia(resumen, ausenciaMs) {
     : '';
   const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad && r.local !== estado.jugador).length;
   $('ausencia-calle').textContent = nuevas > 0 ? `${T.ausenciaCalle(nuevas)} Míralas en la pestaña Calle.` : '';
+  $('ausencia-destacados').replaceChildren();
+  anadirDestacados(antes ? momentosDestacados(antes, estado, resumen) : []);
   const d = $('ausencia');
   if (!d.open) d.showModal();
 }
@@ -245,9 +278,11 @@ function ponerAlDia(ahora) {
   if (faltan <= 0) return false;
   const diaAntes = diaDeIntervalo(estado.intervalo - 1);
   if (faltan >= UMBRAL_RESUMEN) {
+    const antes = estado;
     const r = ponerseAlDia(estado, ahora);
     estado = r.estado;
-    mostrarAusencia(r.resumen, r.ausenciaMs);
+    mostrarAusencia(r.resumen, r.ausenciaMs, antes);
+    if (enLinea) ausenciaAntes = antes; // la clasificación se compara con lo que diga el servidor
     ultimoResumen = { clientes: 0, ingresos: 0 };
     clientesUltimos = [];
   } else {
@@ -264,6 +299,7 @@ function ponerAlDia(ahora) {
   comprobarCambioDeDia(diaAntes);
   contarNovedades();
   revisarMisiones();
+  revisarDiarias();
   return true;
 }
 
@@ -303,7 +339,8 @@ function renderPanel(forzar = false) {
   const scroll = contenido.scrollTop;
   const filtroConFoco = document.activeElement?.dataset?.filtro ?? null; // chip de la Tienda con el foco del teclado
   const puedeSubir = motivoNoSubir(local()) === null;
-  $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null, puedeSubir ? { misiones: '¡Ya puedes subir de categoría!' } : {});
+  const avisoMisiones = puedeSubir ? '¡Ya puedes subir de categoría!' : diariaPorReclamar(local()) ? 'Tienes premios diarios por reclamar' : null;
+  $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null, avisoMisiones ? { misiones: avisoMisiones } : {});
   $('ventana').hidden = !ventanaAbierta;
   document.body.classList.toggle('con-ventana', ventanaAbierta);
   if (!ventanaAbierta) return;
@@ -355,6 +392,7 @@ function mensajeExito(accion, nuevo) {
       return `🎉 ¡Enhorabuena! Has traspasado el local y abres como ${c.nombre.toLowerCase()} ${c.icono}: empiezas de cero, pero ahora ganas más.`;
     }
     case 'renombrar': return `Tu restaurante ahora se llama «${l.nombre}».`;
+    case 'reclamarDiaria': return accion.id === 'bonus' ? '🎁 Has cobrado el premio extra de las tres misiones diarias.' : '📅 Has cobrado el premio de una misión diaria.';
     case 'comprarObjeto': return `Has comprado: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
     case 'guardarObjeto': return 'Guardado en el almacén.';
     case 'venderObjeto': return `Has vendido: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
@@ -428,6 +466,7 @@ $('contenido').addEventListener('click', (ev) => {
     renderPanel(true); // el foco del chip se conserva en renderPanel
   } else if (accion === 'cancelarModo') terminarModo();
   else if (accion === 'traspasar') pedirTraspaso();
+  else if (accion === 'reclamarDiaria') ejecutar({ tipo: 'reclamarDiaria', id });
 });
 
 // Subir de categoría: se pide confirmación con un diálogo del juego, porque se empieza de cero.
@@ -775,6 +814,12 @@ async function sincronizarAhora() {
     const diaAntes = diaDeIntervalo(estado.intervalo - 1);
     estado = r.estado;
     ponerAlDia(Date.now());
+    if (ausenciaAntes) { // primera vez que llega la calle tras una ausencia: quién te ha adelantado
+      const cambios = cambiosClasificacion(ausenciaAntes, estado);
+      ausenciaAntes = null;
+      if ($('ausencia').open) anadirDestacados(cambios);
+      for (const t of cambios) registrar(t);
+    }
     comprobarCambioDeDia(diaAntes);
     contarNovedades();
     guardarAhora();

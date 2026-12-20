@@ -371,20 +371,36 @@ kbd {
 .paso small { font-size: 0.66rem; line-height: 1.15; color: var(--gris); }
 .paso.actual small { color: var(--terracota-oscuro); font-weight: 700; }
 .misiones { display: flex; flex-direction: column; gap: 0.45rem; }
-.mision {
+.mision, .diaria {
   display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.7rem; align-items: center; background: #fff;
   border: 2px solid var(--borde); border-radius: 14px; padding: 0.5rem 0.7rem; box-shadow: 0 3px 0 var(--borde);
 }
-.mision.hecha { background: linear-gradient(#fbfdf3, #eef4da); border-color: #b9c78a; box-shadow: 0 3px 0 #b9c78a; }
+.mision.hecha, .diaria.hecha { background: linear-gradient(#fbfdf3, #eef4da); border-color: #b9c78a; box-shadow: 0 3px 0 #b9c78a; }
 .mision-check {
   grid-row: 1 / span 2; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
   border: 2px solid var(--borde); background: #faf6ee; color: #fff;
 }
-.mision.hecha .mision-check { background: var(--oliva); border-color: var(--oliva); }
-.mision h3 { margin: 0; font-size: 0.95rem; font-weight: 600; }
-.mision .niveles { grid-column: 2; }
-.mision .barra-nivel { max-width: none; }
-.mision.hecha .barra-nivel span { background: linear-gradient(90deg, var(--oliva-claro), var(--oliva)); }
+.mision.hecha .mision-check, .diaria.hecha .mision-check { background: var(--oliva); border-color: var(--oliva); }
+.mision h3, .diaria h3 { margin: 0; font-size: 0.95rem; font-weight: 600; }
+.mision .niveles, .diaria .niveles { grid-column: 2; }
+.mision .barra-nivel, .diaria .barra-nivel { max-width: none; }
+.mision.hecha .barra-nivel span, .diaria.hecha .barra-nivel span { background: linear-gradient(90deg, var(--oliva-claro), var(--oliva)); }
+/* Misiones diarias y racha */
+.tarjeta-diarias { display: flex; flex-direction: column; gap: 0.4rem; background: linear-gradient(#fffaf0, #fff1dc); border: 2px solid #f0c98e; border-radius: 16px; padding: 0.6rem; }
+.tarjeta-diarias header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.3rem; }
+.tarjeta-diarias header .seccion { margin: 0; }
+.racha { font-size: 0.82rem; padding: 0.15rem 0.55rem; border-radius: 999px; background: #f3ece0; color: var(--gris); }
+.racha.activa { background: linear-gradient(#ffd28a, #ffb15c); color: #5a2a04; }
+.diaria { grid-template-columns: auto 1fr auto; }
+.diaria .reclamar, .diaria .reclamada { grid-column: 3; grid-row: 1 / span 2; }
+.diaria .reclamar { padding: 0.3rem 0.6rem; }
+.diaria.hecha:not(.reclamada) .reclamar:not(:disabled) { background: linear-gradient(#f7cf5a, #d99a1c); color: #4a2f04; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #a9720f; }
+.diaria.reclamada { opacity: 0.75; }
+.diaria.bonus .mision-check { background: #fff3cf; border-color: #ecd28a; }
+.nivel-diaria { font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: #efe6d4; color: var(--gris); vertical-align: middle; }
+.nivel-media .nivel-diaria { background: #ffe7c2; color: #7a4a0a; }
+.nivel-dificil .nivel-diaria { background: #ffd0c2; color: #7a200a; }
+.etiqueta.reclamada { white-space: nowrap; }
 .boton.comprar.traspaso { width: 100%; padding: 0.7rem 1rem; white-space: normal; text-align: center; margin-top: 0.4rem; }
 .boton.comprar.traspaso b { font-size: 1.1rem; }
 .boton.comprar.traspaso:not(:disabled) { background: linear-gradient(#f7cf5a, #d99a1c); color: #4a2f04; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 4px 0 #a9720f; }
@@ -427,6 +443,7 @@ dialog h3 { margin: 1rem 0 0.3rem; font-size: 1rem; font-weight: 600; }
 #creditos { max-width: 36rem; }
 .resumen-ausencia { list-style: none; padding: 0; display: grid; gap: 0.3rem; font-size: 1.1rem; }
 .resumen-ausencia b { font-variant-numeric: tabular-nums; }
+.destacados-ausencia { list-style: none; padding: 0; margin: 0.4rem 0; display: grid; gap: 0.25rem; font-size: 0.92rem; line-height: 1.4; max-width: 34rem; }
 dialog form { margin-top: 0.8rem; }
 
 /* ---------- Aviso flotante ---------- */
