@@ -39,5 +39,6 @@ jobs:
         with:
           version: latest
       - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
-      - run: supabase db push
-      - run: supabase functions deploy sync --project-ref "$SUPABASE_PROJECT_REF"
+      # El CLI actual usa por defecto la base de datos local: --remote es el proyecto enlazado con `supabase link`.
+      - run: supabase db push --remote
+      - run: supabase functions deploy sync

@@ -1,7 +1,14 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.10.0';
+export const VERSION = '0.10.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.10.1',
+    fecha: '2026-12-20',
+    cambios: [
+      'Arreglado el despliegue de Supabase: la última versión del CLI sube por defecto a una base de datos local que no existe en GitHub, y el workflow fallaba en «db push». Ahora usa --remote (el proyecto enlazado) y el despliegue de la función usa también el proyecto enlazado.',
+    ],
+  },
   {
     version: '0.10.0',
     fecha: '2026-12-20',
