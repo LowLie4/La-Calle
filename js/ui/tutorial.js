@@ -102,9 +102,9 @@ export function objetivoDelPaso(paso, pestanaAbierta, raiz = document) {
 
 /**
  * Crea el tutorial. `leerEstado()` da el estado actual de la partida y `avisar(texto)` (opcional) enseña un aviso.
- * Devuelve `{ actualizar(estado, pestanaAbierta), repetir(), progreso() }`.
+ * `tactil()` dice si se juega con el dedo (los textos no mencionan teclas). Devuelve `{ actualizar(estado, pestanaAbierta), repetir(), redibujar(), progreso() }`.
  */
-export function crearTutorial({ almacen, leerEstado, avisar = () => {} }) {
+export function crearTutorial({ almacen, leerEstado, avisar = () => {}, tactil = () => false }) {
   let progreso = progresoInicial(almacen, leerEstado());
   let pestanaAbierta = null;
   guardarProgreso(almacen, progreso);
@@ -142,7 +142,7 @@ export function crearTutorial({ almacen, leerEstado, avisar = () => {} }) {
       </header>
       <div class="tut-puntos" aria-hidden="true">${puntos}</div>
       <h3>${textos.titulo}</h3>
-      <p>${textos.texto}</p>
+      <p>${tactil() ? textos.textoTactil ?? textos.texto : textos.texto}</p>
       <footer>
         ${progreso.repaso && paso.objetivo !== null ? `<button class="boton principal tut-boton" data-tutorial="siguiente">${t.siguiente}</button>` : ''}
         <button class="enlace" data-tutorial="saltar">${t.saltar}</button>
@@ -195,5 +195,5 @@ export function crearTutorial({ almacen, leerEstado, avisar = () => {} }) {
     if (el) observador.observe(el, { childList: true, subtree: true });
   }
   dibujar();
-  return { actualizar, repetir, progreso: () => ({ ...progreso }) };
+  return { actualizar, repetir, redibujar: dibujar, progreso: () => ({ ...progreso }) };
 }

@@ -494,7 +494,7 @@ dialog h2 { margin-top: 0; font-weight: 600; }
 dialog h3 { margin: 1rem 0 0.3rem; font-size: 1rem; font-weight: 600; }
 .campo { display: grid; gap: 0.3rem; margin-bottom: 0.7rem; font-size: 0.92rem; }
 .campo input[type="range"] { width: 100%; accent-color: var(--terracota); }
-.campo select { font: inherit; padding: 0.4rem 0.5rem; border-radius: 10px; border: 2px solid var(--borde); background: #fff; }
+.campo select { width: 100%; min-width: 0; text-overflow: ellipsis; font: inherit; padding: 0.4rem 0.5rem; border-radius: 10px; border: 2px solid var(--borde); background: #fff; }
 .ayuda { margin: 0 0 0.8rem; padding-left: 1.1rem; font-size: 0.88rem; line-height: 1.7; }
 .lista-creditos { padding-left: 1.2rem; line-height: 1.5; }
 #creditos { max-width: 36rem; }
@@ -575,7 +575,10 @@ dialog form { margin-top: 0.8rem; }
 
 /* ---------- Móvil y tableta: hoja inferior, barra de pestañas grande y zoom con el dedo ---------- */
 .solo-tactil, .solo-movil { display: none; }
-@media (hover: none), (pointer: coarse), (max-width: 899px) { .solo-tactil { display: grid; } }
+/* Lo táctil lo decide js/ui/dispositivo.js (puntero del aparato, con el override de Ajustes → Controles): clase `tactil` en <body>. */
+body.tactil .solo-tactil { display: grid; }
+body.tactil .ayuda-teclado { display: none; }
+body.tactil .ayuda-tactil { display: block; }
 @media (max-width: 899px), (max-height: 520px) and (orientation: landscape) { .solo-movil { display: grid; } }
 /* Sin zoom por doble toque ni rebote del fondo; el lienzo recibe los gestos (touch-action: none, ya puesto arriba). */
 body { touch-action: manipulation; overscroll-behavior: none; }
@@ -618,8 +621,6 @@ body { touch-action: manipulation; overscroll-behavior: none; }
   .ventana-cabecera h2 { font-size: 1.15rem; }
   .ventana-cabecera .cerrar { width: 2.75rem; height: 2.75rem; font-size: 1.1rem; flex: none; }
   .contenido { padding: 0.6rem; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-  .ayuda-teclado { display: none; }
-  .ayuda-tactil { display: block; }
 
   /* Barra de pestañas: ancho completo, iconos grandes y una etiqueta corta debajo. */
   .barra-abajo { left: 0; right: 0; transform: none; justify-content: center; padding: 0 0.3rem; bottom: max(0.35rem, env(safe-area-inset-bottom)); }
@@ -707,4 +708,61 @@ body { touch-action: manipulation; overscroll-behavior: none; }
 /* Móvil: la tarjeta del evento de la calle no desborda el HUD. */
 @media (max-width: 899px) {
   .evento-hud { order: 5; max-width: 60vw; }
+  body.con-ventana .evento-hud { display: none; } /* con la hoja abierta, la tarjeta del evento deja sitio al restaurante */
+}
+
+/* ---------- Controles táctiles (clase `tactil` en <body>, también en tabletas grandes): objetivos de 44 px y sin teclas ---------- */
+body.tactil .boton-redondo, body.tactil .cerrar { width: 2.75rem; height: 2.75rem; }
+body.tactil .contenido .boton, body.tactil dialog .boton, body.tactil .estado-edicion .boton, body.tactil .boton-vista { min-height: 2.75rem; }
+body.tactil .estado-edicion { gap: 0.4rem; }
+body.tactil .estado-edicion .boton { padding: 0.35rem 0.9rem; font-size: 0.95rem; }
+body.tactil .estado-edicion .nivel-mueble { font-size: 1.2rem; }
+body.tactil .chip.filtro { min-height: 2.75rem; padding: 0 1rem; display: inline-flex; align-items: center; gap: 0.25rem; }
+body.tactil .interruptor { min-height: 2.75rem; }
+body.tactil .dock button { min-height: 3.3rem; }
+body.tactil .dock kbd, body.tactil .boton kbd, body.tactil .boton-vista kbd, body.tactil .estado-edicion kbd, body.tactil .ayuda-tactil kbd { display: none; }
+body.tactil input, body.tactil select, body.tactil textarea { font-size: 16px; } /* iOS no hace zoom de página al enfocar */
+body.tactil .precio input { min-height: 2.5rem; }
+body.tactil .tutorial .tut-cerrar { min-width: 2.75rem; min-height: 2.75rem; font-size: 1.2rem; margin: -0.5rem -0.4rem -0.5rem 0; }
+body.tactil .tutorial .enlace, body.tactil .tutorial .tut-boton { min-height: 2.75rem; padding: 0 0.6rem; }
+body.tactil .tutorial .tut-boton { padding: 0 1rem; }
+/* Con el menú de edición del mueble a la vista, el tutorial se aparta para no taparlo ni tapar el mundo. */
+body.tactil.editando-plano .tutorial { display: none; }
+.boton.peligro { background: linear-gradient(#d4704f, var(--terracota-oscuro)); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), 0 3px 0 #6d2a18; }
+@media (max-width: 899px) {
+  body.tactil .tutorial { padding: 0.4rem 0.7rem 0.1rem; }
+  body.tactil .tutorial .tut-puntos { display: none; }
+  body.tactil .tutorial h3 { font-size: 0.98rem; }
+  body.tactil .tutorial p { font-size: 0.8rem; margin-bottom: 0; }
+  body.tactil .tutorial footer { justify-content: flex-end; }
+  body.tactil.movil .estado-edicion .efecto-nivel { display: none; }
+}
+
+/* ---------- Instalar la app (Ajustes) ---------- */
+.instalar { margin: 0.2rem 0 0.8rem; display: grid; gap: 0.4rem; }
+.instalar .nota { background: #f6ecd8; border-radius: 10px; padding: 0.5rem 0.7rem; }
+body.instalada .instalar { display: none; }
+.aviso-nueva-version {
+  position: fixed; left: 50%; bottom: calc(var(--alto-dock) + 2.2rem); transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 0.7rem; background: var(--tinta); color: #fff; padding: 0.5rem 0.6rem 0.5rem 1rem;
+  border-radius: 14px; box-shadow: var(--sombra-fuerte); max-width: calc(100vw - 1.5rem); font-size: 0.92rem;
+}
+.aviso-nueva-version .boton { min-height: 2.5rem; padding: 0.3rem 0.9rem; }
+.aviso-nueva-version .cerrar-aviso { background: transparent; border: 0; color: #fff; font-size: 1.1rem; min-width: 2.5rem; min-height: 2.5rem; cursor: pointer; }
+
+/* Tabletas táctiles (≥ 900 px): los cuatro botones de cámara en columna para no chocar con la barra de pestañas, y sin saltitos al tocar. */
+@media (min-width: 900px) {
+  body.tactil .controles-3d { flex-direction: column; bottom: calc(var(--alto-dock) + 2.2rem); } /* por encima de la barra de pestañas */
+}
+body.tactil .dock button:hover { transform: none; }
+
+/* Barra de edición del mueble con el dedo en pantallas estrechas: a lo ancho, con los botones en filas y sin tapar el local. */
+@media (max-width: 899px) {
+  body.tactil .estado-edicion { left: 0.5rem; right: 0.5rem; transform: none; max-width: none; justify-content: flex-start; padding: 0.4rem 0.5rem; gap: 0.3rem; }
+  body.tactil .estado-edicion > span:not(.nivel-mueble) { flex: 1 1 100%; }
+  body.tactil .estado-edicion > b { flex: 1 1 100%; }
+  body.tactil .estado-edicion .boton { flex: 1 1 auto; padding: 0.3rem 0.6rem; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  body.tactil .estado-edicion { left: 0.5rem; right: auto; max-width: 52vw; }
 }

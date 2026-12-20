@@ -6,7 +6,14 @@
   <meta name="theme-color" content="#2f2620">
   <title>La Calle</title>
   <meta name="description" content="Idle de restaurantes entre amigos en la misma calle.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="La Calle">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="iconos/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="iconos/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="iconos/apple-touch-icon.png">
   <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
@@ -80,16 +87,33 @@
     <label class="campo">Volumen de los efectos
       <input id="vol-efectos" type="range" min="0" max="100" step="5">
     </label>
+    <label class="campo">Controles
+      <select id="controles">
+        <option value="auto">Automático (según tu dispositivo)</option>
+        <option value="tactil">Táctil (con el dedo)</option>
+        <option value="raton">Ratón y teclado</option>
+      </select>
+      <small id="controles-estado" class="nota"></small>
+    </label>
     <button id="ajustes-pantalla" class="boton secundario">⛶ Pantalla completa <kbd>F</kbd></button>
     <button id="repetir-tutorial" class="boton secundario">🎓 Repetir tutorial</button>
+    <div id="instalar-bloque" class="instalar" hidden>
+      <button id="instalar-app" class="boton principal">📲 Instalar la app</button>
+      <p id="instalar-ayuda" class="nota" hidden></p>
+    </div>
     <h3>Controles</h3>
-    <ul class="ayuda">
+    <ul class="ayuda ayuda-teclado">
       <li><kbd>1</kbd>–<kbd><span id="teclas-pestanas">6</span></kbd> abren y cierran los menús · <kbd>Esc</kbd> cierra</li>
       <li><kbd>E</kbd> entrar o salir del local · <kbd>M</kbd> sonido (sin mueble elegido)</li>
       <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca</li>
       <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza</li>
-      <li>En el móvil: pellizca para acercar o alejar, arrastra con un dedo para desplazarte y usa los botones ⟲ ⟳ − + de la esquina</li>
       <li>Muebles: clic para colocar, <kbd>R</kbd> gira, <kbd>M</kbd> mueve, <kbd>Supr</kbd> guarda</li>
+    </ul>
+    <ul class="ayuda ayuda-tactil">
+      <li>Toca las pestañas de abajo para abrir y cerrar los menús; la hoja se amplía deslizándola hacia arriba</li>
+      <li>Pellizca para acercar o alejar, arrastra con un dedo para desplazarte y usa los botones ⟲ ⟳ − + de la esquina</li>
+      <li>Muebles: toca uno para elegirlo (Mover, Girar, Guardar, Vender). Al colocar o mover, toca una casilla para ver dónde queda y confirma con ✔ (o toca la misma casilla otra vez)</li>
+      <li>Un toque largo cancela, como el clic derecho. Si tienes teclado, sus teclas también funcionan</li>
     </ul>
     <p class="nota"><span id="version"></span> · <button id="ver-creditos" class="enlace">Créditos</button></p>
     <form method="dialog"><button class="boton principal">Volver al juego</button></form>

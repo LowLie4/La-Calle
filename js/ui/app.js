@@ -1,7 +1,7 @@
 // Arranque de la interfaz: carga la partida, la pone al día, dibuja y atiende al jugador.
 import '@fontsource-variable/fredoka'; // tipografía del juego (OFL), servida con el juego
 import { crearEstado, avanzar } from '../sim/estado.js';
-import { aplicarAccion } from '../sim/acciones.js';
+import { aplicarAccion, valorVenta } from '../sim/acciones.js';
 import { ponerseAlDia } from '../sim/sinConexion.js';
 import { estadisticasLocal } from '../sim/local.js';
 import { CATEGORIAS } from '../sim/datos/categorias.js';
@@ -13,7 +13,7 @@ import { curvaEnMinuto } from '../sim/intervalo.js';
 import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
 import { PLATOS } from '../sim/datos/platos.js';
-import { OBJETOS } from '../sim/datos/objetos.js';
+import { OBJETOS, nivelObjeto } from '../sim/datos/objetos.js';
 import { comprobarColocacion } from '../sim/plano.js';
 import {
   EPOCA_MS, MS_POR_INTERVALO, INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, intervaloDesdeMs, diaDeIntervalo,
@@ -39,11 +39,15 @@ import { obtenerConexion, vuelveDeEntrar } from '../red/conexion.js';
 import { crearPartidaEnLinea } from '../red/enLinea.js';
 import { renderAmigos } from '../red/panelAmigos.js';
 import { crearTutorial } from './tutorial.js';
+import { crearDispositivo } from './dispositivo.js';
+import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 
 const UMBRAL_RESUMEN = 48; // intervalos (5 min reales): a partir de aquí se muestra «Mientras no estabas»
 const $ = (id) => document.getElementById(id);
 
 const almacen = window.localStorage;
+// Tipo de dispositivo y modo de controles (táctil o ratón y teclado): pone las clases de <body> antes de pintar nada.
+const dispositivo = crearDispositivo({ ventana: window, cuerpo: document.body, almacen });
 const versionGuardada = (() => { try { return JSON.parse(almacen.getItem(CLAVE))?.version ?? null; } catch { return null; } })();
 
 // ---------- Invitación con un enlace (?unirse=CODIGO) ----------
@@ -113,6 +117,7 @@ if (!estado) {
 }
 const llegaLaCalle = !enLinea && !esNueva && versionGuardada !== null && versionGuardada < 3;
 
+const TOQUE_LARGO_MS = 550; // toque largo = clic derecho
 let filtroTienda = FILTRO_TIENDA_INICIAL; // categoría elegida en la Tienda (solo en memoria)
 let pestana = 'mobiliario'; // último menú elegido en la barra de abajo
 let ventanaAbierta = false; // ¿está abierta su ventana?
@@ -157,7 +162,9 @@ let vistaActual = 'calle'; // 'calle' | 'interior'
 // Edición del plano: modo = { tipo: 'comprar' | 'colocar' | 'mover', objeto, rot, uid? } o null.
 let modo = null;
 let seleccion = null; // uid del objeto seleccionado
-let raton = null; // casilla bajo el ratón: { zona, x, y }
+let raton = null; // casilla bajo el ratón (o la que se tocó con el dedo, el «fantasma»): { zona, x, y }
+let ventaPendiente = null; // uid del mueble cuya venta espera el segundo toque
+let largoPulsado = false; // un toque largo acaba de cancelar: el clic que le sigue se ignora
 let visitando = null; // índice del local que se está visitando por dentro (solo mirar), o null en el tuyo
 const local = () => estado.locales[estado.jugador];
 
@@ -420,7 +427,10 @@ function renderPanel(forzar = false) {
   const avisos = {};
   if (avisoMisiones) avisos.misiones = avisoMisiones;
   if (avisoResena) avisos.opiniones = 'Hay una reseña mala nueva';
-  $('pestanas').innerHTML = renderPestanas(ventanaAbierta ? pestana : null, avisos);
+  // Solo se redibuja la barra si cambió: si no, un toque que empieza justo antes de un redibujado (cada intervalo del juego)
+  // pierde su botón y no llega a hacer clic.
+  const htmlPestanas = renderPestanas(ventanaAbierta ? pestana : null, avisos);
+  if (htmlPestanas !== ultimoHtmlPestanas) { $('pestanas').innerHTML = htmlPestanas; ultimoHtmlPestanas = htmlPestanas; }
   $('ventana').hidden = !ventanaAbierta;
   document.body.classList.toggle('con-ventana', ventanaAbierta);
   if (!ventanaAbierta) { filtroVisto = null; return; }
@@ -438,6 +448,7 @@ function renderPanel(forzar = false) {
  * ha quedado fuera de la vista (al abrir la Tienda o al cambiar de filtro), lo centra sin mover nada más.
  */
 let filtroVisto = null;
+let ultimoHtmlPestanas = '';
 function mostrarFiltroActivo(fila, scrollAnterior) {
   if (!fila) { filtroVisto = null; return; }
   fila.scrollLeft = scrollAnterior;
@@ -708,6 +719,7 @@ function empezarModo(nuevo) {
   if (visitando !== null) { avisar('Estás de visita: vuelve a tu local para colocar muebles.'); return; }
   modo = nuevo;
   seleccion = null;
+  raton = null; // con el dedo, el fantasma sale al tocar una casilla; con el ratón, de donde esté el puntero
   if (esMovil()) ventanaAbierta = false; // en el móvil la ventana tapa el plano: se cierra para colocar
   if (vistaActual !== 'interior') vistaActual = 'interior';
   actualizarEdicion();
@@ -725,7 +737,7 @@ function objetoSeleccionado() {
 }
 
 function girar() {
-  if (modo) { modo.rot = modo.rot ? 0 : 1; return; }
+  if (modo) { modo.rot = modo.rot ? 0 : 1; actualizarEdicion(); return; }
   const o = objetoSeleccionado();
   if (o) ejecutar({ tipo: 'moverObjeto', uid: o.uid, x: o.x, y: o.y, rot: o.rot ? 0 : 1 });
 }
@@ -739,6 +751,25 @@ function guardarSeleccion() {
   const o = objetoSeleccionado();
   if (!o) return;
   if (ejecutar({ tipo: 'guardarObjeto', uid: o.uid })) { seleccion = null; actualizarEdicion(); }
+}
+
+/** Vender el mueble elegido (táctil): se guarda y se vende de ese almacén; pide un segundo toque para confirmar. */
+function venderSeleccion() {
+  const o = objetoSeleccionado();
+  if (!o) return;
+  if (ventaPendiente !== o.uid) {
+    ventaPendiente = o.uid;
+    actualizarEdicion();
+    setTimeout(() => { if (ventaPendiente === o.uid) { ventaPendiente = null; actualizarEdicion(); } }, 4000);
+    return;
+  }
+  ventaPendiente = null;
+  const tipo = o.tipo;
+  if (ejecutar({ tipo: 'guardarObjeto', uid: o.uid })) {
+    seleccion = null;
+    ejecutar({ tipo: 'venderObjeto', objeto: tipo });
+    actualizarEdicion();
+  }
 }
 
 function mejorarSeleccion() {
@@ -770,6 +801,7 @@ function actualizarEdicion() {
     ? '🚪 Entrar al local <kbd>E</kbd>' : '🏙️ Salir a la calle <kbd>E</kbd>';
   $('calle').classList.toggle('editando', Boolean(modo));
   $('interior3d').classList.toggle('editando', Boolean(modo));
+  document.body.classList.toggle('editando-plano', vistaActual === 'interior' && visitando === null && (Boolean(modo) || seleccion !== null));
   const el = $('estado-edicion');
   el.classList.toggle('visitando', vistaActual === 'interior' && visitando !== null);
   if (vistaActual !== 'interior') { el.innerHTML = ''; return; }
@@ -779,22 +811,42 @@ function actualizarEdicion() {
       <button class="boton secundario" data-edicion="volver">🏠 Volver a mi local <kbd>Esc</kbd></button>`;
     return;
   }
+  const tactil = dispositivo.tactil();
   if (modo) {
     const nombre = OBJETOS[modo.objeto].nombre;
     const verbo = modo.tipo === 'mover' ? 'Moviendo' : 'Colocando';
-    el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · clic para dejarlo · <kbd>R</kbd> girar · <kbd>Esc</kbd> terminar</span>`;
+    if (!tactil) {
+      el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · clic para dejarlo · <kbd>R</kbd> girar · <kbd>Esc</kbd> terminar</span>`;
+      return;
+    }
+    // Con el dedo: se toca una casilla para ver dónde quedaría (el fantasma) y se confirma con el botón o tocándola otra vez.
+    const motivo = raton ? comprobarColocacion(local(), modo.objeto, raton.zona, raton.x, raton.y, modo.rot, modo.uid ?? null) : 'Toca una casilla';
+    el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · ${raton ? (motivo ?? 'toca la casilla otra vez o confirma') : 'toca una casilla del local'}</span>
+      <button class="boton" data-edicion="confirmar" ${raton && !motivo ? '' : 'disabled'}>✔ ${modo.tipo === 'mover' ? 'Mover aquí' : 'Colocar aquí'}</button>
+      <button class="boton secundario" data-edicion="girar">↻ Girar</button>
+      <button class="boton secundario" data-edicion="cancelar">✕ Cancelar</button>`;
     return;
   }
   const o = objetoSeleccionado();
   if (o) {
+    const venta = tactil ? valorVenta(o.tipo, local().poseidos[o.tipo], local(), nivelObjeto(o)) : 0;
+    const vender = tactil
+      ? ventaPendiente === o.uid
+        ? '<button class="boton peligro" data-edicion="vender">¿Seguro? Vender</button>'
+        : `<button class="boton secundario" data-edicion="vender">Vender · 🪙 ${formatearMonedas(venta)}</button>`
+      : '';
     el.innerHTML = `<b>${OBJETOS[o.tipo].nombre}</b>
       <button class="boton secundario" data-edicion="mover">Mover <kbd>M</kbd></button>
       <button class="boton secundario" data-edicion="girar">Girar <kbd>R</kbd></button>
       <button class="boton secundario" data-edicion="guardar">Guardar <kbd>Supr</kbd></button>
-      ${edicionNivelMueble(local(), o)}`;
+      ${vender}
+      ${edicionNivelMueble(local(), o)}
+      ${tactil ? '<button class="boton secundario" data-edicion="cancelar" aria-label="Soltar el mueble">✕</button>' : ''}`;
     return;
   }
-  el.innerHTML = '<span>Haz clic en un objeto para editarlo, o compra muebles en la <b>Tienda</b>.</span>';
+  el.innerHTML = tactil
+    ? '<span>Toca un mueble para editarlo, o compra muebles en la <b>Tienda</b>.</span>'
+    : '<span>Haz clic en un objeto para editarlo, o compra muebles en la <b>Tienda</b>.</span>';
 }
 
 $('cambiar-vista').addEventListener('click', () => cambiarVista());
@@ -804,6 +856,9 @@ $('estado-edicion').addEventListener('click', (ev) => {
   if (b.dataset.edicion === 'mover') moverSeleccion();
   else if (b.dataset.edicion === 'girar') girar();
   else if (b.dataset.edicion === 'guardar') guardarSeleccion();
+  else if (b.dataset.edicion === 'vender') venderSeleccion();
+  else if (b.dataset.edicion === 'confirmar' && !b.disabled) { if (raton) colocarEn(raton); }
+  else if (b.dataset.edicion === 'cancelar') cancelarEdicion();
   else if (b.dataset.edicion === 'mejorar' && !b.disabled) mejorarSeleccion();
   else if (b.dataset.edicion === 'volver') volverAMiLocal();
 });
@@ -814,41 +869,79 @@ function casillaBajo(ev) {
   return vista3d ? vista3d.casillaEn(local(), ev.clientX, ev.clientY) : interior.casillaEn(local(), ev.clientX, ev.clientY);
 }
 
+/** Coloca (o mueve) el mueble del modo actual en la casilla `c`. */
+function colocarEn(c) {
+  if (!modo) return;
+  const posicion = { zona: c.zona, x: c.x, y: c.y, rot: modo.rot };
+  if (modo.tipo === 'comprar') {
+    ejecutar({ tipo: 'comprarObjeto', objeto: modo.objeto, posicion });
+  } else if (modo.tipo === 'colocar') {
+    if (ejecutar({ tipo: 'colocarObjeto', objeto: modo.objeto, ...posicion }) && !(local().almacen[modo.objeto] > 0)) terminarModo();
+  } else if (modo.tipo === 'mover') {
+    if (ejecutar({ tipo: 'moverObjeto', uid: modo.uid, x: c.x, y: c.y, rot: modo.rot })) {
+      seleccion = modo.uid;
+      modo = null;
+      actualizarEdicion();
+      renderPanel(true);
+    }
+  }
+  if (dispositivo.tactil()) { raton = null; actualizarEdicion(); } // el siguiente se vuelve a elegir con el dedo
+}
+
+/** Cancelar con el dedo (o con Esc): sale de colocar/mover, o suelta el mueble elegido. */
+function cancelarEdicion() {
+  if (modo) terminarModo();
+  else if (seleccion !== null) { seleccion = null; ventaPendiente = null; actualizarEdicion(); }
+}
+
 function alHacerClic(ev) {
   if (vistaActual !== 'interior') return;
   if (vista3d && ev.currentTarget.id === 'interior3d' && vista3d.ignorarClic()) return; // fue un arrastre
   if (visitando !== null) return; // de visita: no se edita nada
+  if (largoPulsado) { largoPulsado = false; return; } // el toque largo ya canceló lo que hubiera: ese clic no cuenta
   const c = casillaBajo(ev);
   if (modo) {
     if (!c) return;
-    const posicion = { zona: c.zona, x: c.x, y: c.y, rot: modo.rot };
-    if (modo.tipo === 'comprar') {
-      ejecutar({ tipo: 'comprarObjeto', objeto: modo.objeto, posicion });
-    } else if (modo.tipo === 'colocar') {
-      if (ejecutar({ tipo: 'colocarObjeto', objeto: modo.objeto, ...posicion }) && !(local().almacen[modo.objeto] > 0)) terminarModo();
-    } else if (modo.tipo === 'mover') {
-      if (ejecutar({ tipo: 'moverObjeto', uid: modo.uid, x: c.x, y: c.y, rot: modo.rot })) {
-        seleccion = modo.uid;
-        modo = null;
-        actualizarEdicion();
-        renderPanel(true);
-      }
+    if (dispositivo.tactil()) { // un toque elige el destino; el mismo sitio otra vez (o el botón ✔) lo confirma
+      const mismo = raton && raton.zona === c.zona && raton.x === c.x && raton.y === c.y;
+      raton = c;
+      if (!mismo) { actualizarEdicion(); return; }
     }
+    colocarEn(c);
     return;
   }
   // En 3D se elige el objeto por su forma (un mueble alto tapa casillas de detrás); si no, por la casilla.
   const uid = vista3d && ev.currentTarget.id === 'interior3d' ? vista3d.objetoBajo(ev.clientX, ev.clientY) : null;
   const o = uid !== null ? { uid } : c ? objetoEn(local(), c.zona, c.x, c.y) : null;
   seleccion = o ? o.uid : null;
+  ventaPendiente = null;
   actualizarEdicion();
 }
 
 for (const lienzo of [$('calle'), $('interior3d')]) {
-  lienzo.addEventListener('mousemove', (ev) => { raton = casillaBajo(ev); });
-  lienzo.addEventListener('mouseleave', () => { raton = null; });
+  lienzo.addEventListener('mousemove', (ev) => { if (!dispositivo.tactil()) raton = casillaBajo(ev); });
+  lienzo.addEventListener('mouseleave', () => { if (!dispositivo.tactil()) raton = null; }); // con el dedo, el fantasma se queda al tocar un botón
   lienzo.addEventListener('contextmenu', (ev) => {
     if (modo) { ev.preventDefault(); terminarModo(); }
+    else if (dispositivo.tactil() && vistaActual === 'interior') ev.preventDefault(); // el toque largo no abre el menú del navegador
   });
+  // Un toque largo (sin mover el dedo) hace lo que el clic derecho en el escritorio: cancelar / soltar el mueble.
+  let largo = null;
+  const cortarLargo = () => { clearTimeout(largo?.temporizador); largo = null; };
+  lienzo.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType !== 'touch' || vistaActual !== 'interior' || visitando !== null) return;
+    if (largo) { cortarLargo(); return; } // un segundo dedo: es un pellizco
+    largo = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, temporizador: setTimeout(() => {
+      largo = null;
+      if (!modo && seleccion === null) return;
+      largoPulsado = true;
+      navigator.vibrate?.(25);
+      cancelarEdicion();
+    }, TOQUE_LARGO_MS) };
+  });
+  lienzo.addEventListener('pointermove', (ev) => { if (largo && largo.id === ev.pointerId && Math.hypot(ev.clientX - largo.x, ev.clientY - largo.y) > 10) cortarLargo(); });
+  lienzo.addEventListener('pointerup', () => { cortarLargo(); if (largoPulsado) setTimeout(() => { largoPulsado = false; }, 500); }); // si no llega clic, no se queda armado
+  lienzo.addEventListener('pointercancel', cortarLargo);
   lienzo.addEventListener('click', alHacerClic);
 }
 
@@ -1177,6 +1270,8 @@ Object.defineProperty(window, 'laCalle', {
       return h ? { x: r.left + ((h.x + h.ancho / 2) / 1600) * r.width, y: r.top + (450 / 900) * r.height } : null;
     },
     sonido: () => sonido.estado(),
+    dispositivo: () => ({ ...dispositivo.actual(), controlesElegidos: dispositivo.controles() }),
+    instalacion: () => ({ hayEvento: instalacion.hayEvento() }),
     vista: () => (vistaActual === 'interior'
       ? { vista: vistaActual, en3d: Boolean(vista3d), visitando, ...(vista3d?.info() ?? {}) }
       : { vista: vistaActual, en3d: Boolean(calle3d), ...(calle3d?.info() ?? {}) }),
@@ -1247,7 +1342,29 @@ function fotograma() {
 }
 
 // Tutorial del primer arranque: una partida avanzada que se abre por primera vez con él no lo ve (ya sabe jugar).
-const tutorial = crearTutorial({ almacen, leerEstado: () => estado, avisar: (texto) => { registrar(texto); avisar(texto, 3200); } });
+const tutorial = crearTutorial({ almacen, leerEstado: () => estado, tactil: dispositivo.tactil, avisar: (texto) => { registrar(texto); avisar(texto, 3200); } });
+
+// ---------- Dispositivo y controles (táctil / ratón y teclado) ----------
+function pintarControles() {
+  const d = dispositivo.actual();
+  $('controles').value = dispositivo.controles();
+  const tipo = { movil: 'móvil', tableta: 'tableta', escritorio: 'ordenador' }[d.tipo];
+  const nombre = (t) => (t ? 'táctiles' : 'de ratón y teclado');
+  $('controles-estado').textContent = dispositivo.controles() === 'auto'
+    ? `Detectado: ${tipo}, controles ${nombre(d.automatico)}.` : `Detectado: ${tipo} (${nombre(d.automatico)}). Ahora usas controles ${nombre(d.tactil)}.`;
+}
+$('controles').addEventListener('change', (ev) => { dispositivo.fijarControles(ev.target.value); ev.target.blur(); });
+dispositivo.alCambiar(() => {
+  pintarControles();
+  actualizarEdicion();
+  tutorial.redibujar();
+  renderPanel(true);
+});
+pintarControles();
+
+// ---------- App instalable y modo sin conexión ----------
+const instalacion = crearInstalacion({ bloque: $('instalar-bloque'), boton: $('instalar-app'), ayuda: $('instalar-ayuda'), avisar: (t) => avisar(t, 4000) });
+registrarServiceWorker({ avisar });
 $('version').textContent = `La Calle v${VERSION}`;
 $('teclas-pestanas').textContent = String(TECLAS_PESTANAS.length);
 if (enLinea) {
@@ -1258,7 +1375,7 @@ if (enLinea) {
   conexionCalle?.escucharCalle?.(calleGuardada.id, alAvisoDeVecino);
 } else if (esNueva) registrar(T.bienvenida);
 else {
-  if (llegaLaCalle) registrar(T.llegaCalle);
+  if (llegaLaCalle) registrar(dispositivo.tactil() ? T.llegaCalle.replace(' (tecla 6)', '') : T.llegaCalle);
   ponerAlDia(Date.now());
 }
 if (!enLinea) for (const t of avisosInicio) registrar(t);

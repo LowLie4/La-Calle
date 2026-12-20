@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.14.0';
+export const VERSION = '0.15.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.15.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'App instalable (PWA): La Calle se puede instalar en Android (Chrome), iPhone y iPad (Safari: Compartir → Añadir a pantalla de inicio) y en ordenador, con su icono y a pantalla completa. En Ajustes hay un botón «Instalar la app» (con ayuda en iPhone); se oculta si ya la tienes instalada.',
+      'Modo sin conexión: una vez visitado, el juego en solitario abre y funciona sin red (modelos, texturas y código guardados en el dispositivo). Amigos mostrará su aviso de sin conexión. Las actualizaciones llegan en cuanto hay red y se avisa con «Hay una versión nueva: recarga para actualizar»; nunca se recarga sola a mitad de partida.',
+      'El juego detecta si lo usas con el dedo (móvil, tableta) o con ratón y teclado, y adapta los controles al girar, cambiar el tamaño o conectar un ratón. En Ajustes → Controles puedes forzar «Táctil» o «Ratón y teclado» (útil en tabletas con teclado o portátiles táctiles).',
+      'Controles táctiles: botones de 44 px también en tabletas grandes; los botones − + y los textos de ayuda y del tutorial no mencionan teclas. Al colocar o mover un mueble, tocas una casilla para ver dónde queda y confirmas con «✔ Colocar aquí» (o tocando otra vez la misma casilla). Tocar un mueble lo elige: Mover, Girar, Guardar, Vender (con segundo toque para confirmar) y ✕ para soltarlo. Un toque largo cancela, como el clic derecho.',
+      'El tutorial es más compacto en el móvil y se aparta mientras editas un mueble; con la hoja de un menú abierta, la tarjeta del evento de la calle deja sitio al restaurante.',
+    ],
+  },
   {
     version: '0.14.0',
     fecha: '2026-12-20',

@@ -1,10 +1,12 @@
 // Comprobación en móvil (Chromium con pantalla táctil emulada): filtros de la Tienda en cada categoría, hoja inferior,
-// pellizco para hacer zoom en la calle y en el interior, diálogos que caben y consola limpia.
+// pellizco para hacer zoom en la calle y en el interior, diálogos que caben, detección del dispositivo y override de
+// controles, colocar/girar/mover/guardar/vender muebles solo con toques y consola limpia.
 // Uso: node tests/navegador/movil.mjs   (lo lanza también npm run navegador; PUERTO_MOVIL cambia el puerto)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { comprobarColocacion } from '../../js/sim/plano.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const PUERTO = Number(process.env.PUERTO_MOVIL || 5197);
@@ -90,7 +92,7 @@ const rect = (pagina, sel) => pagina.evaluate((s) => { const r = document.queryS
 const solapan = (a, b) => a.x < b.r && a.r > b.x && a.y < b.b && a.b > b.y;
 
 try {
-  for (const [nombre, perfil] of Object.entries(MOVILES)) {
+  for (const [nombre, perfil] of process.env.SOLO_NUEVO ? [] : Object.entries(MOVILES)) { // SOLO_NUEVO=1: salta lo anterior (para repetir solo dispositivo/edición)
     const corto = nombre.startsWith('iPhone') ? 'iphone' : 'android';
     const { contexto, pagina } = await nuevaPagina(perfil);
     const ancho = perfil.viewport.width, alto = perfil.viewport.height;
@@ -240,7 +242,7 @@ try {
   }
 
   // En horizontal: hoja como columna a la derecha, Tienda y chips accesibles, el mundo sigue visible.
-  {
+  if (!process.env.SOLO_NUEVO) {
     const { contexto, pagina } = await nuevaPagina(HORIZONTAL);
     await pagina.screenshot({ path: 'capturas/movil-horizontal-0-calle.png' });
     await pagina.tap('[data-pestana="mobiliario"]');
@@ -263,6 +265,227 @@ try {
     await pagina.tap('#ajustes form[method="dialog"] button');
     console.log('✔ horizontal: hoja lateral, filtros y Ajustes');
     await contexto.close();
+  }
+
+  // ---------- Dispositivo y controles: detección, override y edición de muebles solo con toques ----------
+  const clasesDe = (pagina) => pagina.evaluate(() => ({ ...Object.fromEntries(['tactil', 'movil', 'tableta', 'escritorio', 'instalada'].map((c) => [c, document.body.classList.contains(c)])), dispositivo: document.body.dataset.dispositivo }));
+  const visible = (pagina, sel) => pagina.isVisible(sel);
+  const ponerControles = async (pagina, valor, toque = true) => {
+    await (toque ? pagina.tap('#abrir-ajustes') : pagina.click('#abrir-ajustes'));
+    await pagina.selectOption('#controles', valor);
+    await (toque ? pagina.tap('#ajustes form[method="dialog"] button') : pagina.click('#ajustes form[method="dialog"] button'));
+  };
+
+  {
+    // Un móvil: táctil automático; forzar «ratón y teclado» cambia clases y controles, y se recuerda al recargar.
+    const { contexto, pagina } = await nuevaPagina(MOVILES['iPhone 13 (390×844)']);
+    assert.deepEqual(await clasesDe(pagina), { tactil: true, movil: true, tableta: false, escritorio: false, instalada: false, dispositivo: 'movil' });
+    assert.equal(await visible(pagina, '#controles-3d [data-camara="acercar"]'), true, 'móvil auto: botón +');
+    await ponerControles(pagina, 'raton');
+    assert.equal((await clasesDe(pagina)).tactil, false, 'móvil con «ratón y teclado»: sin clase táctil');
+    assert.equal((await clasesDe(pagina)).movil, true, 'sigue siendo un móvil');
+    assert.equal(await visible(pagina, '#controles-3d [data-camara="acercar"]'), false, 'móvil con ratón: sin botones − +');
+    assert.equal(await pagina.evaluate(() => localStorage.getItem('la-calle:controles')), 'raton');
+    assert.equal(await pagina.evaluate(() => window.laCalle.dispositivo().controlesElegidos), 'raton');
+    await pagina.reload();
+    await pagina.waitForFunction(() => window.laCalle?.vista().en3d && window.laCalle.vista().modelos, null, { timeout: 40000 });
+    assert.equal((await clasesDe(pagina)).tactil, false, 'el override sobrevive a recargar');
+    // Con ratón forzado, los textos de edición hablan de teclas; con táctil, no.
+    await pagina.evaluate(() => document.querySelector('#cambiar-vista').click());
+    await pagina.waitForFunction(() => window.laCalle.vista().vista === 'interior');
+    assert.match(await pagina.textContent('#estado-edicion'), /clic en un objeto/);
+    await ponerControles(pagina, 'auto', false);
+    assert.equal((await clasesDe(pagina)).tactil, true);
+    assert.doesNotMatch(await pagina.textContent('#estado-edicion'), /clic|tecla|Esc/, 'texto táctil sin teclas');
+    await contexto.close();
+
+    // Un ordenador: ratón; forzar «táctil» enseña los botones fáciles sin cambiar el tipo.
+    const escritorio = await navegador.newContext({ viewport: { width: 1280, height: 800 } });
+    await escritorio.addInitScript(() => { try { localStorage.setItem('la-calle:tutorial', JSON.stringify({ paso: 6, saltado: true, completado: false })); } catch { /* */ } });
+    const pe = await escritorio.newPage();
+    pe.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errores.push(`[${m.type()}] ${m.text()}`); });
+    pe.on('pageerror', (e) => errores.push(`[pageerror] ${e.message}`));
+    await pe.goto(URL);
+    await pe.waitForFunction(() => window.laCalle?.vista().en3d && window.laCalle.vista().modelos && window.laCalle.vista().personajes, null, { timeout: 40000 });
+    assert.deepEqual(await clasesDe(pe), { tactil: false, movil: false, tableta: false, escritorio: true, instalada: false, dispositivo: 'escritorio' });
+    assert.equal(await visible(pe, '#controles-3d [data-camara="acercar"]'), false, 'escritorio: sin botones − +');
+    await ponerControles(pe, 'tactil', false);
+    const forzado = await clasesDe(pe);
+    assert.equal(forzado.tactil, true); assert.equal(forzado.escritorio, true);
+    assert.equal(await visible(pe, '#controles-3d [data-camara="acercar"]'), true, 'escritorio con táctil forzado: botones − +');
+    await pe.screenshot({ path: 'capturas/movil-escritorio-tactil-forzado.png' });
+    await escritorio.close();
+    console.log('✔ dispositivo: clases por tipo, override a ratón en un móvil y a táctil en escritorio (se guarda y cambia los controles)');
+  }
+
+  {
+    // Una tableta grande en táctil: controles fáciles con la disposición de pantalla ancha.
+    const TABLETA = { viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: devices['iPad (gen 7)'].userAgent };
+    const { contexto, pagina } = await nuevaPagina(TABLETA);
+    const c = await clasesDe(pagina);
+    assert.deepEqual([c.tactil, c.tableta, c.movil, c.escritorio], [true, true, false, false], 'tableta táctil');
+    assert.equal(await visible(pagina, '#controles-3d [data-camara="acercar"]'), true, 'tableta: botones − +');
+    const pequenos = await pagina.evaluate(() => [...document.querySelectorAll('.boton-redondo, #pestanas button')].filter((e) => e.offsetParent).map((e) => ({ id: e.id || e.dataset.pestana || e.dataset.camara, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })).filter((e) => e.w < 43.5 || e.h < 43.5));
+    assert.deepEqual(pequenos, [], 'tableta: objetivos táctiles de 44 px');
+    await pagina.tap('[data-pestana="mobiliario"]');
+    await pagina.waitForSelector('.filtros .chip.filtro');
+    const chip = await pagina.evaluate(() => document.querySelector('.chip.filtro').getBoundingClientRect().height);
+    assert.ok(chip >= 43.5, `tableta: chip de filtro de ${chip}px`);
+    await pagina.screenshot({ path: 'capturas/movil-tableta-tienda.png' });
+    await contexto.close();
+    console.log('✔ tableta 1024×768: clase tableta + táctil, botones − + y objetivos de 44 px');
+  }
+
+  {
+    // Colocar, girar, mover, guardar y vender un mueble SOLO con toques (sin teclado ni ratón).
+    const { contexto, pagina } = await nuevaPagina(MOVILES['iPhone 13 (390×844)']);
+    await modificarPartida(pagina, (almacen) => {
+      const d = JSON.parse(almacen.getItem('la-calle:partida'));
+      d.estado.locales[0].dinero = 5000;
+      almacen.setItem('la-calle:partida', JSON.stringify(d));
+    });
+    await pagina.tap('#cambiar-vista');
+    await pagina.waitForFunction(() => window.laCalle.vista().vista === 'interior' && window.laCalle.vista().modelos, null, { timeout: 20000 });
+    await pagina.waitForTimeout(500);
+    const estadoLocal = () => pagina.evaluate(() => window.laCalle.estado().locales[0]);
+    const mesas = async () => (await estadoLocal()).plano.objetos.filter((o) => o.tipo === 'mesa_2');
+    // Una casilla libre de la sala cuyo centro cae sobre el lienzo (no bajo la interfaz).
+    async function casillaLibre(rot = 0, evitar = []) {
+      const local = await estadoLocal();
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 10; x++) {
+        if (evitar.some((e) => e.x === x && e.y === y)) continue;
+        if (comprobarColocacion(local, 'mesa_2', 'sala', x, y, rot) !== null) continue;
+        const pt = await pagina.evaluate(([x, y]) => window.laCalle.pantallaDeCasilla('sala', x, y), [x, y]);
+        const encima = await pagina.evaluate(([px, py]) => document.elementFromPoint(px, py)?.id, [pt.x, pt.y]);
+        if (encima === 'interior3d') return { x, y, pt };
+      }
+      throw new Error('no hay casilla libre a la vista');
+    }
+    const tocar = (pt) => pagina.touchscreen.tap(pt.x, pt.y);
+    const boton = (nombre) => pagina.locator(`#estado-edicion [data-edicion="${nombre}"]`);
+    const antes = (await mesas()).length;
+
+    // Comprar y colocar: se elige el destino con un toque y se confirma con ✔ (no se coloca a la primera).
+    await pagina.tap('[data-pestana="mobiliario"]');
+    await pagina.tap('button[data-accion="elegirObjeto"][data-objeto="mesa_2"]');
+    await pagina.waitForSelector('#estado-edicion [data-edicion="confirmar"]');
+    assert.equal(await pagina.locator('#ventana').isVisible(), false, 'al colocar, la hoja se cierra para ver el local');
+    assert.equal(await boton('confirmar').isDisabled(), true, 'sin destino, ✔ está desactivado');
+    assert.match(await pagina.textContent('#estado-edicion'), /toca una casilla/i);
+    assert.doesNotMatch(await pagina.textContent('#estado-edicion'), /clic|tecla|Esc/);
+    const destino = await casillaLibre();
+    await tocar(destino.pt);
+    await pagina.waitForFunction(() => !document.querySelector('#estado-edicion [data-edicion="confirmar"]')?.disabled);
+    assert.equal((await mesas()).length, antes, 'un toque solo enseña el fantasma: aún no se coloca');
+    for (const nombre of ['confirmar', 'girar', 'cancelar']) {
+      const caja = await boton(nombre).boundingBox();
+      assert.ok(caja.height >= 43.5 && caja.width >= 43.5, `botón ${nombre}: ${caja.width}×${caja.height} px`);
+    }
+    await boton('girar').tap();
+    await pagina.screenshot({ path: 'capturas/movil-editar-1-fantasma.png' });
+    await boton('girar').tap(); // vuelve a su giro
+    await pagina.waitForFunction(() => !document.querySelector('#estado-edicion [data-edicion="confirmar"]')?.disabled);
+    await boton('confirmar').tap();
+    await pagina.waitForFunction((n) => window.laCalle.estado().locales[0].plano.objetos.filter((o) => o.tipo === 'mesa_2').length === n, antes + 1);
+    console.log('  · colocar con toque + ✔');
+    await boton('cancelar').tap(); // al comprar se sigue en modo colocar (para otra mesa): ✕ lo termina
+    await pagina.waitForFunction(() => !document.querySelector('#estado-edicion [data-edicion="confirmar"]'));
+
+    // Tocar el mueble lo elige: Mover, Girar, Guardar, Vender y Soltar con tamaño de dedo.
+    const nueva = (await mesas()).find((m) => !m.preexistente && m.x === destino.x && m.y === destino.y) ?? (await mesas()).at(-1);
+    const pt = await pagina.evaluate((m) => window.laCalle.pantallaDeCasilla('sala', m.x, m.y), nueva);
+    await tocar(pt);
+    await pagina.waitForSelector('#estado-edicion [data-edicion="guardar"]');
+    for (const nombre of ['mover', 'girar', 'guardar', 'vender', 'cancelar']) {
+      const caja = await boton(nombre).boundingBox();
+      assert.ok(caja.height >= 43.5 && caja.width >= 43.5, `botón ${nombre} del mueble: ${caja.width}×${caja.height} px`);
+    }
+    assert.doesNotMatch(await pagina.innerText('#estado-edicion'), /Supr|\bM\b|\bR\b/, 'sin teclas en la barra del mueble');
+    assert.equal(await pagina.evaluate(() => document.body.classList.contains('editando-plano')), true);
+    await pagina.screenshot({ path: 'capturas/movil-editar-2-mueble.png' });
+    const rotAntes = nueva.rot;
+    await boton('girar').tap();
+    await pagina.waitForFunction(([u, r]) => window.laCalle.estado().locales[0].plano.objetos.find((o) => o.uid === u).rot !== r, [nueva.uid, rotAntes ?? 0]);
+    console.log('  · tocar el mueble y girarlo');
+
+    // Mover: toca otra casilla, ✔ Mover aquí.
+    await boton('mover').tap();
+    await pagina.waitForSelector('#estado-edicion [data-edicion="confirmar"]');
+    const otra = await casillaLibre((await mesas()).find((m) => m.uid === nueva.uid).rot, [destino]);
+    await tocar(otra.pt);
+    await pagina.waitForFunction(() => !document.querySelector('#estado-edicion [data-edicion="confirmar"]')?.disabled);
+    await tocar(otra.pt); // tocar la misma casilla otra vez también confirma
+    await pagina.waitForFunction(([u, x, y]) => { const o = window.laCalle.estado().locales[0].plano.objetos.find((q) => q.uid === u); return o.x === x && o.y === y; }, [nueva.uid, otra.x, otra.y]);
+    console.log('  · mover con dos toques en el destino');
+
+    // Toque largo = clic derecho: suelta la selección.
+    await pagina.waitForSelector('#estado-edicion [data-edicion="guardar"]');
+    const cdp = await pagina.context().newCDPSession(pagina);
+    const sitio = await pagina.evaluate(() => { const r = document.querySelector('#interior3d').getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height * 0.6 }; });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sitio.x, y: sitio.y, id: 1 }] });
+    await pagina.waitForTimeout(800);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    await pagina.waitForFunction(() => !document.querySelector('#estado-edicion [data-edicion="guardar"]'), null, { timeout: 3000 });
+    // Y en modo colocar, el toque largo cancela.
+    await pagina.tap('[data-pestana="mobiliario"]');
+    await pagina.tap('button[data-accion="elegirObjeto"][data-objeto="mesa_2"]');
+    await pagina.waitForSelector('#estado-edicion [data-edicion="confirmar"]');
+    const cdp2 = await pagina.context().newCDPSession(pagina);
+    await cdp2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sitio.x, y: sitio.y, id: 1 }] });
+    await pagina.waitForTimeout(800);
+    await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp2.detach();
+    await pagina.waitForFunction(() => !document.querySelector('#estado-edicion [data-edicion="confirmar"]'), null, { timeout: 3000 });
+    assert.equal((await mesas()).length, antes + 1, 'el toque largo no coloca nada');
+    console.log('  · toque largo cancela (seleccionado y colocando)');
+
+    // Guardar: la mesa vuelve al almacén. Vender pide un segundo toque.
+    await tocar((await pagina.evaluate((m) => window.laCalle.pantallaDeCasilla('sala', m.x, m.y), (await mesas()).find((m) => m.uid === nueva.uid))));
+    await pagina.waitForSelector('#estado-edicion [data-edicion="guardar"]');
+    await boton('guardar').tap();
+    await pagina.waitForFunction((n) => window.laCalle.estado().locales[0].plano.objetos.filter((o) => o.tipo === 'mesa_2').length === n, antes);
+    assert.equal((await estadoLocal()).almacen.mesa_2, 1, 'la mesa guardada está en el almacén');
+    // Colocarla de nuevo desde el almacén y venderla desde la barra del mueble.
+    await pagina.tap('[data-pestana="mobiliario"]');
+    await pagina.tap('.chip.filtro[data-filtro="almacen"]');
+    await pagina.tap('button[data-accion="colocarAlmacen"][data-objeto="mesa_2"]');
+    await pagina.waitForSelector('#estado-edicion [data-edicion="confirmar"]');
+    const sitio2 = await casillaLibre();
+    await tocar(sitio2.pt);
+    await pagina.waitForFunction(() => !document.querySelector('#estado-edicion [data-edicion="confirmar"]')?.disabled);
+    await boton('confirmar').tap();
+    await pagina.waitForFunction((n) => window.laCalle.estado().locales[0].plano.objetos.filter((o) => o.tipo === 'mesa_2').length === n, antes + 1, { timeout: 8000 })
+      .catch(async (e) => { throw new Error(`${e.message}\naviso: ${await pagina.textContent('#aviso-flotante')} | barra: ${await pagina.innerText('#estado-edicion')} | casilla ${JSON.stringify(sitio2)}`); });
+    await tocar(sitio2.pt);
+    await pagina.waitForSelector('#estado-edicion [data-edicion="vender"]');
+    const dinero0 = (await estadoLocal()).dinero;
+    await boton('vender').tap();
+    assert.match(await boton('vender').textContent(), /Seguro/, 'vender pide confirmar con un segundo toque');
+    assert.equal((await mesas()).length, antes + 1, 'el primer toque no vende');
+    await boton('vender').tap();
+    await pagina.waitForFunction((n) => window.laCalle.estado().locales[0].plano.objetos.filter((o) => o.tipo === 'mesa_2').length === n, antes);
+    assert.ok((await estadoLocal()).dinero > dinero0, 'vender da monedas');
+    console.log('  · guardar, colocar desde el almacén y vender con confirmación');
+    await pagina.screenshot({ path: 'capturas/movil-editar-3-final.png' });
+    await contexto.close();
+    console.log('✔ colocar, girar, mover, guardar y vender un mueble solo con toques (y toque largo = cancelar)');
+  }
+
+  {
+    // Tutorial: en táctil no menciona teclas y se aparta mientras se edita; en escritorio sigue igual.
+    const c = await navegador.newContext(MOVILES['iPhone 13 (390×844)']);
+    const pagina = await c.newPage();
+    pagina.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errores.push(`[${m.type()}] ${m.text()}`); });
+    await pagina.goto(URL);
+    await pagina.waitForSelector('#tutorial:not([hidden])');
+    const texto = await pagina.textContent('#tutorial p');
+    assert.doesNotMatch(texto, /tecla|clic|\bR\b/, `el tutorial táctil no menciona teclas: «${texto}»`);
+    const caja = await rect(pagina, '#tutorial');
+    assert.ok(caja.h <= 160 && caja.r <= 390.5, `la tarjeta del tutorial es compacta (${Math.round(caja.h)} px)`);
+    await pagina.screenshot({ path: 'capturas/movil-tutorial.png' });
+    await c.close();
+    console.log('✔ tutorial táctil: sin teclas y compacto');
   }
 
   assert.deepEqual(errores, [], `la consola debe quedar limpia:\n${errores.join('\n')}`);
