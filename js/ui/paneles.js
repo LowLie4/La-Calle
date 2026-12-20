@@ -2,11 +2,13 @@
 import { MEJORAS, IDS_MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from '../sim/datos/platos.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
-import { OBJETOS, IDS_OBJETOS } from '../sim/datos/objetos.js';
-import { costeMejora, costeEstilo, costeObjeto, valorVenta, precioMaximo, PRECIO_MINIMO } from '../sim/acciones.js';
+import { OBJETOS, IDS_OBJETOS, NIVEL_MAX_OBJETO, BONUS_POR_NIVEL, PROPINA_POR_NIVEL, nivelObjeto } from '../sim/datos/objetos.js';
+import {
+  costeMejora, costeEstilo, costeObjeto, valorVenta, nivelAVender, costeMejoraObjeto, precioMaximo, PRECIO_MINIMO,
+} from '../sim/acciones.js';
 import {
   estadisticasLocal, limitesCapacidad, cumpleRequisito, precioReferencia, costePlato, costeInvestigacion, sueldoMejora,
-  maxMejora,
+  maxMejora, maxNivelObjeto,
 } from '../sim/local.js';
 import { zonasDelLocal } from '../sim/plano.js';
 import { CATEGORIAS, ULTIMA_CATEGORIA } from '../sim/datos/categorias.js';
@@ -128,6 +130,43 @@ function textoEfectos(def) {
   return efectosObjeto(def).join(' · ');
 }
 
+/** Lo que da el nivel de un mueble sobre su efecto base (vacío en el nivel 1). */
+export function textoEfectoNivel(tipo, nivel) {
+  if (nivel <= 1) return '';
+  const e = OBJETOS[tipo].efectos;
+  const pct = Math.round(BONUS_POR_NIVEL * (nivel - 1) * 100);
+  const partes = [];
+  if (e.fogones) partes.push(`🔥 cocina un ${pct} % más rápido`);
+  if (e.fregadero) partes.push(`🧽 friega un ${pct} % más`);
+  if (e.camara) partes.push(`❄️ +${pct} % de frescura`);
+  if (e.plazas) partes.push(`🪙 +${Math.round(PROPINA_POR_NIVEL * (nivel - 1) * 100)} % de propina en sus plazas`);
+  if (e.ambiente) partes.push(`✨ +${String(Math.round(e.ambiente * BONUS_POR_NIVEL * (nivel - 1) * 100) / 100).replace('.', ',')} ambiente`);
+  return partes.join(' · ');
+}
+
+/**
+ * Nivel del mueble seleccionado en el interior (★ por nivel) y botón «Mejorar» (data-edicion="mejorar"). El botón
+ * lleva data-coste para que actualizarBotones lo active o desactive según el dinero.
+ */
+export function edicionNivelMueble(local, o) {
+  const nivel = nivelObjeto(o);
+  const maxCat = maxNivelObjeto(local);
+  const estrellas = '★'.repeat(nivel) + '☆'.repeat(NIVEL_MAX_OBJETO - nivel);
+  const efecto = textoEfectoNivel(o.tipo, nivel);
+  const pips = `<span class="nivel-mueble" data-nivel="${nivel}" title="Nivel ${nivel} de ${NIVEL_MAX_OBJETO}${efecto ? `: ${escapar(efecto)}` : ''}">${estrellas}</span>`;
+  let boton;
+  if (nivel >= NIVEL_MAX_OBJETO) {
+    boton = '<button class="boton secundario" data-edicion="mejorar" disabled>Nivel máximo</button>';
+  } else if (nivel >= maxCat) {
+    boton = `<button class="boton secundario" data-edicion="mejorar" disabled title="Sube de categoría para llegar al nivel ${nivel + 1}">🔒 Máx. de la categoría</button>`;
+  } else {
+    const coste = costeMejoraObjeto(o.tipo, nivel, local);
+    const siguiente = textoEfectoNivel(o.tipo, nivel + 1);
+    boton = `<button class="boton" data-edicion="mejorar" data-coste="${coste}" title="${escapar(`Nivel ${nivel + 1}: ${siguiente}`)}" ${local.dinero < coste ? 'disabled' : ''}>⬆️ Mejorar (nivel ${nivel + 1} · 🪙 ${formatearMonedas(coste)})</button>`;
+  }
+  return `${pips}${efecto ? `<small class="efecto-nivel">${efecto}</small>` : ''}${boton}`;
+}
+
 /** Foto cuadrada del objeto (renderizada de su modelo 3D con herramientas/miniaturas.mjs). */
 function fotoObjeto(id, extra = '') {
   const def = OBJETOS[id];
@@ -217,7 +256,7 @@ function panelMobiliario(local, analisis, modo, filtroElegido = FILTRO_TIENDA_IN
       <h3>${escapar(def.nombre)}</h3>
       ${colocando ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar <kbd>Esc</kbd></button>'
         : `<button class="boton" data-accion="colocarAlmacen" data-objeto="${id}">Colocar</button>`}
-      <button class="boton secundario" data-accion="venderObjeto" data-objeto="${id}">Vender · 🪙 ${formatearMonedas(valorVenta(id, local.poseidos[id], local))}</button>
+      <button class="boton secundario" data-accion="venderObjeto" data-objeto="${id}">Vender · 🪙 ${formatearMonedas(valorVenta(id, local.poseidos[id], local, nivelAVender(local, id)))}</button>
     </article>`;
     }).join('');
     cuerpo = `<h4 class="seccion">📦 Almacén</h4><div class="catalogo">${tarjetas}</div>`;

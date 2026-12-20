@@ -8,8 +8,9 @@ import { asegurarDiaria, resumenDiaria } from './diarias.js';
 import { asegurarOpiniones } from './resenas.js';
 
 // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro. 4: categorías y misiones.
-// 5: misiones diarias y racha. 6: reseñas de los clientes (local.opiniones)
-export const VERSION_ESTADO = 6;
+// 5: misiones diarias y racha. 6: reseñas de los clientes (local.opiniones). 7: niveles de los muebles
+// (campo `nivel` de cada objeto del plano, 1 si no está; local.almacenNiveles para los guardados mejorados)
+export const VERSION_ESTADO = 7;
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };

@@ -1,9 +1,9 @@
 // Formas de jugar automáticas para las herramientas de equilibrio (no forman parte del juego).
-import { aplicarAccion, aplicarEnLocal, costeMejora, costeObjeto } from '../js/sim/acciones.js';
-import { IDS_OBJETOS } from '../js/sim/datos/objetos.js';
+import { aplicarAccion, aplicarEnLocal, costeMejora, costeObjeto, costeMejoraObjeto } from '../js/sim/acciones.js';
+import { IDS_OBJETOS, nivelObjeto, BONUS_POR_NIVEL } from '../js/sim/datos/objetos.js';
 import { autocolocar, analizarPlano } from '../js/sim/plano.js';
 import {
-  cumpleRequisito, costeInvestigacion, limitesCapacidad, estadisticasLocal, sueldoMejora, maxMejora,
+  cumpleRequisito, costeInvestigacion, limitesCapacidad, estadisticasLocal, sueldoMejora, maxMejora, maxNivelObjeto,
 } from '../js/sim/local.js';
 import { CATEGORIAS } from '../js/sim/datos/categorias.js';
 import { motivoNoSubir, mejorasDelGrupo, progresoMisiones } from '../js/sim/misiones.js';
@@ -42,6 +42,12 @@ export function codicioso(e, indice = e.jugador) {
 // Como los bots: compra lo que más le rinde (lo que alivia el cuello de botella del servicio, la fachada, la
 // calidad…), da prioridad a lo que le piden las misiones y, cuando las cumple todas, sube de categoría.
 // Siempre guarda para un día de sueldos.
+//
+// Mejoras de los muebles (mejorarObjeto): las valora como comprar otra unidad del mismo tipo pero con solo el
+// BONUS_POR_NIVEL (15 %) de su efecto, así que las compra cuando otra unidad ya sale cara o no cabe.
+// SIN_MUEBLES=1: no las compra nunca (como antes de que existieran). MUEBLES_AGRESIVO=1: las valora como una
+// unidad nueva entera (sobrevalora las mejoras; sirve para ver que no rompen el equilibrio).
+const PESO_MUEBLES = process.env.SIN_MUEBLES === '1' ? 0 : process.env.MUEBLES_AGRESIVO === '1' ? 1 : BONUS_POR_NIVEL;
 
 const AYUDA = {
   mesas: new Set(['mesa_2', 'mesa_4', 'mesa_6', 'barra', 'mesa_terraza', 'ampliacion', 'terraza']),
@@ -122,6 +128,15 @@ export function razonable(e, indice = e.jugador) {
       if (!posicion) continue; // no cabe
       const c = costeObjeto(tipo, l.poseidos[tipo] ?? 0, l);
       ops.push({ c, s: 0, p: puntuar(tipo, c), a: { tipo: 'comprarObjeto', objeto: tipo, posicion } });
+    }
+    if (PESO_MUEBLES > 0) {
+      const maxNivel = maxNivelObjeto(l);
+      for (const o of l.plano.objetos) {
+        const nivel = nivelObjeto(o);
+        if (nivel >= maxNivel) continue;
+        const c = costeMejoraObjeto(o.tipo, nivel, l);
+        ops.push({ c, s: 0, p: puntuar(o.tipo, c) * PESO_MUEBLES, a: { tipo: 'mejorarObjeto', uid: o.uid } });
+      }
     }
     // Cuando ya solo le falta la fachada o el personal al máximo, eso va primero: ahorra para ello.
     ops.sort((a, b) => (pend.soloGrupo ? (b.mision ? 1 : 0) - (a.mision ? 1 : 0) : 0) || b.p - a.p);

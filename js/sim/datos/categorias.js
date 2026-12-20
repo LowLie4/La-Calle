@@ -30,8 +30,13 @@
 // espacio del local: un bar es pequeño (y así no se gasta lo que sería de la marisquería en ampliar un bar).
 // Si una partida guardada ya tiene un nivel por encima del límite, lo conserva; solo no puede subirlo más.
 
-function categoria(id, nombre, descripcion, icono, multiplicador, costes, limites, misiones) {
-  return { id, nombre, descripcion, icono, multiplicador, costes, limites, misiones };
+//
+// nivelMueble: nivel máximo al que se pueden mejorar los muebles colocados (acción mejorarObjeto; el máximo
+// absoluto es NIVEL_MAX_OBJETO, en datos/objetos.js). El bar y la casa de comidas solo llegan al nivel 2; de la
+// marisquería en adelante, al 3. Mejorar muebles es progreso extra: ninguna misión lo pide.
+
+function categoria(id, nombre, descripcion, icono, multiplicador, costes, limites, misiones, nivelMueble) {
+  return { id, nombre, descripcion, icono, multiplicador, costes, limites, misiones, nivelMueble };
 }
 
 // Misiones comunes a todas las categorías: antes de traspasar, la fachada y el personal al máximo de la
@@ -49,6 +54,8 @@ function alMaximo(prefijo) {
 // restaurante de lujo, unos 38 en total (1 día de juego = 30 minutos reales). En el lujo lo último suele ser el
 // jefe de cocina al nivel 5. Cobrando todos los premios de las misiones diarias (diarias.js), unos 36 (la
 // marisquería es la que más lo nota, de 7 a 6,3 días); SIN_DIARIAS=1 mide sin ellas.
+// El jugador razonable también mejora muebles cuando le compensa (herramientas/politicas.mjs): con ello la casa
+// de comidas baja de 4,9 a 4,6 días y el resto queda igual; SIN_MUEBLES=1 mide sin mejorarlos.
 // Ids de misiones retirados (no se reutilizan con otro significado): bar_barra, bar_ampliacion,
 // casa_clientes_dia, casa_mejoras_max, mar_clientes_dia, mar_clientes_totales, autor_jefe, autor_mejoras_max,
 // lujo_mejoras_max y lujo_ampliacion. Las misiones nuevas de fachada y de personal ocupan su sitio.
@@ -63,7 +70,7 @@ const LISTA = [
     { id: 'bar_plazas', tipo: 'plazas', valor: 12 },
     { id: 'bar_recetas', tipo: 'recetas', valor: 6 },
     ...alMaximo('bar'),
-  ]),
+  ], 2),
   categoria('casa_comidas', 'Casa de comidas', 'Menú del día, guisos y mesas llenas a mediodía.', '🍲', 160, 140, {
     ampliacion: 3, terraza: 2, utensilios: 5, manteles: 3,
     cocinero: 2, camarero: 3, friegaplatos: 2, jefe: 1,
@@ -74,7 +81,7 @@ const LISTA = [
     { id: 'casa_plazas', tipo: 'plazas', valor: 24 },
     { id: 'casa_horno', tipo: 'objetos', objeto: 'horno', valor: 1 },
     ...alMaximo('casa'),
-  ]),
+  ], 2),
   categoria('marisqueria', 'Marisquería', 'Pescado fresco, arroces y terraza llena de turistas.', '🦐', 250, 190, {
     ampliacion: 4, terraza: 3, utensilios: 6, manteles: 4,
     cocinero: 3, camarero: 5, friegaplatos: 4, jefe: 2,
@@ -85,7 +92,7 @@ const LISTA = [
     { id: 'mar_paellera', tipo: 'objetos', objeto: 'paellera', valor: 1 },
     { id: 'mar_terraza', tipo: 'mejora', mejora: 'terraza', nivel: 2 },
     ...alMaximo('mar'),
-  ]),
+  ], 3),
   categoria('autor', 'Cocina de autor', 'Un chef con nombre propio y platos que se fotografían.', '👨‍🍳', 400, 280, {
     ampliacion: 5, terraza: 3, utensilios: 8, manteles: 5,
     cocinero: 4, camarero: 7, friegaplatos: 6, jefe: 3,
@@ -96,7 +103,7 @@ const LISTA = [
     { id: 'autor_recetas', tipo: 'recetas', valor: 8 },
     { id: 'autor_plazas', tipo: 'plazas', valor: 32 },
     ...alMaximo('autor'),
-  ]),
+  ], 3),
   // La última categoría no tiene límites: todo llega a su máximo real.
   categoria('lujo', 'Restaurante de lujo', 'Manteles blancos, sumiller y lista de espera de semanas.', '⭐', 800, 380, null, [
     { id: 'lujo_ingresos_dia', tipo: 'ingresosDia', valor: 3500000 },
@@ -104,7 +111,7 @@ const LISTA = [
     { id: 'lujo_recetas', tipo: 'recetas', valor: 13 },
     { id: 'lujo_clientes_totales', tipo: 'clientesTotales', valor: 7000 },
     ...alMaximo('lujo'),
-  ]),
+  ], 3),
 ];
 
 export const CATEGORIAS = LISTA;

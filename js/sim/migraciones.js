@@ -8,6 +8,7 @@ import { statsVacias } from './intervalo.js';
 import { diaDeIntervalo } from './tiempo.js';
 import { asegurarDiaria } from './diarias.js';
 import { opinionesVacias } from './resenas.js';
+import { NIVEL_MAX_OBJETO } from './datos/objetos.js';
 
 /** v1 → v2: las mejoras por niveles de mesas y cocina pasan a ser objetos colocados en el plano. */
 function migrarLocalV1(viejo) {
@@ -102,5 +103,25 @@ export function migrarEstado(version, estado) {
     };
     v = 6;
   }
-  return v === 6 ? e : null;
+  if (v === 6) {
+    // v6 → v7: niveles de los muebles. Todos los muebles que ya había quedan en el nivel 1 (sin campo `nivel`;
+    // un valor que no sea un nivel válido de una partida manipulada se quita) y el almacén no guarda mejorados.
+    e = {
+      ...e,
+      version: 7,
+      locales: e.locales.map((l) => ({
+        ...l,
+        plano: {
+          ...l.plano,
+          objetos: l.plano.objetos.map((o) => {
+            if (o.nivel === undefined) return o;
+            const { nivel, ...resto } = o;
+            return Number.isInteger(nivel) && nivel > 1 && nivel <= NIVEL_MAX_OBJETO ? { ...resto, nivel } : resto;
+          }),
+        },
+      })),
+    };
+    v = 7;
+  }
+  return v === 7 ? e : null;
 }

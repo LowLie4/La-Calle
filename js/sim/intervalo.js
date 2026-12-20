@@ -125,7 +125,7 @@ export function simularIntervalo(estado) {
       r.perdidos += marchan;
       if (s > 0) {
         r.clientes += s;
-        r.ingresos += s * p.precio;
+        r.ingresos += s * p.precio * stats.propina; // propina de las mesas mejoradas (1 sin mejoras)
         r.gastos += s * p.coste;
         const f = factores(local, PERFILES[id], franja, p, stats);
         const v = valoracion(f, local.espera);

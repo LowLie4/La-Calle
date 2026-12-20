@@ -25,6 +25,7 @@ import { VERSION } from '../version.js';
 import { sonido } from './sonido.js';
 import {
   PESTANAS, TECLAS_PESTANAS, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
+  edicionNivelMueble,
 } from './paneles.js';
 import { notaMedia } from '../sim/resenas.js';
 import { textoResena, autorResena, estrellasTexto, resenaBreve } from './textosResenas.js';
@@ -362,6 +363,7 @@ function actualizarBarra(ahora) {
 
 function renderPanel(forzar = false) {
   tutorial.actualizar(estado, ventanaAbierta ? pestana : null); // tutorial por objetivos (js/ui/tutorial.js)
+  actualizarBotones($('estado-edicion'), local().dinero); // «Mejorar» del mueble elegido, según el dinero
   const contenido = $('contenido');
   const escribiendo = contenido.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
   if (escribiendo && !forzar) {
@@ -431,6 +433,10 @@ function mensajeExito(accion, nuevo) {
     case 'reclamarDiaria': return accion.id === 'bonus' ? '🎁 Has cobrado el premio extra de las tres misiones diarias.' : '📅 Has cobrado el premio de una misión diaria.';
     case 'comprarObjeto': return `Has comprado: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
     case 'guardarObjeto': return 'Guardado en el almacén.';
+    case 'mejorarObjeto': {
+      const o = l.plano.objetos.find((x) => x.uid === accion.uid);
+      return o ? `⬆️ Has mejorado: ${OBJETOS[o.tipo].nombre.toLowerCase()} (nivel ${o.nivel}).` : null;
+    }
     case 'venderObjeto': return `Has vendido: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
     default: return null;
   }
@@ -441,6 +447,7 @@ const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto'
 const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'cambiarEstilo']);
 function sonidoDeAccion(tipo) {
   if (tipo === 'subirCategoria') { sonido.efecto('categoria'); vista3d?.celebrar(); }
+  else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
   else if (ACCIONES_GASTO.has(tipo)) sonido.efecto('cobro');
 }
@@ -640,6 +647,11 @@ function guardarSeleccion() {
   if (ejecutar({ tipo: 'guardarObjeto', uid: o.uid })) { seleccion = null; actualizarEdicion(); }
 }
 
+function mejorarSeleccion() {
+  const o = objetoSeleccionado();
+  if (o && ejecutar({ tipo: 'mejorarObjeto', uid: o.uid })) actualizarEdicion();
+}
+
 /** Nota media y dos reseñas destacadas (la mejor y la peor recientes) del local que se visita. */
 function resenasDeVisita(l) {
   const media = notaMedia(l?.opiniones);
@@ -684,7 +696,8 @@ function actualizarEdicion() {
     el.innerHTML = `<b>${OBJETOS[o.tipo].nombre}</b>
       <button class="boton secundario" data-edicion="mover">Mover <kbd>M</kbd></button>
       <button class="boton secundario" data-edicion="girar">Girar <kbd>R</kbd></button>
-      <button class="boton secundario" data-edicion="guardar">Guardar <kbd>Supr</kbd></button>`;
+      <button class="boton secundario" data-edicion="guardar">Guardar <kbd>Supr</kbd></button>
+      ${edicionNivelMueble(local(), o)}`;
     return;
   }
   el.innerHTML = '<span>Haz clic en un objeto para editarlo, o compra muebles en la <b>Tienda</b>.</span>';
@@ -697,6 +710,7 @@ $('estado-edicion').addEventListener('click', (ev) => {
   if (b.dataset.edicion === 'mover') moverSeleccion();
   else if (b.dataset.edicion === 'girar') girar();
   else if (b.dataset.edicion === 'guardar') guardarSeleccion();
+  else if (b.dataset.edicion === 'mejorar' && !b.disabled) mejorarSeleccion();
   else if (b.dataset.edicion === 'volver') volverAMiLocal();
 });
 
@@ -769,7 +783,7 @@ document.addEventListener('keydown', activarSonido, true);
 const SIN_CLIC = new Set(['comprarMejora', 'investigarPlato', 'venderObjeto', 'traspasar']); // ya tienen su propio sonido
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('button');
-  if (b && b.id !== 'sonido-boton' && !SIN_CLIC.has(b.dataset.accion)) sonido.efecto('clic');
+  if (b && b.id !== 'sonido-boton' && !SIN_CLIC.has(b.dataset.accion) && b.dataset.edicion !== 'mejorar') sonido.efecto('clic');
 });
 function pintarSonido(e = sonido.estado()) {
   const b = $('sonido-boton');
