@@ -37,6 +37,27 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   ventana de esa categoría y otro clic, **Esc** o ✕ la cierra.
   Las mejoras salen como tarjetas con su icono, sus niveles y el precio; los muebles, como un **catálogo con la foto
   de cada artículo**. En el móvil, la ventana sube desde abajo.
+- **Móvil (pantalla táctil)**: el juego se maneja con el dedo, aunque el teclado y el ratón siguen siendo lo principal.
+  En vertical, la barra de menús ocupa todo el ancho con iconos grandes y una etiqueta corta (Tienda, Equipo, Carta,
+  Fachada, Local, Calle, Metas, Reseñas); el menú sube como una **hoja inferior** de un 46 % de la altura, con el mundo
+  visible encima, una agarradera en la cabecera (deslizar hacia arriba la **amplía**, hacia abajo la reduce y, ya
+  reducida, la cierra), el botón ⤢ para ampliarla y ✕ para cerrarla. En horizontal la hoja es una columna a la
+  derecha y el mundo se queda con el resto. En la calle y en el interior: **pellizcar** acerca o aleja (con los mismos
+  límites que la rueda), **arrastrar con un dedo** recorre la calle o desplaza el interior, y en la esquina hay
+  botones **− +** y ⟲ ⟳ para el zoom y el giro (solo en pantallas táctiles o estrechas; también van **+/−** del
+  teclado en el interior). Los filtros de la Tienda son una fila desplazable con el filtro activo siempre a la
+  vista y objetivos de 44 px. Los diálogos caben en 360×740 y su botón de cerrar queda pegado abajo.
+  *Pendiente del móvil:* el pellizco acerca al centro de la vista (no al punto entre los dedos) y no hay giro libre con
+  dos dedos. En tabletas de 900 px o más en vertical se usa la disposición de escritorio, pero con los controles táctiles.
+- **Controles según el dispositivo** (`js/ui/dispositivo.js`): el juego detecta si el puntero principal es el dedo
+  (`pointer: coarse` / `hover: none`, o un aparato táctil sin ratón) y si es un móvil (lado corto < 700 px), una tableta
+  (hasta 1100 px) o un ordenador; lo apunta en `<body>` (`tactil`, `movil`, `tableta`, `escritorio`, `instalada`,
+  `data-dispositivo`) y se reevalúa al girar, cambiar el tamaño o conectar un ratón. **Ajustes → Controles** permite
+  forzar «Táctil» o «Ratón y teclado» (clave `la-calle:controles`), para tabletas con teclado y portátiles táctiles.
+  Con controles táctiles: botones − + y objetivos de 44 px, textos sin teclas y edición de muebles con el dedo: al
+  comprar, colocar o mover, se toca una casilla (aparece el fantasma) y se confirma con **✔ Colocar aquí** o tocando de
+  nuevo esa casilla; tocar un mueble lo elige (Mover, Girar, Guardar, Vender con segundo toque, ✕ para soltarlo) y un
+  **toque largo** cancela, como el clic derecho.
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
 - Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
   la espera, el ambiente y la fama con «comer en otra parte».
@@ -46,7 +67,7 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   toldo, guirnaldas, pizarra, terraza) y por el escaparate se ve a la gente comiendo. Clic en una fachada para ver
   ese local en la pestaña **Calle**; doble clic en la tuya para entrar. Sin WebGL, la calle se ve en 2D.
 - **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
-  **Z** y **X** giran la cámara, la rueda acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
+  **Z** y **X** giran la cámara, la rueda (o **+/−**) acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En la **Tienda** (con filtros: sala, cocina, terraza, decoración, obras, equipo, estilo y almacén) compras mesas (de 2, 4 y 6),
   barra, decoración, equipo de cocina y mesas de terraza, y las colocas con un clic en el plano. El **estilo** del local ya no se cambia con dinero: se elige en el diálogo de traspaso al pasar a la siguiente categoría (el filtro Estilo solo lo muestra).
 - **Mejorar muebles**: al elegir un mueble colocado aparece su nivel (★☆☆) y el botón **Mejorar (nivel 2 · coste)**.
@@ -80,6 +101,16 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   mesa en 3D cuando el cliente paga y se va. «Mientras no estabas» cuenta las reseñas nuevas, la mejor y la peor, y
   al visitar el local de un amigo se ve su nota media y dos reseñas destacadas. Los vecinos automáticos no llevan
   reseñas y las reseñas no cambian la economía (solo se leen los cálculos de la simulación).
+- **Eventos de calle**: cada día de juego, unos 6 de cada 10 días pasa algo que afecta a toda la calle a la vez
+  (también a los vecinos automáticos): ⚽ partido de fútbol (más gente en cenas y madrugada, sobre todo con barra),
+  🌧️ lluvia (sale menos gente y la terraza solo se usa al 40 %), 🎉 fiesta del barrio (+25 % de gente, pero con prisa),
+  🧑‍⚕️ inspección de sanidad (premia fregar con holgura y castiga ir al límite), 🥵 ola de calor (postres y platos ligeros;
+  sin cámara frigorífica se nota), 📸 turistas, 🧺 día de mercado (ingredientes un 10 % más baratos) y 🧐 crítico de paso
+  (más gourmets; premia la fama de 4 ⭐). La tarjeta del HUD dice el evento de hoy, cómo te afecta y el de **mañana**
+  (se anuncia la víspera para que te prepares); la pestaña Calle tiene la sección «Evento de hoy», el registro lo
+  anuncia al empezar el día, la calle en 3D se moja (lluvia), se llena de banderines (fiesta y fútbol) o se calienta,
+  algunas reseñas lo mencionan y «Mientras no estabas» cuenta los eventos de cada día y cómo te fue. El evento sale
+  de la semilla de la calle y el día: navegador y servidor sacan el mismo. De media su efecto es casi neutro.
 - **Dentro se ve el servicio**: en la barra cada taburete va por libre (gente sola, cada uno a su ritmo); los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
   limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
@@ -142,6 +173,29 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 - Si nadie de la calle juega, la calle se duerme: cada local cierra al pasar su límite sin conexión.
 - Para activarlo en tu copia del juego hace falta un proyecto de Supabase: mira [`docs/supabase.md`](docs/supabase.md).
 
+## Instalar el juego
+
+La Calle es una **app instalable (PWA)** y, una vez visitada, abre también sin conexión (el juego en solitario; Amigos
+avisa de que no hay red). Se publica en https://lowlie4.github.io/La-Calle/ (hace falta https).
+
+- **Android (Chrome o Edge)**: abre la web, pulsa **Ajustes → 📲 Instalar la app** (o el menú ⋮ → «Instalar app» /
+  «Añadir a pantalla de inicio») y acepta. Aparece el icono «La Calle» y se abre a pantalla completa.
+- **iPhone y iPad (Safari)**: abre la web en **Safari**, pulsa **Compartir** (el cuadrado con la flecha hacia arriba) →
+  **Añadir a pantalla de inicio** → Añadir. (Ajustes → «Instalar la app» enseña estos pasos.)
+- **Ordenador (Chrome o Edge)**: icono de instalar en la barra de direcciones, o Ajustes → Instalar la app.
+
+Cómo funciona: `public/manifest.webmanifest` (nombre, colores, iconos) y `public/sw.js` (service worker escrito a
+mano; el plugin `la-calle-pwa` de `vite.config.js` le añade al construir la versión del juego y la lista de archivos).
+Código y página: **red primero**, con la caché solo si no hay red (las actualizaciones llegan al instante y se avisa con
+«Hay una versión nueva: recarga para actualizar»); assets con huella, modelos, texturas y miniaturas: **caché primero**.
+No toca nunca Supabase, el servidor ni el inicio de sesión. Si algo se queda atascado, abre la web con `?sin-sw`:
+da de baja el service worker y borra sus cachés. Los iconos salen de `herramientas/generar-iconos.mjs`
+(`node herramientas/generar-iconos.mjs`, SVG renderizado con Playwright a `public/iconos/`).
+
+Pendiente de la PWA y los controles táctiles: probar la instalación en un móvil real (Android e iPhone); arrastrar el mueble con el dedo
+(hoy se toca el destino y se confirma); y la última pasada completa de `npm run navegador` tras ajustar la barra de edición
+en pantallas estrechas (cada prueba suelta pasó por separado).
+
 ## Desarrollo
 
 Requisitos: Node 20 o posterior. Dependencias: three.js (vista 3D), Vite (servidor y compilación) y
@@ -152,6 +206,8 @@ npm run dev                      # servidor de desarrollo
 npm test                         # tests de la lógica (node --test)
 npm run navegador                # comprobación en Chromium headless con Playwright (arranca Vite); capturas en capturas/
 npm run navegador:amigos         # solo la parte de calles con amigos (dos jugadores con el servidor de prueba)
+npm run navegador:movil          # solo la parte móvil (pantalla táctil emulada: filtros, hoja, pellizco, override de controles, editar muebles con toques)
+npm run navegador:pwa            # solo la PWA (build en /La-Calle/, service worker, sin conexión, aviso de versión nueva, instalar); ambas van en npm run navegador
 npm run probar-bd                # migraciones, permisos y servidor contra un Postgres en Docker
 npm run preparar-funcion         # copia js/sim y servidor/ junto a la función Edge antes de desplegarla
 node herramientas/miniaturas.mjs # vuelve a sacar las fotos del catálogo (public/miniaturas/) de los modelos 3D
@@ -177,6 +233,9 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
     semilla de la partida, el local y el día, para que el servidor saque las mismas).
   - `resenas.js`: reseñas de los clientes (estrellas, causa e ids de frase y autor; historial de 30 y contadores por
     causa en `local.opiniones`) y su diagnóstico. Los textos están en `js/ui/textosResenas.js`.
+  - `eventos.js` y `datos/eventos.js`: eventos de calle (el de cada día sale de la semilla y el día; se guarda en
+    `estado.barrio.evento = { dia, id, proximo }`) y sus efectos sobre la simulación. Textos en
+    `js/ui/textosEventos.js`; el ambiente 3D, en `js/ui/calle3d/ambienteEvento.js`.
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
@@ -203,10 +262,11 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
   aún sin enviar). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
+- `js/ui/dispositivo.js`: detección de móvil/tableta/escritorio y del modo de controles; `js/ui/instalacion.js`: botón de instalar, registro del service worker y aviso de versión nueva.
 - `js/ui/tutorial.js`: tutorial por objetivos del primer arranque.
-- `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright.
+- `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright (`comprobar.mjs`, `amigos.mjs`, `movil.mjs`, la prueba en móvil, y `pwa.mjs`).
 
 ## Próximas fases
 
-5. Visitas, clasificaciones, registro de la calle y eventos.
+5. Visitas, clasificaciones y registro de la calle (los eventos de calle ya están).
 6. Prestigio, temporadas, equilibrio y pulido.

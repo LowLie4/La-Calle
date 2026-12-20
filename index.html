@@ -2,11 +2,18 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2f2620">
   <title>La Calle</title>
   <meta name="description" content="Idle de restaurantes entre amigos en la misma calle.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="La Calle">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="iconos/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="iconos/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="iconos/apple-touch-icon.png">
   <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
@@ -26,6 +33,12 @@
       <span class="recurso fama" title="Fama: media de las valoraciones recientes"><i aria-hidden="true">⭐</i><b id="fama">3,0</b></span>
       <span class="recurso clientes" title="Clientes servidos hoy"><i aria-hidden="true">🧑‍🤝‍🧑</i><b id="clientes-hoy">0</b></span>
     </div>
+    <!-- Evento de calle de hoy (y el anunciado para mañana): lo rellena app.js con textosEventos.js. -->
+    <button id="evento-calle" class="evento-hud" hidden aria-describedby="evento-detalle">
+      <span class="evento-icono" aria-hidden="true"></span>
+      <span class="evento-textos"><b class="evento-nombre"></b><small class="evento-manana"></small></span>
+      <span id="evento-detalle" class="evento-detalle" role="tooltip"></span>
+    </button>
     <span class="reloj" title="Hora de la calle (un día dura 30 minutos reales)"><b id="reloj">Día 1 · 00:00</b> <span id="franja"></span></span>
     <div class="botones-sistema">
       <button id="sonido-boton" class="boton-redondo" title="Silenciar el sonido (M)" aria-label="Silenciar el sonido" aria-pressed="false">🔊</button>
@@ -42,6 +55,7 @@
     <header class="ventana-cabecera">
       <span id="ventana-icono" class="ventana-icono" aria-hidden="true"></span>
       <h2 id="ventana-titulo"></h2>
+      <button id="ampliar-ventana" class="cerrar solo-movil" title="Ampliar o reducir la ventana" aria-label="Ampliar la ventana" aria-pressed="false">⤢</button>
       <button id="cerrar-ventana" class="cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
     </header>
     <div id="contenido" class="contenido" role="tabpanel"></div>
@@ -52,6 +66,8 @@
     <nav id="pestanas" class="dock" role="tablist" aria-label="Menús"></nav>
   </div>
   <div id="controles-3d" class="controles-3d" hidden>
+    <button class="boton-redondo solo-tactil" data-camara="alejar" title="Alejar (−)" aria-label="Alejar">−</button>
+    <button class="boton-redondo solo-tactil" data-camara="acercar" title="Acercar (+)" aria-label="Acercar">+</button>
     <button class="boton-redondo" data-camara="izquierda" title="Girar la cámara a la izquierda (Z)" aria-label="Girar a la izquierda">⟲</button>
     <button class="boton-redondo" data-camara="derecha" title="Girar la cámara a la derecha (X)" aria-label="Girar a la derecha">⟳</button>
   </div>
@@ -71,15 +87,33 @@
     <label class="campo">Volumen de los efectos
       <input id="vol-efectos" type="range" min="0" max="100" step="5">
     </label>
+    <label class="campo">Controles
+      <select id="controles">
+        <option value="auto">Automático (según tu dispositivo)</option>
+        <option value="tactil">Táctil (con el dedo)</option>
+        <option value="raton">Ratón y teclado</option>
+      </select>
+      <small id="controles-estado" class="nota"></small>
+    </label>
     <button id="ajustes-pantalla" class="boton secundario">⛶ Pantalla completa <kbd>F</kbd></button>
     <button id="repetir-tutorial" class="boton secundario">🎓 Repetir tutorial</button>
+    <div id="instalar-bloque" class="instalar" hidden>
+      <button id="instalar-app" class="boton principal">📲 Instalar la app</button>
+      <p id="instalar-ayuda" class="nota" hidden></p>
+    </div>
     <h3>Controles</h3>
-    <ul class="ayuda">
+    <ul class="ayuda ayuda-teclado">
       <li><kbd>1</kbd>–<kbd><span id="teclas-pestanas">6</span></kbd> abren y cierran los menús · <kbd>Esc</kbd> cierra</li>
       <li><kbd>E</kbd> entrar o salir del local · <kbd>M</kbd> sonido (sin mueble elegido)</li>
       <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca</li>
       <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza</li>
       <li>Muebles: clic para colocar, <kbd>R</kbd> gira, <kbd>M</kbd> mueve, <kbd>Supr</kbd> guarda</li>
+    </ul>
+    <ul class="ayuda ayuda-tactil">
+      <li>Toca las pestañas de abajo para abrir y cerrar los menús; la hoja se amplía deslizándola hacia arriba</li>
+      <li>Pellizca para acercar o alejar, arrastra con un dedo para desplazarte y usa los botones ⟲ ⟳ − + de la esquina</li>
+      <li>Muebles: toca uno para elegirlo (Mover, Girar, Guardar, Vender). Al colocar o mover, toca una casilla para ver dónde queda y confirma con ✔ (o toca la misma casilla otra vez)</li>
+      <li>Un toque largo cancela, como el clic derecho. Si tienes teclado, sus teclas también funcionan</li>
     </ul>
     <p class="nota"><span id="version"></span> · <button id="ver-creditos" class="enlace">Créditos</button></p>
     <form method="dialog"><button class="boton principal">Volver al juego</button></form>

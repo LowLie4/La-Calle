@@ -158,7 +158,7 @@ function analizarPlanoSinCache(local) {
   const zonas = zonasDelLocal(local);
   const res = reservadas(zonas);
   const r = {
-    mesas: [], plazas: 0, plazasSala: 0, sinAcceso: 0, distanciaMedia: 0, densidad: 0, agobio: 1,
+    mesas: [], plazas: 0, plazasSala: 0, plazasTerraza: 0, plazasBarra: 0, sinAcceso: 0, distanciaMedia: 0, densidad: 0, agobio: 1,
     fogones: 0, fregaderos: 0, camaras: 0, colocados: {}, ambienteObjetos: 0,
     factorFogones: 1, factorFregado: 1, factorCamaras: 1, propina: 1, mejorados: 0,
   };
@@ -212,6 +212,8 @@ function analizarPlanoSinCache(local) {
     if (!usable) { r.sinAcceso += 1; continue; }
     r.plazas += e.plazas;
     if (o.zona === 'sala') r.plazasSala += e.plazas;
+    if (o.zona === 'terraza') r.plazasTerraza += e.plazas; // para los eventos de calle (la lluvia)
+    if (o.tipo === 'barra') r.plazasBarra += e.plazas; // para los eventos de calle (el fútbol)
     sumaDist += distancia * e.plazas;
     plazasExtra += e.plazas * (nivel - 1);
   }

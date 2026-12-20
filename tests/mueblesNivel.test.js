@@ -162,8 +162,8 @@ test('migración v6 → v7: los muebles quedan en el nivel 1 y nada más cambia'
   const v6 = structuredClone(e);
   v6.version = 6;
   const m = migrarEstado(6, structuredClone(v6));
-  assert.equal(VERSION_ESTADO, 7);
-  assert.equal(m.version, 7);
+  assert.ok(VERSION_ESTADO >= 7); // las migraciones siguientes (v8: eventos de calle) no tocan los muebles
+  assert.equal(m.version, VERSION_ESTADO);
   assert.deepEqual({ ...m, version: 6 }, v6);
   assert.ok(m.locales.every((l) => l.plano.objetos.every((o) => nivelObjeto(o) === 1 && o.nivel === undefined)));
   // Un nivel que no es válido (partida manipulada) se quita; uno válido se conserva.

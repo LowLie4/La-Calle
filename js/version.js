@@ -1,7 +1,46 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.13.1';
+export const VERSION = '0.15.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.15.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'App instalable (PWA): La Calle se puede instalar en Android (Chrome), iPhone y iPad (Safari: Compartir → Añadir a pantalla de inicio) y en ordenador, con su icono y a pantalla completa. En Ajustes hay un botón «Instalar la app» (con ayuda en iPhone); se oculta si ya la tienes instalada.',
+      'Modo sin conexión: una vez visitado, el juego en solitario abre y funciona sin red (modelos, texturas y código guardados en el dispositivo). Amigos mostrará su aviso de sin conexión. Las actualizaciones llegan en cuanto hay red y se avisa con «Hay una versión nueva: recarga para actualizar»; nunca se recarga sola a mitad de partida.',
+      'El juego detecta si lo usas con el dedo (móvil, tableta) o con ratón y teclado, y adapta los controles al girar, cambiar el tamaño o conectar un ratón. En Ajustes → Controles puedes forzar «Táctil» o «Ratón y teclado» (útil en tabletas con teclado o portátiles táctiles).',
+      'Controles táctiles: botones de 44 px también en tabletas grandes; los botones − + y los textos de ayuda y del tutorial no mencionan teclas. Al colocar o mover un mueble, tocas una casilla para ver dónde queda y confirmas con «✔ Colocar aquí» (o tocando otra vez la misma casilla). Tocar un mueble lo elige: Mover, Girar, Guardar, Vender (con segundo toque para confirmar) y ✕ para soltarlo. Un toque largo cancela, como el clic derecho.',
+      'El tutorial es más compacto en el móvil y se aparta mientras editas un mueble; con la hoja de un menú abierta, la tarjeta del evento de la calle deja sitio al restaurante.',
+    ],
+  },
+  {
+    version: '0.14.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Eventos de calle: unos 6 de cada 10 días de juego pasa algo que afecta a toda la calle a la vez, también a los vecinos: partido de fútbol, lluvia, fiesta del barrio, inspección de sanidad, ola de calor, turistas, día de mercado o crítico de paso. Cada uno cambia la afluencia, la terraza, la prisa, la valoración o el coste de los ingredientes.',
+      'El evento de mañana se anuncia la víspera: la tarjeta del HUD (junto a la hora) dice el de hoy, cómo te afecta a ti (tu barra, tu terraza, tu fregado, tu cámara…) y el de mañana. Púlsala para ver la sección «Evento de hoy» de la pestaña Calle.',
+      'Al empezar el día el registro lo anuncia; en la calle 3D llueve, cuelgan banderines (fiesta y fútbol) o hace calima con el calor; algunas reseñas mencionan el evento y «Mientras no estabas» cuenta los eventos de los días que pasaron y cómo te fue cada uno.',
+      'De media es casi neutro: los días por categoría quedan como antes (4,2 / 4,7 / 6,3 / 8,1 / 13,1 de media con 8 partidas; antes 4,1 / 4,6 / 6,3 / 8,2 / 13,0).',
+      'Partidas v7 → v8: el barrio recibe el evento del día. El evento sale de la semilla de la calle y el día, así que el servidor y el navegador sacan el mismo.',
+    ],
+  },
+  {
+    version: '0.13.3',
+    fecha: '2026-12-20',
+    cambios: [
+      'Móvil: los filtros de la Tienda ya no desaparecen. Se aplastaban hasta quedar de 12 px de alto cuando el catálogo era largo; ahora son una fila desplazable de 44 px, con el filtro activo siempre a la vista.',
+      'Móvil: pellizca para acercar o alejar la calle y el interior (con los mismos límites que la rueda), arrastra con un dedo para moverte y usa los nuevos botones − + junto a ⟲ ⟳. La página no hace zoom ni se desplaza con esos gestos.',
+      'Móvil: los menús son una hoja inferior (46 % de la altura) con el restaurante visible encima, agarradera para ampliarla, reducirla o cerrarla, y los controles de cámara siempre a la vista. La barra de pestañas ocupa todo el ancho con iconos grandes y etiqueta corta. En horizontal, la hoja pasa a una columna a la derecha.',
+      'Móvil: el HUD cabe en 360 px, los diálogos (Ajustes, Traspaso, Mientras no estabas) caben y su botón de cerrar queda pegado abajo, y los botones y campos tienen tamaño de dedo.',
+    ],
+  },
+  {
+    version: '0.13.2',
+    fecha: '2026-12-20',
+    cambios: [
+      'Opiniones menos repetitivas: el doble de frases por cada motivo (precio, espera, agobio, calidad, limpieza, graciosas y contentos), más reseñas «normales», más frases cortas sobre las mesas y 62 nombres de clientes distintos.',
+    ],
+  },
   {
     version: '0.13.1',
     fecha: '2026-12-20',
