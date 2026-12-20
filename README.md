@@ -144,8 +144,8 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 - **Sonido**: música tranquila de fondo, murmullo de restaurante que crece con la gente que hay dentro y efectos
   (cobro, campanilla de la puerta, clic, muebles, misión cumplida, subida de categoría, error). Todo se sintetiza con
   WebAudio (`js/ui/sonido.js`, sin archivos de audio) y empieza con el primer clic o tecla. El botón del altavoz de la
-  barra (o **M**; con un mueble elegido, **M** lo mueve) lo silencia, y los volúmenes de música y efectos están en
-  *Ajustes*. Se guardan en `la-calle:sonido`. En el interior 3D, al cobrar salen monedas y «+importe» sobre la mesa,
+  barra (o **M**; con un mueble elegido, **M** lo mueve) lo silencia, y los volúmenes de música, efectos y del murmullo de fondo (el ruido de la gente, que sube con los clientes; con 0 desaparece)
+  están en *Ajustes*. Se guardan en `la-calle:sonido`. En el interior 3D, al cobrar salen monedas y «+importe» sobre la mesa,
   hay confeti al cumplir misiones o subir de categoría y los muebles rebotan al colocarse.
 
 ## Minijuegos

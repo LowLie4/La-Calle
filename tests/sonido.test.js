@@ -76,13 +76,15 @@ test('silenciar bloquea los efectos y se guarda en la clave la-calle:sonido', ()
   assert.equal(JSON.parse(m.datos[CLAVE_SONIDO]).silencio, true);
   s.volumenMusica(0.2);
   s.volumenEfectos(1.7); // se limita a 1
+  s.volumenAmbiente(0);
   const g = JSON.parse(m.datos[CLAVE_SONIDO]);
   assert.equal(g.musica, 0.2);
   assert.equal(g.efectos, 1);
+  assert.equal(g.ambiente, 0);
   s.cerrar();
   // una sesión nueva recupera los ajustes
   const otro = crearSonido({ contexto: Falso, almacen: m });
-  assert.deepEqual(otro.estado(), { silencio: true, musica: 0.2, efectos: 1, activo: false, disponible: true });
+  assert.deepEqual(otro.estado(), { silencio: true, musica: 0.2, efectos: 1, ambiente: 0, activo: false, disponible: true });
 });
 
 test('por defecto está activado y un guardado roto no rompe nada', () => {
