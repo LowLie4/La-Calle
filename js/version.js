@@ -1,7 +1,17 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.16.0';
+export const VERSION = '0.17.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.17.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Dificultad creciente: cada categoría es más difícil que la anterior. Antes subir de local era el mismo juego con números más grandes (y se progresaba cada vez más deprisa); ahora todo cuesta casi tanto más como lo que ganas (mejoras, muebles, recetas y sueldos: ×1,65 en la casa de comidas, ×2,25 en la marisquería, ×3,7 en la cocina de autor y ×5,2 en el lujo).',
+      'Clientes más exigentes: en un local de más categoría esperan más calidad, más ambiente y más fama (+5 % en la casa de comidas, +15 % en la marisquería, +25 % en la cocina de autor y +35 % en el lujo). Con el mismo montaje que un bar, atraes algo menos y te valoran peor: hay que invertir en cocina, decoración y fama. Las misiones de fama de esas categorías piden una décima menos de estrellas, pero cuesta más llegar.',
+      'El diálogo de traspaso y la ficha de la categoría (Misiones) muestran también los costes y la exigencia del local.',
+      'Ritmo: unos 4 días de juego en el bar, 5,7 en la casa de comidas, 8 en la marisquería, 12,4 en la cocina de autor y 18,7 en el lujo, unos 49 en total (antes 4,2 / 4,7 / 6,3 / 8,1 / 13,1, unos 36). Las calles con vecinos siguen equilibradas. Las partidas guardadas no cambian de formato.',
+    ],
+  },
   {
     version: '0.16.0',
     fecha: '2026-12-20',

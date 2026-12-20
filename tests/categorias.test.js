@@ -16,21 +16,24 @@ import { CATEGORIAS, ULTIMA_CATEGORIA } from '../js/sim/datos/categorias.js';
 import { MEJORAS, IDS_MEJORAS } from '../js/sim/datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from '../js/sim/datos/platos.js';
 import { BOTS_POR_CALLE } from '../js/sim/datos/bots.js';
+import { PERFILES, IDS_PERFILES } from '../js/sim/datos/perfiles.js';
+import { puntuacion } from '../js/sim/clientes.js';
 import { EPOCA_MS, INTERVALOS_POR_DIA } from '../js/sim/tiempo.js';
 import { colocar, cumplirMisiones } from './ayudas/misiones.js';
 
 const nuevo = (opciones = {}) => crearEstado({ semilla: 7, nombre: 'Casa Prueba', ahoraMs: EPOCA_MS, ...opciones });
 
-test('cada categoría da más que la anterior y sus costes crecen menos que sus ingresos', () => {
+test('cada categoría da más que la anterior, pero cuesta bastante más y sus clientes son más exigentes', () => {
   for (let k = 1; k < CATEGORIAS.length; k++) {
     const a = CATEGORIAS[k - 1], b = CATEGORIAS[k];
     assert.ok(b.multiplicador > a.multiplicador, b.id);
     assert.ok(b.costes > a.costes, b.id);
-    assert.ok(b.costes < b.multiplicador, b.id);
-    assert.ok(b.multiplicador * a.costes > a.multiplicador * b.costes, `${b.id}: progresa más deprisa que ${a.id}`);
+    assert.ok(3 * b.costes >= 4 * a.costes, `${b.id}: los costes suben al menos un tercio`);
+    assert.ok(b.exigencia > a.exigencia, `${b.id}: clientes más exigentes que en ${a.id}`);
   }
   assert.equal(CATEGORIAS[0].multiplicador, 100);
   assert.equal(CATEGORIAS[0].costes, 100);
+  assert.equal(CATEGORIAS[0].exigencia, 100);
   const ids = CATEGORIAS.flatMap((c) => c.misiones.map((m) => m.id));
   assert.equal(new Set(ids).size, ids.length, 'ids de misiones únicos');
 });
@@ -150,7 +153,7 @@ test('no se puede pasar de la última categoría', () => {
   assert.match(r.error, /más categoría/);
 });
 
-test('con el mismo montaje, un local de más categoría atrae a los mismos clientes y gana más al día', () => {
+test('con el mismo montaje, un local de más categoría puntúa menos (clientes más exigentes) pero gana más al día', () => {
   const base = nuevo();
   const l = base.locales[0];
   l.niveles.camarero = 2; l.niveles.cocinero = 1; l.niveles.rotulo = 2;
@@ -163,10 +166,13 @@ test('con el mismo montaje, un local de más categoría atrae a los mismos clien
     local.categoria = k;
     for (const id of IDS_PLATOS) local.platos[id].precio = precioReferencia(id, local);
     local.dinero = 1e9;
+    const puntos = IDS_PERFILES.map((id) => puntuacion(local, PERFILES[id], 'comida'));
     const fin = avanzar(e, e.intervalo + INTERVALOS_POR_DIA).estado.locales[0];
-    const r = { clientes: fin.stats.clientesTotales, ganancia: fin.dinero - local.dinero };
+    const r = { puntos, clientes: fin.stats.clientesTotales, ganancia: fin.dinero - local.dinero, fama: fin.fama };
     if (anterior) {
-      assert.ok(r.clientes >= anterior.clientes * 0.99, `${CATEGORIAS[k].id}: ${r.clientes} clientes frente a ${anterior.clientes}`);
+      IDS_PERFILES.forEach((id, j) => assert.ok(r.puntos[j] < anterior.puntos[j], `${CATEGORIAS[k].id}: ${id} puntúa ${r.puntos[j]} frente a ${anterior.puntos[j]}`));
+      assert.ok(r.clientes <= anterior.clientes, `${CATEGORIAS[k].id}: ${r.clientes} clientes frente a ${anterior.clientes}`);
+      assert.ok(r.fama <= anterior.fama, `${CATEGORIAS[k].id}: fama ${r.fama} frente a ${anterior.fama}`);
       assert.ok(r.ganancia > anterior.ganancia, `${CATEGORIAS[k].id}: gana ${r.ganancia} frente a ${anterior.ganancia}`);
     }
     ganancias.push(r.ganancia);
@@ -178,14 +184,15 @@ test('con el mismo montaje, un local de más categoría atrae a los mismos clien
   assert.ok(estadisticasLocal({ ...l, categoria: ULTIMA_CATEGORIA }).sueldoDia > estadisticasLocal(l).sueldoDia);
 });
 
-test('un local de lujo nuevo no pierde a los clientes frente a un bar nuevo de al lado', () => {
+test('un local de lujo nuevo junto a un bar nuevo: algo menos de clientes (más exigentes) pero muchos más ingresos', () => {
   const e = nuevo();
   const lujo = crearLocal('Lujo', ULTIMA_CATEGORIA);
   lujo.stats = structuredClone(e.locales[0].stats);
   e.locales.push(lujo);
   const fin = avanzar(e, e.intervalo + INTERVALOS_POR_DIA).estado;
   const [bar, lux] = fin.locales;
-  assert.ok(lux.stats.clientesTotales >= 0.99 * bar.stats.clientesTotales, `${lux.stats.clientesTotales} frente a ${bar.stats.clientesTotales}`);
+  assert.ok(lux.stats.clientesTotales < bar.stats.clientesTotales, `${lux.stats.clientesTotales} frente a ${bar.stats.clientesTotales}`);
+  assert.ok(lux.stats.clientesTotales >= 0.9 * bar.stats.clientesTotales, `${lux.stats.clientesTotales} frente a ${bar.stats.clientesTotales}`);
   assert.ok(lux.stats.ingresosTotales > 4 * bar.stats.ingresosTotales);
 });
 

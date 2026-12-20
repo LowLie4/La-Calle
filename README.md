@@ -82,8 +82,16 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   y de montaje, entre ellos tener la **fachada y el personal al máximo de la categoría** (cada categoría tiene
   su tope de mejoras; en el lujo, el máximo real). Al cumplirlos todos traspasas el local y vuelves a empezar en la categoría siguiente (casa de
   comidas, marisquería, cocina de autor y restaurante de lujo), que cobra más. Cada amigo sube a su ritmo, los
-  vecinos automáticos también, y la clasificación de la calle va por categoría. `node herramientas/equilibrar-categorias.mjs`
-  simula cuántos días de juego cuesta cada una (unos 38 en total; unos 36 si se cobran todas las misiones diarias).
+  vecinos automáticos también, y la clasificación de la calle va por categoría.
+- **Dificultad creciente**: cada categoría gana más, pero es más difícil que la anterior. Todo cuesta casi tanto
+  más como lo que ganas (ingresos ×1,6 / ×2,5 / ×4 / ×8 frente a costes ×1,65 / ×2,25 / ×3,7 / ×5,2 en casa de
+  comidas, marisquería, cocina de autor y lujo) y los clientes son más **exigentes** (+5 / +15 / +25 / +35 %):
+  la calidad, el ambiente y la fama que perciben se dividen por la exigencia, así que con el mismo montaje un local
+  de más categoría atrae algo menos, lo valoran peor y la fama cuesta más. Hay que invertir más en cocina,
+  decoración y fama, y cada local dura más que el anterior en vez de menos. `node herramientas/equilibrar-categorias.mjs`
+  simula cuántos días de juego cuesta cada una: unos 4,2 / 5,8 / 7,9 / 12,4 / 18,7, unos 49 en total (antes de la
+  0.17, unos 36: 4,2 / 4,7 / 6,3 / 8,1 / 13,1). La tabla completa, con 3 y con 8 semillas, está en
+  `js/sim/datos/categorias.js`.
 - **Misiones diarias y racha**: en **Misiones** hay además tres misiones del día (fácil, media y difícil: atender
   clientes, cobrar, mantener la valoración media o servir raciones de un plato), que se ajustan a lo que hizo tu local
   ayer y dan monedas según la categoría; con las tres, premio extra. Se cumplen solas mientras el local trabaja,

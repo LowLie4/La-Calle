@@ -13,9 +13,9 @@ export const DURACION_COMIDA = 35; // minutos de juego que ocupa una mesa
 export { MAX_CAMARAS_UTILES };
 
 // --- Economía por categoría ---------------------------------------------------------------------------
-// Un local de más categoría cobra más por lo mismo (multiplicadorLocal) y también le cuesta más montarse
-// (multiplicadorCostes), pero los costes crecen menos que los ingresos: cada categoría se progresa algo más
-// deprisa en dinero. Todos los multiplicadores van en tantos por cien. Las funciones aceptan el local (o
+// Un local de más categoría cobra más por lo mismo (multiplicadorLocal), pero le cuesta casi otro tanto
+// montarse (multiplicadorCostes) y sus clientes son más exigentes (exigenciaLocal, en clientes.js): cada
+// categoría es más difícil y más larga que la anterior. Todos los multiplicadores van en tantos por cien. Las funciones aceptan el local (o
 // cualquier objeto con `categoria`); sin local, valen las cifras del bar de barrio (categoría 0).
 
 function datosCategoria(local) {
@@ -35,6 +35,11 @@ export function multiplicadorLocal(local) {
 /** Cuánto más le cuestan las mejoras, objetos, recetas, sueldos y estilos que a un bar, en tantos por cien. */
 export function multiplicadorCostes(local) {
   return datosCategoria(local).costes;
+}
+
+/** Lo exigentes que son los clientes de este local frente a los de un bar, en tantos por cien. */
+export function exigenciaLocal(local) {
+  return datosCategoria(local).exigencia;
 }
 
 /** Precio de referencia de un plato en este local (céntimos). */
