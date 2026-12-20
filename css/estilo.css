@@ -785,7 +785,7 @@ body.tactil .dock button:hover { transform: none; }
 .chat-mensaje.ajeno { align-self: flex-start; border-bottom-left-radius: 4px; }
 .chat-mensaje.mio { align-self: flex-end; border-bottom-right-radius: 4px; background: #e6edcf; border-color: var(--oliva-claro); }
 .chat-cabecera { display: flex; gap: 0.5rem; align-items: baseline; justify-content: space-between; font-size: 0.78rem; }
-.chat-autor { color: var(--terracota-oscuro); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-autor { display: inline-block; color: var(--terracota-oscuro); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-mensaje.mio .chat-autor { color: var(--oliva); }
 .chat-hora { color: var(--gris); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chat-texto { margin: 0.1rem 0 0; font-size: 0.95rem; line-height: 1.3; overflow-wrap: anywhere; white-space: pre-wrap; }

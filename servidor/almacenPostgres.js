@@ -64,12 +64,12 @@ export function crearAlmacenPostgres(sql) {
       const [f] = await sql`
         with nuevo as (
           insert into public.mensajes (calle_id, usuario_id, texto, creado)
-          select ${calle}, ${usuario}, ${texto}, ${new Date(ahoraMs)}
+          select ${calle}::uuid, ${usuario}::uuid, ${texto}::text, ${new Date(ahoraMs)}::timestamptz
           where not exists (
             select 1 from public.mensajes
-            where calle_id = ${calle} and usuario_id = ${usuario} and creado > ${new Date(ahoraMs - esperaMs)})
+            where calle_id = ${calle}::uuid and usuario_id = ${usuario}::uuid and creado > ${new Date(ahoraMs - esperaMs)}::timestamptz)
           returning id, creado)
-        select n.id, n.creado, p.nombre from nuevo n left join public.perfiles p on p.id = ${usuario}`;
+        select n.id, n.creado, p.nombre from nuevo n left join public.perfiles p on p.id = ${usuario}::uuid`;
       return f ? { id: Number(f.id), creado: new Date(f.creado).getTime(), nombre: f.nombre || null } : null;
     },
     async listarMensajes(calle, { desde = 0, limite = 100 }) {

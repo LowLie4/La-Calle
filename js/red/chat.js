@@ -124,7 +124,7 @@ export function crearChat({ calle, llamar, almacen, alCambiar = () => {}, alLleg
     establecerAbierto(si) {
       const cambio = Boolean(si) !== abierto;
       abierto = Boolean(si);
-      if (abierto && (noLeidos > 0 || ultimoId() > (leidoHasta ?? 0))) { marcarLeidos(); alCambiar(); }
+      if (abierto && (noLeidos > 0 || ultimoId() > (leidoHasta ?? 0))) marcarLeidos(); // quien lo llama redibuja después
       return cambio;
     },
     mensajes: () => mensajes,
