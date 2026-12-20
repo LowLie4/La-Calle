@@ -2,7 +2,7 @@
 // Solo operaciones exactas (+ − × ÷, sqrt): el resultado es idéntico en cualquier motor.
 import { PLATOS, IDS_PLATOS, platoDisponibleEnFranja } from './datos/platos.js';
 import { ESTILOS } from './datos/mejoras.js';
-import { estadisticasLocal, visibilidad, multiplicadorLocal } from './local.js';
+import { estadisticasLocal, visibilidad, multiplicadorLocal, exigenciaLocal } from './local.js';
 
 function acotar(x, min, max) {
   return Math.min(max, Math.max(min, x));
@@ -56,17 +56,23 @@ export function pedidoMedio(local, perfil, franja, calidadMult = estadisticasLoc
   };
 }
 
-/** Factores de 0 a ~3 que el perfil pondera según sus pesos. */
+/**
+ * Factores de 0 a ~3 que el perfil pondera según sus pesos.
+ * Exigencia (datos/categorias.js): en un local de más categoría los clientes esperan más calidad, más ambiente y
+ * más fama, así que con el mismo montaje esos factores salen más bajos (se dividen por la exigencia). Como la
+ * calidad y el ambiente también dan la valoración (y de ella sale la fama), allí cuesta más ganarse la fama.
+ */
 export function factores(local, perfil, franja, pedido, stats) {
   const x = pedido.precio / presupuestoEn(local, perfil);
+  const exigencia = exigenciaLocal(local) / 100;
   const ratioFama = local.fama / 3;
   const afinidad = ESTILOS[local.estilo]?.afinidad[perfil.id] ?? 1;
   return {
     precio: x <= 1 ? 1.2 - 0.5 * x : 0.7 / (x * x),
-    calidad: acotar((pedido.calidad / 50) * Math.sqrt(pedido.valor), 0.1, 3),
+    calidad: acotar((pedido.calidad / 50) * Math.sqrt(pedido.valor) / exigencia, 0.1, 3),
     rapidez: 1 / (1 + 0.6 * local.espera + pedido.preparacion / 30),
-    ambiente: (stats.ambiente / 40) * afinidad,
-    fama: ratioFama * ratioFama,
+    ambiente: (stats.ambiente / 40) * afinidad / exigencia,
+    fama: (ratioFama * ratioFama) / exigencia,
   };
 }
 

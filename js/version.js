@@ -14,6 +14,27 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.17.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Dificultad creciente: cada categoría es más difícil que la anterior. Antes subir de local era el mismo juego con números más grandes (y se progresaba cada vez más deprisa); ahora todo cuesta casi tanto más como lo que ganas (mejoras, muebles, recetas y sueldos: ×1,65 en la casa de comidas, ×2,25 en la marisquería, ×3,7 en la cocina de autor y ×5,2 en el lujo).',
+      'Clientes más exigentes: en un local de más categoría esperan más calidad, más ambiente y más fama (+5 % en la casa de comidas, +15 % en la marisquería, +25 % en la cocina de autor y +35 % en el lujo). Con el mismo montaje que un bar, atraes algo menos y te valoran peor: hay que invertir en cocina, decoración y fama. Las misiones de fama de esas categorías piden una décima menos de estrellas, pero cuesta más llegar.',
+      'El diálogo de traspaso y la ficha de la categoría (Misiones) muestran también los costes y la exigencia del local.',
+      'Ritmo: unos 4 días de juego en el bar, 5,7 en la casa de comidas, 8 en la marisquería, 12,4 en la cocina de autor y 18,7 en el lujo, unos 49 en total (antes 4,2 / 4,7 / 6,3 / 8,1 / 13,1, unos 36). Las calles con vecinos siguen equilibradas. Las partidas guardadas no cambian de formato.',
+    ],
+  },
+  {
+    version: '0.16.0',
+    fecha: '2026-12-20',
+    cambios: [
+      'Chat de calle: nueva pestaña «Chat» (tecla 0) cuando juegas en una calle con amigos. Escribe y pulsa Enter (o «Enviar») y lo ven todos los de la calle al momento. Mensajes de hasta 280 caracteres, con el nombre de quien escribe y la hora; los tuyos salen a la derecha y en verde. Al entrar se cargan los últimos 100 mensajes y se guardan en el servidor. Es solo un chat de calle: no hay mensajes privados, y en solitario la pestaña no aparece.',
+      'Un punto rojo con el número de mensajes sin leer avisa en la pestaña, y si el chat está cerrado suena un pitido suave cuando llega un mensaje de otro jugador (respeta el silencio). La lista baja sola con los mensajes nuevos salvo que hayas subido a leer; entonces sale «↓ n mensajes nuevos».',
+      'Límite de un mensaje por segundo («Vas muy rápido, espera un momento»). Si pierdes la conexión el chat avisa, conserva lo que estabas escribiendo y se pone al día solo al volver. Todo se pinta como texto, así que un «<b>» no hace nada.',
+      'En el móvil la hoja sube por encima del teclado y el campo y el botón miden 44 px.',
+      'Para quien despliega: hay una migración nueva (tabla `mensajes`, solo legible por los miembros de la calle) y dos operaciones nuevas en la función `sync` (`enviarMensaje` y `listarMensajes`): tras mezclar hay que volver a lanzar el workflow «Desplegar Supabase». El chat no forma parte de la partida: no cambia el estado ni su versión.',
+    ],
+  },
+  {
     version: '0.15.0',
     fecha: '2026-12-20',
     cambios: [

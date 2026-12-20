@@ -16,6 +16,10 @@
 //   guardarEstado(calleId, estado, versionAnterior) → true | false (false si otro lo cambió antes)
 //   registrarAcciones(calleId, usuario, [{ intervalo, accion, aceptada, motivo }])
 //   callesDe(usuario) → [{ id, nombre, codigo, indice }]
+//   guardarMensaje(calleId, usuario, texto, ahoraMs, esperaMs) → { id, creado (ms), nombre } | null  (null: ese usuario
+//     escribió hace menos de esperaMs, y no se guarda nada; es una sola operación para que no haya carreras)
+//   listarMensajes(calleId, { desde, limite }) → [{ id, usuario, indice, nombre, texto, creado (ms) }]  (los `limite`
+//     últimos con id > desde, del más viejo al más nuevo)
 import { crearEstado, avanzar, statsIniciales, VERSION_ESTADO } from '../js/sim/estado.js';
 import { aplicarEnLocal, inversionBase } from '../js/sim/acciones.js';
 import { crearLocal } from '../js/sim/local.js';
@@ -25,6 +29,7 @@ import { BOTS_POR_CALLE } from '../js/sim/datos/bots.js';
 import { anotar, crearBots, MAX_REGISTRO } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
 import { IDS_PERFILES } from '../js/sim/datos/perfiles.js';
+import { limpiarMensaje } from './textoMensaje.js';
 
 export const MAX_ACCIONES = 60; // por llamada
 export const PRESUPUESTO_INTERVALOS = 6000; // intervalos simulados como mucho por llamada (≈0,3 s de CPU con la calle llena)
@@ -35,6 +40,9 @@ const INTENTOS = 6; // reintentos si otro jugador guarda la calle a la vez
 // hueco de un vecino automático. Así no hacen falta locales «vacíos» en la simulación: cada local trae sus
 // propios paseantes, y una calle corta está igual de equilibrada que una larga.
 export const MAX_LOCALES = BOTS_POR_CALLE + 1;
+// Chat de calle: no forma parte del estado de la partida ni de la simulación; son operaciones aparte de `sync`.
+export const ESPERA_MENSAJE_MS = 1000; // un mensaje por segundo y usuario como mucho
+export const MAX_HISTORIAL = 100; // mensajes que devuelve listarMensajes como mucho (los últimos)
 const LETRAS_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I
 
 export class ErrorServidor extends Error {
@@ -279,12 +287,49 @@ async function sincronizar(almacen, usuario, { calle, acciones = [] }, ahoraMs, 
   throw new ErrorServidor(503, 'La calle está muy ocupada. Prueba otra vez.');
 }
 
+/** Quién es miembro de la calle (403 si no): el chat es solo para quien juega en ella. */
+async function miembroDe(almacen, usuario, calle) {
+  if (typeof calle !== 'string' || !calle) throw malaPeticion('Falta la calle.');
+  const m = await almacen.miembro(calle, usuario);
+  if (!m) throw prohibido('No juegas en esta calle.');
+  return m;
+}
+
+/** Mensaje tal como lo ve el jugador: sin ids de usuario, con `mio` para distinguir los tuyos. */
+function vistaMensaje(f, indice, mio) {
+  return { id: f.id, indice, nombre: f.nombre ?? null, texto: f.texto, creado: f.creado, mio };
+}
+
+async function enviarMensaje(almacen, usuario, { calle, texto }, ahoraMs) {
+  const m = await miembroDe(almacen, usuario, calle);
+  const limpio = limpiarMensaje(texto);
+  if (!limpio.ok) throw malaPeticion(limpio.error);
+  const guardado = await almacen.guardarMensaje(calle, usuario, limpio.texto, ahoraMs, ESPERA_MENSAJE_MS);
+  if (!guardado) throw new ErrorServidor(429, 'Vas muy rápido, espera un momento.');
+  return {
+    ok: true,
+    mensaje: vistaMensaje({ id: guardado.id, nombre: guardado.nombre, texto: limpio.texto, creado: guardado.creado }, m.indice, true),
+  };
+}
+
+async function listarMensajes(almacen, usuario, { calle, desde, limite }) {
+  await miembroDe(almacen, usuario, calle);
+  if (desde !== undefined && desde !== null && (!Number.isSafeInteger(desde) || desde < 0)) throw malaPeticion('«desde» no es válido.');
+  if (limite !== undefined && limite !== null && (!Number.isInteger(limite) || limite < 1 || limite > MAX_HISTORIAL)) {
+    throw malaPeticion(`El límite va de 1 a ${MAX_HISTORIAL}.`);
+  }
+  const filas = await almacen.listarMensajes(calle, { desde: desde ?? 0, limite: limite ?? MAX_HISTORIAL });
+  return { ok: true, mensajes: filas.map((f) => vistaMensaje(f, f.indice ?? null, f.usuario === usuario)) };
+}
+
 /**
  * Atiende una petición de un usuario ya autenticado.
  * peticion: { op: 'crear', nombreCalle, nombreLocal, bots? } | { op: 'unirse', codigo, nombreLocal }
  *         | { op: 'sincronizar', calle, acciones: [{ intervalo, accion }] } | { op: 'calles' }
+ *         | { op: 'enviarMensaje', calle, texto } | { op: 'listarMensajes', calle, desde?, limite? }
  * Devuelve { ok: true, ... } o lanza ErrorServidor. crear, unirse y sincronizar devuelven también
  * miembros: [{ indice, nombre, ultimaConexion }] y horaServidor (ms), para saber quién está conectado.
+ * enviarMensaje devuelve { ok, mensaje } y listarMensajes { ok, mensajes: [{ id, indice, nombre, texto, creado, mio }] }.
  */
 export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), semilla = null) {
   if (!usuario) throw new ErrorServidor(401, 'Tienes que entrar con tu cuenta.');
@@ -294,6 +339,8 @@ export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), 
     case 'unirse': return unirse(almacen, usuario, peticion, ahoraMs);
     case 'sincronizar': return sincronizar(almacen, usuario, peticion, ahoraMs);
     case 'calles': return { ok: true, calles: await almacen.callesDe(usuario) };
+    case 'enviarMensaje': return enviarMensaje(almacen, usuario, peticion, ahoraMs);
+    case 'listarMensajes': return listarMensajes(almacen, usuario, peticion);
     default: throw malaPeticion('Operación desconocida.');
   }
 }
@@ -351,6 +398,21 @@ export function crearAlmacenMemoria() {
     },
     async registrarAcciones(id, usuario, lista) {
       calles.get(id)?.acciones.push(...lista.map((a) => ({ usuario, ...copia(a) })));
+    },
+    async guardarMensaje(id, usuario, texto, ahoraMs, esperaMs) {
+      const c = calles.get(id);
+      if (!c) return null;
+      c.mensajes ??= [];
+      for (const m of c.mensajes) if (m.usuario === usuario && m.creado > ahoraMs - esperaMs) return null;
+      c.ultimoMensaje = (c.ultimoMensaje ?? 0) + 1;
+      c.mensajes.push({ id: c.ultimoMensaje, usuario, texto, creado: ahoraMs });
+      if (c.mensajes.length > 500) c.mensajes.splice(0, c.mensajes.length - 500); // el modo de prueba vive en localStorage
+      return { id: c.ultimoMensaje, creado: ahoraMs, nombre: null };
+    },
+    async listarMensajes(id, { desde = 0, limite = 100 }) {
+      const c = calles.get(id);
+      return (c?.mensajes ?? []).filter((m) => m.id > desde).slice(-limite)
+        .map((m) => ({ ...m, indice: c.miembros.get(m.usuario) ?? null, nombre: null }));
     },
     async callesDe(usuario) {
       return [...calles.values()].filter((c) => c.miembros.has(usuario))

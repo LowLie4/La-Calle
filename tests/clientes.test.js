@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearLocal, estadisticasLocal } from '../js/sim/local.js';
-import { pedidoMedio, puntuacion, cuotas } from '../js/sim/clientes.js';
+import { crearLocal, estadisticasLocal, exigenciaLocal } from '../js/sim/local.js';
+import { pedidoMedio, puntuacion, cuotas, factores } from '../js/sim/clientes.js';
+import { CATEGORIAS } from '../js/sim/datos/categorias.js';
 import { PERFILES } from '../js/sim/datos/perfiles.js';
 import { PLATOS } from '../js/sim/datos/platos.js';
 
@@ -73,4 +74,23 @@ test('el cuello de botella inicial son las mesas', async () => {
   const lim = limitesCapacidad(l);
   assert.equal(capacidad(l), lim.mesas);
   assert.ok(lim.mesas < lim.cocina && lim.mesas < lim.sala && lim.mesas < lim.fregado);
+});
+
+test('exigencia: con el mismo local, calidad, ambiente y fama esperados crecen con la categoría', () => {
+  const bar = crearLocal('Bar', 0);
+  const statsBar = estadisticasLocal(bar);
+  const fBar = factores(bar, PERFILES.familia, 'comida', pedidoMedio(bar, PERFILES.familia, 'comida', statsBar.calidad), statsBar);
+  const cerca = (a, b, txt) => assert.ok(Math.abs(a - b) <= 0.01 * Math.abs(b), `${txt}: ${a} frente a ${b}`);
+  for (let k = 1; k < CATEGORIAS.length; k++) {
+    const l = crearLocal('Otro', k); // mismo plano y mismas mejoras; precios de referencia de su categoría
+    const stats = estadisticasLocal(l);
+    const f = factores(l, PERFILES.familia, 'comida', pedidoMedio(l, PERFILES.familia, 'comida', stats.calidad), stats);
+    const e = exigenciaLocal(l) / 100;
+    assert.ok(e > 1, CATEGORIAS[k].id);
+    cerca(f.calidad, fBar.calidad / e, `${CATEGORIAS[k].id} calidad`);
+    cerca(f.ambiente, fBar.ambiente / e, `${CATEGORIAS[k].id} ambiente`);
+    cerca(f.fama, fBar.fama / e, `${CATEGORIAS[k].id} fama`);
+    cerca(f.precio, fBar.precio, `${CATEGORIAS[k].id} precio (relativo a la categoría)`);
+    assert.equal(f.rapidez, fBar.rapidez);
+  }
 });

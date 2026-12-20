@@ -88,3 +88,43 @@ test('calles con amigos sobre Postgres: crear, unirse, sincronizar y choques de 
     await sql.end();
   }
 });
+
+test('chat de calle sobre Postgres: guardar, listar, límite de frecuencia y permisos', { skip: !URL_BD && 'sin BD_PRUEBA' }, async () => {
+  const { default: postgres } = await import('postgres');
+  const sql = postgres(URL_BD, { max: 2, onnotice: () => {} });
+  try {
+    const [ana, beto, cris] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    await sql`insert into auth.users (id, email, raw_user_meta_data) values
+      (${ana}, 'ana-chat@prueba.test', '{"full_name":"Ana Chat"}'), (${beto}, 'beto-chat@prueba.test', '{}'), (${cris}, 'cris-chat@prueba.test', '{}')`;
+    const almacen = crearAlmacenPostgres(sql);
+    const c = await atender(almacen, ana, { op: 'crear', nombreCalle: 'Calle del Chat', nombreLocal: 'Casa Ana' }, T0, 5);
+    await atender(almacen, beto, { op: 'unirse', codigo: c.calle.codigo, nombreLocal: 'Bar Beto' }, T0);
+    const [{ version: versionAntes }] = await sql`select version from public.estados where calle_id = ${c.calle.id}`;
+    const e1 = await atender(almacen, ana, { op: 'enviarMensaje', calle: c.calle.id, texto: '  Hola, vecinos <b>x</b> ' }, T0 + 1000);
+    assert.equal(e1.mensaje.texto, 'Hola, vecinos <b>x</b>');
+    assert.equal(e1.mensaje.nombre, 'Ana Chat');
+    assert.equal(e1.mensaje.mio, true);
+    assert.equal(typeof e1.mensaje.id, 'number', 'el id bigint llega como número');
+    await assert.rejects(atender(almacen, ana, { op: 'enviarMensaje', calle: c.calle.id, texto: 'otra' }, T0 + 1500), { estadoHttp: 429 });
+    const e2 = await atender(almacen, beto, { op: 'enviarMensaje', calle: c.calle.id, texto: 'Buenas' }, T0 + 1600);
+    assert.equal(e2.mensaje.indice, (await almacen.miembro(c.calle.id, beto)).indice);
+    await atender(almacen, ana, { op: 'enviarMensaje', calle: c.calle.id, texto: 'Ya paso un segundo' }, T0 + 2000);
+    const lista = await atender(almacen, beto, { op: 'listarMensajes', calle: c.calle.id }, T0 + 3000);
+    assert.deepEqual(lista.mensajes.map((m) => [m.texto, m.mio]), [['Hola, vecinos <b>x</b>', false], ['Buenas', true], ['Ya paso un segundo', false]]);
+    assert.equal(lista.mensajes[0].nombre, 'Ana Chat', 'el nombre sale del perfil');
+    const nuevos = await atender(almacen, beto, { op: 'listarMensajes', calle: c.calle.id, desde: e2.mensaje.id }, T0 + 3000);
+    assert.deepEqual(nuevos.mensajes.map((m) => m.texto), ['Ya paso un segundo']);
+    await assert.rejects(atender(almacen, cris, { op: 'listarMensajes', calle: c.calle.id }, T0), { estadoHttp: 403 });
+    await assert.rejects(atender(almacen, cris, { op: 'enviarMensaje', calle: c.calle.id, texto: 'me cuelo' }, T0 + 9000), { estadoHttp: 403 });
+    // La partida no se ha tocado y borrar la calle borra sus mensajes (on delete cascade).
+    const [{ version: versionDespues }] = await sql`select version from public.estados where calle_id = ${c.calle.id}`;
+    assert.equal(versionDespues, versionAntes);
+    const [{ n }] = await sql`select count(*)::int as n from public.mensajes where calle_id = ${c.calle.id}`;
+    assert.equal(n, 3);
+    await sql`delete from public.calles where id = ${c.calle.id}`;
+    const [{ restan }] = await sql`select count(*)::int as restan from public.mensajes where calle_id = ${c.calle.id}`;
+    assert.equal(restan, 0);
+  } finally {
+    await sql.end();
+  }
+});

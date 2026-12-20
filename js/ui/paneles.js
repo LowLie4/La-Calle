@@ -27,19 +27,22 @@ import {
 } from './textosResenas.js';
 import { tarjetaEvento } from './textosEventos.js';
 
-// «Amigos» solo aparece si esta copia del juego tiene servidor (js/red/config.js).
-export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', 'misiones', 'opiniones', ...(redDisponible ? ['amigos'] : [])];
+// «Amigos» y «Chat» solo aparecen si esta copia del juego tiene servidor (js/red/config.js); el Chat, además, solo
+// se muestra en barra mientras juegas en una calle con amigos (renderPestanas lo oculta en solitario).
+export const PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', 'misiones', 'opiniones', ...(redDisponible ? ['amigos', 'chat'] : [])];
 // Teclas numéricas: las de siempre no cambian (Amigos sigue en el 8); Opiniones va en la siguiente libre.
-export const TECLAS_PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', 'misiones', ...(redDisponible ? ['amigos'] : []), 'opiniones'];
-/** Tecla (1, 2…) que abre una pestaña. */
-export const teclaDe = (id) => TECLAS_PESTANAS.indexOf(id) + 1;
+export const TECLAS_PESTANAS = ['mobiliario', 'personal', 'menu', 'fachada', 'local', 'calle', 'misiones', ...(redDisponible ? ['amigos'] : []), 'opiniones', ...(redDisponible ? ['chat'] : [])];
+/** Tecla (1, 2…) que abre una pestaña; la décima (el Chat con el juego en línea) es el 0. */
+export const teclaDe = (id) => { const n = TECLAS_PESTANAS.indexOf(id) + 1; return n === 10 ? 0 : n; };
+/** Tecla (como la da el navegador) → pestaña, o undefined. */
+export const pestanaDeTecla = (tecla) => (/^[0-9]$/.test(tecla) ? TECLAS_PESTANAS[tecla === '0' ? 9 : Number(tecla) - 1] : undefined);
 
 const NOMBRES_FRANJA = { desayuno: 'desayuno', comida: 'comida', merienda: 'merienda', cena: 'cena' };
 const BASE = import.meta.env?.BASE_URL ?? './'; // carpeta pública (miniaturas del catálogo)
 
 /** Icono de cada menú de la barra de abajo. */
 export const ICONOS_PESTANA = {
-  mobiliario: '🛒', personal: '👨‍🍳', menu: '📜', fachada: '🏪', local: '📊', calle: '🏙️', misiones: '🎯', opiniones: '💬', amigos: '👥',
+  mobiliario: '🛒', personal: '👨‍🍳', menu: '📜', fachada: '🏪', local: '📊', calle: '🏙️', misiones: '🎯', opiniones: '💬', amigos: '👥', chat: '🗨️',
 };
 // Icono y color de fondo de cada mejora (solo aspecto: los ids son los de datos/mejoras.js).
 const ICONOS_MEJORA = {
@@ -604,13 +607,13 @@ function panelMisiones(local, analisis, intervalo = 0) {
   } else {
     cierre = `<button class="boton comprar traspaso" data-accion="traspasar" ${motivo ? 'disabled' : ''}>
         <small>${motivo ? 'Cuando cumplas todas las misiones' : '¡Todo listo!'}</small><b>Traspasar y abrir: ${escapar(siguiente.nombre)} ${siguiente.icono}</b></button>
-      <p class="nota">${motivo ? `${escapar(motivo)} (${hechas} de ${misiones.length}).` : 'Empiezas de cero, pero tu nuevo local ganará más dinero.'}</p>`;
+      <p class="nota">${motivo ? `${escapar(motivo)} (${hechas} de ${misiones.length}).` : 'Empiezas de cero: tu nuevo local ganará más dinero, pero todo costará más y la clientela será más exigente.'}</p>`;
   }
   return `<article class="mejora categoria-actual">
       <div class="mejora-icono" style="--tono:#f2d28a" aria-hidden="true">${cat.icono}</div>
       <h3>${escapar(cat.nombre)}</h3>
       <p>${escapar(cat.descripcion)}</p>
-      <p class="sueldo">📈 Ingresos ×${String(cat.multiplicador / 100).replace('.', ',')} · categoría ${actual + 1} de ${CATEGORIAS.length}</p>
+      <p class="sueldo">📈 Ingresos ×${String(cat.multiplicador / 100).replace('.', ',')} · 💸 costes ×${String(cat.costes / 100).replace('.', ',')}${cat.exigencia > 100 ? ` · 🧐 clientes +${cat.exigencia - 100} % exigentes` : ''} · categoría ${actual + 1} de ${CATEGORIAS.length}</p>
     </article>
     <ol class="recorrido" aria-label="Recorrido de categorías">${pasos}</ol>
     ${tarjetaDiarias(local, intervalo)}
@@ -699,13 +702,16 @@ export function renderPestana(id, estado, modo = null, elegido = null, opcionesC
 
 /** Botones de la barra de menús de abajo. `activa` es el menú abierto (o null); `conAviso` { menú: texto } pone un punto. */
 /** Etiquetas de una sola palabra corta para la barra de pestañas del móvil (solo se ven allí). */
-const NOMBRES_CORTOS = { mobiliario: 'Tienda', personal: 'Equipo', menu: 'Carta', fachada: 'Fachada', local: 'Local', calle: 'Calle', misiones: 'Metas', opiniones: 'Reseñas', amigos: 'Amigos' };
+const NOMBRES_CORTOS = { mobiliario: 'Tienda', personal: 'Equipo', menu: 'Carta', fachada: 'Fachada', local: 'Local', calle: 'Calle', misiones: 'Metas', opiniones: 'Reseñas', amigos: 'Amigos', chat: 'Chat' };
 
-export function renderPestanas(activa, conAviso = {}) {
-  return PESTANAS.map((id) =>
-    `<button role="tab" data-pestana="${id}" aria-selected="${id === activa}" title="${T.pestanas[id]} (${teclaDe(id)})${conAviso[id] ? ' · ' + conAviso[id] : ''}">
-      <span class="icono" aria-hidden="true">${ICONOS_PESTANA[id] ?? '•'}</span>${conAviso[id] ? '<span class="punto-aviso" aria-hidden="true"></span>' : ''}
-      <span class="nombre-pestana" data-corto="${NOMBRES_CORTOS[id] ?? T.pestanas[id]}">${T.pestanas[id]}</span><kbd>${teclaDe(id)}</kbd></button>`).join('');
+export function renderPestanas(activa, conAviso = {}, numeros = {}, ocultas = []) {
+  return PESTANAS.filter((id) => !ocultas.includes(id)).map((id) => {
+    const n = numeros[id] ?? 0; // con número (mensajes sin leer del Chat) el punto lo muestra dentro
+    const punto = conAviso[id] ? `<span class="punto-aviso${n ? ' con-numero' : ''}" aria-hidden="true">${n ? (n > 9 ? '9+' : n) : ''}</span>` : '';
+    return `<button role="tab" data-pestana="${id}" aria-selected="${id === activa}" title="${T.pestanas[id]} (${teclaDe(id)})${conAviso[id] ? ' · ' + conAviso[id] : ''}">
+      <span class="icono" aria-hidden="true">${ICONOS_PESTANA[id] ?? '•'}</span>${punto}
+      <span class="nombre-pestana" data-corto="${NOMBRES_CORTOS[id] ?? T.pestanas[id]}">${T.pestanas[id]}</span><kbd>${teclaDe(id)}</kbd></button>`;
+  }).join('');
 }
 
 /** Actualiza solo los botones de compra (sin redibujar el panel, para no perder el foco en un campo). */
