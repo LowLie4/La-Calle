@@ -28,6 +28,7 @@
     </div>
     <span class="reloj" title="Hora de la calle (un día dura 30 minutos reales)"><b id="reloj">Día 1 · 00:00</b> <span id="franja"></span></span>
     <div class="botones-sistema">
+      <button id="sonido-boton" class="boton-redondo" title="Silenciar el sonido (M)" aria-label="Silenciar el sonido" aria-pressed="false">🔊</button>
       <button id="pantalla-completa" class="boton-redondo" title="Pantalla completa (F)" aria-label="Pantalla completa">⛶</button>
       <button id="abrir-ajustes" class="boton-redondo" title="Ajustes y ayuda" aria-label="Ajustes y ayuda">⚙️</button>
     </div>
@@ -64,12 +65,18 @@
         <option value="alta">Alta: sombras finas y más luces</option>
       </select>
     </label>
+    <label class="campo">Volumen de la música
+      <input id="vol-musica" type="range" min="0" max="100" step="5">
+    </label>
+    <label class="campo">Volumen de los efectos
+      <input id="vol-efectos" type="range" min="0" max="100" step="5">
+    </label>
     <button id="ajustes-pantalla" class="boton secundario">⛶ Pantalla completa <kbd>F</kbd></button>
     <button id="repetir-tutorial" class="boton secundario">🎓 Repetir tutorial</button>
     <h3>Controles</h3>
     <ul class="ayuda">
       <li><kbd>1</kbd>–<kbd><span id="teclas-pestanas">6</span></kbd> abren y cierran los menús · <kbd>Esc</kbd> cierra</li>
-      <li><kbd>E</kbd> entrar o salir del local</li>
+      <li><kbd>E</kbd> entrar o salir del local · <kbd>M</kbd> sonido (sin mueble elegido)</li>
       <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca</li>
       <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza</li>
       <li>Muebles: clic para colocar, <kbd>R</kbd> gira, <kbd>M</kbd> mueve, <kbd>Supr</kbd> guarda</li>

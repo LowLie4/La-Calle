@@ -20,6 +20,7 @@ import { BOTS_POR_CALLE } from '../sim/datos/bots.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
+import { sonido } from './sonido.js';
 import {
   PESTANAS, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
 } from './paneles.js';
@@ -126,7 +127,8 @@ const hayWebGL = (() => {
 })();
 (hayWebGL ? import('./interior3d/vista3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
   try {
-    vista3d = m.crearVista3D($('interior3d'), { base: import.meta.env?.BASE_URL ?? './', calidad });
+    vista3d = m.crearVista3D($('interior3d'), { base: import.meta.env?.BASE_URL ?? './', calidad,
+      alEvento: (t) => sonido.efecto(t === 'pago' ? 'cobro' : 'campanilla') });
   } catch (e) {
     console.info('Sin WebGL: el interior se verá en 2D.', e?.message ?? e);
   }
@@ -191,6 +193,7 @@ function revisarMisiones(avisos = true) {
   const anunciarTodas = todas && !avisadoTodas;
   if (todas) avisadoTodas = true;
   if (!avisos) return;
+  if (nuevas.length || anunciarTodas) { sonido.efecto('mision'); vista3d?.celebrar(); }
   for (const m of nuevas) registrar(`🎯 Misión cumplida: ${m.texto}.`);
   if (anunciarTodas) {
     registrar(`🎉 ¡Has cumplido todas las misiones! Ya puedes subir de categoría (pestaña Misiones).`);
@@ -251,7 +254,9 @@ function ponerAlDia(ahora) {
     const antes = clientesHoy(estado);
     const r = avanzar(estado, objetivo);
     estado = r.estado;
-    ultimoResumen = { clientes: r.resumen.clientes / r.resumen.intervalos, ingresos: r.resumen.ingresos };
+    ultimoResumen = { clientes: r.resumen.clientes / r.resumen.intervalos, ingresos: r.resumen.ingresos,
+      porCliente: r.resumen.clientes > 0 ? r.resumen.ingresos / r.resumen.clientes : 0 };
+    if (vistaActual !== 'interior' && r.resumen.ingresos > 0) sonido.efecto('cobro'); // en el interior suena cada cobro de mesa
     const clientesPorLocal = clientesHoy(estado).map((d, k) => d.clientes - (d.dia === antes[k]?.dia ? antes[k].clientes : 0));
     clientesUltimos = clientesPorLocal.map((c) => c / r.resumen.intervalos);
     vistaCalle().alIntervalo({ clientesPorLocal, ingresos: r.resumen.ingresos, jugador: estado.jugador });
@@ -356,9 +361,19 @@ function mensajeExito(accion, nuevo) {
   }
 }
 
+// Sonido de cada acción que sale bien (y confeti al subir de categoría).
+const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto']);
+const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'cambiarEstilo']);
+function sonidoDeAccion(tipo) {
+  if (tipo === 'subirCategoria') { sonido.efecto('categoria'); vista3d?.celebrar(); }
+  else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
+  else if (ACCIONES_GASTO.has(tipo)) sonido.efecto('cobro');
+}
+
 function ejecutar(accion) {
   if (visitando !== null) { // de visita en otro local: solo se mira
     avisar('Estás de visita: vuelve a tu local para comprar o cambiar algo.');
+    sonido.efecto('error');
     renderPanel(true);
     return false;
   }
@@ -366,12 +381,14 @@ function ejecutar(accion) {
   const r = aplicarAccion(estado, accion);
   if (!r.ok) {
     avisar(r.error);
+    sonido.efecto('error');
     renderPanel(true);
     return false;
   }
   estado = r.estado;
   const texto = mensajeExito(accion, estado);
   if (texto) registrar(texto);
+  sonidoDeAccion(accion.tipo);
   if (accion.tipo === 'subirCategoria') {
     modo = null;
     seleccion = null;
@@ -651,6 +668,35 @@ $('calidad').addEventListener('change', (ev) => {
   calle3d?.fijarCalidad(calidad);
   ev.target.blur();
 });
+// ---------- Sonido ----------
+// El audio solo puede empezar tras un gesto del usuario: el primer clic o tecla lo activa.
+const activarSonido = () => {
+  sonido.activar();
+  document.removeEventListener('pointerdown', activarSonido, true);
+  document.removeEventListener('keydown', activarSonido, true);
+};
+document.addEventListener('pointerdown', activarSonido, true);
+document.addEventListener('keydown', activarSonido, true);
+const SIN_CLIC = new Set(['comprarMejora', 'investigarPlato', 'venderObjeto', 'traspasar']); // ya tienen su propio sonido
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (b && b.id !== 'sonido-boton' && !SIN_CLIC.has(b.dataset.accion)) sonido.efecto('clic');
+});
+function pintarSonido(e = sonido.estado()) {
+  const b = $('sonido-boton');
+  b.textContent = e.silencio ? '🔇' : '🔊';
+  b.title = e.silencio ? 'Activar el sonido (M)' : 'Silenciar el sonido (M)';
+  b.setAttribute('aria-label', e.silencio ? 'Activar el sonido' : 'Silenciar el sonido');
+  b.setAttribute('aria-pressed', String(e.silencio));
+  $('vol-musica').value = Math.round(e.musica * 100);
+  $('vol-efectos').value = Math.round(e.efectos * 100);
+}
+sonido.alCambiar(pintarSonido);
+pintarSonido();
+$('sonido-boton').addEventListener('click', () => { sonido.alternar(); $('sonido-boton').blur(); });
+$('vol-musica').addEventListener('input', (ev) => sonido.volumenMusica(ev.target.value / 100));
+$('vol-efectos').addEventListener('input', (ev) => sonido.volumenEfectos(ev.target.value / 100));
+$('vol-efectos').addEventListener('change', () => sonido.efecto('cobro')); // para oír cómo suena
 $('ver-creditos').addEventListener('click', () => $('creditos').showModal());
 $('cerrar-ventana').addEventListener('click', cerrarVentana);
 $('abrir-ajustes').addEventListener('click', () => $('ajustes').showModal());
@@ -673,6 +719,7 @@ document.addEventListener('keydown', (ev) => {
   const n = Number(ev.key);
   if (n >= 1 && n <= PESTANAS.length) alternarPestana(PESTANAS[n - 1]);
   else if (tecla === 'f') alternarPantallaCompleta();
+  else if (tecla === 'm' && !(vistaActual === 'interior' && seleccion !== null)) sonido.alternar(); // con un mueble elegido, M lo mueve
   else if (tecla === 'e') cambiarVista();
   else if (tecla === 'r' && vistaActual === 'interior') girar();
   else if (tecla === 'm' && vistaActual === 'interior') moverSeleccion();
@@ -916,6 +963,7 @@ Object.defineProperty(window, 'laCalle', {
       const r = $('calle').getBoundingClientRect();
       return h ? { x: r.left + ((h.x + h.ancho / 2) / 1600) * r.width, y: r.top + (450 / 900) * r.height } : null;
     },
+    sonido: () => sonido.estado(),
     vista: () => (vistaActual === 'interior'
       ? { vista: vistaActual, en3d: Boolean(vista3d), visitando, ...(vista3d?.info() ?? {}) }
       : { vista: vistaActual, en3d: Boolean(calle3d), ...(calle3d?.info() ?? {}) }),
@@ -932,6 +980,7 @@ function fotograma() {
   const minuto = minutoActual(ahora);
   const ocupacion = stats.capacidad > 0 ? Math.min(1, ultimoResumen.clientes / stats.capacidad) : 0;
   if (seleccion !== null && !objetoSeleccionado()) { seleccion = null; actualizarEdicion(); }
+  sonido.ambiente(visitando !== null && vistaActual === 'interior' ? 0.3 : ocupacion);
   if (vistaActual === 'interior') {
     // De visita se dibuja el local del vecino, sin nada de edición.
     const visto = visitando !== null ? estado.locales[visitando] ?? l : l;
@@ -954,6 +1003,7 @@ function fotograma() {
       motivo,
       seleccion: editable ? seleccion : null,
       oscuridad: minuto < 7 * 60 || minuto > 21 * 60 ? 1 : 0,
+      textoCobro: editable && ultimoResumen.porCliente > 0 ? (n) => `+${formatearMonedas(Math.round(ultimoResumen.porCliente * n))}` : null,
     });
   } else {
     vistaCalle().dibujar(performance.now(), {

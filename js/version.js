@@ -6,6 +6,9 @@ export const CHANGELOG = [
     version: '0.12.0',
     fecha: '2026-12-20',
     cambios: [
+      'Sonido: música tranquila de fondo, murmullo de restaurante que crece con la gente que hay dentro y efectos (cobro, campanilla de la puerta, clic, muebles, misión cumplida, subida de categoría y error). Todo se genera en el navegador, sin archivos de audio.',
+      'Botón de sonido en la barra de arriba (tecla M) y volúmenes de música y efectos en Ajustes. Se guardan en tu navegador; el sonido empieza con el primer clic. Con un mueble elegido, M sigue moviéndolo.',
+      'Sensación de juego en 3D: monedas y «+importe» que flotan sobre la mesa cuando un cliente paga, confeti al cumplir una misión o subir de categoría y un pequeño rebote al colocar un mueble.',
       'Tutorial por objetivos en el primer arranque: una tarjeta «Tutorial» con el objetivo actual y el progreso (n/6) te lleva por seis pasos (colocar una mesa, ajustar la carta, contratar un camarero, mejorar la fachada, ver las misiones y asomarte a la calle), con un resaltado pulsante sobre el botón o la pestaña que toca.',
       'Se puede ocultar con la ✕, saltar con «Saltar tutorial» y volver a verlo con «Repetir tutorial» (en Ajustes y en la pestaña Local). Si ya tenías una partida avanzada no te aparece.',
     ],

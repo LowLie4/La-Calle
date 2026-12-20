@@ -1,0 +1,299 @@
+// Sonido del juego: todo se sintetiza con WebAudio (osciladores y ruido), sin archivos ni dependencias.
+// Solo es parte visual/sensorial: puede usar Math.random (la simulación de js/sim no lo toca).
+//
+// Los navegadores no dejan sonar hasta que el jugador hace un gesto (política de autoplay), así que el
+// contexto de audio se crea de forma perezosa en `activar()`, que la aplicación llama en el primer clic o tecla.
+// Sin AudioContext (Node, navegadores antiguos) todo funciona como un «no hacer nada» sin lanzar errores.
+//
+// API: activar(), efecto(nombre), ambiente(ocupacion 0..1), silenciar(bool), alternar(),
+//      volumenMusica(v), volumenEfectos(v), estado(), alCambiar(fn).
+
+export const CLAVE_SONIDO = 'la-calle:sonido';
+export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error'];
+
+const POR_DEFECTO = { silencio: false, musica: 0.5, efectos: 0.8 };
+const limitar = (v, d) => (Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : d);
+
+// Notas (Hz) de una progresión tranquila en do mayor: Cmaj7 · Am7 · Fmaj7 · G6.
+const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+const ACORDES = [
+  [48, 55, 59, 64],
+  [45, 52, 55, 60],
+  [41, 48, 52, 57],
+  [43, 50, 55, 59],
+];
+const ARPEGIO = [0, 2, 1, 3, 2, 1, 3, 2]; // índices del acorde, una nota por corchea
+const PULSO = 60 / 76; // segundos por negra
+const ADELANTO = 1.2; // cuánto se programa por adelantado (s)
+
+/**
+ * Crea un motor de sonido. `contexto` permite inyectar un AudioContext simulado en las pruebas;
+ * `almacen` es el localStorage (o uno falso).
+ */
+export function crearSonido({ contexto, almacen } = {}) {
+  const Contexto = contexto ?? globalThis.AudioContext ?? globalThis.webkitAudioContext ?? null;
+  const memoria = almacen ?? (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })();
+
+  let ajustes = { ...POR_DEFECTO };
+  try {
+    const g = JSON.parse(memoria?.getItem(CLAVE_SONIDO) ?? 'null');
+    if (g && typeof g === 'object') {
+      ajustes = { silencio: Boolean(g.silencio), musica: limitar(g.musica, POR_DEFECTO.musica), efectos: limitar(g.efectos, POR_DEFECTO.efectos) };
+    }
+  } catch { /* guardado ilegible: se usan los valores por defecto */ }
+
+  let ctx = null;
+  let nodos = null; // { maestro, musica, efectos, murmullo }
+  let temporizador = null;
+  let proximoPulso = 0; // instante (del contexto) del siguiente compás por programar
+  let compas = 0;
+  let ocupacion = 0;
+  const ultimoEfecto = {};
+  const oyentes = new Set();
+
+  function guardar() {
+    try { memoria?.setItem(CLAVE_SONIDO, JSON.stringify(ajustes)); } catch { /* sin espacio: no pasa nada */ }
+    for (const f of oyentes) { try { f(estado()); } catch { /* un oyente roto no debe romper el sonido */ } }
+  }
+
+  const estado = () => ({ ...ajustes, activo: Boolean(ctx), disponible: Boolean(Contexto) });
+
+  function aplicarVolumenes() {
+    if (!nodos) return;
+    const t = ctx.currentTime;
+    nodos.maestro.gain.setTargetAtTime(ajustes.silencio ? 0 : 1, t, 0.03);
+    nodos.musica.gain.setTargetAtTime(ajustes.musica * 0.5, t, 0.05);
+    nodos.efectos.gain.setTargetAtTime(ajustes.efectos, t, 0.03);
+  }
+
+  // ---------- Bloques de síntesis ----------
+  /** Una nota: oscilador con envolvente (ataque corto, caída exponencial). */
+  function tono(destino, { f, f2 = null, t, dur, vol = 0.3, tipo = 'sine', ataque = 0.005, filtro = null }) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = tipo;
+    o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + ataque);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let salida = o;
+    if (filtro) {
+      const b = ctx.createBiquadFilter();
+      b.type = 'lowpass';
+      b.frequency.value = filtro;
+      o.connect(b);
+      salida = b;
+    }
+    salida.connect(g);
+    g.connect(destino);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  function bufferRuido() {
+    const n = Math.floor(ctx.sampleRate * 2);
+    const b = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+
+  /** Estallido corto de ruido filtrado (clics, golpes). */
+  function soplo(destino, { t, dur, vol = 0.2, frec = 2000, q = 1 }) {
+    const s = ctx.createBufferSource();
+    s.buffer = nodos.ruido;
+    const b = ctx.createBiquadFilter();
+    b.type = 'bandpass';
+    b.frequency.value = frec;
+    b.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(b); b.connect(g); g.connect(destino);
+    s.start(t);
+    s.stop(t + dur + 0.05);
+  }
+
+  const RECETAS = {
+    // Clinc de moneda: dos notas agudas brillantes.
+    cobro(d, t) {
+      tono(d, { f: hz(88), t, dur: 0.16, vol: 0.22, tipo: 'square', filtro: 6000 });
+      tono(d, { f: hz(95), t: t + 0.07, dur: 0.5, vol: 0.2, tipo: 'triangle' });
+      tono(d, { f: hz(107), t: t + 0.07, dur: 0.3, vol: 0.06, tipo: 'sine' });
+    },
+    // Campanilla de la puerta: dos notas de campana con armónicos.
+    campanilla(d, t) {
+      for (const [k, f] of [[0, hz(84)], [0.16, hz(79)]]) {
+        tono(d, { f, t: t + k, dur: 0.9, vol: 0.16, tipo: 'sine', ataque: 0.002 });
+        tono(d, { f: f * 2.76, t: t + k, dur: 0.35, vol: 0.05, tipo: 'sine', ataque: 0.002 });
+      }
+    },
+    clic(d, t) {
+      soplo(d, { t, dur: 0.03, vol: 0.18, frec: 3200, q: 2 });
+      tono(d, { f: 900, f2: 500, t, dur: 0.04, vol: 0.08, tipo: 'triangle' });
+    },
+    // Colocar o comprar un mueble: golpe sordo y un «tic» de madera.
+    colocar(d, t) {
+      tono(d, { f: 160, f2: 70, t, dur: 0.16, vol: 0.4, tipo: 'sine' });
+      soplo(d, { t, dur: 0.06, vol: 0.14, frec: 900, q: 1.5 });
+      tono(d, { f: hz(84), t: t + 0.09, dur: 0.18, vol: 0.1, tipo: 'triangle' });
+    },
+    // Misión cumplida: arpegio ascendente alegre.
+    mision(d, t) {
+      [72, 76, 79, 84].forEach((m, i) => tono(d, { f: hz(m), t: t + i * 0.09, dur: 0.35, vol: 0.18, tipo: 'triangle' }));
+    },
+    // Subida de categoría: fanfarria corta.
+    categoria(d, t) {
+      const notas = [[67, 0, 0.14], [67, 0.16, 0.14], [67, 0.32, 0.14], [72, 0.48, 0.5], [71, 0.98, 0.14], [74, 1.14, 0.7]];
+      for (const [m, k, dur] of notas) {
+        tono(d, { f: hz(m), t: t + k, dur, vol: 0.2, tipo: 'sawtooth', filtro: 2500, ataque: 0.01 });
+        tono(d, { f: hz(m - 12), t: t + k, dur, vol: 0.12, tipo: 'triangle' });
+      }
+    },
+    error(d, t) {
+      tono(d, { f: 220, f2: 150, t, dur: 0.22, vol: 0.2, tipo: 'square', filtro: 1200 });
+      tono(d, { f: 165, f2: 110, t: t + 0.12, dur: 0.28, vol: 0.2, tipo: 'square', filtro: 1200 });
+    },
+  };
+
+  // ---------- Música generativa ----------
+  /** Programa un compás: pad suave con el acorde y un arpegio tranquilo por encima. */
+  function programarCompas(t) {
+    const acorde = ACORDES[compas % ACORDES.length];
+    const m = nodos.musica;
+    for (const nota of acorde) {
+      tono(m, { f: hz(nota), t, dur: PULSO * 4.2, vol: 0.05, tipo: 'sine', ataque: 0.6 });
+    }
+    ARPEGIO.forEach((i, k) => {
+      if (Math.random() < 0.15) return; // algún hueco, para que no suene a máquina
+      const oct = 12 + (k % 4 === 3 ? 12 : 0);
+      tono(m, { f: hz(acorde[i] + oct), t: t + k * PULSO * 0.5, dur: PULSO * 1.4, vol: 0.06, tipo: 'triangle', ataque: 0.02 });
+    });
+    compas++;
+  }
+
+  function bucleMusica() {
+    if (!ctx) return;
+    // Con la pestaña oculta o en silencio no se programa nada (el reloj del contexto sigue avanzando).
+    if (!ajustes.silencio && ctx.state === 'running') {
+      if (proximoPulso < ctx.currentTime) proximoPulso = ctx.currentTime + 0.05;
+      while (proximoPulso < ctx.currentTime + ADELANTO) {
+        programarCompas(proximoPulso);
+        proximoPulso += PULSO * 4;
+      }
+    }
+  }
+
+  function arrancarAmbiente() {
+    const s = ctx.createBufferSource();
+    s.buffer = nodos.ruido;
+    s.loop = true;
+    const b = ctx.createBiquadFilter();
+    b.type = 'bandpass';
+    b.frequency.value = 520;
+    b.Q.value = 0.6;
+    const lfo = ctx.createOscillator();
+    const lfoGan = ctx.createGain();
+    lfo.frequency.value = 0.3;
+    lfoGan.gain.value = 0.25;
+    lfo.connect(lfoGan);
+    lfoGan.connect(nodos.murmullo.gain);
+    s.connect(b);
+    b.connect(nodos.murmullo);
+    s.start();
+    lfo.start();
+    aplicarAmbiente();
+  }
+
+  function aplicarAmbiente() {
+    if (!nodos) return;
+    nodos.murmullo.gain.setTargetAtTime(0.02 + ocupacion * 0.35, ctx.currentTime, 0.6);
+  }
+
+  // ---------- API ----------
+  /** Crea el contexto de audio (hay que llamarla desde un gesto del usuario) y arranca la música. */
+  function activar() {
+    if (!Contexto) return false;
+    try {
+      if (!ctx) {
+        ctx = new Contexto();
+        const maestro = ctx.createGain();
+        const musica = ctx.createGain();
+        const efectos = ctx.createGain();
+        const murmullo = ctx.createGain();
+        murmullo.gain.value = 0;
+        musica.connect(maestro);
+        murmullo.connect(musica);
+        efectos.connect(maestro);
+        maestro.connect(ctx.destination);
+        nodos = { maestro, musica, efectos, murmullo, ruido: null };
+        nodos.ruido = bufferRuido();
+        maestro.gain.value = ajustes.silencio ? 0 : 1;
+        aplicarVolumenes();
+        arrancarAmbiente();
+        temporizador = setInterval(bucleMusica, 250);
+        temporizador?.unref?.(); // en Node no mantiene vivo el proceso
+      }
+      if (ctx.state === 'suspended') ctx.resume?.();
+      bucleMusica();
+      return true;
+    } catch {
+      ctx = null; nodos = null;
+      return false;
+    }
+  }
+
+  function efecto(nombre) {
+    if (!ctx || ajustes.silencio || ctx.state === 'closed') return false;
+    const receta = RECETAS[nombre];
+    if (!receta) return false;
+    const t = ctx.currentTime;
+    if (t - (ultimoEfecto[nombre] ?? -1) < 0.04) return false; // evita acumular el mismo sonido
+    ultimoEfecto[nombre] = t;
+    try { receta(nodos.efectos, t + 0.01); } catch { return false; }
+    return true;
+  }
+
+  function ambiente(valor) {
+    const nueva = limitar(valor, 0);
+    if (Math.abs(nueva - ocupacion) < 0.02 && ctx) return; // se llama en cada fotograma: solo si cambia algo
+    ocupacion = nueva;
+    aplicarAmbiente();
+  }
+
+  function silenciar(si) {
+    ajustes.silencio = Boolean(si);
+    aplicarVolumenes();
+    guardar();
+    return ajustes.silencio;
+  }
+
+  const alternar = () => silenciar(!ajustes.silencio);
+
+  function volumenMusica(v) {
+    ajustes.musica = limitar(v, ajustes.musica);
+    aplicarVolumenes();
+    guardar();
+  }
+
+  function volumenEfectos(v) {
+    ajustes.efectos = limitar(v, ajustes.efectos);
+    aplicarVolumenes();
+    guardar();
+  }
+
+  function alCambiar(fn) { oyentes.add(fn); return () => oyentes.delete(fn); }
+
+  function cerrar() {
+    clearInterval(temporizador);
+    temporizador = null;
+    try { ctx?.close?.(); } catch { /* ya cerrado */ }
+    ctx = null; nodos = null;
+  }
+
+  return { activar, efecto, ambiente, silenciar, alternar, volumenMusica, volumenEfectos, estado, alCambiar, cerrar };
+}
+
+/** El sonido del juego (uno por página). */
+export const sonido = crearSonido();

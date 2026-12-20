@@ -73,6 +73,12 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   mejora la **Fachada** y mira qué te frena en **Local**.
 - Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche).
 - La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
+- **Sonido**: música tranquila de fondo, murmullo de restaurante que crece con la gente que hay dentro y efectos
+  (cobro, campanilla de la puerta, clic, muebles, misión cumplida, subida de categoría, error). Todo se sintetiza con
+  WebAudio (`js/ui/sonido.js`, sin archivos de audio) y empieza con el primer clic o tecla. El botón del altavoz de la
+  barra (o **M**; con un mueble elegido, **M** lo mueve) lo silencia, y los volúmenes de música y efectos están en
+  *Ajustes*. Se guardan en `la-calle:sonido`. En el interior 3D, al cobrar salen monedas y «+importe» sobre la mesa,
+  hay confeti al cumplir misiones o subir de categoría y los muebles rebotan al colocarse.
 
 ## Tutorial
 
@@ -156,7 +162,8 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
   es Fredoka (OFL). Licencias y autores en [`ASSETS.md`](ASSETS.md).
 - `css/estilo.css`: la interfaz de juego (HUD, barra de menús, ventanas, tarjetas de mejora y catálogo).
 - Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
-  `la-calle:tutorial` (progreso del tutorial), `la-calle:modo` (calle con amigos en la que juegas) y `la-calle:calle:<id>` (copia de cada calle con los cambios
+  `la-calle:tutorial` (progreso del tutorial), `la-calle:sonido` (silencio y volúmenes),
+  `la-calle:modo` (calle con amigos en la que juegas) y `la-calle:calle:<id>` (copia de cada calle con los cambios
   aún sin enviar). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
