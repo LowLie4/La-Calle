@@ -268,6 +268,27 @@ try {
   estado = await estadoDe();
   const tipos = estado.locales[0].plano.objetos.map((o) => o.tipo);
   for (const t of ['freidora', 'mesa_terraza', 'planta']) assert.ok(tipos.includes(t), t);
+  // Mejorar un mueble: se elige la planta, se ve su nivel (★☆☆) y el botón «Mejorar (nivel 2 · coste)».
+  await clicEnCasilla(pagina, 'sala', 5, 3);
+  assert.match(await pagina.textContent('#estado-edicion'), /Planta/);
+  assert.equal(await pagina.textContent('#estado-edicion .nivel-mueble'), '★☆☆');
+  const botonMejorar = pagina.locator('#estado-edicion button[data-edicion="mejorar"]');
+  assert.match(await botonMejorar.textContent(), /Mejorar \(nivel 2 · 🪙 45,00\)/);
+  const planta = estado.locales[0].plano.objetos.find((o) => o.tipo === 'planta');
+  const dineroMejora = (await estadoDe()).locales[0].dinero;
+  await botonMejorar.click();
+  await pagina.waitForTimeout(200);
+  estado = await estadoDe();
+  assert.equal(estado.locales[0].plano.objetos.find((o) => o.uid === planta.uid).nivel, 2);
+  assert.ok(estado.locales[0].dinero < dineroMejora, 'mejorar cobra (45 monedas: más de lo que entra en un intervalo)');
+  assert.equal(await pagina.textContent('#estado-edicion .nivel-mueble'), '★★☆');
+  assert.match(await pagina.textContent('#estado-edicion'), /\+0,45 ambiente/);
+  assert.equal(await botonMejorar.isDisabled(), true, 'el bar no deja pasar del nivel 2');
+  assert.match(await botonMejorar.textContent(), /categoría/);
+  assert.match(await pagina.textContent('#registro'), /Has mejorado: planta \(nivel 2\)/);
+  await pagina.waitForFunction(() => window.laCalle.vista().estrellas === 1, null, { timeout: 3000 });
+  await pagina.screenshot({ path: 'capturas/2c-mueble-mejorado.png' });
+  await pagina.keyboard.press('Escape');
   await pagina.waitForTimeout(1500);
   await pagina.screenshot({ path: 'capturas/2-interior.png' });
   // Cámara: girar con X y Z, acercar con la rueda, y cambiar la calidad (se guarda aparte de la partida).
