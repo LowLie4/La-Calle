@@ -604,13 +604,13 @@ function panelMisiones(local, analisis, intervalo = 0) {
   } else {
     cierre = `<button class="boton comprar traspaso" data-accion="traspasar" ${motivo ? 'disabled' : ''}>
         <small>${motivo ? 'Cuando cumplas todas las misiones' : '¡Todo listo!'}</small><b>Traspasar y abrir: ${escapar(siguiente.nombre)} ${siguiente.icono}</b></button>
-      <p class="nota">${motivo ? `${escapar(motivo)} (${hechas} de ${misiones.length}).` : 'Empiezas de cero, pero tu nuevo local ganará más dinero.'}</p>`;
+      <p class="nota">${motivo ? `${escapar(motivo)} (${hechas} de ${misiones.length}).` : 'Empiezas de cero: tu nuevo local ganará más dinero, pero todo costará más y la clientela será más exigente.'}</p>`;
   }
   return `<article class="mejora categoria-actual">
       <div class="mejora-icono" style="--tono:#f2d28a" aria-hidden="true">${cat.icono}</div>
       <h3>${escapar(cat.nombre)}</h3>
       <p>${escapar(cat.descripcion)}</p>
-      <p class="sueldo">📈 Ingresos ×${String(cat.multiplicador / 100).replace('.', ',')} · categoría ${actual + 1} de ${CATEGORIAS.length}</p>
+      <p class="sueldo">📈 Ingresos ×${String(cat.multiplicador / 100).replace('.', ',')} · 💸 costes ×${String(cat.costes / 100).replace('.', ',')}${cat.exigencia > 100 ? ` · 🧐 clientes +${cat.exigencia - 100} % exigentes` : ''} · categoría ${actual + 1} de ${CATEGORIAS.length}</p>
     </article>
     <ol class="recorrido" aria-label="Recorrido de categorías">${pasos}</ol>
     ${tarjetaDiarias(local, intervalo)}

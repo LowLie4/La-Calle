@@ -624,7 +624,8 @@ function pedirTraspaso() {
   $('traspaso-detalle').innerHTML = `
     <li><b>Empiezas de cero:</b> pierdes el dinero, los muebles y las mejoras de ahora.</li>
     <li>Conservas el nombre, tus récords en el historial y a tus vecinos de la calle.</li>
-    <li><b>A cambio</b>, un local de ${siguiente.nombre.toLowerCase()} gana más dinero (×${String(siguiente.multiplicador / 100).replace('.', ',')}).</li>`;
+    <li><b>A cambio</b>, un local de ${siguiente.nombre.toLowerCase()} gana más dinero (×${String(siguiente.multiplicador / 100).replace('.', ',')}).</li>
+    <li><b>Pero es más difícil:</b> todo cuesta más (×${String(siguiente.costes / 100).replace('.', ',')}) y la clientela es más exigente (+${siguiente.exigencia - 100} %): espera más calidad, ambiente y fama.</li>`;
   $('traspaso-confirmar').textContent = `Traspasar y abrir ${siguiente.nombre.toLowerCase()}`;
   const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
   $('traspaso-estilos').innerHTML = `<legend>🎨 Estilo del nuevo local (después ya no se cambia)</legend>`
