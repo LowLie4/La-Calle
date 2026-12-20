@@ -66,11 +66,11 @@ test('el cobro apunta el día, los cobros de hoy y el intervalo', () => {
 test('juegos y resultados desconocidos se rechazan, y nunca se cobra sin intervalo', () => {
   const e = nuevo();
   assert.equal(cobrar(e, 'ajedrez').error, 'Ese minijuego no existe.');
-  assert.equal(cobrar(e, undefined).ok, false);
+  assert.equal(cobrar(e, null).ok, false);
   assert.equal(cobrar(e, 'toString').ok, false);
   assert.equal(cobrar(e, 'cocina', 'genial').error, 'El resultado del minijuego no es válido.');
   assert.equal(cobrar(e, 'cocina', 'fallo').ok, false);
-  assert.equal(cobrar(e, 'cocina', undefined).ok, false);
+  assert.equal(cobrar(e, 'cocina', null).ok, false);
   for (const r of RESULTADOS) assert.equal(cobrar(e, 'cocina', r).ok, true);
   // Sin contexto de reloj (como en los bots) no se cobra.
   const l = structuredClone(e.locales[0]);
