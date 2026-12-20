@@ -179,6 +179,20 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   El servidor lo rehace con la misma simulación: si algo no cuadra (dinero inventado, una compra imposible),
   manda él y te avisa. Se sincroniza al momento tras cada cambio y cada 20 segundos.
 - Si nadie de la calle juega, la calle se duerme: cada local cierra al pasar su límite sin conexión.
+- **Chat de calle** (pestaña **Chat**, tecla 0): aparece solo cuando juegas en una calle con amigos (en solitario
+  no hay pestaña y la tecla 0 no hace nada). Escribe y pulsa **Enter** (o «Enviar»). Es solo de calle: lo leen
+  todos los miembros y no hay mensajes privados. Cada mensaje lleva el nombre de quien lo escribe y la hora; los
+  tuyos salen a la derecha. Al entrar se cargan los últimos 100. Un punto rojo con el número de mensajes sin leer
+  avisa en la pestaña y, con el chat cerrado, suena un pitido suave cuando escribe otro jugador (no suena en
+  silencio). La lista baja sola salvo que hayas subido a leer: entonces sale «↓ n mensajes nuevos».
+  - Límites: **280 caracteres** por mensaje (recortado y sin vacíos) y **un mensaje por segundo** («Vas muy
+    rápido, espera un momento»). El texto siempre se pinta como texto: el HTML no hace nada.
+  - Sin conexión el chat avisa, conserva lo que estabas escribiendo y se pone al día solo al volver. El chat no
+    forma parte de la partida: no cambia el estado de la calle ni su versión.
+  - En el servidor son dos operaciones de la función `sync` (`enviarMensaje` y `listarMensajes`) y una tabla
+    `mensajes` que solo pueden leer los miembros de la calle (nadie inserta directamente: solo la función Edge).
+    **Tras mezclar esta versión hay que volver a lanzar el workflow manual «Desplegar Supabase»** para crear la
+    tabla y publicar las operaciones nuevas.
 - Para activarlo en tu copia del juego hace falta un proyecto de Supabase: mira [`docs/supabase.md`](docs/supabase.md).
 
 ## Instalar el juego
@@ -248,9 +262,11 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
   con el servidor de prueba (`servidorPrueba.js`, solo en desarrollo con `?red-prueba`), la partida en línea con
-  su cola de acciones y la conciliación con el servidor (`enLinea.js`) y la pestaña Amigos (`panelAmigos.js`).
+  su cola de acciones y la conciliación con el servidor (`enLinea.js`), la pestaña Amigos (`panelAmigos.js`) y el
+  chat de calle (`chat.js`: mensajes y no leídos; la pestaña está en `js/ui/panelChat.js`).
 - `servidor/`: núcleo del servidor, en JavaScript puro: `sync.js` (crear, unirse, sincronizar; rehace las acciones
-  y rechaza las que no valen) y `almacenPostgres.js` (lo guarda en Postgres).
+  y rechaza las que no valen; también `enviarMensaje` y `listarMensajes` del chat), `textoMensaje.js` (reglas del
+  texto de un mensaje, compartidas con el navegador) y `almacenPostgres.js` (lo guarda en Postgres).
 - `supabase/`: `migrations/` (tablas, RLS y funciones; los cambios de base de datos van siempre en migraciones nuevas),
   `functions/sync/` (la función Edge, en Deno) y `pruebas/` (imitación de Supabase y comprobación de permisos).
 - `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, ciclo de servicio del interior en `servicio.js` y bucle principal).
@@ -267,7 +283,7 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 - Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
   `la-calle:tutorial` (progreso del tutorial), `la-calle:sonido` (silencio y volúmenes),
   `la-calle:modo` (calle con amigos en la que juegas) y `la-calle:calle:<id>` (copia de cada calle con los cambios
-  aún sin enviar). No se renombran.
+  aún sin enviar) y `la-calle:chat-leido:<id de calle>` (último mensaje del chat que viste). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
 - `js/ui/dispositivo.js`: detección de móvil/tableta/escritorio y del modo de controles; `js/ui/instalacion.js`: botón de instalar, registro del service worker y aviso de versión nueva.

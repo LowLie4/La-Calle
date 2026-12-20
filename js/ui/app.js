@@ -26,7 +26,7 @@ import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
 import { sonido } from './sonido.js';
 import {
-  PESTANAS, TECLAS_PESTANAS, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
+  PESTANAS, TECLAS_PESTANAS, pestanaDeTecla, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
   edicionNivelMueble,
 } from './paneles.js';
 import { notaMedia } from '../sim/resenas.js';
@@ -38,6 +38,8 @@ import { redDisponible, modoPrueba } from '../red/config.js';
 import { obtenerConexion, vuelveDeEntrar } from '../red/conexion.js';
 import { crearPartidaEnLinea } from '../red/enLinea.js';
 import { renderAmigos } from '../red/panelAmigos.js';
+import { crearChat } from '../red/chat.js';
+import { crearPanelChat } from './panelChat.js';
 import { crearTutorial } from './tutorial.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
@@ -87,7 +89,15 @@ function olvidarInvitacion() {
 const CLAVE_MODO = 'la-calle:modo'; // calle con amigos en la que se juega ({ id, nombre, codigo, indice }); sin ella, solitario
 const avisosInicio = [];
 let enLinea = null; // partida en una calle con amigos (js/red/enLinea.js)
+let chat = null; // chat de esa calle (js/red/chat.js); null en solitario
 let estado = null;
+// Pestaña «Chat»: se monta una vez y se va completando (no se redibuja entera como los demás menús).
+const panelChat = crearPanelChat({
+  obtenerChat: () => chat,
+  nombreDe: (m) => m.nombre || estado.locales[m.indice]?.nombre || T.chat.vecino,
+  alCerrar: () => cerrarVentana(),
+  alEnviado: () => conexionCalle?.avisarMensajes?.(),
+});
 const calleGuardada = (() => {
   if (!redDisponible) return null;
   try { const c = JSON.parse(almacen.getItem(CLAVE_MODO)); return c?.id ? c : null; } catch { return null; }
@@ -412,6 +422,8 @@ function actualizarBarra(ahora) {
 function renderPanel(forzar = false) {
   tutorial.actualizar(estado, ventanaAbierta ? pestana : null); // tutorial por objetivos (js/ui/tutorial.js)
   actualizarBotones($('estado-edicion'), local().dinero); // «Mejorar» del mueble elegido, según el dinero
+  const chatAbierto = ventanaAbierta && pestana === 'chat' && !document.hidden;
+  if (chat?.establecerAbierto(chatAbierto) && chatAbierto) programarChat(); // al abrirlo, se pregunta por novedades ya
   const contenido = $('contenido');
   const escribiendo = contenido.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
   if (escribiendo && !forzar) {
@@ -427,15 +439,24 @@ function renderPanel(forzar = false) {
   const avisos = {};
   if (avisoMisiones) avisos.misiones = avisoMisiones;
   if (avisoResena) avisos.opiniones = 'Hay una reseña mala nueva';
+  const numeros = {};
+  const sinLeer = chat?.estado().noLeidos ?? 0;
+  if (sinLeer > 0) { avisos.chat = T.chat.sinLeer(sinLeer); numeros.chat = sinLeer; }
   // Solo se redibuja la barra si cambió: si no, un toque que empieza justo antes de un redibujado (cada intervalo del juego)
   // pierde su botón y no llega a hacer clic.
-  const htmlPestanas = renderPestanas(ventanaAbierta ? pestana : null, avisos);
+  const htmlPestanas = renderPestanas(ventanaAbierta ? pestana : null, avisos, numeros, enLinea ? [] : ['chat']);
   if (htmlPestanas !== ultimoHtmlPestanas) { $('pestanas').innerHTML = htmlPestanas; ultimoHtmlPestanas = htmlPestanas; }
   $('ventana').hidden = !ventanaAbierta;
   document.body.classList.toggle('con-ventana', ventanaAbierta);
   if (!ventanaAbierta) { filtroVisto = null; return; }
   $('ventana-icono').textContent = ICONOS_PESTANA[pestana] ?? '';
   $('ventana-titulo').textContent = T.pestanas[pestana];
+  if (pestana === 'chat') {
+    panelChat.montar(contenido); // idempotente: si ya está montado solo se completa
+    panelChat.actualizar();
+    return;
+  }
+  panelChat.desmontar();
   contenido.innerHTML = pestana === 'amigos' ? renderAmigos(infoAmigos())
     : renderPestana(pestana, estado, modo, localElegido, { miembros: enLinea ? enLinea.miembros() : [], ahora: Date.now(), visitando }, filtroTienda);
   contenido.scrollTop = scroll;
@@ -462,7 +483,7 @@ function mostrarFiltroActivo(fila, scrollAnterior) {
 
 /** Abre la ventana de un menú (o la deja abierta si ya lo estaba). */
 function cambiarPestana(id) {
-  if (!PESTANAS.includes(id)) return;
+  if (!PESTANAS.includes(id) || (id === 'chat' && !enLinea)) return; // el Chat es solo para calles con amigos
   const nueva = id !== pestana || !ventanaAbierta;
   pestana = id;
   ventanaAbierta = true;
@@ -471,6 +492,7 @@ function cambiarPestana(id) {
     if (id === 'amigos') refrescarAmigos();
   }
   renderPanel(true);
+  if (id === 'chat' && nueva && !dispositivo.tactil()) panelChat.enfocar(); // con el dedo no: saltaría el teclado
 }
 
 function cerrarVentana() {
@@ -1016,9 +1038,11 @@ document.addEventListener('keydown', (ev) => {
   if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (document.querySelector('dialog[open]')) return; // con un diálogo abierto, las teclas son suyas
   const tecla = ev.key.toLowerCase();
-  const n = Number(ev.key);
-  if (n >= 1 && n <= TECLAS_PESTANAS.length) alternarPestana(TECLAS_PESTANAS[n - 1]);
-  else if (tecla === 'f') alternarPantallaCompleta();
+  const idPestana = pestanaDeTecla(ev.key);
+  if (idPestana) {
+    ev.preventDefault(); // que el dígito no se escriba en el campo del chat que se enfoca al abrirlo
+    if (idPestana !== 'chat' || enLinea) alternarPestana(idPestana);
+  } else if (tecla === 'f') alternarPantallaCompleta();
   else if (tecla === 'm' && !(vistaActual === 'interior' && seleccion !== null)) sonido.alternar(); // con un mueble elegido, M lo mueve
   else if (tecla === 'e') cambiarVista();
   else if (tecla === 'r' && vistaActual === 'interior') girar();
@@ -1050,6 +1074,7 @@ document.addEventListener('visibilitychange', () => {
   else {
     if (ponerAlDia(Date.now())) renderPanel();
     if (enLinea) programarSync(300);
+    if (chat) { renderPanel(); programarChat(300); }
   }
 });
 
@@ -1095,6 +1120,34 @@ async function sincronizarAhora() {
   actualizarIndicadorRed();
   if (pestana === 'amigos') renderPanel();
   programarSync(syncCada());
+}
+
+// Chat de calle: pregunta por mensajes nuevos cada poco (más a menudo con el chat abierto) y enseguida cuando un
+// vecino avisa por el canal de la calle (Supabase Realtime, broadcast). Es independiente de la sincronización de la partida.
+const CHAT_ABIERTO = 3000, CHAT_CERRADO = 12000, CHAT_OCULTO = 60000; // ms
+const chatCada = () => (document.hidden ? CHAT_OCULTO : ventanaAbierta && pestana === 'chat' ? CHAT_ABIERTO : CHAT_CERRADO);
+let temporizadorChat = 0;
+function programarChat(ms = chatCada()) {
+  if (!chat) return;
+  clearTimeout(temporizadorChat);
+  temporizadorChat = setTimeout(async () => {
+    await chat.actualizar();
+    programarChat();
+  }, ms);
+}
+if (enLinea) {
+  chat = crearChat({
+    calle: calleGuardada.id,
+    llamar: (p) => conexionCalle.llamar(p),
+    almacen,
+    alCambiar: () => { if (ventanaAbierta && pestana === 'chat') panelChat.actualizar(); renderPanel(); },
+    alLlegar: () => sonido.efecto('mensaje'), // pitido suave de un mensaje de otro con el chat cerrado (si no estás en silencio)
+  });
+}
+/** Un vecino avisa de que hay mensajes nuevos: se pregunta enseguida (con un poco de azar). */
+function alMensajeDeVecino() {
+  if (!chat || document.hidden) return;
+  programarChat(100 + Math.floor(Math.random() * 400));
 }
 
 /** Un vecino avisa de que ha cambiado algo: sincronizar pronto (con un poco de azar, para no ir todos a la vez). */
@@ -1256,6 +1309,9 @@ Object.defineProperty(window, 'laCalle', {
     /** Estado de la partida en línea (null en solitario). */
     enLinea: () => (enLinea ? { ...enLinea.info(), avisosRecibidos } : null),
     sincronizar: () => (enLinea ? sincronizarAhora() : Promise.resolve()),
+    /** Chat de calle (null en solitario): mensajes y estado, y forzar una consulta (para las pruebas automáticas). */
+    chat: () => (chat ? { ...chat.estado(), mensajes: structuredClone(chat.mensajes()) } : null),
+    actualizarChat: () => (chat ? chat.actualizar() : Promise.resolve()),
     /** Centro de una casilla del interior en coordenadas de pantalla (para las pruebas automáticas). */
     pantallaDeCasilla(zona, x, y) {
       if (vista3d) return vista3d.pantallaDeCasilla(local(), zona, x, y);
@@ -1367,13 +1423,15 @@ pintarControles();
 const instalacion = crearInstalacion({ bloque: $('instalar-bloque'), boton: $('instalar-app'), ayuda: $('instalar-ayuda'), avisar: (t) => avisar(t, 4000) });
 registrarServiceWorker({ avisar });
 $('version').textContent = `La Calle v${VERSION}`;
-$('teclas-pestanas').textContent = String(TECLAS_PESTANAS.length);
+$('teclas-pestanas').textContent = String(Math.min(9, TECLAS_PESTANAS.length));
+$('ayuda-chat').hidden = !redDisponible;
 if (enLinea) {
   registrar(`👥 Juegas en la calle «${calleGuardada.nombre}» con tus amigos. Código para invitar: ${calleGuardada.codigo}.`);
   for (const t of avisosInicio) registrar(t);
   ponerAlDia(Date.now());
   programarSync(syncCada());
-  conexionCalle?.escucharCalle?.(calleGuardada.id, alAvisoDeVecino);
+  conexionCalle?.escucharCalle?.(calleGuardada.id, alAvisoDeVecino, alMensajeDeVecino);
+  if (chat) { chat.actualizar(); programarChat(); }
 } else if (esNueva) registrar(T.bienvenida);
 else {
   if (llegaLaCalle) registrar(dispositivo.tactil() ? T.llegaCalle.replace(' (tecla 6)', '') : T.llegaCalle);

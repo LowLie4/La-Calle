@@ -473,6 +473,73 @@ try {
   }
 
   {
+    // Chat de calle en el móvil (servidor de prueba dentro de la página): la hoja inferior deja a la vista el campo y el
+    // botón (de 44 px) por encima de la barra de pestañas, no se enfoca solo (saltaría el teclado) y escribir y enviar funciona.
+    const c = await navegador.newContext(MOVILES['iPhone 13 (390×844)']);
+    await c.addInitScript(() => {
+      try { if (!localStorage.getItem('la-calle:tutorial')) localStorage.setItem('la-calle:tutorial', JSON.stringify({ paso: 6, saltado: true, completado: false })); } catch { /* about:blank */ }
+    });
+    const pagina = await c.newPage();
+    pagina.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errores.push(`[${m.type()}] ${m.text()}`); });
+    pagina.on('pageerror', (e) => errores.push(`[pageerror] ${e.message}`));
+    const URL_CHAT = `${URL}?red-prueba`;
+    await pagina.goto(URL_CHAT);
+    await pagina.waitForFunction(() => window.laCalle?.vista().en3d && window.laCalle.vista().modelos && window.laCalle.vista().personajes, null, { timeout: 40000 });
+    assert.equal(await pagina.locator('#pestanas [data-pestana="chat"]').count(), 0, 'en solitario no hay pestaña Chat');
+    await pagina.tap('#pestanas [data-pestana="amigos"]');
+    await pagina.fill('form[data-amigos="enlace"] input[name="email"]', 'movil@prueba.es');
+    await pagina.tap('form[data-amigos="enlace"] button[type="submit"]');
+    await pagina.waitForSelector('form[data-amigos="crear"]');
+    await pagina.fill('form[data-amigos="crear"] input[name="nombreCalle"]', 'Calle Móvil');
+    await pagina.fill('form[data-amigos="crear"] input[name="nombreLocal"]', 'Casa Móvil');
+    await pagina.selectOption('form[data-amigos="crear"] select[name="bots"]', '0');
+    await pagina.tap('form[data-amigos="crear"] button[type="submit"]');
+    await pagina.waitForURL(URL_CHAT);
+    await pagina.waitForFunction(() => window.laCalle?.enLinea()?.ultimaSync && window.laCalle.vista().en3d, null, { timeout: 40000 });
+    await pagina.tap('#pestanas [data-pestana="chat"]');
+    await pagina.waitForSelector('.chat-form');
+    await pagina.waitForTimeout(400);
+    const dockChat = await rect(pagina, '#pestanas [data-pestana="chat"]');
+    const campo = await rect(pagina, '.chat-campo');
+    const enviar = await rect(pagina, '.chat-enviar');
+    const dock = await rect(pagina, '#pestanas');
+    const hoja = await rect(pagina, '#ventana');
+    assert.ok(campo.h >= 43.5 && enviar.h >= 43.5 && enviar.w >= 43.5, `campo (${campo.h}) y botón (${enviar.h}×${enviar.w}) de 44 px`);
+    assert.ok(campo.b <= dock.y && hoja.b <= dock.y + 1, `el campo (${campo.b}) queda por encima de la barra de pestañas (${dock.y})`);
+    assert.ok(campo.x >= 0 && campo.r <= 390 && enviar.r <= 390 && campo.y >= hoja.y, 'campo y botón caben en la hoja y en la pantalla');
+    assert.notEqual(await pagina.evaluate(() => document.activeElement?.className), 'chat-campo', 'con el dedo el campo no se enfoca solo');
+    console.log(`  (pestaña Chat en la barra: ${Math.round(dockChat.w)}×${Math.round(dockChat.h)} px con ${await pagina.locator('#pestanas [data-pestana]').count()} pestañas)`);
+    await pagina.tap('.chat-campo');
+    await pagina.keyboard.type('Hola desde el móvil');
+    await pagina.tap('.chat-enviar');
+    await pagina.waitForSelector('.chat-mensaje.mio');
+    assert.equal(await pagina.textContent('.chat-mensaje.mio .chat-texto'), 'Hola desde el móvil');
+    assert.equal(await pagina.inputValue('.chat-campo'), '');
+    await pagina.screenshot({ path: 'capturas/movil-chat.png' });
+    // Teclado en pantalla (simulado: Chromium headless no lo tiene): el visualViewport se encoge 330 px y la hoja sube.
+    await pagina.evaluate(() => {
+      const vv = window.visualViewport;
+      Object.defineProperty(vv, 'height', { configurable: true, get: () => window.innerHeight - 330 });
+      vv.dispatchEvent(new Event('resize'));
+    });
+    await pagina.waitForFunction(() => document.body.classList.contains('teclado-abierto'));
+    await pagina.waitForTimeout(300);
+    const conTeclado = await rect(pagina, '.chat-form');
+    const campoConTeclado = await rect(pagina, '.chat-campo');
+    const hojaConTeclado = await rect(pagina, '#ventana');
+    assert.ok(hojaConTeclado.b <= 844 - 330 && campoConTeclado.b <= 844 - 330, `con el teclado (330 px) el campo (${campoConTeclado.b}) queda por encima de él`);
+    assert.ok(campoConTeclado.y >= 0 && hojaConTeclado.y >= 0 && conTeclado.h > 0, 'y la hoja sigue entera en pantalla');
+    await pagina.screenshot({ path: 'capturas/movil-chat-teclado.png' });
+    await pagina.evaluate(() => {
+      delete window.visualViewport.height;
+      window.visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await pagina.waitForFunction(() => !document.body.classList.contains('teclado-abierto'));
+    await c.close();
+    console.log('✔ chat en móvil: campo y botón de 44 px por encima de la barra, enviar con toques y hoja por encima del teclado (simulado)');
+  }
+
+  {
     // Tutorial: en táctil no menciona teclas y se aparta mientras se edita; en escritorio sigue igual.
     const c = await navegador.newContext(MOVILES['iPhone 13 (390×844)']);
     const pagina = await c.newPage();
