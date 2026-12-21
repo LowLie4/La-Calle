@@ -1,7 +1,14 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.18.1';
+export const VERSION = '0.18.2';
 
 export const CHANGELOG = [
+  {
+    version: '0.18.2',
+    fecha: '2026-12-21',
+    cambios: [
+      'Arreglo del minijuego de la sartén: por mucho que pulsaras, la barra no llegaba nunca a cero y el juego no se acababa. Ahora se apaga en el momento en que una pulsación deja el fuego a cero.',
+    ],
+  },
   {
     version: '0.18.1',
     fecha: '2026-12-21',
