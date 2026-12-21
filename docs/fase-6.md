@@ -8,11 +8,35 @@ Reglas que siguen valiendo: no renombrar claves ya creadas, cambios de estado co
 determinista (sin `Math.random`, `exp`, `pow`, `log`, trigonometría ni `**` en `js/sim`), todo en español, y las pruebas
 de navegador las hace el usuario (los agentes no ejecutan pruebas).
 
+## Bloque 0 · Decoración y personalización (lo primero de la fase)
+
+Hoy decorar es rellenar una barra de «ambiente» con 5 objetos y la fachada son mejoras numéricas; dos locales de la misma
+categoría se ven casi iguales. Se hace en tres PRs, en este orden. Reglas: lo cosmético no cambia la economía (solo los
+objetos decorativos suman ambiente, con tope), sin anuncios ni compras con dinero real, costes escalados por categoría
+como los muebles, y nada de texto libre visible a los amigos más allá del nombre del local (que ya existe).
+
+Estado nuevo: campo `apariencia` en el local (paredes, suelo, toldo, logo, uniformes, mascota) con migración y una acción
+`personalizar` validada por el servidor; materiales nuevos en la vista 3D.
+
+- **0.1 Paredes, suelo, fachada y logo** (se ve al instante y es lo más enseñable):
+  elegir material y color de paredes y suelo por zona (se reutilizan las texturas CC0 de ambientCG), color del toldo y
+  tipo de rótulo, un logo de un conjunto cerrado de iconos y colores, y color de uniformes y gorros del personal. La
+  fachada y el logo se ven también cuando un amigo visita el local o mira la calle.
+- **0.2 Más decoración con sentido:** unos 20–25 objetos decorativos nuevos (cuadros, cortinas, acuario, neón, chimenea,
+  farolillos, estantería de vinos…), cada uno con una etiqueta de estilo: los del estilo del local rinden más ambiente.
+  Rendimiento decreciente por repetir el mismo objeto (diez plantas no valen diez veces una), para empujar a mezclar.
+- **0.3 Premios que se enseñan:** trofeos y detalles que solo se ganan jugando (logros, subir de categoría, temporadas,
+  estrellas de prestigio), en una «pared de la fama», y una mascota (gato o perro) que pasea por el local. Esto se hace
+  junto a los logros (B6) y al prestigio (A2), que son los que dan los premios.
+
 ## Bloque A · Después del restaurante de lujo (lo más pedido)
 
 Hoy, al cumplir las misiones del último restaurante, no hay nada más que hacer. Este bloque da un final abierto.
 
-1. **Varias plantas en el restaurante de lujo** (idea del usuario).
+1. **Crecer el restaurante de lujo: ampliar muchísimo la planta baja y, más adelante, varias plantas** (idea del usuario).
+   Recomendación: empezar por ampliar la planta baja con muchas más ampliaciones (más ancho y fondo; barato, resuelve
+   también «el local más grande» del punto 3 y deja que la regla de la distancia del pase a las mesas y el agobio se vuelvan
+   interesantes) y dejar las plantas para una segunda etapa si se ve que hacen falta. Lo que sigue describe las plantas.
    - Solo disponible en la última categoría: ampliar el local hacia arriba como obras nuevas (planta 1, 2, 3…), con
      coste creciente y una escalera como objeto obligatorio.
    - Cada planta es una sala más (más plazas); el servicio, el pase de cocina y la puerta siguen en la planta baja, así
@@ -69,5 +93,6 @@ Hoy, al cumplir las misiones del último restaurante, no hay nada más que hacer
 - Cadena de locales (varios locales a la vez): cambia la simulación y la interfaz enteras.
 
 ## Orden propuesto
-A1 plantas → A2 prestigio → B6 logros → B7 estrellas y títulos → B4/B5 ranking y temporadas → C8 clientes especiales →
-resto. El bloque D se va colando entre medias, empezando por D13 y D14, que evitan fallos al desplegar.
+Primero el bloque 0 (0.1 → 0.2), antes que nada de lo demás de la fase. Después A1 (ampliar el restaurante de lujo) →
+A2 prestigio → B6 logros (con 0.3 trofeos y mascota) → B7 estrellas y títulos → B4/B5 ranking y temporadas → C8 clientes
+especiales → resto. El bloque D se va colando entre medias, empezando por D13 y D14, que evitan fallos al desplegar.
