@@ -40,12 +40,23 @@ export default {
     let t = 0;
     let acabado = false;
 
+    // Se apaga en el instante en que la pulsación deja el fuego a cero. Antes se comprobaba en el siguiente
+    // fotograma, después de sumarle el crecimiento: el fuego nunca llegaba a 0 y la barra se quedaba a un punto.
+    function apagar() {
+      acabado = true;
+      barra.fijar(0);
+      llamas.style.opacity = '0';
+      estado.textContent = '¡Apagado! 💨';
+      terminar(t < PERFECTO_EN ? 'perfecto' : 'bien');
+    }
+
     function golpe() {
       if (acabado) return;
-      fuego = Math.max(0, fuego - POR_PULSACION);
+      fuego -= POR_PULSACION;
       boton.classList.remove('pulsado');
       void boton.offsetWidth; // reinicia la animación del botón
       boton.classList.add('pulsado');
+      if (fuego <= 0) apagar();
     }
     boton.addEventListener('pointerdown', (ev) => { ev.preventDefault(); golpe(); });
     boton.addEventListener('click', (ev) => { if (ev.detail === 0) golpe(); }); // el clic de teclado (Espacio con el foco en el botón)
@@ -59,12 +70,7 @@ export default {
       barra.fijar(f);
       llamas.style.fontSize = `${2 + f * 4.5}rem`;
       llamas.style.opacity = String(0.35 + f * 0.65);
-      if (fuego <= 0) {
-        acabado = true;
-        llamas.style.opacity = '0';
-        estado.textContent = '¡Apagado! 💨';
-        terminar(t < PERFECTO_EN ? 'perfecto' : 'bien');
-      } else if (fuego >= 1 || t >= LIMITE) {
+      if (fuego >= 1 || t >= LIMITE) {
         acabado = true;
         estado.textContent = '¡Se ha extendido el fuego!';
         terminar('fallo');
