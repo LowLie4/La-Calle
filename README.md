@@ -340,4 +340,4 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 ## Próximas fases
 
 5. Visitas, clasificaciones y registro de la calle (los eventos de calle ya están).
-6. Prestigio, temporadas, equilibrio y pulido.
+6. Prestigio, plantas del restaurante de lujo, logros, temporadas y pulido: el plan detallado, ordenado por bloques, está en [`docs/fase-6.md`](docs/fase-6.md).
