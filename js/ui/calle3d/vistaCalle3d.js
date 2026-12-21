@@ -13,10 +13,11 @@ import {
 } from '../interior3d/texturas.js';
 import {
   texturaRotuloLocal, texturaPlacaCategoria, texturaForja, texturaVentana, texturaPersianaMetalica, texturaPizarra, texturaCartel,
-  texturaEtiqueta, crearEtiqueta, texturaCebra,
+  texturaEtiqueta, crearEtiqueta, texturaCebra, crearTexturaLogo,
 } from './texturasCalle.js';
 import { formatearMonedas } from '../../formato.js';
 import { crearAmbienteEvento } from './ambienteEvento.js';
+import { opcionDe, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../../sim/datos/apariencia.js';
 
 const ALTO_PB = 2.0; // planta baja (el restaurante)
 const ALTO_PISO = 1.3; // pisos de viviendas
@@ -494,14 +495,31 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     // Escalón.
     caja(1.0, 0.06, 0.3, mat({ color: '#b8ad9a' }), xPuerta, 0.03, 0.15, { sombra: false });
 
-    // Rótulo.
+    // Rótulo (con el aspecto elegido: tipo de rótulo y logo; ver datos/apariencia.js).
+    const ap = e.apariencia ?? {};
+    const opRotulo = ap.rotulo && ap.rotulo !== 'base' ? opcionDe('rotulo', ap.rotulo) ?? null : null;
     const fondo = est.rotulo;
-    const texRotulo = texturaRotuloLocal(e.nombre, fondo, n.rotulo);
-    const brilloRotulo = n.rotulo > 0 ? 0.35 + n.rotulo * 0.12 : 0.12;
+    const texRotulo = texturaRotuloLocal(e.nombre, fondo, n.rotulo, opRotulo);
+    const brilloRotulo = opRotulo ? opRotulo.brillo + n.rotulo * 0.04 : n.rotulo > 0 ? 0.35 + n.rotulo * 0.12 : 0.12;
     const matRotulo = nocturno(mat({ map: texRotulo, emissive: '#ffffff', emissiveMap: texRotulo, roughness: 0.6 }), brilloRotulo);
     const anchoRotulo = w - 0.5;
+    const icono = ap.logo && ap.logo.icono !== 'ninguno' && Object.hasOwn(MAPA_ICONOS_LOGO, ap.logo.icono) ? MAPA_ICONOS_LOGO[ap.logo.icono] : null;
     caja(anchoRotulo + 0.08, 0.5, 0.06, madera, x0 + w / 2, ALTO_PB - 0.29, 0.03, { sombra: false });
-    plano(anchoRotulo, 0.44, matRotulo, x0 + w / 2, ALTO_PB - 0.29, 0.065);
+    if (icono) {
+      // Con logo, el rótulo cede su extremo izquierdo a un cuadrado con el icono sobre el color elegido.
+      const colorLogo = Object.hasOwn(MAPA_COLORES_LOGO, ap.logo.color) ? MAPA_COLORES_LOGO[ap.logo.color].color : MAPA_COLORES_LOGO.base.color;
+      const texLogo = crearTexturaLogo(icono.emoji, colorLogo);
+      desechables.push(texLogo); // se libera al reconstruir la calle
+      const lado = 0.44;
+      const matLogo = nocturno(mat({ map: texLogo, emissive: '#ffffff', emissiveMap: texLogo, roughness: 0.5 }), 0.3);
+      const xLogo = x0 + 0.25 + lado / 2 + 0.02;
+      const xRotulo0 = xLogo + lado / 2 + 0.04;
+      const xRotulo1 = x0 + w - 0.25;
+      plano(lado, lado, matLogo, xLogo, ALTO_PB - 0.29, 0.07);
+      plano(xRotulo1 - xRotulo0, 0.44, matRotulo, (xRotulo0 + xRotulo1) / 2, ALTO_PB - 0.29, 0.065);
+    } else {
+      plano(anchoRotulo, 0.44, matRotulo, x0 + w / 2, ALTO_PB - 0.29, 0.065);
+    }
 
     // Distintivo de la categoría: placa con estrellas junto a la puerta y, en las altas, molduras doradas y faroles.
     const cat = e.categoria ?? 0;
@@ -531,7 +549,9 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
 
     // Toldo sobre el escaparate.
     if (n.toldo > 0) {
-      const [c1, c2] = COLORES_TOLDO[(Math.min(n.toldo, COLORES_TOLDO.length) - 1 + h.indice) % COLORES_TOLDO.length];
+      // Con otro color elegido en el aspecto del local, el toldo lleva ese; si no, el de siempre (según el nivel).
+      const opToldo = ap.toldo && ap.toldo !== 'base' ? opcionDe('toldo', ap.toldo) ?? null : null;
+      const [c1, c2] = opToldo?.colores ?? COLORES_TOLDO[(Math.min(n.toldo, COLORES_TOLDO.length) - 1 + h.indice) % COLORES_TOLDO.length];
       const salida = 0.75 + n.toldo * 0.04;
       const t = textura(texturaRayas(c1, c2), Math.max(2, Math.round(anchoV / 0.5)) / 8, 1);
       const lona = mat({ map: t, side: THREE.DoubleSide, roughness: 0.9 });
@@ -927,7 +947,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   function firmaDe(e) {
     const a = ajustes();
     return [calidad, e.jugador, modelosListos, a.modelos && personajesListos(), texturasPBRListas(),
-      ...e.locales.map((l) => [l.nombre, l.estilo, l.niveles.rotulo, l.niveles.toldo, l.niveles.escaparate, l.niveles.luces,
+      ...e.locales.map((l) => [l.nombre, l.estilo, JSON.stringify(l.apariencia ?? null), l.niveles.rotulo, l.niveles.toldo, l.niveles.escaparate, l.niveles.luces,
         l.categoria ?? 0, l.niveles.manteles > 0, l.mesas, l.terrazaMesas].join(','))].join('|');
   }
 

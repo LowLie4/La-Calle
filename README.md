@@ -182,6 +182,40 @@ tecla **B**) y se abre un minijuego de 10 a 20 segundos en un diálogo. **Esc** 
   `js/ui/minijuegos/index.js` y en `MINIJUEGOS` de `js/sim/minijuegos.js` (id y base). Para probar a mano, desde la
   consola: `laCalle.minijuegos.forzar('cocina')` saca una burbuja ya.
 
+## Aspecto del local
+
+Pestaña **Tienda → chip «Aspecto»** (el de antes de solo lectura, «Estilo», cuyo texto se queda abajo, plegado). Es
+**puramente cosmético**: no cambia lo que ganas, el ambiente, la visibilidad ni la capacidad; solo cómo se ve tu local,
+por dentro y por fuera. Cada elemento es una fila de muestras (con el nombre y el precio en el `title` y en la etiqueta
+accesible; las pulsables miden 44 px en táctil); la opción elegida lleva ✔. Se aplica al momento, sin recargar.
+
+| Elemento | Opciones | Dónde se ve | Precio (bar de barrio) |
+|---|---|---|---|
+| Paredes | 8: las del estilo, crema, blanco roto, verde salvia, azul pastel, terracota, rosa empolvado, gris pizarra | paredes de la sala, por dentro | 12 – 20 monedas |
+| Suelo | 6: el del estilo, roble oscuro, baldosa gris, azul, menta y barro cocido | suelo de la sala (la cocina y la terraza no cambian) | 25 – 35 monedas |
+| Toldo | 8: el de siempre y rojo, verde, mostaza, azul, granate, negro y oro, turquesa | calle (solo si tienes la mejora Toldo) | 8 – 12 monedas |
+| Rótulo | 4: tablón, pizarra, letras doradas y neón | fachada, en la calle | 25 – 50 monedas |
+| Logo | icono de un conjunto cerrado de 20 (🍴 👨‍🍳 🍕 🍔 🌮 🍣 🥘 🐟 ☕ 🍺 🍷 🍦 🍰 🔥 ⭐ ❤️ 🌙 ☀️ 🍃 👑) + color de 8 | cuadrado junto al rótulo de la fachada | 10 monedas el icono + 4 el color (que no sea el básico) |
+| Uniforme de sala | 8 colores | delantal de los camareros | 6 monedas |
+| Uniforme de cocina | 6 colores | gorro y delantal de los cocineros | 6 monedas |
+
+- **Acción**: `personalizar { campo, valor }` (`campo`: `paredes`, `suelo`, `toldo`, `rotulo`, `uniformeSala` o
+  `uniformeCocina`) o `personalizar { campo: 'logo', icono, color }` (lo que falte se queda como está). Valida el campo y
+  el valor contra el catálogo (`js/sim/datos/apariencia.js`, sin texto libre; **sus ids no se renombran nunca**), cobra el
+  precio de la opción elegida escalado por `multiplicadorCostes(local)` (como el resto de costes), y es gratis la básica
+  (`base`, el aspecto de siempre) y lo que ya tienes. Sin dinero la rechaza («No tienes dinero suficiente.»). Los
+  vecinos automáticos no pueden personalizar. El servidor la rehace con `aplicarEnLocal`, como cualquier acción.
+- **Estado (v11)**: `local.apariencia = { paredes, suelo, toldo, rotulo, logo: { icono, color }, uniformeSala,
+  uniformeCocina }`, con `'base'` en todo y `logo = { icono: 'ninguno', color: 'base' }` por defecto. La migración v10 → v11
+  se lo añade a todos los locales (personas y vecinos). Al traspasar el local (`subirCategoria`) el aspecto **se conserva**
+  (es de la persona; el estilo, en cambio, se elige al traspasar).
+- **Vista (3D)**: el interior tiñe el material existente del suelo (o usa otro de los del juego) y recolorea el enlucido y
+  el zócalo de la sala; los uniformes tiñen el gorro y el delantal (el cuerpo del modelo comparte una sola textura de
+  paleta, así que no se puede teñir solo la camiseta); la calle pinta el toldo, el tipo de rótulo y el logo (un canvas con
+  el emoji sobre el color), y como el estado es compartido, los amigos lo ven en la calle y al visitarte. Los vecinos
+  automáticos no cambian su estado, pero la vista les da variedad derivada de su nombre (`js/ui/aspecto.js`). Los
+  materiales y texturas que se crean se liberan (`dispose`) al reconstruir la escena.
+
 ## Tutorial
 
 - En el primer arranque aparece la tarjeta flotante **Tutorial** (arriba a la izquierda) con el objetivo actual, el
@@ -304,6 +338,7 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
     `estado.barrio.evento = { dia, id, proximo }`) y sus efectos sobre la simulación. Textos en
     `js/ui/textosEventos.js`; el ambiente 3D, en `js/ui/calle3d/ambienteEvento.js`.
   - `minijuegos.js`: minijuegos de ayuda: ids, recompensas y límites diarios que valida el servidor (acción `cobrarMinijuego`).
+  - `datos/apariencia.js`: catálogo cerrado del aspecto del local (acción `personalizar`; estado `local.apariencia`, v11). Su vista está en `js/ui/aspecto.js`.
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o

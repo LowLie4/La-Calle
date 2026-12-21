@@ -6,6 +6,7 @@ import { IDS_PERFILES } from './datos/perfiles.js';
 import { CATEGORIAS } from './datos/categorias.js';
 import { analizarPlano, planoInicial, MAX_CAMARAS_UTILES } from './plano.js';
 import { NIVEL_MAX_OBJETO } from './datos/objetos.js';
+import { aparienciaInicial } from './datos/apariencia.js';
 
 export const DINERO_INICIAL = 2000; // 20 monedas
 export const FAMA_INICIAL = 3;
@@ -108,6 +109,7 @@ export function crearLocal(nombre, categoria = 0) {
     almacen: {}, // tipo → unidades guardadas sin colocar
     poseidos, // tipo → unidades que tienes (colocadas + almacén); encarece la siguiente
     estilo: 'taberna',
+    apariencia: aparienciaInicial(), // aspecto cosmético (datos/apariencia.js); se cambia con la acción personalizar
     fama: FAMA_INICIAL,
     cola: Object.fromEntries(IDS_PERFILES.map((id) => [id, 0])),
     espera: 0,

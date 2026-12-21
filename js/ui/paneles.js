@@ -4,8 +4,10 @@ import { PLATOS, IDS_PLATOS } from '../sim/datos/platos.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
 import { OBJETOS, IDS_OBJETOS, NIVEL_MAX_OBJETO, BONUS_POR_NIVEL, PROPINA_POR_NIVEL, nivelObjeto } from '../sim/datos/objetos.js';
 import {
-  costeMejora, costeObjeto, valorVenta, nivelAVender, costeMejoraObjeto, precioMaximo, PRECIO_MINIMO,
+  costeMejora, costeObjeto, valorVenta, nivelAVender, costeMejoraObjeto, precioMaximo, PRECIO_MINIMO, costeAspecto, costeLogo,
 } from '../sim/acciones.js';
+import { CATALOGO_APARIENCIA, ICONOS_LOGO, COLORES_DE_LOGO, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../sim/datos/apariencia.js';
+import { aparienciaVisible } from './aspecto.js';
 import {
   estadisticasLocal, limitesCapacidad, cumpleRequisito, precioReferencia, costePlato, costeInvestigacion, sueldoMejora,
   maxMejora, maxNivelObjeto,
@@ -211,7 +213,7 @@ export const FILTROS_TIENDA = [
   { id: 'decoracion', icono: '🪴', nombre: 'Decoración' },
   { id: 'obras', icono: '🏗️', nombre: 'Obras' },
   { id: 'equipo', icono: '🔪', nombre: 'Equipo' },
-  { id: 'estilo', icono: '🎨', nombre: 'Estilo' },
+  { id: 'estilo', icono: '🎨', nombre: T.aspecto.chip }, // el id se conserva: antes era el chip «Estilo» de solo lectura
   { id: 'almacen', icono: '📦', nombre: 'Almacén' },
 ];
 export const FILTRO_TIENDA_INICIAL = 'sala';
@@ -234,6 +236,118 @@ function articuloEnFiltro(def, filtro) {
     case 'decoracion': return (def.efectos.ambiente ?? 0) > 0 && plazas === 0;
     default: return false;
   }
+}
+
+// ---------- Aspecto del local (Tienda → Aspecto) ----------
+// Colores aproximados con los que se pintan las muestras de «lo de siempre» (el aspecto que da el estilo del local).
+const MUESTRAS_ESTILO = {
+  taberna: { pared: '#efe2c8', zocalo: '#2f6f8f', suelo: '#9b6638' },
+  moderno: { pared: '#f2f0ec', zocalo: '#5a5f66', suelo: '#d8d5ce' },
+  rustico: { pared: '#e8d6b8', zocalo: '#9a5a3a', suelo: '#bd7149' },
+  japones: { pared: '#efe8d8', zocalo: '#6b4a2e', suelo: '#cdbf86' },
+};
+const COLOR_BASE_SUELO = { taberna: '#9b6638', moderno: '#d8d5ce', rustico: '#bd7149', japones: '#cdbf86' };
+
+/** Multiplica dos colores #rrggbb (como hace el material con su tinte). */
+function multiplicarColores(a, b) {
+  const canal = (c, i) => parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16);
+  return `#${[0, 1, 2].map((i) => Math.round((canal(a, i) * canal(b, i)) / 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Estilo CSS (variables) de la muestra de una opción de un elemento del aspecto. */
+function estiloMuestra(campo, o, estilo) {
+  const e = MUESTRAS_ESTILO[estilo] ?? MUESTRAS_ESTILO.taberna;
+  switch (campo) {
+    case 'paredes': return { fondo: `linear-gradient(${o.enlucido ?? e.pared} 62%, ${o.zocalo ?? e.zocalo} 62%)` };
+    case 'suelo': {
+      const base = o.material ? COLOR_BASE_SUELO[o.material] : COLOR_BASE_SUELO[estilo] ?? COLOR_BASE_SUELO.taberna;
+      return { fondo: multiplicarColores(base, o.tinte ?? '#ffffff') };
+    }
+    case 'toldo': {
+      const [c1, c2] = o.colores ?? ['#c0583a', '#f3ead8'];
+      return { fondo: `repeating-linear-gradient(90deg, ${c1} 0 22%, ${c2} 22% 44%)` };
+    }
+    case 'rotulo': return { fondo: o.fondo ?? '#7a4a24', texto: o.texto ?? '#eadfc8', rotulo: true };
+    case 'uniformeCocina': return { fondo: o.color ?? '#f7f6f1' };
+    default: return { fondo: o.color ?? '#f4f1ea' }; // uniformeSala y colores del logo
+  }
+}
+
+/** Una muestra (botón de ≥ 44 px en táctil) del Aspecto. `datos` son los data-* de la acción; `activa` marca la opción elegida. */
+function muestraAspecto({ nombre, coste, dinero, datos, activa, fondo, texto = null, rotulo = false, contenido = '', bloqueada = false }) {
+  const precio = coste > 0 ? `🪙 ${formatearMonedas(coste)}` : T.aspecto.gratis;
+  const etiqueta = activa ? `${nombre} (${T.aspecto.actual.toLowerCase()})` : `${nombre}, ${coste > 0 ? precio : T.aspecto.gratis}`;
+  const cuerpo = contenido || (rotulo ? `<span class="muestra-texto" style="color:${texto}">Aa</span>` : '');
+  const quePasa = !activa && !bloqueada && coste > 0 ? `data-coste="${coste}" ${dinero < coste ? 'disabled' : ''}` : bloqueada ? 'disabled' : '';
+  return `<button type="button" class="muestra${activa ? ' activa' : ''}" data-accion="aspecto" ${atributos(datos)} ${quePasa}
+    aria-pressed="${activa}" aria-label="${escapar(etiqueta)}" title="${escapar(`${nombre} · ${activa ? T.aspecto.actual : precio}`)}">
+    <span class="muestra-color${rotulo ? ' rotulo' : ''}" style="background:${fondo}" aria-hidden="true">${cuerpo}</span>
+    <span class="muestra-precio" aria-hidden="true">${activa ? '✔' : precio}</span>
+  </button>`;
+}
+
+function filaAspecto(icono, titulo, actual, nota, muestras) {
+  return `<section class="aspecto-fila">
+    <h4 class="seccion"><span aria-hidden="true">${icono}</span> ${escapar(titulo)} <small class="aspecto-actual">${escapar(actual)}</small></h4>
+    ${nota ? `<p class="nota">${nota}</p>` : ''}
+    <div class="muestras" role="group" aria-label="${escapar(titulo)}">${muestras}</div>
+  </section>`;
+}
+
+/** Fila de un elemento de una sola opción (paredes, suelo, toldo, rótulo o uniformes). */
+function filaCampo(local, ap, campo, icono, nota) {
+  const lista = CATALOGO_APARIENCIA[campo];
+  const elegida = lista.find((o) => o.id === ap[campo]) ?? lista[0];
+  const muestras = lista.map((o) => {
+    const { fondo, texto, rotulo } = estiloMuestra(campo, o, local.estilo);
+    return muestraAspecto({
+      nombre: o.nombre, coste: costeAspecto(campo, o.id, local), dinero: local.dinero, activa: o.id === elegida.id,
+      datos: { campo, valor: o.id }, fondo, texto, rotulo,
+    });
+  }).join('');
+  return filaAspecto(icono, T.aspecto.campos[campo], elegida.nombre, nota, muestras);
+}
+
+function filaLogo(local, ap) {
+  const actual = ap.logo;
+  const sinIcono = actual.icono === 'ninguno';
+  const iconos = ICONOS_LOGO.map((o) => muestraAspecto({
+    nombre: o.id === 'ninguno' ? T.aspecto.quitarLogo : o.nombre, coste: costeLogo(actual, o.id, actual.color, local), dinero: local.dinero,
+    activa: o.id === actual.icono, datos: { campo: 'logo', icono: o.id }, fondo: '#f3ead8',
+    contenido: o.id === 'ninguno' ? '<span class="muestra-texto" style="color:#8a7f74">✕</span>' : `<span class="muestra-emoji">${o.emoji}</span>`,
+  })).join('');
+  const colores = COLORES_DE_LOGO.map((o) => muestraAspecto({
+    nombre: o.nombre, coste: sinIcono ? 0 : costeLogo(actual, actual.icono, o.id, local), dinero: local.dinero,
+    activa: !sinIcono && o.id === actual.color, datos: { campo: 'logo', color: o.id }, fondo: o.color, bloqueada: sinIcono,
+  })).join('');
+  const nombre = sinIcono ? T.aspecto.quitarLogo : `${MAPA_ICONOS_LOGO[actual.icono]?.nombre ?? ''} · ${MAPA_COLORES_LOGO[actual.color]?.nombre ?? ''}`;
+  return filaAspecto(T.aspecto.iconos.logo, T.aspecto.campos.logo, nombre, T.aspecto.notaLogo, `${iconos}
+    <p class="nota aspecto-subtitulo">${T.aspecto.colorDelLogo}${sinIcono ? ` · ${T.aspecto.elegirIcono.toLowerCase()}` : ''}</p>${colores}`);
+}
+
+/**
+ * Chip «Aspecto» de la Tienda: elementos puramente decorativos del local (paredes, suelo, toldo, rótulo, logo y uniformes),
+ * una fila de muestras por elemento. Aplica la acción `personalizar`; los vecinos automáticos no pueden. El estilo de
+ * decoración sigue siendo de solo lectura (se elige al traspasar), en un apartado plegable al final.
+ */
+function panelAspecto(local) {
+  const ap = aparienciaVisible(local);
+  const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
+  const estilos = Object.values(ESTILOS).map((e) => `<button class="boton secundario" disabled>${e.id === local.estilo ? '✔ ' : ''}${e.nombre}</button>`).join('');
+  return `<h4 class="seccion">${T.aspecto.titulo}</h4>
+    <p class="nota">${T.aspecto.intro}</p>
+    ${filaCampo(local, ap, 'paredes', T.aspecto.iconos.paredes, T.aspecto.notaParedes)}
+    ${filaCampo(local, ap, 'suelo', T.aspecto.iconos.suelo, T.aspecto.notaSuelo)}
+    ${filaCampo(local, ap, 'toldo', T.aspecto.iconos.toldo, T.aspecto.notaToldo)}
+    ${filaCampo(local, ap, 'rotulo', T.aspecto.iconos.rotulo, T.aspecto.notaRotulo)}
+    ${filaLogo(local, ap)}
+    ${filaCampo(local, ap, 'uniformeSala', T.aspecto.iconos.uniformes, T.aspecto.notaUniformes)}
+    ${filaCampo(local, ap, 'uniformeCocina', T.aspecto.iconos.uniformes, '')}
+    <details class="aspecto-estilo">
+      <summary>${T.aspecto.estiloTitulo}: <b>${ESTILOS[local.estilo]?.nombre ?? ''}</b></summary>
+      <p class="nota">${ESTILOS[local.estilo] ? `Gusta más a: ${gustan(ESTILOS[local.estilo])}. ` : ''}${T.aspecto.estiloNota}</p>
+      <div class="estilos">${estilos}</div>
+    </details>`;
 }
 
 function panelMobiliario(local, analisis, modo, filtroElegido = FILTRO_TIENDA_INICIAL) {
@@ -268,12 +382,7 @@ function panelMobiliario(local, analisis, modo, filtroElegido = FILTRO_TIENDA_IN
   } else if (filtro === 'obras' || filtro === 'equipo') {
     cuerpo = `<h4 class="seccion">${filtro === 'obras' ? '🏗️ Obras' : '🔪 Equipo'}</h4>${listaMejoras(local, filtro)}`;
   } else if (filtro === 'estilo') {
-    const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
-    const estilos = Object.values(ESTILOS).map((e) => `<button class="boton secundario" disabled>${e.id === local.estilo ? '✔ ' : ''}${e.nombre}</button>`).join('');
-    cuerpo = `<h4 class="seccion">🎨 Estilo de decoración</h4>
-    <p class="nota">Ahora: <b>${ESTILOS[local.estilo].nombre}</b>, que gusta más a: ${gustan(ESTILOS[local.estilo])}.</p>
-    <p class="nota">El estilo ya no se puede cambiar con dinero: <b>lo eliges al traspasar el local</b> a la siguiente categoría.</p>
-    <div class="estilos">${estilos}</div>`;
+    cuerpo = panelAspecto(local);
   } else {
     const tarjetas = IDS_OBJETOS.filter((id) => articuloEnFiltro(OBJETOS[id], filtro))
       .map((id) => tarjetaObjeto(local, id, analisis.colocados, modo, zonas[OBJETOS[id].zona].alto > 0)).join('');

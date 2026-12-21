@@ -12,6 +12,7 @@ import { NIVEL_MAX_OBJETO } from './datos/objetos.js';
 import { estadoEvento } from './eventos.js';
 import { limiteIntervalos } from './sinConexion.js';
 import { GRACIA_INTERVALOS } from './ausencia.js';
+import { aparienciaInicial } from './datos/apariencia.js';
 
 /** v1 → v2: las mejoras por niveles de mesas y cocina pasan a ser objetos colocados en el plano. */
 function migrarLocalV1(viejo) {
@@ -159,5 +160,15 @@ export function migrarEstado(version, estado) {
     };
     v = 10;
   }
-  return v === 10 ? e : null;
+  if (v === 10) {
+    // v10 → v11: aspecto del local (datos/apariencia.js). Todos los locales, de personas y bots, empiezan con el
+    // aspecto de siempre; el que ya lo traiga no cambia.
+    e = {
+      ...e,
+      version: 11,
+      locales: e.locales.map((l) => ({ ...l, apariencia: l.apariencia ?? aparienciaInicial() })),
+    };
+    v = 11;
+  }
+  return v === 11 ? e : null;
 }

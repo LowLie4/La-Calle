@@ -14,7 +14,8 @@ import { estadoEvento } from './eventos.js';
 // 8: eventos de calle (estado.barrio.evento = { dia, id, proximo }, eventos.js).
 // 9: minijuegos de ayuda (local.minijuegos = { dia, hechos, ultimo }, minijuegos.js).
 // 10: sin ti el servicio rinde menos (local.presenteHasta y local.netoAusente, ausencia.js; solo en calles con amigos).
-export const VERSION_ESTADO = 10;
+// 11: aspecto del local (local.apariencia = { paredes, suelo, toldo, rotulo, logo, uniformeSala, uniformeCocina }, datos/apariencia.js).
+export const VERSION_ESTADO = 11;
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };

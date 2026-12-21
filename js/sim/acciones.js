@@ -2,6 +2,9 @@
 // El servidor podrá reaplicarlas para validar la partida.
 import { MEJORAS, IDS_MEJORAS, ESTILOS } from './datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from './datos/platos.js';
+import {
+  opcionDe, aparienciaInicial, CAMPOS_APARIENCIA, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO, COSTE_ICONO_LOGO, COSTE_COLOR_LOGO,
+} from './datos/apariencia.js';
 import { OBJETOS, IDS_OBJETOS, COSTE_NIVEL_OBJETO, NIVEL_MAX_OBJETO, nivelObjeto } from './datos/objetos.js';
 import { comprobarColocacion, insertarObjeto } from './plano.js';
 import {
@@ -79,6 +82,27 @@ function sacarNivelGuardado(local, tipo, mayor) {
 export function costeEstilo(local) {
   const decoracion = local.plano.objetos.filter((o) => (OBJETOS[o.tipo].efectos.ambiente ?? 0) > 0).length;
   return escalar(5000 + 1000 * decoracion, multiplicadorCostes(local));
+}
+
+/**
+ * Lo que cuesta pasar el elemento `campo` del aspecto (paredes, suelo, toldo, rotulo, uniformeSala o uniformeCocina) a la
+ * opción `valor` en este local (céntimos). 0 si es la básica; si no existe, 0 (la acción lo rechaza antes).
+ */
+export function costeAspecto(campo, valor, local) {
+  const o = opcionDe(campo, valor);
+  return o ? escalar(o.coste, multiplicadorCostes(local)) : 0;
+}
+
+/**
+ * Lo que cuesta poner el logo { icono, color } sobre el actual (céntimos): el icono, si cambia a uno de verdad, y el
+ * color, si cambia a uno que no es el básico y hay icono. Sin icono no hay logo, y todo sale gratis.
+ */
+export function costeLogo(actual, icono, color, local) {
+  if (icono === 'ninguno') return 0;
+  let base = 0;
+  if (icono !== actual.icono) base += COSTE_ICONO_LOGO;
+  if (color !== actual.color && color !== 'base') base += COSTE_COLOR_LOGO;
+  return escalar(base, multiplicadorCostes(local));
 }
 
 export const PRECIO_MINIMO = 10;
@@ -268,6 +292,8 @@ const MANEJADORES = {
     if (local.racha !== undefined) nuevo.racha = local.racha;
     // Los límites de los minijuegos también son de la persona: traspasar no reinicia el cupo del día.
     if (local.minijuegos !== undefined) nuevo.minijuegos = local.minijuegos;
+    // El aspecto (paredes, logo, uniformes…) también es de la persona: se conserva al traspasar.
+    if (local.apariencia !== undefined) nuevo.apariencia = local.apariencia;
     for (const k of Object.keys(local)) delete local[k];
     Object.assign(local, nuevo);
     return null;
@@ -283,6 +309,42 @@ const MANEJADORES = {
    */
   cobrarMinijuego(local, accion, contexto) {
     return cobrarMinijuego(local, accion, contexto?.intervalo);
+  },
+  /**
+   * Cambia el aspecto del local (puramente cosmético): { campo, valor } para paredes, suelo, toldo, rotulo,
+   * uniformeSala o uniformeCocina, o { campo: 'logo', icono, color } (lo que falte se queda como está). Cobra el coste
+   * de la opción elegida (gratis la básica y la que ya tienes). Los vecinos automáticos no personalizan.
+   */
+  personalizar(local, { campo, valor, icono, color } = {}) {
+    if (local.bot) return 'Los vecinos automáticos no personalizan su local.';
+    if (typeof campo !== 'string') return 'Ese elemento del aspecto no existe.';
+    const ap = local.apariencia ??= aparienciaInicial();
+    if (campo === 'logo') {
+      const actual = ap.logo ?? { icono: 'ninguno', color: 'base' };
+      const nuevoIcono = icono === undefined ? actual.icono : icono;
+      const nuevoColor = color === undefined ? actual.color : color;
+      if (typeof nuevoIcono !== 'string' || !Object.hasOwn(MAPA_ICONOS_LOGO, nuevoIcono)) return 'Ese icono de logo no existe.';
+      if (typeof nuevoColor !== 'string' || !Object.hasOwn(MAPA_COLORES_LOGO, nuevoColor)) return 'Ese color de logo no existe.';
+      if (nuevoIcono === 'ninguno') { // sin icono no hay logo: el color se queda como estaba
+        if (actual.icono === 'ninguno' && nuevoColor !== actual.color) return 'Elige primero un icono para el logo.';
+        ap.logo = { icono: 'ninguno', color: actual.color };
+        return null;
+      }
+      if (nuevoIcono === actual.icono && nuevoColor === actual.color) return null; // ya es el actual
+      const coste = costeLogo(actual, nuevoIcono, nuevoColor, local);
+      if (local.dinero < coste) return 'No tienes dinero suficiente.';
+      local.dinero -= coste;
+      ap.logo = { icono: nuevoIcono, color: nuevoColor };
+      return null;
+    }
+    if (!CAMPOS_APARIENCIA.includes(campo)) return 'Ese elemento del aspecto no existe.';
+    if (!opcionDe(campo, valor)) return 'Esa opción de aspecto no existe.';
+    if (ap[campo] === valor) return null; // ya es el actual: no cuesta ni cambia nada
+    const coste = costeAspecto(campo, valor, local);
+    if (local.dinero < coste) return 'No tienes dinero suficiente.';
+    local.dinero -= coste;
+    ap[campo] = valor;
+    return null;
   },
   renombrar(local, { nombre }) {
     const limpio = typeof nombre === 'string' ? nombre.trim() : '';
