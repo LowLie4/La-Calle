@@ -123,6 +123,14 @@ const matDelantal = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness
 const matBandeja = new THREE.MeshStandardMaterial({ color: '#b8bcc2', metalness: 0.5, roughness: 0.4 });
 const matVaso1 = new THREE.MeshStandardMaterial({ color: '#e9a23a', roughness: 0.6 });
 const matVaso2 = new THREE.MeshStandardMaterial({ color: '#8a1f2a', roughness: 0.6 });
+// Uniformes del aspecto del local (datos/apariencia.js): un material por color, compartido entre todos (el catálogo es cerrado).
+// El modelo de los personajes usa una sola textura de paleta para todo el cuerpo, así que no se puede teñir solo la
+// camiseta sin teñir también la piel o el pelo: lo que se tiñe son las piezas hechas por código (gorro y delantal).
+const matsUniforme = new Map();
+function matUniforme(color) {
+  if (!matsUniforme.has(color)) matsUniforme.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  return matsUniforme.get(color);
+}
 const geo = {
   gorroBase: new THREE.CylinderGeometry(0.12, 0.12, 0.1, 12),
   gorroCopa: new THREE.SphereGeometry(0.15, 12, 8),
@@ -152,8 +160,9 @@ function malla(g, m) {
 /**
  * Crea un personaje con modelo. Devuelve un grupo con la misma interfaz que crearPersonaje de personajes.js
  * (userData.bandeja para los camareros) más userData.modelo = true. Lo animan sentar/animar* de personajes.js.
+ * colorUniforme (opcional, del aspecto del local): tiñe el gorro y el delantal del cocinero y el delantal del camarero.
  */
-export function crearPersonajeModelo(tipo, semilla = 0) {
+export function crearPersonajeModelo(tipo, semilla = 0, colorUniforme = null) {
   const nombre = modeloPara(tipo, semilla);
   const plantilla = plantillas.get(nombre);
   const g = new THREE.Group();
@@ -165,8 +174,9 @@ export function crearPersonajeModelo(tipo, semilla = 0) {
   cuerpo.traverse((o) => { if (HUESOS.includes(o.name)) huesos[o.name] = o; });
 
   if (tipo === 'cocinero') {
-    const base = malla(geo.gorroBase, matBlanco);
-    const copa = malla(geo.gorroCopa, matBlanco);
+    const matGorro = colorUniforme ? matUniforme(colorUniforme) : matBlanco;
+    const base = malla(geo.gorroBase, matGorro);
+    const copa = malla(geo.gorroCopa, matGorro);
     const gorro = new THREE.Group();
     gorro.add(base, copa);
     base.position.y = 0.05;
@@ -175,7 +185,7 @@ export function crearPersonajeModelo(tipo, semilla = 0) {
     enganchar(huesos.head, gorro, [0, 0.31, 0]);
   }
   if (tipo === 'camarero' || tipo === 'cocinero') {
-    enganchar(huesos.torso, malla(geo.delantal, matDelantal), [0, 0.03, 0.105]);
+    enganchar(huesos.torso, malla(geo.delantal, colorUniforme ? matUniforme(colorUniforme) : matDelantal), [0, 0.03, 0.105]);
   }
   let bandeja = null;
   if (tipo === 'camarero') {

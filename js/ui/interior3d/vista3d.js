@@ -8,6 +8,8 @@ import { crearServicio } from '../servicio.js';
 import { cargarModelos, construirObjeto, platoServido } from './modelos.js';
 import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal } from './personajes.js';
 import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
+import { aparienciaVisible } from '../aspecto.js';
+import { opcionDe } from '../../sim/datos/apariencia.js';
 import {
   texturaSuelo, texturaCocina, texturaTerraza, texturaAcera, texturaAsfalto, texturaPared, texturaLadrillo,
   texturaAzulejoCocina, texturaRotulo, texturaAviso, cargarTexturasPBR, texturasPBRListas, superficiePBR,
@@ -183,11 +185,13 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
    * Material de una superficie de ancho × alto unidades: la foto de ambientCG (nombre) si está cargada y la
    * calidad la usa; si no, la textura hecha por código (fabrica) con su repeat (rx, ry).
    */
-  function superficie(nombre, ancho, alto, fabrica, rx = ancho, ry = alto) {
+  function superficie(nombre, ancho, alto, fabrica, rx = ancho, ry = alto, tinte = null) {
+    // tinte: color que se multiplica a la textura (suelos del aspecto del local); sin él, la textura tal cual.
+    const extra = tinte ? { color: tinte } : {};
     const pbr = superficiePBR(nombre, ancho, alto, ajustes().fotos);
-    if (!pbr) return mat({ map: textura(fabrica, rx, ry) });
+    if (!pbr) return mat({ map: textura(fabrica, rx, ry), ...extra });
     for (const t of [pbr.map, pbr.normalMap, pbr.roughnessMap]) if (t) desechables.push(t);
-    return mat(pbr);
+    return mat({ ...pbr, ...extra });
   }
   function mat(opciones) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.85, ...opciones });
@@ -261,9 +265,15 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       superficie('acera', W + 6, altoAcera, texturaAcera(), (W + 6) / 2, (zonas.terraza.alto + 1.45) / 2), -0.005);
     suelo(-3, finTerraza + 1.2, W + 6, 3, superficie('asfalto', W + 6, 3, texturaAsfalto(), (W + 6) / 3, 1), -0.01);
     // Suelos del local.
-    const estiloSuelo = ['taberna', 'moderno', 'rustico', 'japones'].includes(estilo) ? estilo : 'taberna';
+    // Aspecto del local (cosmético): el suelo y las paredes de la sala pueden ser otros que los del estilo.
+    const aspecto = aparienciaVisible(local);
+    const opSuelo = aspecto.suelo === 'base' ? null : opcionDe('suelo', aspecto.suelo) ?? null;
+    const opPared = aspecto.paredes === 'base' ? null : opcionDe('paredes', aspecto.paredes) ?? null;
+    const estiloSuelo = opSuelo?.material ?? (['taberna', 'moderno', 'rustico', 'japones'].includes(estilo) ? estilo : 'taberna');
+    const tinteSuelo = opSuelo?.tinte ?? null;
     suelo(0, origen.cocina, W, zonas.cocina.alto, superficie('cocina', W, zonas.cocina.alto, texturaCocina()));
-    suelo(0, origen.sala, W, zonas.sala.alto, superficie(estiloSuelo, W, zonas.sala.alto, texturaSuelo(estilo)));
+    suelo(0, origen.sala, W, zonas.sala.alto,
+      superficie(estiloSuelo, W, zonas.sala.alto, texturaSuelo(opSuelo?.material ?? estilo), W, zonas.sala.alto, tinteSuelo));
     if (zonas.terraza.alto > 0) {
       suelo(0, origen.terraza, W, zonas.terraza.alto,
         superficie('terraza', W, zonas.terraza.alto, texturaTerraza(), W / 2, zonas.terraza.alto / 2), 0.002);
@@ -272,7 +282,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     suelo(0, zonas.cocina.alto, W, MURO, superficie('cocina', W, MURO, texturaCocina()), 0.001);
 
     // Muros.
-    const paredSala = texturaPared(estilo, ajustes().fotos > 0);
+    const paredSala = texturaPared(estilo, ajustes().fotos > 0, opPared);
     const azulejo = texturaAzulejoCocina();
     const alto = (nx, nz) => (recortado(nx, nz) ? ALTO_CORTE : ALTO_MURO);
     muro(-MURO, -MURO, W + MURO, 0, alto(0, -1), { interior: '+z', texturaInterior: azulejo });
@@ -292,7 +302,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     const ladrillo = 'ladrillo'; // foto de ambientCG o, si no está, la textura hecha por código
     muro(-MURO, finSala, puerta.x, finSala + MURO, hf, { interior: '-z', texturaInterior: paredSala, exterior: ladrillo });
     muro(puerta.x + 1, finSala, W + MURO, finSala + MURO, hf, { interior: '-z', texturaInterior: paredSala, exterior: ladrillo });
-    suelo(puerta.x, finSala, 1, MURO, superficie(estiloSuelo, 1, MURO, texturaSuelo(estilo)), 0.001);
+    suelo(puerta.x, finSala, 1, MURO, superficie(estiloSuelo, 1, MURO, texturaSuelo(opSuelo?.material ?? estilo), 1, MURO, tinteSuelo), 0.001);
 
     ambienteCategoria(local.categoria ?? 0, W, origen.sala, finSala, puerta.x,
       { izq: recortado(-1, 0), der: recortado(1, 0), fre: recortado(0, 1) });
@@ -520,20 +530,24 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   // «baja» se usan los chibi de código. Al cambiar algo de esto se rehacen los personajes.
   let personajesConModelo = false;
   cargarPersonajes(base).then((ok) => { personajesConModelo = ok; });
-  const claveDePersonajes = () => `${personajesConModelo && calidad !== 'baja'}|${ajustes().sombrasPersonajes}`;
+  // Colores de uniforme del aspecto del local que se ve ('' = el de siempre). Camareros y cocineros se rehacen si cambian.
+  let uniformes = { sala: '', cocina: '' };
+  const colorUniforme = (tipo) => (tipo === 'camarero' ? uniformes.sala : tipo === 'cocinero' ? uniformes.cocina : '');
+  const claveDePersonajes = (tipo) => `${personajesConModelo && calidad !== 'baja'}|${ajustes().sombrasPersonajes}|${colorUniforme(tipo)}`;
 
   function nuevoPersonaje(tipo, semilla) {
     const conModelo = personajesConModelo && calidad !== 'baja';
-    const p = conModelo ? crearPersonajeModelo(tipo, semilla) : crearPersonaje(tipo, semilla);
+    const color = colorUniforme(tipo) || null;
+    const p = conModelo ? crearPersonajeModelo(tipo, semilla, color) : crearPersonaje(tipo, semilla, color);
     if (conModelo) p.traverse((o) => { if (o.isMesh) o.castShadow = ajustes().sombrasPersonajes; });
     p.userData.semilla = semilla;
-    p.userData.clave = claveDePersonajes();
+    p.userData.clave = claveDePersonajes(tipo);
     capaPersonajes.add(p);
     return p;
   }
 
   function personajeDe(lista, i, tipo, semilla) {
-    if (!lista[i] || lista[i].userData.semilla !== semilla || lista[i].userData.clave !== claveDePersonajes()) {
+    if (!lista[i] || lista[i].userData.semilla !== semilla || lista[i].userData.clave !== claveDePersonajes(tipo)) {
       if (lista[i]) capaPersonajes.remove(lista[i]);
       lista[i] = nuevoPersonaje(tipo, semilla);
     }
@@ -571,6 +585,11 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   const enMundo = (p, v) => v.set(p.x + 0.5, 0, origen[p.zona] + p.y + 0.5);
 
   function actualizarPersonajes(local, d, t, dt) {
+    const aspecto = aparienciaVisible(local);
+    uniformes = {
+      sala: aspecto.uniformeSala === 'base' ? '' : opcionDe('uniformeSala', aspecto.uniformeSala)?.color ?? '',
+      cocina: aspecto.uniformeCocina === 'base' ? '' : opcionDe('uniformeCocina', aspecto.uniformeCocina)?.color ?? '',
+    };
     const est = servicio.actualizar({
       local, zonas: zonasActuales, analisis: d.analisis, ocupacion: d.ocupacion,
       camareros: d.camareros, cocineros: d.cocineros, maxComensales: ajustes().comensales,
@@ -597,7 +616,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       if (c.sentado && !s) continue;
       vivos.add(c.id);
       let p = mallasClientes.get(c.id);
-      if (!p || p.userData.clave !== claveDePersonajes()) {
+      if (!p || p.userData.clave !== claveDePersonajes('cliente')) {
         if (p) capaPersonajes.remove(p);
         p = nuevoPersonaje('cliente', c.semilla);
         mallasClientes.set(c.id, p);
@@ -1199,7 +1218,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     const t = ahoraMs / 1000;
     ahoraS = t;
     const { local } = d;
-    const nuevaFirma = JSON.stringify([local.plano.objetos, local.niveles.ampliacion, local.niveles.terraza, local.estilo, local.categoria ?? 0,
+    const nuevaFirma = JSON.stringify([local.plano.objetos, local.niveles.ampliacion, local.niveles.terraza, local.estilo, local.categoria ?? 0, aparienciaVisible(local),
       d.manteles, modelosListos, texturasPBRListas(), giro, d.modo?.uid ?? null, d.analisis.mesas.map((m) => m.usable)]);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const nuevoTamano = `${w}x${h}x${renderer.getPixelRatio()}`;

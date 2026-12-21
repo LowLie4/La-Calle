@@ -164,10 +164,13 @@ const PAREDES = {
  * Pared interior: enlucido arriba y zócalo abajo. La textura cubre la altura completa del muro
  * (v de 0 a 1) y se repite en horizontal una vez por casilla.
  */
-export function texturaPared(estilo, conFoto = false) {
+export function texturaPared(estilo, conFoto = false, aspecto = null) {
   const yeso = conFoto ? fotos.get('yeso')?.map.image : null;
-  return memo(`pared-${estilo}-${yeso ? 'foto' : 'codigo'}`, () => {
-    const [enlucido, zocalo, tipo] = PAREDES[estilo] ?? PAREDES.taberna;
+  // aspecto: opción de paredes de datos/apariencia.js ({ id, enlucido, zocalo }); null = las del estilo del local.
+  return memo(`pared-${estilo}-${yeso ? 'foto' : 'codigo'}-${aspecto?.id ?? 'base'}`, () => {
+    const [enlucidoBase, zocaloBase, tipo] = PAREDES[estilo] ?? PAREDES.taberna;
+    const enlucido = aspecto?.enlucido ?? enlucidoBase;
+    const zocalo = aspecto?.zocalo ?? zocaloBase;
     const c = lienzo(); const ctx = c.getContext('2d');
     ctx.fillStyle = enlucido; ctx.fillRect(0, 0, TAM, TAM);
     if (yeso) {

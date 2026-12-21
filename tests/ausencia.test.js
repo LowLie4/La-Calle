@@ -226,11 +226,11 @@ test('migración v9 → v10: el local de una persona en línea cuenta presente h
   enLinea.locales[0].abiertoHasta = e.intervalo + 100 + limiteIntervalos(e.locales[0]);
   const m = migrarEstado(9, enLinea);
   assert.equal(m.version, VERSION_ESTADO);
-  assert.equal(VERSION_ESTADO, 10);
+  assert.ok(VERSION_ESTADO >= 10); // las migraciones siguientes (v11: aspecto del local) no tocan la presencia
   assert.equal(m.locales[0].presenteHasta, e.intervalo + 100 + GRACIA_INTERVALOS);
   for (const l of m.locales.filter((x) => x.bot)) assert.equal(l.presenteHasta, undefined);
   // En solitario (sin abiertoHasta) no cambia nada más que la versión.
-  assert.deepEqual(migrarEstado(9, structuredClone(v9)), { ...e, version: 10 });
-  assert.equal(migrarEstado(10, structuredClone(e)).version, 10);
-  assert.equal(migrarEstado(11, structuredClone(e)), null);
+  assert.deepEqual(migrarEstado(9, structuredClone(v9)), { ...e, version: VERSION_ESTADO });
+  assert.equal(migrarEstado(10, structuredClone(e)).version, VERSION_ESTADO);
+  assert.equal(migrarEstado(VERSION_ESTADO + 1, structuredClone(e)), null);
 });

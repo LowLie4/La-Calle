@@ -35,25 +35,56 @@ function ajustar(ctx, texto, ancho) {
  * Rótulo de la fachada con el nombre del local. nivel: nivel de la mejora «rótulo» (0 = tablón pintado;
  * más nivel, más marco dorado y letras más claras). Devuelve la textura (se ilumina de noche con emissiveMap).
  */
-export function texturaRotuloLocal(nombre, fondo, nivel) {
-  return memo(`rotulo|${nombre}|${fondo}|${nivel}`, () => {
+export function texturaRotuloLocal(nombre, fondo, nivel, tipo = null) {
+  // tipo: opción de rótulo del aspecto del local (datos/apariencia.js: { id, fondo, texto, marco, vetas, neon }); null = el tablón del estilo.
+  return memo(`rotulo|${nombre}|${fondo}|${nivel}|${tipo?.id ?? 'base'}`, () => {
     const c = lienzo(1024, 200); const ctx = c.getContext('2d');
-    ctx.fillStyle = fondo;
+    ctx.fillStyle = tipo?.fondo ?? fondo;
     ctx.fillRect(0, 0, c.width, c.height);
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    for (let i = 0; i < 7; i++) ctx.fillRect(0, i * 28 + 6, c.width, 2); // vetas del tablón
-    if (nivel > 0) {
-      ctx.strokeStyle = '#d9b25a';
+    if (!tipo || tipo.vetas) {
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let i = 0; i < 7; i++) ctx.fillRect(0, i * 28 + 6, c.width, 2); // vetas del tablón
+    }
+    if (tipo || nivel > 0) {
+      ctx.strokeStyle = tipo?.marco ?? '#d9b25a';
       ctx.lineWidth = 6 + nivel * 2;
+      if (tipo?.neon) { ctx.shadowColor = tipo.marco; ctx.shadowBlur = 14; }
       ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
+      ctx.shadowBlur = 0;
     }
     const brillo = Math.min(1, nivel / 8);
-    ctx.fillStyle = nivel > 0 ? `rgb(255,${Math.round(232 + 23 * brillo)},${Math.round(185 + 60 * brillo)})` : '#eadfc8';
+    ctx.fillStyle = tipo ? tipo.texto : nivel > 0 ? `rgb(255,${Math.round(232 + 23 * brillo)},${Math.round(185 + 60 * brillo)})` : '#eadfc8';
     ctx.font = `bold ${104 + Math.min(nivel, 4) * 4}px Georgia, "Times New Roman", serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (tipo?.neon) { ctx.shadowColor = tipo.texto; ctx.shadowBlur = 22; }
     ctx.fillText(ajustar(ctx, nombre, c.width - 80), c.width / 2, c.height / 2 + 4);
+    ctx.shadowBlur = 0;
     return aTextura(c);
   });
+}
+
+/**
+ * Logo de la fachada: el emoji del icono elegido sobre un cuadrado redondeado del color elegido. A diferencia de las
+ * demás, NO se guarda en la caché: la crea cada vez y quien la use debe liberarla (dispose) al reconstruir la calle.
+ */
+export function crearTexturaLogo(emoji, color) {
+  const c = lienzo(128, 128); const ctx = c.getContext('2d');
+  const r = 22;
+  ctx.beginPath();
+  ctx.moveTo(r, 0); ctx.lineTo(128 - r, 0); ctx.quadraticCurveTo(128, 0, 128, r);
+  ctx.lineTo(128, 128 - r); ctx.quadraticCurveTo(128, 128, 128 - r, 128);
+  ctx.lineTo(r, 128); ctx.quadraticCurveTo(0, 128, 0, 128 - r);
+  ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#d9b25a';
+  ctx.stroke();
+  ctx.font = '72px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, 64, 70);
+  return aTextura(c);
 }
 
 /** Barandilla de forja (fondo transparente; se usa con alphaTest). */

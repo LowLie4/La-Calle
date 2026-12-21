@@ -14,6 +14,8 @@ import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
 import { PLATOS } from '../sim/datos/platos.js';
 import { OBJETOS, nivelObjeto } from '../sim/datos/objetos.js';
+import { opcionDe, MAPA_ICONOS_LOGO } from '../sim/datos/apariencia.js';
+import { aparienciaVisible } from './aspecto.js';
 import { comprobarColocacion } from '../sim/plano.js';
 import {
   EPOCA_MS, MS_POR_INTERVALO, INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, intervaloDesdeMs, diaDeIntervalo,
@@ -571,6 +573,14 @@ function mensajeExito(accion, nuevo) {
       const premio = formatearMonedas(recompensaMinijuego(l, accion.juego, accion.resultado));
       return `🫧 ¡${ui?.ayudaste ?? 'Ayudaste'}! +🪙 ${premio}${accion.resultado === 'perfecto' ? ' (¡perfecto!)' : ''}`;
     }
+    case 'personalizar': {
+      if (accion.campo === 'logo') {
+        const ic = MAPA_ICONOS_LOGO[l.apariencia?.logo?.icono];
+        return ic && ic.id !== 'ninguno' ? `🎨 Nuevo logo en la fachada: ${ic.nombre.toLowerCase()}.` : '🎨 Has quitado el logo de la fachada.';
+      }
+      const op = opcionDe(accion.campo, l.apariencia?.[accion.campo]);
+      return op ? `🎨 ${T.aspecto.campos[accion.campo]}: ${op.nombre.toLowerCase()}.` : null;
+    }
     case 'comprarObjeto': return `Has comprado: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
     case 'guardarObjeto': return 'Guardado en el almacén.';
     case 'mejorarObjeto': {
@@ -584,7 +594,7 @@ function mensajeExito(accion, nuevo) {
 
 // Sonido de cada acción que sale bien (y confeti al subir de categoría).
 const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto']);
-const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato']);
+const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'personalizar']);
 function sonidoDeAccion(tipo) {
   if (tipo === 'subirCategoria') { sonido.efecto('categoria'); vista3d?.celebrar(); }
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
@@ -651,6 +661,11 @@ $('contenido').addEventListener('click', (ev) => {
   if (!b || b.disabled) return;
   const { accion, id, objeto } = b.dataset;
   if (accion === 'comprarMejora' || accion === 'investigarPlato') ejecutar({ tipo: accion, id });
+  else if (accion === 'aspecto') { // muestra del Aspecto del local (Tienda → Aspecto): paredes, suelo, toldo, rótulo, logo o uniformes
+    const { campo, valor, icono, color } = b.dataset;
+    if (campo === 'logo') ejecutar({ tipo: 'personalizar', campo, ...(icono !== undefined ? { icono } : {}), ...(color !== undefined ? { color } : {}) });
+    else ejecutar({ tipo: 'personalizar', campo, valor });
+  }
   else if (accion === 'elegirObjeto') empezarModo({ tipo: 'comprar', objeto, rot: 0 });
   else if (accion === 'colocarAlmacen') empezarModo({ tipo: 'colocar', objeto, rot: 0 });
   else if (accion === 'venderObjeto') ejecutar({ tipo: 'venderObjeto', objeto });
@@ -1426,6 +1441,7 @@ function fotograma() {
           nombre: x.nombre,
           niveles: x.niveles,
           estilo: x.estilo,
+          apariencia: aparienciaVisible(x), // paredes, toldo, rótulo, logo… (los vecinos automáticos, con variedad derivada de su nombre)
           categoria: x.categoria ?? 0,
           mesas: s.mesas,
           terrazaMesas: s.analisis.colocados.mesa_terraza ?? 0,

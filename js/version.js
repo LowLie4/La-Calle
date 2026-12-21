@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.19.0';
+export const VERSION = '0.20.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.20.0',
+    fecha: '2026-12-21',
+    cambios: [
+      'Aspecto del local: en la Tienda, el chip «Estilo» pasa a ser «Aspecto» y ahora puedes personalizar tu local: color de las paredes (8 opciones) y del suelo de la sala (6), color del toldo (8), tipo de rótulo (tablón, pizarra, letras doradas o neón), un logo (uno de 20 iconos sobre un color de 8) y el uniforme de tus camareros (8 colores) y de tus cocineros (6). Cada fila tiene sus muestras, con el precio en cada una; lo básico es gratis y se puede volver a ello cuando quieras.',
+      'Es solo decoración: no cambia lo que ganas, el ambiente ni la capacidad. Cuesta unas pocas monedas por opción (más cuanto más alta es la categoría del local) y al traspasar el local a la siguiente categoría se conserva todo el aspecto. El estilo (taberna, moderno…) sigue eligiéndose al traspasar.',
+      'Se ve en el interior (paredes, suelo y uniformes del personal) y en la calle (toldo, rótulo y logo en la fachada), también el de tus amigos cuando juegas con ellos. Los vecinos automáticos no personalizan, pero cada uno luce un aspecto distinto para que la calle no sea monótona.',
+      'Acción nueva personalizar { campo, valor } (o { campo: \'logo\', icono, color }): el servidor valida el campo y la opción contra el catálogo cerrado y cobra el coste.',
+      'Partidas v10 → v11: cada local lleva ahora su aspecto (local.apariencia), con todo «de siempre» y sin logo. Las partidas existentes no cambian.',
+    ],
+  },
   {
     version: '0.19.0',
     fecha: '2026-12-21',

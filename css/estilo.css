@@ -339,6 +339,33 @@ kbd {
 .estilos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
 .estilos .boton { white-space: normal; }
 
+/* ---------- Aspecto del local (Tienda → Aspecto): muestras de color e icono ---------- */
+.aspecto-fila { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.4rem; }
+.aspecto-fila .seccion { margin: 0.2rem 0 0; }
+.aspecto-actual { font-weight: 600; color: var(--gris); margin-left: 0.3rem; }
+.aspecto-subtitulo { margin: 0.2rem 0 0; }
+.muestras { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr)); gap: 0.4rem; }
+.muestra {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.15rem; min-height: 2.75rem; padding: 0.3rem 0.1rem;
+  border: 2px solid var(--borde); border-radius: 12px; background: #fff; color: var(--madera); font: inherit; font-size: 0.7rem; cursor: pointer;
+  touch-action: manipulation;
+}
+.muestra:hover:not(:disabled) { background: #f1e7d6; }
+.muestra:focus-visible { outline: 3px solid var(--oliva); outline-offset: 2px; }
+.muestra.activa { border-color: var(--oliva); box-shadow: 0 0 0 2px var(--oliva); background: #f4f8e8; font-weight: 700; }
+.muestra:disabled { opacity: 0.45; cursor: not-allowed; }
+.muestra-color {
+  width: 2.2rem; height: 2.2rem; border-radius: 10px; border: 2px solid rgba(0, 0, 0, 0.18); display: flex; align-items: center; justify-content: center; flex: none;
+}
+.muestra-color.rotulo { width: 2.8rem; height: 1.7rem; border-radius: 6px; margin: 0.25rem 0; }
+.muestra-texto { font-weight: 800; font-family: Georgia, serif; font-size: 0.95rem; }
+.muestra-emoji { font-size: 1.4rem; line-height: 1; }
+.muestra-precio { line-height: 1.1; white-space: nowrap; }
+.aspecto-estilo { margin-top: 0.8rem; }
+.aspecto-estilo summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
+.aspecto-estilo .estilos { margin-top: 0.4rem; }
+body.tactil .muestra { min-height: 2.75rem; min-width: 2.75rem; }
+
 /* ---------- Pestaña Menú ---------- */
 .precio { display: flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; }
 .precio input { width: 5.4rem; padding: 0.3rem 0.4rem; border: 2px solid var(--borde); border-radius: 8px; font: inherit; }

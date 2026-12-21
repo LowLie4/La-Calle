@@ -41,11 +41,13 @@ function malla(g, m) {
  * Crea un personaje. tipo: 'cliente' | 'camarero' | 'cocinero'. semilla elige colores.
  * Devuelve un grupo con userData { piernas, brazos, cuerpo, cabeza, bandeja } para animarlo.
  */
-export function crearPersonaje(tipo, semilla = 0) {
+export function crearPersonaje(tipo, semilla = 0, colorUniforme = null) {
   const g = new THREE.Group();
   const s = Math.abs(semilla) * 7919;
   const piel = material(PIEL[s % PIEL.length]);
-  const ropa = material(tipo === 'camarero' ? '#222226' : tipo === 'cocinero' ? '#f6f6f2' : ROPA[(s >> 2) % ROPA.length]);
+  // colorUniforme (aspecto del local): la ropa del personal de sala y de cocina, y el gorro del cocinero.
+  const personal = tipo === 'camarero' || tipo === 'cocinero';
+  const ropa = material(personal && colorUniforme ? colorUniforme : tipo === 'camarero' ? '#222226' : tipo === 'cocinero' ? '#f6f6f2' : ROPA[(s >> 2) % ROPA.length]);
   const pantalon = material(tipo === 'cocinero' ? '#3a3a40' : PANTALON[(s >> 4) % PANTALON.length]);
   const pelo = material(PELO[(s >> 6) % PELO.length]);
 
@@ -100,10 +102,10 @@ export function crearPersonaje(tipo, semilla = 0) {
     cabeza.add(o);
   }
   if (tipo === 'cocinero') {
-    const base = malla(geo.gorroBase, material('#ffffff'));
+    const base = malla(geo.gorroBase, material(colorUniforme ?? '#ffffff'));
     base.position.y = 0.14;
     cabeza.add(base);
-    const copa = malla(geo.gorroCopa, material('#ffffff'));
+    const copa = malla(geo.gorroCopa, material(colorUniforme ?? '#ffffff'));
     copa.position.y = 0.23;
     copa.scale.set(1, 0.7, 1);
     cabeza.add(copa);
