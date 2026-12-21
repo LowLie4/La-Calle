@@ -2,9 +2,11 @@
 // ancho × alto en casillas (con rot = 1 se intercambian). costeBase en céntimos; cada unidad que ya
 // tienes multiplica el precio por crecimiento/100.
 // efectos: plazas (asientos), ambiente, fogones (equivalentes), fregadero, camara.
+// requierePrestigio (solo los exclusivos): estrellas de prestigio ganadas en total (local.prestigio.total,
+// datos/prestigio.js) que hacen falta para comprarlo; los vecinos automáticos nunca los compran.
 
-function objeto(id, zona, nombre, descripcion, ancho, alto, costeBase, crecimiento, efectos, icono) {
-  return { id, zona, nombre, descripcion, ancho, alto, costeBase, crecimiento, efectos, icono };
+function objeto(id, zona, nombre, descripcion, ancho, alto, costeBase, crecimiento, efectos, icono, extra = {}) {
+  return { id, zona, nombre, descripcion, ancho, alto, costeBase, crecimiento, efectos, icono, ...extra };
 }
 
 const LISTA = [
@@ -27,10 +29,18 @@ const LISTA = [
   // Terraza
   objeto('mesa_terraza', 'terraza', 'Mesa de terraza', 'Mesa con sombrilla para cuatro. A los turistas les encanta.', 2, 1, 6000, 135, { plazas: 4, ambiente: 1 }, '⛱️'),
   objeto('maceta', 'terraza', 'Macetas con geranios', 'Alegran la acera.', 1, 1, 1200, 125, { ambiente: 2 }, '🌺'),
+  // Exclusivos del prestigio: mucho ambiente, muy caros, y solo con estrellas de prestigio ganadas.
+  objeto('estatua', 'sala', 'Estatua del fundador', 'Tu figura en bronce, para que nadie olvide quién empezó con un bar.', 1, 1, 120000, 200, { ambiente: 14 }, '🗿', { requierePrestigio: 3 }),
+  objeto('trofeos', 'sala', 'Vitrina de trofeos', 'Los premios de todos tus negocios, bien a la vista.', 2, 1, 200000, 200, { ambiente: 20 }, '🏆', { requierePrestigio: 6 }),
+  objeto('lampara_cristal', 'sala', 'Lámpara de cristal', 'Lágrimas de cristal que brillan en cada cena.', 1, 1, 250000, 210, { ambiente: 18 }, '💎', { requierePrestigio: 10 }),
+  objeto('fuente', 'sala', 'Fuente de piedra', 'El murmullo del agua en mitad de la sala.', 2, 2, 500000, 220, { ambiente: 35 }, '⛲', { requierePrestigio: 15 }),
+  objeto('piano_cola', 'sala', 'Piano de cola', 'Un piano de cola negro: música en directo para los mejores.', 2, 2, 900000, 250, { ambiente: 50 }, '🎼', { requierePrestigio: 25 }),
 ];
 
 export const OBJETOS = Object.fromEntries(LISTA.map((o) => [o.id, o]));
 export const IDS_OBJETOS = LISTA.map((o) => o.id);
+/** Objetos exclusivos del prestigio (los que tienen requierePrestigio), de menos a más estrellas. */
+export const IDS_OBJETOS_PRESTIGIO = LISTA.filter((o) => o.requierePrestigio).map((o) => o.id);
 export const ZONAS = ['cocina', 'sala', 'terraza'];
 
 // --- Niveles de los muebles ------------------------------------------------------------------------------

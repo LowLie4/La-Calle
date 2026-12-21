@@ -13,14 +13,28 @@
 // recorte(x) = x × FACTOR_AUSENCIA / 100 si x > 0, y x si no. Al final de la ausencia, el local ha ganado
 // recorte(neto total): el FACTOR_AUSENCIA % de la ganancia neta, o la pérdida entera.
 // Solo sumas, restas, multiplicaciones y divisiones: el mismo resultado en cualquier navegador y en el servidor.
+//
+// El factor de cada local lo da factorAusencia(local): FACTOR_AUSENCIA más lo que suba la mejora permanente
+// «Encargado de confianza» del prestigio (datos/prestigio.js), hasta un 30 %. Es una lectura pura del estado, la
+// misma en el navegador y en el servidor. Solo cambia al comprar esa mejora, y la acción marca al dueño como
+// presente, así que no hay ausencia en curso con dos factores distintos.
 import { INTERVALOS_POR_HORA_REAL } from './tiempo.js';
+import { valorPrestigio } from './datos/prestigio.js';
 
 export const FACTOR_AUSENCIA = 20; // tantos por cien de la ganancia neta mientras no estás
 export const GRACIA_INTERVALOS = INTERVALOS_POR_HORA_REAL; // 1 hora real sin recorte (pestaña dormida, comer…)
 
-/** Lo que queda de un neto acumulado durante una ausencia: el FACTOR_AUSENCIA % si es ganancia; entero si es pérdida. */
-export function gananciaAusente(neto) {
-  return neto > 0 ? (neto * FACTOR_AUSENCIA) / 100 : neto;
+/** Tanto por cien de la ganancia que se queda este local mientras su dueño no está (FACTOR_AUSENCIA sin prestigio). */
+export function factorAusencia(local) {
+  return FACTOR_AUSENCIA + valorPrestigio(local, 'sin_conexion');
+}
+
+/**
+ * Lo que queda de un neto acumulado durante una ausencia: el `factor` % (FACTOR_AUSENCIA si no se dice) si es
+ * ganancia; entero si es pérdida.
+ */
+export function gananciaAusente(neto, factor = FACTOR_AUSENCIA) {
+  return neto > 0 ? (neto * factor) / 100 : neto;
 }
 
 /** ¿Cuenta el dueño del local como presente en el intervalo i? */
@@ -40,5 +54,6 @@ export function netoConAusencia(local, i, neto) {
   const antes = local.netoAusente ?? 0;
   const despues = antes + neto;
   local.netoAusente = despues;
-  return gananciaAusente(despues) - gananciaAusente(antes);
+  const factor = factorAusencia(local);
+  return gananciaAusente(despues, factor) - gananciaAusente(antes, factor);
 }

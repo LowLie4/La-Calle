@@ -216,6 +216,63 @@ accesible; las pulsables miden 44 px en táctil); la opción elegida lleva ✔. 
   automáticos no cambian su estado, pero la vista les da variedad derivada de su nombre (`js/ui/aspecto.js`). Los
   materiales y texturas que se crean se liberan (`dispose`) al reconstruir la escena.
 
+## Prestigio
+
+Cuando cumples las misiones del **restaurante de lujo**, la pestaña **Misiones** (sección «Prestigio», siempre visible)
+te deja **abrir un nuevo negocio**: cierras el local y vuelves a empezar en un bar de barrio, pero te llevas
+**estrellas de prestigio 🌟** para siempre (⭐ sigue siendo la fama). Un diálogo de confirmación dice qué se pierde,
+qué se conserva y cuántas estrellas ganas, y deja elegir el estilo del local nuevo.
+
+- **Se pierde todo lo del local** (dinero, mejoras, muebles, recetas, precios, fama, récords y estadísticas, como al
+  traspasar) y **se conserva lo de la persona**: nombre, aspecto, misiones diarias y racha, minijuegos de hoy, presencia
+  y el prestigio. El historial de la carrera apunta el local cerrado con sus estrellas.
+- **Cuanto más tardes en reabrir, más estrellas**: `3 + √(ingresos del local de lujo / 30 000 monedas)` + extra por el
+  récord de fama (media estrella por décima por encima de 4,0, hasta 3) + extra por reseñas (con 100 o más: 2 con nota
+  media ≥ 4 y 1 con ≥ 3,5), hacia abajo y con tope de **20 por vuelta**. La sección enseña siempre «Si reabres ahora
+  ganas N 🌟», el desglose y cuántas monedas más hacen falta para la siguiente.
+- **Árbol de mejoras permanentes** (se compran con estrellas, botones de 44 px en táctil). Coste total: 54 estrellas.
+
+| Mejora | Niveles (coste en 🌟) | Efecto al máximo |
+|---|---|---|
+| 🐷 Ahorros | 1 · 1 · 2 · 3 | +1 000 monedas al abrir cada local (escalado con su categoría; también al traspasar) |
+| 📣 Buena fama | 1 · 2 · 3 | cada local abre con +0,3 ⭐ de fama |
+| 🪙 Propinas | 1 · 1 · 2 · 2 · 3 | los clientes pagan un 20 % más |
+| 🌙 Encargado de confianza | 1 · 1 · 2 · 3 | sin ti te quedas con el 30 % en vez del 20 % |
+| 🤝 Proveedores de confianza | 1 · 2 · 3 · 4 | mejoras, muebles, recetas, sueldos y aspecto un 16 % más baratos |
+| 📅 Clientela fiel | 1 · 1 · 2 | +60 % de premio en las misiones diarias |
+| 📖 Recetario de la familia | 1 · 2 · 2 | investigar un 50 % más barato; desde el nivel 1, el guiso de lentejas de entrada |
+| 🏷️ Nombre conocido | 1 · 2 · 3 | la fachada atrae un 12 % más |
+
+- **Dificultad por vuelta**: cada negocio nuevo encarece los costes del local un 4 % (hasta el 12 %, desde la 3.ª
+  vuelta); los proveedores lo compensan.
+- **Exclusivos**: objetos de sala que se desbloquean con las estrellas **ganadas** (no se gastan): estatua del fundador
+  (3), vitrina de trofeos (6), lámpara de cristal (10), fuente de piedra (15) y piano de cola (25). Se compran con
+  monedas como cualquier mueble (con candado en la Tienda hasta entonces) y se pierden al prestigiar, como los demás.
+  En el aspecto: marco dorado del rótulo (1 vuelta) y toldo oro y marfil (2 vueltas).
+- Las estrellas para gastar salen junto al nombre del local (🌟 N, lleva a Misiones) y las ganadas de cada vecino, en la
+  pestaña Calle. Abrir un negocio nuevo sale en las novedades de la calle.
+- **Acciones**: `prestigiar { estilo? }` y `mejorarPrestigio { id }`, validadas y rehechas por el servidor. Los vecinos
+  automáticos no prestigian, no tienen prestigio y no compran exclusivos.
+- **Estado (v12)**: `local.prestigio = { estrellas, total, vueltas, mejoras: { id: nivel } }` (solo personas) y
+  `local.linea` (línea de negocio, hoy siempre `'restaurante'`; todos los locales). `destinoPrestigio` decide a qué
+  línea y categoría se va al prestigiar: hoy, al bar de barrio. El siguiente paso acordado es la línea de comercio
+  (tienda de barrio → mercadillo → tienda grande → supermercado), aún sin diseñar (ver `docs/fase-6.md`).
+
+**Equilibrio** (medido con una copia de `herramientas/equilibrar-categorias.mjs` que encadena vueltas, el jugador
+razonable de `herramientas/politicas.mjs`, semillas 1–3; la primera vuelta no cambia: 48–50 días). N = días que esperas
+en el lujo tras cumplir sus misiones; «realista» = vas gastando las estrellas que ganas. El jugador de la herramienta
+está siempre presente, así que el Encargado de confianza no se mide.
+
+| N (días) | Estrellas | Vuelta 2 (realista) | Vuelta 3 (realista) |
+|---|---|---|---|
+| 0 | 9 | 80–88 % de la 1.ª | 78–79 % |
+| 4 | 11 | 78–85 % | 77–84 % |
+| 8 | 12 | 82–88 % | 79–83 % |
+| 16 | 14 | 84–89 % | 81–82 % |
+
+Con el árbol entero (unas 6 vueltas sin esperar): 54–60 % la 2.ª vuelta, 59–60 % la 3.ª y 61–66 % la 4.ª. El doble de
+espera da unas 1,3 veces las estrellas (la raíz, ×1,4).
+
 ## Tutorial
 
 - En el primer arranque aparece la tarjeta flotante **Tutorial** (arriba a la izquierda) con el objetivo actual, el
@@ -339,6 +396,10 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
     `js/ui/textosEventos.js`; el ambiente 3D, en `js/ui/calle3d/ambienteEvento.js`.
   - `minijuegos.js`: minijuegos de ayuda: ids, recompensas y límites diarios que valida el servidor (acción `cobrarMinijuego`).
   - `datos/apariencia.js`: catálogo cerrado del aspecto del local (acción `personalizar`; estado `local.apariencia`, v11). Su vista está en `js/ui/aspecto.js`.
+  - `prestigio.js` y `datos/prestigio.js`: prestigio («Abrir un nuevo negocio»): cuándo se puede, fórmula de las
+    estrellas, destino (`destinoPrestigio`), árbol de mejoras permanentes, dificultad por vuelta y líneas de negocio
+    (estado `local.prestigio` y `local.linea`, v12). Los exclusivos están en `datos/objetos.js` (`requierePrestigio`) y
+    `datos/apariencia.js` (`requiereVueltas`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
@@ -375,4 +436,4 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 ## Próximas fases
 
 5. Visitas, clasificaciones y registro de la calle (los eventos de calle ya están).
-6. Prestigio, plantas del restaurante de lujo, logros, temporadas y pulido: el plan detallado, ordenado por bloques, está en [`docs/fase-6.md`](docs/fase-6.md).
+6. Prestigio (hecho), línea de comercio, plantas del restaurante de lujo, logros, temporadas y pulido: el plan detallado, ordenado por bloques, está en [`docs/fase-6.md`](docs/fase-6.md).

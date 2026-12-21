@@ -7,6 +7,7 @@ import { CATEGORIAS } from './datos/categorias.js';
 import { analizarPlano, planoInicial, MAX_CAMARAS_UTILES } from './plano.js';
 import { NIVEL_MAX_OBJETO } from './datos/objetos.js';
 import { aparienciaInicial } from './datos/apariencia.js';
+import { factorCostesPrestigio, valorPrestigio, LINEA_RESTAURANTE } from './datos/prestigio.js';
 
 export const DINERO_INICIAL = 2000; // 20 monedas
 export const FAMA_INICIAL = 3;
@@ -33,9 +34,13 @@ export function multiplicadorLocal(local) {
   return datosCategoria(local).multiplicador;
 }
 
-/** Cuánto más le cuestan las mejoras, objetos, recetas, sueldos y estilos que a un bar, en tantos por cien. */
+/**
+ * Cuánto más le cuestan las mejoras, objetos, recetas, sueldos y estilos que a un bar, en tantos por cien. Con
+ * prestigio (datos/prestigio.js), cada vuelta hecha lo encarece y los proveedores de confianza lo rebajan; sin
+ * prestigio el factor es 100 y la cifra es exactamente la de la categoría.
+ */
 export function multiplicadorCostes(local) {
-  return datosCategoria(local).costes;
+  return escalar(datosCategoria(local).costes, factorCostesPrestigio(local));
 }
 
 /** Lo exigentes que son los clientes de este local frente a los de un bar, en tantos por cien. */
@@ -53,9 +58,9 @@ export function costePlato(idPlato, local) {
   return escalar(PLATOS[idPlato].coste, multiplicadorLocal(local));
 }
 
-/** Lo que cuesta investigar una receta en este local (céntimos). */
+/** Lo que cuesta investigar una receta en este local (céntimos). El recetario de la familia (prestigio) lo rebaja. */
 export function costeInvestigacion(idPlato, local) {
-  return escalar(PLATOS[idPlato].investigacion, multiplicadorCostes(local));
+  return escalar(escalar(PLATOS[idPlato].investigacion, multiplicadorCostes(local)), 100 - valorPrestigio(local, 'recetario'));
 }
 
 /**
@@ -88,8 +93,11 @@ export function dineroInicial(categoria = 0) {
   return escalar(DINERO_INICIAL, multiplicadorCostes({ categoria }));
 }
 
-/** categoria: índice en datos/categorias.js (0 = bar de barrio). */
-export function crearLocal(nombre, categoria = 0) {
+/**
+ * categoria: índice en datos/categorias.js (0 = bar de barrio). linea: línea de negocio (datos/prestigio.js; hoy
+ * solo 'restaurante'). El prestigio no va aquí: es de la persona (crearEstado, el servidor y prestigiar lo ponen).
+ */
+export function crearLocal(nombre, categoria = 0, linea = LINEA_RESTAURANTE) {
   const cat = { categoria };
   const niveles = Object.fromEntries(IDS_MEJORAS.map((id) => [id, 0]));
   const platos = Object.fromEntries(IDS_PLATOS.map((id) => {
@@ -113,6 +121,7 @@ export function crearLocal(nombre, categoria = 0) {
     fama: FAMA_INICIAL,
     cola: Object.fromEntries(IDS_PERFILES.map((id) => [id, 0])),
     espera: 0,
+    linea, // línea de negocio (datos/prestigio.js); el prestigio decide la del local siguiente
     categoria, // índice en CATEGORIAS; sube con la acción subirCategoria
     records: { mejorDiaClientes: 0, mejorDiaIngresos: 0, mejorFama: 0 }, // de este local (para las misiones)
     historial: [], // locales anteriores: { categoria, clientes, ingresos, invertido }
@@ -127,12 +136,23 @@ export function cumpleRequisito(local, requiere, analisis = analizarPlano(local)
   return local.niveles[requiere.mejora] >= requiere.nivel;
 }
 
-/** Atractivo de la fachada: crece con rendimientos decrecientes (de 0,7 hasta 1,5). */
+/**
+ * Atractivo de la fachada: crece con rendimientos decrecientes (de 0,7 hasta 1,5). Con «Nombre conocido»
+ * (prestigio) sube un tanto por cien; sin esa mejora la cuenta es la de siempre.
+ */
 export function visibilidad(local, franja) {
   const n = local.niveles;
   const luces = franja === 'cena' || franja === 'noche' ? n.luces * 2 : n.luces;
   const puntos = n.rotulo + n.toldo + n.escaparate + luces;
-  return 0.7 + (0.8 * puntos) / (puntos + 10);
+  const base = 0.7 + (0.8 * puntos) / (puntos + 10);
+  const extra = valorPrestigio(local, 'nombre_conocido');
+  return extra > 0 ? base * (1 + extra / 100) : base;
+}
+
+/** Multiplicador de lo que paga cada cliente por las propinas del prestigio (1 sin la mejora). */
+export function factorPropinasPrestigio(local) {
+  const extra = valorPrestigio(local, 'propinas');
+  return extra > 0 ? 1 + extra / 100 : 1;
 }
 
 /** La distancia media del pase a las mesas frena a los camareros. */
@@ -172,6 +192,7 @@ export function estadisticasLocal(local, analisis = analizarPlano(local)) {
   const base = estadisticasBase(local, analisis);
   let sueldoDia = 0;
   for (const id of IDS_MEJORAS) sueldoDia += sueldoMejora(id, local) * n[id];
+  const propinaPrestigio = factorPropinasPrestigio(local);
   return {
     ...base,
     analisis,
@@ -182,6 +203,7 @@ export function estadisticasLocal(local, analisis = analizarPlano(local)) {
     visibilidad: visibilidad(local, 'comida'),
     sueldoDia,
     limiteHoras: Math.min(24, 4 + 2 * n.turno_noche),
-    propina: analisis.propina, // multiplica lo que paga cada cliente (mesas mejoradas); 1 sin mejoras
+    // Multiplica lo que paga cada cliente: mesas mejoradas y propinas del prestigio (1 sin ninguna de las dos).
+    propina: propinaPrestigio === 1 ? analisis.propina : analisis.propina * propinaPrestigio,
   };
 }

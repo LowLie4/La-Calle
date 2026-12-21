@@ -23,6 +23,7 @@
 // Los ids de las misiones del día ('d0', 'd1', 'd2') y de los niveles no se renombran: se guardan.
 import { crearPrng, mezclarSemilla } from './prng.js';
 import { escalar, multiplicadorLocal } from './local.js';
+import { valorPrestigio } from './datos/prestigio.js';
 import { PLATOS, IDS_PLATOS } from './datos/platos.js';
 
 export const NIVELES_DIARIA = ['facil', 'media', 'dificil'];
@@ -162,11 +163,14 @@ export function anotarDiaria(local, r) {
   }
 }
 
-/** Premio (céntimos) de un nivel ('facil', 'media', 'dificil' o 'bonus') para este local hoy, con la racha. */
+/**
+ * Premio (céntimos) de un nivel ('facil', 'media', 'dificil' o 'bonus') para este local hoy, con la racha y la
+ * «Clientela fiel» del prestigio (datos/prestigio.js; 0 sin ella).
+ */
 export function premioDiaria(local, nivel) {
   const base = escalar(PREMIOS_DIARIA[nivel] ?? 0, multiplicadorLocal(local));
   const dias = local.diaria ? rachaVigente(local, local.diaria.dia) : 0;
-  return escalar(base, 100 + extraRacha(dias));
+  return escalar(base, 100 + extraRacha(dias) + valorPrestigio(local, 'diarias'));
 }
 
 /** ¿Están las tres misiones del día cumplidas? */
