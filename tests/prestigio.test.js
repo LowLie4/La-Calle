@@ -413,7 +413,7 @@ test('migración v11 → v12: prestigio vacío para las personas, línea del res
   assert.equal(migrarEstado(VERSION_ESTADO, structuredClone(e)).version, VERSION_ESTADO);
   assert.equal(migrarEstado(VERSION_ESTADO + 1, structuredClone(e)), null);
   // Se sigue jugando.
-  assert.ok(avanzar(m, m.intervalo + 12).estado.locales[0].stats.clientesTotales > 0);
+  assert.ok(avanzar(m, m.intervalo + INTERVALOS_POR_DIA).estado.locales[0].stats.clientesTotales > 0);
 });
 
 // ---------- Determinismo ----------
