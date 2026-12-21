@@ -18,7 +18,8 @@ import {
 } from '../sim/diarias.js';
 import { INTERVALOS_POR_DIA, MS_POR_INTERVALO, diaDeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
-import { T } from '../textos.js';
+import { T, textoDuracion } from '../textos.js';
+import { FACTOR_AUSENCIA, GRACIA_INTERVALOS } from '../sim/ausencia.js';
 import { ESTRATEGIAS } from '../sim/datos/bots.js';
 import { redDisponible } from '../red/config.js';
 import { diagnostico, notaMedia, CAUSAS_QUEJA } from '../sim/resenas.js';
@@ -366,6 +367,7 @@ function panelLocal(estado, local, stats) {
       <dt>Atractivo de la fachada</dt><dd>×${stats.visibilidad.toFixed(2)}</dd>
       <dt>Sueldos al día</dt><dd>🪙 ${formatearMonedas(stats.sueldoDia)}</dd>
       <dt>Abierto sin ti hasta</dt><dd>${stats.limiteHoras} h</dd>
+      <dt>Sin ti ganas</dt><dd title="Sin ti el servicio rinde menos: de lo que gana el local mientras no estás, te quedas con esta parte. Las pérdidas no se reducen.">${T.sinTiGanas(FACTOR_AUSENCIA, textoDuracion(GRACIA_INTERVALOS * MS_POR_INTERVALO))}</dd>
       <dt>Fama del barrio</dt><dd>×${estado.barrio.fama.toFixed(2)}</dd>
       <dt>Clientes en total</dt><dd>${formatearNumero(Math.floor(local.stats.clientesTotales))}</dd>
       <dt>Ingresos en total</dt><dd>🪙 ${formatearMonedas(local.stats.ingresosTotales)}</dd>

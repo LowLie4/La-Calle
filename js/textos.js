@@ -34,6 +34,10 @@ export const T = {
   ausenciaTitulo: 'Mientras no estabas',
   ausenciaCerrado: (cerrado, limite) =>
     `Tu local estuvo cerrado ${cerrado}, porque solo aguanta ${limite} sin ti. El encargado de noche amplía ese límite.`,
+  // Sin ti el servicio rinde menos (js/sim/ausencia.js): factor en tantos por cien y gracia en texto («1 h»).
+  ausenciaRecorte: (ganado, sinRecorte, factor, gracia) =>
+    `Sin ti el servicio rinde menos: ganaste ${ganado} monedas en vez de ${sinRecorte}. Después de ${gracia} fuera, te quedas con el ${factor} % de lo que gana el local.`,
+  sinTiGanas: (factor, gracia) => `el ${factor} % (tras ${gracia} fuera)`,
   seguir: '¡A trabajar!',
   nuevoDia: (dia, clientes, monedas, estrellas) =>
     `Cierre del día ${dia}: ${clientes} clientes, ${monedas} monedas de beneficio, ${estrellas} ⭐ de media.`,

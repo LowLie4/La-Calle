@@ -10,6 +10,8 @@ import { asegurarDiaria } from './diarias.js';
 import { opinionesVacias } from './resenas.js';
 import { NIVEL_MAX_OBJETO } from './datos/objetos.js';
 import { estadoEvento } from './eventos.js';
+import { limiteIntervalos } from './sinConexion.js';
+import { GRACIA_INTERVALOS } from './ausencia.js';
 
 /** v1 → v2: las mejoras por niveles de mesas y cocina pasan a ser objetos colocados en el plano. */
 function migrarLocalV1(viejo) {
@@ -143,5 +145,19 @@ export function migrarEstado(version, estado) {
     };
     v = 9;
   }
-  return v === 9 ? e : null;
+  if (v === 9) {
+    // v9 → v10: sin ti el servicio rinde menos (ausencia.js). En una calle con amigos (locales de personas con
+    // abiertoHasta), el dueño cuenta como presente hasta su última conexión (abiertoHasta − su límite) más la
+    // gracia, la misma cuenta en el servidor y en el navegador. En solitario y en los bots no cambia nada.
+    e = {
+      ...e,
+      version: 10,
+      locales: e.locales.map((l) => {
+        if (l.bot || !Number.isFinite(l.abiertoHasta) || l.presenteHasta !== undefined) return l;
+        return { ...l, presenteHasta: l.abiertoHasta - limiteIntervalos(l) + GRACIA_INTERVALOS };
+      }),
+    };
+    v = 10;
+  }
+  return v === 10 ? e : null;
 }

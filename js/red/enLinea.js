@@ -2,9 +2,14 @@
 // estado y la apunta en una cola con el intervalo en que se hizo. Al sincronizar manda la cola, el servidor
 // la rehace con la misma simulación y devuelve el estado bueno; aquí se vuelven a aplicar encima las acciones
 // que aún no ha visto (las hechas mientras la petición iba y volvía). Si el servidor rechaza alguna, manda él.
-import { avanzar, VERSION_ESTADO } from '../sim/estado.js';
+//
+// Presencia (sin ti el servicio rinde menos, js/sim/ausencia.js): el servidor marca al jugador como presente en
+// cada acción y al sincronizar con el juego a la vista (`presente()`); con la pestaña oculta y sin hacer nada,
+// no. Aquí se marca igual al rehacer las acciones, para predecir lo mismo que el servidor.
+import { VERSION_ESTADO } from '../sim/estado.js';
 import { aplicarAccion } from '../sim/acciones.js';
 import { migrarEstado } from '../sim/migraciones.js';
+import { avanzarCalle, marcarPresencia } from '../sim/sinConexion.js';
 
 export const PREFIJO_CACHE = 'la-calle:calle:'; // + id de la calle (claves nuevas: no tocar la partida en solitario)
 export const MAX_POR_ENVIO = 60; // igual que MAX_ACCIONES del servidor
@@ -12,9 +17,20 @@ const MAX_COLA = 500;
 const MAX_VUELTAS = 30; // peticiones seguidas como mucho mientras el servidor pone la calle al día
 
 /**
- * calle: { id, nombre, codigo, indice }; llamar(peticion) → Promise<respuesta>; almacen: tipo localStorage.
+ * Copia de `estado` con su jugador marcado como presente en el intervalo actual, como hace el servidor justo
+ * antes de aplicar cada acción suya (aunque luego la rechace).
  */
-export function crearPartidaEnLinea({ calle, llamar, almacen }) {
+export function conPresencia(estado) {
+  const e = structuredClone(estado);
+  marcarPresencia(e.locales[e.jugador], e.intervalo);
+  return e;
+}
+
+/**
+ * calle: { id, nombre, codigo, indice }; llamar(peticion) → Promise<respuesta>; almacen: tipo localStorage;
+ * presente() → ¿tiene el jugador el juego a la vista? (sin indicar, sí).
+ */
+export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => true }) {
   const clave = PREFIJO_CACHE + calle.id;
   let cola = []; // [{ intervalo, accion }]
   let enviando = null; // promesa de la sincronización en curso
@@ -53,16 +69,17 @@ export function crearPartidaEnLinea({ calle, llamar, almacen }) {
   function reaplicar(estado, lista) {
     let e = estado;
     for (const a of lista) {
-      if (a.intervalo > e.intervalo) e = avanzar(e, a.intervalo).estado;
-      const r = aplicarAccion(e, a.accion);
-      if (r.ok) e = r.estado;
+      if (a.intervalo > e.intervalo) e = avanzarCalle(structuredClone(e), a.intervalo).estado;
+      const marcado = conPresencia(e);
+      const r = aplicarAccion(marcado, a.accion);
+      e = r.ok ? r.estado : marcado;
     }
     return e;
   }
 
   async function unaVuelta() {
     const enviadas = cola.slice(0, MAX_POR_ENVIO);
-    const r = await llamar({ op: 'sincronizar', calle: calle.id, acciones: enviadas });
+    const r = await llamar({ op: 'sincronizar', calle: calle.id, acciones: enviadas, presente: presente() !== false });
     if (!r?.ok) return { ok: false, error: r?.error ?? 'Error del servidor.', estadoHttp: r?.estadoHttp, sinRed: r?.sinRed };
     const siguen = new Set(r.noProcesadas ?? []);
     const rechazadas = (r.rechazadas ?? []).map(({ n, motivo }) => ({ accion: enviadas[n]?.accion, motivo }));

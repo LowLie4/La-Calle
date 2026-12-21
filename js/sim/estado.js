@@ -13,7 +13,8 @@ import { estadoEvento } from './eventos.js';
 // (campo `nivel` de cada objeto del plano, 1 si no está; local.almacenNiveles para los guardados mejorados).
 // 8: eventos de calle (estado.barrio.evento = { dia, id, proximo }, eventos.js).
 // 9: minijuegos de ayuda (local.minijuegos = { dia, hechos, ultimo }, minijuegos.js).
-export const VERSION_ESTADO = 9;
+// 10: sin ti el servicio rinde menos (local.presenteHasta y local.netoAusente, ausencia.js; solo en calles con amigos).
+export const VERSION_ESTADO = 10;
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };
@@ -44,10 +45,12 @@ export function crearEstado({ semilla, nombre, ahoraMs, bots = 0 }) {
 // los clientes (resenas: cuántas, y la mejor y la peor; con empate, la más reciente). eventos: un elemento por cada
 // día de juego que tocó el tramo simulado, con su evento de calle y cómo le fue ese día al local del jugador
 // ({ dia, id (null: día normal), clientes, neto } con lo que llevaba el local ese día al acabar el tramo o el día).
+// cerrados: intervalos con el local del jugador cerrado (por pasar su límite sin conexión). recorte: lo que el
+// local del jugador ha dejado de ganar por no estar (ausencia.js); ingresos − gastos − recorte es lo que ha ganado.
 function resumenVacio() {
   return {
     eventos: [],
-    intervalos: 0, cerrados: 0, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0, valoracionMedia: 0,
+    intervalos: 0, cerrados: 0, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0, valoracionMedia: 0, recorte: 0,
     porHora: new Array(24).fill(0), platos: {}, diarias: [], resenas: { total: 0, sumaEstrellas: 0, mejor: null, peor: null },
   };
 }
@@ -107,6 +110,8 @@ export function avanzar(estadoEntrada, hastaIntervalo, { limiteIntervalos = Infi
     resumen.gastos += r.gastos;
     resumen.perdidos += r.perdidos;
     resumen.sumaValoraciones += r.sumaValoraciones;
+    if (r.cerrado) resumen.cerrados += 1;
+    if (r.recorte) resumen.recorte += r.recorte;
   }
   resumen.valoracionMedia = resumen.clientes > 0 ? resumen.sumaValoraciones / resumen.clientes : 0;
   return { estado, resumen };

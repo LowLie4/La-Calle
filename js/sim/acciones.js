@@ -239,7 +239,8 @@ const MANEJADORES = {
   /**
    * Con todas las misiones cumplidas, se traspasa el local y se vuelve a empezar en uno de la categoría
    * siguiente (que da más dinero). Se conservan el nombre, el historial, el día en curso de las estadísticas
-   * y lo que no es del local en sí (si es un bot y hasta cuándo abre en una calle con amigos).
+   * y lo que no es del local en sí (si es un bot, y hasta cuándo abre y cuenta su dueño como presente en una calle
+   * con amigos).
    */
   subirCategoria(local, { estilo } = {}) {
     const motivo = motivoNoSubir(local);
@@ -259,6 +260,9 @@ const MANEJADORES = {
       : undefined;
     if (local.bot) nuevo.bot = local.bot;
     if (local.abiertoHasta !== undefined) nuevo.abiertoHasta = local.abiertoHasta;
+    // Hasta cuándo cuenta el dueño como presente y la cuenta de su ausencia (ausencia.js) son de la persona.
+    if (local.presenteHasta !== undefined) nuevo.presenteHasta = local.presenteHasta;
+    if (local.netoAusente !== undefined) nuevo.netoAusente = local.netoAusente;
     // Las misiones diarias y la racha son del jugador, no del local: siguen igual en el nuevo.
     if (local.diaria !== undefined) nuevo.diaria = local.diaria;
     if (local.racha !== undefined) nuevo.racha = local.racha;

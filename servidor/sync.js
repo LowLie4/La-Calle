@@ -20,15 +20,14 @@
 //     escribió hace menos de esperaMs, y no se guarda nada; es una sola operación para que no haya carreras)
 //   listarMensajes(calleId, { desde, limite }) → [{ id, usuario, indice, nombre, texto, creado (ms) }]  (los `limite`
 //     últimos con id > desde, del más viejo al más nuevo)
-import { crearEstado, avanzar, statsIniciales, VERSION_ESTADO } from '../js/sim/estado.js';
+import { crearEstado, statsIniciales, VERSION_ESTADO } from '../js/sim/estado.js';
 import { aplicarEnLocal, inversionBase } from '../js/sim/acciones.js';
 import { crearLocal } from '../js/sim/local.js';
-import { limiteIntervalos } from '../js/sim/sinConexion.js';
+import { avanzarCalle, marcarPresencia } from '../js/sim/sinConexion.js';
 import { intervaloDesdeMs } from '../js/sim/tiempo.js';
 import { BOTS_POR_CALLE } from '../js/sim/datos/bots.js';
 import { anotar, crearBots, MAX_REGISTRO } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
-import { IDS_PERFILES } from '../js/sim/datos/perfiles.js';
 import { limpiarMensaje } from './textoMensaje.js';
 
 export const MAX_ACCIONES = 60; // por llamada
@@ -69,38 +68,9 @@ function nombreValido(nombre, max = 32) {
   return limpio;
 }
 
-/** Locales que llevan personas (no bots). */
-function humanos(estado) {
-  return estado.locales.filter((l) => !l.bot);
-}
-
-/** Deja la calle dormida hasta `hasta`: nadie está abierto, así que no pasa nada (ni bots ni colas). */
-function dormir(estado, hasta) {
-  for (const l of estado.locales) {
-    for (const id of IDS_PERFILES) l.cola[id] = 0;
-    l.espera = 0;
-  }
-  estado.intervalo = hasta;
-}
-
-/**
- * Avanza la calle hasta `hasta` gastando como mucho presupuesto.restante intervalos simulados.
- * Si todos los locales de personas están cerrados, la calle duerme (salta sin simular).
- * Devuelve el estado nuevo y si ha llegado.
- */
-export function avanzarCalle(estado, hasta, presupuesto) {
-  let e = estado;
-  while (e.intervalo < hasta) {
-    let finActividad = -Infinity;
-    for (const l of humanos(e)) finActividad = Math.max(finActividad, l.abiertoHasta ?? Infinity);
-    if (e.intervalo >= finActividad) { dormir(e, hasta); break; }
-    const paso = Math.min(hasta, finActividad, e.intervalo + presupuesto.restante);
-    if (paso <= e.intervalo) return { estado: e, llegado: false };
-    presupuesto.restante -= paso - e.intervalo;
-    e = avanzar(e, paso).estado;
-  }
-  return { estado: e, llegado: true };
-}
+// avanzarCalle (js/sim/sinConexion.js) avanza la calle hasta un intervalo con un presupuesto de intervalos
+// simulados; si todos los locales de personas están cerrados, la calle duerme. El navegador usa la misma función.
+export { avanzarCalle };
 
 /** Comprueba la forma de la lista de acciones que manda el navegador. */
 export function validarAcciones(acciones) {
@@ -117,17 +87,19 @@ export function validarAcciones(acciones) {
  * Rehace las acciones de un jugador sobre la calle y la lleva hasta `ahora`. Muta y devuelve el estado.
  * Las acciones se ordenan por intervalo; una acción «del pasado» (anterior al estado del servidor) se aplica
  * en el intervalo actual del servidor, y una «del futuro», en `ahora`.
+ *
+ * Presencia (marcarPresencia, js/sim/sinConexion.js): el jugador cuenta como presente en cada acción y, si tiene
+ * el juego a la vista (`presente`, lo manda el navegador; sin indicar, sí), también en `ahora`. Solo se marca
+ * DESPUÉS de simular hasta ese momento: el hueco desde el estado guardado hasta su primera acción (o hasta
+ * ahora) es su ausencia, y en él valen el abiertoHasta y el presenteHasta de antes (el local cierra al pasar su
+ * límite y, pasada la gracia, gana menos). Una pestaña oculta que sincroniza sin hacer nada no cuenta.
  */
-export function procesar(estadoEntrada, indice, acciones, ahora, presupuesto = { restante: PRESUPUESTO_INTERVALOS }) {
+export function procesar(estadoEntrada, indice, acciones, ahora, presupuesto = { restante: PRESUPUESTO_INTERVALOS }, { presente = true } = {}) {
   let estado = estadoEntrada;
   const rechazadas = [];
   const aceptadas = [];
   const local = () => estado.locales[indice];
-  const limite = limiteIntervalos(local());
   const ordenadas = [...acciones].sort((a, b) => a.intervalo - b.intervalo || a.n - b.n);
-  // El jugador está aquí: su local abre (al menos) desde su primera acción o desde ahora.
-  const desde = Math.max(estado.intervalo, Math.min(ahora, ordenadas[0]?.intervalo ?? ahora));
-  local().abiertoHasta = Math.max(local().abiertoHasta ?? 0, desde + limite);
 
   let sinProcesar = 0;
   for (let k = 0; k < ordenadas.length; k++) {
@@ -136,7 +108,7 @@ export function procesar(estadoEntrada, indice, acciones, ahora, presupuesto = {
     const r = avanzarCalle(estado, cuando, presupuesto);
     estado = r.estado;
     if (!r.llegado) { sinProcesar = ordenadas.length - k; break; }
-    local().abiertoHasta = Math.max(local().abiertoHasta, estado.intervalo + limite);
+    marcarPresencia(local(), estado.intervalo);
     const motivo = aplicarEnLocal(local(), a.accion, { intervalo: estado.intervalo });
     if (motivo) rechazadas.push({ n: a.n, motivo });
     else {
@@ -149,7 +121,7 @@ export function procesar(estadoEntrada, indice, acciones, ahora, presupuesto = {
     const r = avanzarCalle(estado, ahora, presupuesto);
     estado = r.estado;
     pendiente = !r.llegado;
-    if (r.llegado) local().abiertoHasta = Math.max(local().abiertoHasta, ahora + limite);
+    if (r.llegado && presente) marcarPresencia(local(), ahora);
   }
   const procesadas = new Set([...aceptadas, ...rechazadas.map((r) => r.n)]);
   const noProcesadas = ordenadas.filter((a) => !procesadas.has(a.n)).map((a) => a.n);
@@ -184,7 +156,7 @@ async function crear(almacen, usuario, { nombreCalle, nombreLocal, bots }, ahora
   const nombre = nombreValido(nombreCalle, 40);
   const local = nombreValido(nombreLocal);
   const estado = crearEstado({ semilla, nombre: local, ahoraMs, bots: botsValidos(bots) });
-  estado.locales[0].abiertoHasta = estado.intervalo + limiteIntervalos(estado.locales[0]);
+  marcarPresencia(estado.locales[0], estado.intervalo);
   for (let intento = 0; intento < 5; intento++) {
     const codigo = nuevoCodigo();
     try {
@@ -249,14 +221,14 @@ function abrirLocalSiHaceFalta(estado, indice, nombre) {
   }
   const local = crearLocal(nombre ?? 'Nuevo local');
   local.stats = statsIniciales(estado.intervalo);
-  local.abiertoHasta = estado.intervalo + limiteIntervalos(local);
+  marcarPresencia(local, estado.intervalo);
   estado.locales[indice] = local;
   estado.registro.push({ intervalo: estado.intervalo, local: indice, tipo: 'llegada' });
   if (estado.registro.length > MAX_REGISTRO) estado.registro.splice(0, estado.registro.length - MAX_REGISTRO);
   return estado;
 }
 
-async function sincronizar(almacen, usuario, { calle, acciones = [] }, ahoraMs, nombreNuevo = null) {
+async function sincronizar(almacen, usuario, { calle, acciones = [], presente = true }, ahoraMs, nombreNuevo = null) {
   if (typeof calle !== 'string' || !calle) throw malaPeticion('Falta la calle.');
   const m = await almacen.conectar(calle, usuario, ahoraMs);
   if (!m) throw prohibido('No juegas en esta calle.');
@@ -270,7 +242,8 @@ async function sincronizar(almacen, usuario, { calle, acciones = [] }, ahoraMs, 
       estado = avanzarCalle(estado, ahora, { restante: PRESUPUESTO_INTERVALOS }).estado;
       abrirLocalSiHaceFalta(estado, m.indice, nombreNuevo);
     }
-    const r = procesar(estado, m.indice, lista, ahora);
+    // presente: false solo si el navegador dice que tiene el juego oculto (cualquier otro valor cuenta como sí).
+    const r = procesar(estado, m.indice, lista, ahora, { restante: PRESUPUESTO_INTERVALOS }, { presente: presente !== false });
     if (await almacen.guardarEstado(calle, r.estado, leido.version)) {
       const registro = [
         ...r.aceptadas.map((n) => ({ ...lista[n], aceptada: true, motivo: null })),
@@ -325,7 +298,7 @@ async function listarMensajes(almacen, usuario, { calle, desde, limite }) {
 /**
  * Atiende una petición de un usuario ya autenticado.
  * peticion: { op: 'crear', nombreCalle, nombreLocal, bots? } | { op: 'unirse', codigo, nombreLocal }
- *         | { op: 'sincronizar', calle, acciones: [{ intervalo, accion }] } | { op: 'calles' }
+ *         | { op: 'sincronizar', calle, acciones: [{ intervalo, accion }], presente? } | { op: 'calles' }
  *         | { op: 'enviarMensaje', calle, texto } | { op: 'listarMensajes', calle, desde?, limite? }
  * Devuelve { ok: true, ... } o lanza ErrorServidor. crear, unirse y sincronizar devuelven también
  * miembros: [{ indice, nombre, ultimaConexion }] y horaServidor (ms), para saber quién está conectado.

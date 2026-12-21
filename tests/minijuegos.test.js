@@ -132,16 +132,17 @@ test('migración v8 → v9: cada local recibe sus límites vacíos y nada más c
   v8.version = 8;
   for (const l of v8.locales) delete l.minijuegos;
   const m = migrarEstado(8, structuredClone(v8));
-  assert.equal(m.version, 9);
-  assert.equal(VERSION_ESTADO, 9);
+  // Las migraciones siguientes (v10: presencia en calles con amigos) no tocan una partida en solitario.
+  assert.equal(m.version, VERSION_ESTADO);
+  assert.ok(VERSION_ESTADO >= 9);
   for (const l of m.locales) assert.deepEqual(l.minijuegos, { dia: -1, hechos: 0, ultimo: null });
-  assert.deepEqual(m, { ...e, version: 9 });
+  assert.deepEqual(m, { ...e, version: VERSION_ESTADO });
   // Un local que ya lleva su cupo no lo pierde, y desde muy atrás también se llega a v9.
   const conCupo = structuredClone(v8);
   conCupo.locales[0].minijuegos = { dia: 3, hechos: 2, ultimo: 900 };
   assert.deepEqual(migrarEstado(8, conCupo).locales[0].minijuegos, { dia: 3, hechos: 2, ultimo: 900 });
-  assert.equal(migrarEstado(9, structuredClone(e)).version, 9);
-  assert.equal(migrarEstado(10, structuredClone(e)), null);
+  assert.equal(migrarEstado(9, structuredClone(e)).version, VERSION_ESTADO);
+  assert.equal(migrarEstado(VERSION_ESTADO + 1, structuredClone(e)), null);
   // Tras migrar se puede jugar y cobrar.
   assert.equal(avanzar(m, m.intervalo + 5).estado.locales[0].minijuegos.hechos, 0);
 });

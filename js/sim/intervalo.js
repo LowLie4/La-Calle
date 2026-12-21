@@ -10,6 +10,7 @@ import { estadisticasLocal, capacidad, limitesCapacidad } from './local.js';
 import { pedidoMedio, factores, puntuacion, cuotas, presupuestoEn } from './clientes.js';
 import { asegurarOpiniones, generarResenas, anotarResenas, faltaLimpieza } from './resenas.js';
 import { crearPrng, mezclarSemilla } from './prng.js';
+import { netoConAusencia } from './ausencia.js';
 import {
   asegurarEvento, efectosDelDia, factorDemanda, analisisConEvento, factorAtraccion, factorEspera, factorCoste,
   holguraFregado, ajusteSanidad,
@@ -53,8 +54,9 @@ function valoracion(f, espera, factorEspera = 1, extra = 0) {
 }
 
 /**
- * ¿Está abierto el local en el intervalo i? En una calle con amigos, el local de un jugador cierra cuando lleva
- * más tiempo fuera que su límite sin conexión (abiertoHasta lo fija el servidor). Sin abiertoHasta, siempre abre.
+ * ¿Está abierto el local en el intervalo i? El local de un jugador cierra cuando lleva más tiempo fuera que su
+ * límite sin conexión (abiertoHasta lo fija marcarPresencia, en sinConexion.js: el servidor en una calle con amigos
+ * y ponerseAlDia durante una ausencia en solitario). Sin abiertoHasta, siempre abre.
  */
 export function abierto(local, i) {
   return local.abiertoHasta === undefined || local.abiertoHasta === null || i < local.abiertoHasta;
@@ -109,7 +111,7 @@ export function simularIntervalo(estado) {
     if (cerrado) { // cerrado: ni clientes ni sueldos; la cola se va
       for (const id of IDS_PERFILES) local.cola[id] = 0;
       local.espera = 0;
-      return { clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 };
+      return { clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0, cerrado: true };
     }
     let enCola = 0, prep = 0;
     for (const id of IDS_PERFILES) {
@@ -150,8 +152,14 @@ export function simularIntervalo(estado) {
     }
     r.gastos += stats.sueldoDia / INTERVALOS_POR_DIA;
 
+    // Sin el dueño (más allá de la gracia), solo se cobra una parte de lo ganado (ausencia.js). r.recorte: lo
+    // que se ha dejado de ganar por eso en este intervalo (las cifras de ingresos y gastos no cambian).
+    // Con el dueño presente, la cuenta es la de siempre (mismo orden de operaciones, mismo redondeo).
+    const bruto = r.ingresos - r.gastos;
+    const neto = netoConAusencia(local, i, bruto);
+    if (neto !== bruto) r.recorte = bruto - neto;
     // Dinero en céntimos enteros; la parte fraccionaria se arrastra.
-    const total = local.restoCentimos + r.ingresos - r.gastos;
+    const total = neto === bruto ? local.restoCentimos + r.ingresos - r.gastos : local.restoCentimos + neto;
     const entero = Math.floor(total);
     local.restoCentimos = total - entero;
     local.dinero += entero;
