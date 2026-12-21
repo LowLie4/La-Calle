@@ -217,6 +217,7 @@ test('servidor: repite mejorarObjeto igual que el navegador', async () => {
   const s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones }, EPOCA_MS + (i + 30) * MS_POR_INTERVALO);
   assert.deepEqual(s.rechazadas.map((x) => x.n), [1]);
   assert.equal(s.estado.locales[0].plano.objetos.find((o) => o.uid === 3).nivel, 2);
-  const sinCierre = (e) => JSON.stringify(e.locales.map(({ abiertoHasta, ...resto }) => resto));
+  // Hasta cuándo abre y cuenta como presente lo marca el servidor (marcarPresencia); el resto, igual.
+  const sinCierre = (e) => JSON.stringify(e.locales.map(({ abiertoHasta, presenteHasta, ...resto }) => resto));
   assert.equal(sinCierre(s.estado), sinCierre(local));
 });

@@ -423,6 +423,7 @@ try {
   const textoAusencia = await pagina.textContent('#ausencia');
   assert.match(textoAusencia, /5 h/);
   assert.match(textoAusencia, /cerrado 1 h/);
+  assert.match(textoAusencia, /Sin ti el servicio rinde menos/, 'explica que sin ti se gana menos');
   assert.ok(await pagina.locator('#ausencia-destacados li').count() > 0, 'momentos destacados al volver');
   assert.match(await pagina.textContent('#ausencia-destacados'), /mejor hora/);
   assert.match(await pagina.textContent('#ausencia-destacados'), /Misiones diarias/);

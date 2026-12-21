@@ -2,7 +2,7 @@
 import '@fontsource-variable/fredoka'; // tipografía del juego (OFL), servida con el juego
 import { crearEstado, avanzar } from '../sim/estado.js';
 import { aplicarAccion, valorVenta } from '../sim/acciones.js';
-import { ponerseAlDia } from '../sim/sinConexion.js';
+import { ponerseAlDia, FACTOR_AUSENCIA, GRACIA_INTERVALOS } from '../sim/sinConexion.js';
 import { estadisticasLocal } from '../sim/local.js';
 import { CATEGORIAS } from '../sim/datos/categorias.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
@@ -36,7 +36,7 @@ import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
 import { redDisponible, modoPrueba } from '../red/config.js';
 import { obtenerConexion, vuelveDeEntrar } from '../red/conexion.js';
-import { crearPartidaEnLinea } from '../red/enLinea.js';
+import { crearPartidaEnLinea, conPresencia } from '../red/enLinea.js';
 import { renderAmigos } from '../red/panelAmigos.js';
 import { crearChat } from '../red/chat.js';
 import { crearPanelChat } from './panelChat.js';
@@ -109,7 +109,8 @@ let conexionCalle = null; // conexión (Supabase o prueba) de la calle en la que
 if (calleGuardada) {
   const conexion = await obtenerConexion();
   conexionCalle = conexion;
-  enLinea = crearPartidaEnLinea({ calle: calleGuardada, llamar: (p) => conexion.llamar(p), almacen });
+  // presente: con la pestaña oculta, sincronizar no cuenta como estar (sin ti el servicio rinde menos).
+  enLinea = crearPartidaEnLinea({ calle: calleGuardada, llamar: (p) => conexion.llamar(p), almacen, presente: () => !document.hidden });
   estado = enLinea.cargar();
   // La primera vez se espera al servidor (como mucho unos segundos); si no contesta, se juega con lo guardado.
   const r = await Promise.race([enLinea.sincronizar(), new Promise((res) => setTimeout(() => res(null), 12000))]);
@@ -291,7 +292,14 @@ function anadirDestacados(textos) {
 function mostrarAusencia(resumen, ausenciaMs, antes = null) {
   $('ausencia-tiempo').textContent = `Has estado fuera ${textoDuracion(ausenciaMs)}.`;
   $('ausencia-clientes').textContent = formatearNumero(Math.floor(resumen.clientes));
-  $('ausencia-monedas').textContent = formatearMonedas(resumen.ingresos - resumen.gastos);
+  // Lo ganado de verdad: sin ti el servicio rinde menos (resumen.recorte, js/sim/ausencia.js).
+  const sinRecorte = resumen.ingresos - resumen.gastos;
+  const recorte = resumen.recorte ?? 0;
+  $('ausencia-monedas').textContent = formatearMonedas(sinRecorte - recorte);
+  $('ausencia-recorte').textContent = recorte >= 1
+    ? T.ausenciaRecorte(formatearMonedas(sinRecorte - recorte), formatearMonedas(sinRecorte), FACTOR_AUSENCIA,
+      textoDuracion(GRACIA_INTERVALOS * MS_POR_INTERVALO))
+    : '';
   $('ausencia-estrellas').textContent = resumen.clientes > 0 ? formatearEstrellas(resumen.valoracionMedia) : '—';
   $('ausencia-cerrado').textContent = resumen.cerrados > 0
     ? T.ausenciaCerrado(textoDuracion(resumen.cerrados * MS_POR_INTERVALO), `${estadisticasLocal(local()).limiteHoras} h`)
@@ -592,7 +600,8 @@ function ejecutar(accion) {
     return false;
   }
   ponerAlDia(Date.now()); // las acciones se aplican sobre el estado al día
-  const r = aplicarAccion(estado, accion);
+  // En línea, el servidor te marca presente justo antes de aplicar la acción: aquí igual, para predecir lo mismo.
+  const r = aplicarAccion(enLinea ? conPresencia(estado) : estado, accion);
   if (!r.ok) {
     avisar(r.error);
     sonido.efecto('error');

@@ -170,7 +170,8 @@ test('el servidor coincide con el navegador: mismas acciones, mismo resultado', 
   }
   local = avanzar(local, i + 100).estado;
   const s = await atender(almacen, 'ana', { op: 'sincronizar', calle: id, acciones }, EPOCA_MS + ms(i + 100));
-  const sinCierre = (e) => JSON.stringify(e.locales.map(({ abiertoHasta, ...resto }) => resto));
+  // Hasta cuándo abre y cuenta como presente lo marca el servidor (marcarPresencia); el resto, igual.
+  const sinCierre = (e) => JSON.stringify(e.locales.map(({ abiertoHasta, presenteHasta, ...resto }) => resto));
   assert.equal(sinCierre(s.estado), sinCierre(local));
 });
 

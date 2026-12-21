@@ -136,8 +136,12 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   haz clic en una fachada para ver ese local.
 - Contrata en **Personal**, fija precios e investiga recetas en **Menú** (las recetas piden su equipo colocado),
   mejora la **Fachada** y mira qué te frena en **Local**.
-- Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche). Al volver,
-  «Mientras no estabas» resume clientes, monedas y estrellas, y los momentos destacados: la mejor hora, el plato más
+- Mientras no juegas, el local sigue abierto hasta 4 horas (ampliable a 24 con el encargado de noche), pero **sin
+  ti el servicio rinde menos**: la primera hora fuera cuenta como si estuvieras y, después, solo te quedas con el
+  20 % de lo que gana el local (las pérdidas, como los sueldos de una noche floja, no se reducen; los vecinos
+  automáticos no se penalizan). La pestaña **Local** lo recuerda («Sin ti ganas: el 20 % (tras 1 h fuera)»). Al
+  volver, «Mientras no estabas» resume clientes, monedas ganadas de verdad («ganaste X en vez de Y») y estrellas,
+  y los momentos destacados: la mejor hora, el plato más
   pedido, los récords, las misiones cumplidas (de categoría y diarias, y los premios diarios perdidos), la racha y, en
   una calle con amigos, quién te ha adelantado en la clasificación o a quién has adelantado.
 - La partida se guarda en el navegador cada 10 segundos y al cerrar la pestaña.
@@ -208,7 +212,10 @@ tecla **B**) y se abre un minijuego de 10 a 20 segundos en un diálogo. **Esc** 
 - Tu navegador va por delante (las compras se ven al momento) y manda cada cambio con la hora en que lo hiciste.
   El servidor lo rehace con la misma simulación: si algo no cuadra (dinero inventado, una compra imposible),
   manda él y te avisa. Se sincroniza al momento tras cada cambio y cada 20 segundos.
-- Si nadie de la calle juega, la calle se duerme: cada local cierra al pasar su límite sin conexión.
+- Si nadie de la calle juega, la calle se duerme: cada local cierra al pasar su límite sin conexión, contado desde
+  la última vez que su dueño estuvo (hizo algo o tenía el juego a la vista; una pestaña oculta que se sincroniza
+  sola no cuenta). Sin ti el servicio rinde menos con las mismas reglas que en solitario: el servidor, y tu
+  navegador al predecir, hacen la misma cuenta (`js/sim/ausencia.js`).
 - **Chat de calle** (pestaña **Chat**, tecla 0): aparece solo cuando juegas en una calle con amigos (en solitario
   no hay pestaña y la tecla 0 no hace nada). Escribe y pulsa **Enter** (o «Enviar»). Es solo de calle: lo leen
   todos los miembros y no hay mensajes privados. Cada mensaje lleva el nombre de quien lo escribe y la hora; los
@@ -280,7 +287,15 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
     efectos de los muebles según su nivel (campo `nivel` de cada objeto del plano; sin él, nivel 1).
   - `migraciones.js`: conversión de partidas guardadas entre versiones.
   - `local.js`, `clientes.js`, `intervalo.js`: capacidad, decisión del cliente y simulación de un intervalo.
-  - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión.
+  - `estado.js`, `acciones.js`, `sinConexion.js`: avanzar el tiempo, acciones del jugador y progreso sin conexión
+    (límite de horas abierto, `marcarPresencia` y `avanzarCalle`, que comparten el solitario, el servidor y el
+    navegador en línea).
+  - `ausencia.js`: sin ti el servicio rinde menos. `FACTOR_AUSENCIA` (20 %) y `GRACIA_INTERVALOS` (1 hora real); se
+    aplica intervalo a intervalo dentro de la simulación con `local.presenteHasta` y `local.netoAusente`, así que
+    da igual en cuántos tramos se simule una ausencia. Medido con un jugador razonable (herramientas/politicas.mjs):
+    una marisquería a media categoría ausente 8 horas (con el límite a 24 h) ganaba el 104 % de lo que cuesta
+    comprar todas sus mejoras y recetas; ahora, el 31 % (24 h: del 286 % al 68 %). Entrar cada hora de juego
+    (herramientas/equilibrar-categorias.mjs) no cambia nada.
   - `misiones.js` y `diarias.js`: misiones de la categoría y misiones diarias con su racha (elegidas con una
     semilla de la partida, el local y el día, para que el servidor saque las mismas).
   - `resenas.js`: reseñas de los clientes (estrellas, causa e ids de frase y autor; historial de 30 y contadores por

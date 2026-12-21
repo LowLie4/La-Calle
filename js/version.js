@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.18.2';
+export const VERSION = '0.19.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.19.0',
+    fecha: '2026-12-21',
+    cambios: [
+      'Sin ti el servicio rinde menos: mientras no estás, tu local sigue abierto, pero después de la primera hora fuera solo te quedas con el 20 % de lo que gana. La primera hora cuenta como si estuvieras (para una pestaña dormida o un rato fuera) y las pérdidas (sueldos de una noche floja) no se reducen. Los vecinos automáticos no cambian. Antes se ganaba lo mismo jugando que sin jugar: una marisquería a media categoría ausente 8 horas (con el encargado de noche al máximo) sacaba lo que cuestan todas sus mejoras y recetas, y casi el doble con el local ya montado; ahora, alrededor de un tercio (la mitad con el local montado).',
+      '«Mientras no estabas» lo dice claro («Sin ti el servicio rinde menos: ganaste X monedas en vez de Y») y las monedas del resumen son ya las que has ganado de verdad. En la pestaña Local, junto a «Abierto sin ti hasta», sale «Sin ti ganas: el 20 % (tras 1 h fuera)».',
+      'Calles con amigos: el servidor aplica exactamente la misma cuenta, y tu navegador también al predecir. Cuentas como presente cuando haces algo o tienes el juego a la vista; una pestaña oculta que se sincroniza sola ya no cuenta como estar (ni mantiene el local abierto sin límite).',
+      'Arreglo en las calles con amigos: al volver tras una ausencia larga, el servidor dejaba tu local abierto todo el tiempo que habías estado fuera, sin respetar el límite de horas sin conexión (por eso se ganaba tanto). Ahora cierra al pasar el límite, como en solitario, y en solitario el tiempo abierto es el primero de la ausencia (antes, el último), igual que en línea.',
+      'Partidas v9 → v10: en las calles con amigos, cada local de una persona apunta hasta cuándo cuenta su dueño como presente (presenteHasta) y, durante una ausencia, lo que habría ganado sin el recorte (netoAusente). Las partidas en solitario no cambian.',
+    ],
+  },
   {
     version: '0.18.2',
     fecha: '2026-12-21',
