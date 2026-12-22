@@ -1,7 +1,7 @@
 # Sabotajes entre vecinos · Diseño
 
 Gamberradas entre los jugadores de una misma calle: pagas unas monedas, le ensucias la fachada a un amigo y él la limpia
-con un minijuego. Documento para implementar por fases. **S1 y S2 están hechas** (0.27.0 y 0.29.0, estado v13; secciones 11 y 12); faltan S3–S5. Se escribió sobre
+con un minijuego. Documento para implementar por fases. **S1, S2 y S3 están hechas** (0.27.0, 0.29.0 y 0.30.0, estado v13; secciones 11, 12 y 13); faltan S4 y S5. Se escribió sobre
 `main` 0.23.0 (estado v12).
 
 **Decidido por el usuario**
@@ -657,3 +657,60 @@ Interfaz (0.29.0). No toca `js/sim` ni el servidor. Lo que el diseño dejaba abi
 
 **Lo que NO está en S2** (para no adelantarse): minijuego de limpieza y los demás, manchas, basura y defensas en 3D, sonidos nuevos,
 los otros siete sabotajes en el diálogo y las acciones de buen vecino.
+
+## 13. Decisiones tomadas en S3
+
+Mancha completa (0.30.0). No toca `js/sim` ni el servidor (el motor ya aceptaba `arreglarSabotaje` con `modo: 'minijuego'`). Lo que el diseño dejaba
+abierto, o en lo que S3 se aparta de él:
+
+- **Dónde está.** El minijuego es `js/ui/minijuegos/arreglos/limpieza.js`; su lógica pura (sin DOM, con tests), `limpiezaLogica.js`; el registro
+  `ARREGLOS_UI` (aparte de `MINIJUEGOS_UI`, que `tests/minijuegos.test.js` obliga a coincidir con los que pagan), `arreglos/index.js`. Lo visual
+  que comparten el minijuego y el 3D sale de la semilla del sabotaje: `js/ui/sabotajeVisual.js` (puro: manchas, basura y `visualDeLocal`) y
+  `js/ui/sabotajeLienzo.js` (dibujo 2D de una mancha). La capa 3D de la calle es `js/ui/calle3d/capaSabotajes.js` (+ `constructoresSabotaje.js` y
+  `texturasSabotaje.js`); la del interior, `js/ui/interior3d/capaSabotajeInterior.js`.
+- **El minijuego.** Lienzo de 360 × 240 con una rejilla de 30 × 20 celdas de 12 px. Sin límite de tiempo, sin fallo y sin dinero. Tres pasos (la
+  variante `mancha` o `basura` la da el id del sabotaje; con pintura antigrafiti hay uno menos):
+  `mancha` = enjabonar (90 % de las celdas de cada una de las cuatro manchas) → frotar (3 pasadas por celda separadas al menos 0,25 s, 95 %) →
+  aclarar (la manguera; la espuma escurre hacia abajo una celda cada 0,6 s si no se aclara de arriba abajo; 90 % sin espuma).
+  `basura` = recoger (arrastrar las 6 bolsas al contenedor) → barrer (la escoba, 90 % de los papeles) → aclarar (los charcos).
+  Todos los números están en `DIFICULTAD` (`limpiezaLogica.js`) para retocarlos tras probarlo a mano.
+- **«Perfecto».** Menos de 30 s de juego (contados desde la primera interacción, sin la pausa de cerrar) y sin mojar el rótulo del local. En las
+  fases mojadas, pasar la herramienta por el cartel lo marca. Con el servidor, el mínimo para arreglar jugando sigue mandando: 4 intervalos
+  (25 s) en la pintada y 2 en la basura; si acabas antes sale «Espera, que aún está fresca» con «↻ Probar otra vez» (no se pierde nada).
+- **Controles.** Ratón: arrastrar. Dedo: arrastrar; los radios de las herramientas son un 25 % mayores en táctil. Teclado: flechas o WASD mueven la
+  herramienta (y frotan al moverse); Espacio o Intro dan un restregón fuerte (radio ×1,6) o cogen y sueltan una bolsa (con un radio de agarre
+  doble). No hay nada que solo se pueda hacer con el ratón.
+- **Pausa y retomar.** Al cerrar a medias (✕, Esc) se guarda un avance JSON simple (`guardar()`) por uid de sabotaje en memoria
+  (`progresos` en `panelSabotajes.js`): no va a la partida ni al servidor, así que recargar la página lo pierde. Se valida al retomarlo (versión,
+  variante, semilla y antigrafiti deben coincidir) y si no encaja se empieza de cero. Se tira cuando el sabotaje ya no está. El botón pasa a
+  «Seguir · N %». El tiempo de juego (y por tanto el «perfecto») sigue por donde iba.
+- **Controlador.** `abrirArreglo({ juego, opciones })` usa el mismo `<dialog id="minijuego">` pero sin bolita, cupo ni recompensa. Los ganchos
+  (`alTerminar`, `alGuardar`, `alCerrar`) son de quien lo abre. Si el sabotaje desaparece con el minijuego abierto (caducó o lo arregló otro
+  dispositivo), se cierra y se avisa. `probarArreglo` y `forzar('limpieza')` abren una prueba sin sabotaje ni servidor.
+- **Hueco de S2 rellenado.** `opcionesDeArreglo` antepone `{ modo: 'minijuego', juego, coste: 0, variante, antigrafiti }` si existe el arreglo en
+  `ARREGLOS_UI` (S4 solo tiene que añadir los suyos al registro). El diálogo de arreglo sigue siendo el de S2 con la opción nueva.
+- **3D (solo en la vista 3D).** La capa lee `visualDeLocal` (`sabotaje` y `defensas` por local) que `app.js` añade a los datos de la calle y del interior; no
+  entra en `firmaDe` ni en la firma del interior (cambiar de sabotaje no reconstruye la calle). Cuando `construir` crea edificios nuevos, la capa
+  compara la identidad del arreglo `edificios` y vuelve a colocarlo todo sin fundido; si cambia el sabotaje de un local, el viejo se desvanece y el
+  nuevo aparece (~1,3 s). Los sabotajes que aún no dibuja (los de S4) se ignoran sin error.
+  - Calle: cuatro manchas de pintura sobre la fachada (y por debajo del rótulo), cuyo color, forma y sitio salen de la semilla; en la basura, seis
+    bolsas (como en el minijuego), papeles (la mitad en calidad baja), una caja y vaho verdoso. Defensas: cámara junto a la puerta con piloto rojo
+    parpadeante, alarma en el pilar izquierdo con luz destellante y vigilante con gorra junto a la puerta.
+  - Interior: la fachada exterior no se ve en esa vista, así que solo se dibuja a ras de suelo en la acera de delante (salpicaduras, bolsas, papeles,
+    caja y el vigilante). La cámara y la alarma no se dibujan dentro.
+  - Calidad: `baja` usa texturas de 128 px, la mitad de papeles y vaho; `media` y `alta`, 256 px. Todo se libera al reconstruir o cambiar de calidad.
+- **No se dibuja la pintura antigrafiti** (decisión de S2: no se revela) ni se usa `malaFama` en 3D.
+- **Sonidos** (`js/ui/sonido.js`, por código): `frotar`, `bolsa`, `risita` (ahora al recibir una broma, en lugar de `campanilla`) y `limpio`. Arreglar jugando no
+  suena a «cobro» (no cuesta nada).
+- **Modo desarrollador.** Sección Sabotajes → «Probar el minijuego de limpieza» (pintada o basura, con casilla para quitar la fase de frotar). Para ver
+  la mancha en 3D basta con «recibir» la pintada o la basura (ya se ven en la calle).
+- **Lo que NO está en S3:** los minijuegos de los otros sabotajes (`espantar`, `desmentir`, `rueda`, `cables`) y sus efectos 3D, y las acciones de buen vecino.
+
+**Lo que deja preparado para S4 y S5**
+
+- Añadir un arreglo = un archivo en `js/ui/minijuegos/arreglos/` con el contrato de `arreglos/index.js` y una línea en `ARREGLOS_UI`; el diálogo de arreglo
+  y `opcionesDeArreglo` lo ofrecen solos si `SABOTAJES[id].arreglo` coincide con su id. `abrirArreglo` pasa al minijuego `variante`, `semilla`,
+  `antigrafiti`, `progreso`, `nombre` y `sonido`.
+- Un efecto 3D nuevo = una función en `constructoresSabotaje.js` con el contrato `{ obj, fijarOpacidad, actualizar, dispose }` y una entrada en
+  `CONSTRUCTORES_DE_SABOTAJE` (`capaSabotajes.js`).
+- `visualDeLocal` ya expone `defensas.camara|alarma|vigilante`; las acciones de buen vecino (S5) pueden añadir sus campos ahí.

@@ -9,6 +9,7 @@ import { cargarModelos, construirObjeto, platoServido } from './modelos.js';
 import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal } from './personajes.js';
 import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
 import { aparienciaVisible } from '../aspecto.js';
+import { crearCapaSabotajeInterior } from './capaSabotajeInterior.js';
 import { opcionDe } from '../../sim/datos/apariencia.js';
 import {
   texturaSuelo, texturaCocina, texturaTerraza, texturaAcera, texturaAsfalto, texturaPared, texturaLadrillo,
@@ -148,6 +149,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   let objetos3d = new Map(); // uid → { grupo, asientos (mundo), alturaMesa, llamas, luz }
   let modelosListos = false;
   let origen = { cocina: 0, sala: 0, terraza: 0 };
+  // Sabotajes y defensas a ras de suelo en la acera de delante (S3, docs/sabotaje.md 6.5): capa propia, fuera de la firma.
+  const sabotajes3d = crearCapaSabotajeInterior(escena);
   let zonasActuales = null;
 
   cargarModelos(base).then((n) => { modelosListos = n > 0; firma = ''; });
@@ -1243,6 +1246,11 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     actualizarBolita(d.bolita ?? null, t);
     actualizarLuz(d);
     actualizarEfectos(dt);
+    if (zonasActuales) {
+      sabotajes3d.actualizar({
+        visual: d.visual ?? null, ancho: zonasActuales.sala.ancho, finTerraza: origen.terraza + zonasActuales.terraza.alto, t, dt, calidad,
+      });
+    }
     renderer.render(escena, camara);
   }
 
@@ -1257,6 +1265,6 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   return {
     dibujar, casillaEn, objetoBajo, pantallaDeCasilla, bolitaBajo, pantallaDeBolita, girar, acercar, fijarCalidad, celebrar,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio, bolita: spriteBolita.visible }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio, bolita: spriteBolita.visible, sabotajes: sabotajes3d.info() }),
   };
 }

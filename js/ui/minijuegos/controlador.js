@@ -5,7 +5,13 @@
 // jugador visita otro local, con el tutorial o con otro diálogo abierto, ni con la pestaña oculta, ni si el cupo
 // del día ya está lleno (js/sim/minijuegos.js). El ajuste se guarda en `la-calle:minijuegos` ('si' | 'no').
 // Es solo interfaz: usa el reloj del navegador y Math.random, la simulación no se entera hasta que se cobra.
+//
+// También abre los minijuegos de ARREGLO de los sabotajes (`abrirArreglo`, registro aparte en ./arreglos/): usan este mismo
+// diálogo, pero sin bolita, sin cupo diario y sin recompensa en dinero; no se pueden fallar y, si se cierran a medias, avisan
+// de su avance (`alGuardar`) para poder retomarlo.
 import { MINIJUEGOS_UI, IDS_MINIJUEGOS } from './index.js';
+import { ARREGLOS_UI } from './arreglos/index.js';
+import { T } from '../../textos.js';
 import { motivoNoMinijuego } from '../../sim/minijuegos.js';
 import { formatearMonedas } from '../../formato.js';
 
@@ -41,6 +47,8 @@ export function crearControlador({
   const panel = q('.mj-resultado');
   const cerrar = q('.mj-cerrar');
   const textoBoton = boton.querySelector('.aviso-texto');
+  const cerrarTituloBase = cerrar.title;
+  const cerrarEtiquetaBase = cerrar.getAttribute('aria-label');
 
   const entre = ([a, b]) => a + azar() * (b - a);
   let bolita = null; // { uid, id, icono, ancla, texto, caduca }
@@ -117,7 +125,11 @@ export function crearControlador({
     panel.hidden = true;
     const actual = sesion;
     actual.terminado = false;
-    actual.instancia = actual.juego.iniciar(area, { terminar: (r) => terminar(actual, r), tactil: tactil() });
+    // De las opciones de un arreglo, el juego solo recibe lo suyo (variante, semilla, progreso…): los ganchos son de este controlador.
+    const { alTerminar, alGuardar, alCerrar, uid, prueba, ...delJuego } = actual.opciones ?? {};
+    void alTerminar; void alGuardar; void alCerrar; void uid; void prueba;
+    const extra = actual.arreglo ? { sonido, ...delJuego } : {};
+    actual.instancia = actual.juego.iniciar(area, { terminar: (r) => terminar(actual, r), tactil: tactil(), ...extra });
     if (actual.terminado) { actual.instancia?.destruir?.(); actual.instancia = null; }
     area.focus({ preventScroll: true }); // el foco no debe quedar en «✕»: Espacio o Intro lo cerrarían
   }
@@ -148,8 +160,30 @@ export function crearControlador({
     fila.querySelector('button')?.focus({ preventScroll: true });
   }
 
+  /** Un arreglo ha terminado (siempre bien o perfecto): el que lo abrió lo aplica y dice qué se enseña (`alTerminar`). */
+  function terminarArreglo(actual, resultado) {
+    actual.terminado = true;
+    actual.instancia?.destruir?.();
+    actual.instancia = null;
+    const cerrarDialogo = crearBoton('Cerrar', 'secundario', () => dialogo.close());
+    const intentar = () => {
+      let r;
+      try { r = actual.opciones.alTerminar?.(resultado) ?? { ok: true }; } catch { r = { ok: false, motivo: 'No se ha podido aplicar el arreglo.' }; }
+      if (r.ok) {
+        sonido?.efecto('limpio');
+        mostrarResultado(r.icono ?? (resultado === 'perfecto' ? '🌟' : '🧽'), r.titulo ?? '¡Hecho!', r.detalle ?? '', [cerrarDialogo]);
+        return;
+      }
+      sonido?.efecto('error');
+      const botones = r.reintentar ? [crearBoton('↻ Probar otra vez', 'principal', intentar), cerrarDialogo] : [cerrarDialogo];
+      mostrarResultado(r.icono ?? '🙏', r.titulo ?? 'No ha podido ser', r.motivo ?? '', botones);
+    };
+    intentar();
+  }
+
   function terminar(actual, resultado) {
     if (sesion !== actual || actual.terminado) return;
+    if (actual.arreglo) { terminarArreglo(actual, resultado); return; }
     actual.terminado = true;
     actual.instancia?.destruir?.();
     actual.instancia = null;
@@ -185,6 +219,8 @@ export function crearControlador({
     icono.textContent = juego.icono;
     titulo.textContent = juego.titulo;
     instrucciones.textContent = tactil() && juego.instruccionesTactil ? juego.instruccionesTactil : juego.instrucciones;
+    cerrar.title = cerrarTituloBase;
+    cerrar.setAttribute('aria-label', cerrarEtiquetaBase);
     boton.hidden = true;
     visible = false;
     dialogo.showModal();
@@ -192,11 +228,62 @@ export function crearControlador({
     return true;
   }
 
+  /**
+   * Abre un minijuego de arreglo (./arreglos/) en este mismo diálogo. Devuelve false si no existe o ya hay otro abierto.
+   *   juego: su id ('limpieza') · opciones: { variante, semilla, antigrafiti, progreso (lo guardado), pared, toldo, nombre,
+   *   uid (del sabotaje, para que quien lo abrió sepa cuál es),
+   *   alTerminar(resultado) → { ok, icono?, titulo?, detalle?, motivo?, reintentar? }: aplica el arreglo y dice qué enseñar,
+   *   alGuardar(avance): al cerrar a medias · alCerrar(terminado): al cerrarse el diálogo }
+   */
+  function abrirArreglo({ juego: id, opciones = {} } = {}) {
+    if (typeof id !== 'string' || !Object.hasOwn(ARREGLOS_UI, id) || sesion || dialogo.open) return false;
+    const juego = ARREGLOS_UI[id];
+    const v = juego.variantes?.[opciones.variante] ?? juego;
+    sesion = { juego, arreglo: true, uid: opciones.uid ?? null, prueba: opciones.prueba === true, opciones, bolita: null, instancia: null, terminado: false };
+    icono.textContent = v.icono ?? juego.icono;
+    titulo.textContent = v.titulo ?? juego.titulo;
+    const tactilAhora = tactil();
+    instrucciones.textContent = (tactilAhora && (v.instruccionesTactil ?? juego.instruccionesTactil)) || v.instrucciones || juego.instrucciones;
+    cerrar.title = T.sabotaje.arreglo.cerrarMinijuego;
+    cerrar.setAttribute('aria-label', T.sabotaje.arreglo.cerrarMinijuegoEtiqueta);
+    boton.hidden = true;
+    visible = false;
+    dialogo.showModal();
+    arrancar();
+    return true;
+  }
+
+  /** Prueba de un arreglo sin sabotaje ni servidor (consola y modo desarrollador): no cambia nada en la partida. */
+  function probarArreglo(id, extra = {}) {
+    return abrirArreglo({
+      juego: id,
+      opciones: {
+        variante: 'mancha', semilla: Math.floor(azar() * 4294967296), antigrafiti: false, prueba: true,
+        alTerminar: () => ({ ok: true, icono: '🧪', titulo: T.sabotaje.limpieza.prueba.titulo, detalle: T.sabotaje.limpieza.prueba.detalle }),
+        ...extra,
+      },
+    });
+  }
+
   // «✕» y Escape (que el diálogo atiende solo) cierran sin recompensa; la bolita sigue hasta que caduque.
   cerrar.addEventListener('click', () => dialogo.close());
   dialogo.addEventListener('close', () => {
     if (!sesion) return;
-    const b = sesion.bolita;
+    const actual = sesion;
+    if (actual.arreglo) {
+      // Cerrar a medias no pierde nada: el avance se guarda para retomarlo donde se dejó.
+      if (!actual.terminado) {
+        let avance = null;
+        try { avance = actual.instancia?.guardar?.() ?? null; } catch { avance = null; }
+        if (avance) actual.opciones.alGuardar?.(avance);
+      }
+      limpiar();
+      cerrar.title = cerrarTituloBase;
+      cerrar.setAttribute('aria-label', cerrarEtiquetaBase);
+      actual.opciones.alCerrar?.(actual.terminado);
+      return;
+    }
+    const b = actual.bolita;
     limpiar();
     if (bolita === b) bolita.caduca = Math.max(ahora() + 20000, Math.min(bolita.caduca, ahora() + VIDA_BOLITA_MS));
   });
@@ -215,11 +302,18 @@ export function crearControlador({
     bolitaVisible: () => (visible && bolita ? { id: bolita.uid, icono: bolita.icono, ancla: bolita.ancla } : null),
     /** Hace salir ya una bolita (de un minijuego concreto, si se da su id). Útil para probar a mano. */
     forzar(id = null) {
+      if (id !== null && Object.hasOwn(ARREGLOS_UI, id)) return !sesion && probarArreglo(id); // un arreglo no es una bolita: se abre ya
       if (!activado() || sesion) return false;
       if (id !== null && !MINIJUEGOS_UI[id]) return false;
       crear(ahora(), id);
       return true;
     },
-    info: () => ({ activado: activado(), bolita: bolita ? { ...bolita } : null, visible, abierto: Boolean(sesion), siguienteEnMs: Math.max(0, siguiente - ahora()) }),
+    abrirArreglo,
+    probarArreglo,
+    /** El arreglo que está abierto ({ uid, prueba, terminado }), o null. `terminado`: ya se aplicó y se está viendo el resultado. */
+    arregloAbierto: () => (sesion?.arreglo ? { uid: sesion.uid, prueba: sesion.prueba, terminado: sesion.terminado } : null),
+    /** Cierra el arreglo abierto (se guarda su avance, como al pulsar «✕»). */
+    cerrarArreglo() { if (sesion?.arreglo && dialogo.open) dialogo.close(); },
+    info: () => ({ activado: activado(), bolita: bolita ? { ...bolita } : null, visible, abierto: Boolean(sesion), arreglo: sesion?.arreglo ? { uid: sesion.uid, prueba: sesion.prueba } : null, siguienteEnMs: Math.max(0, siguiente - ahora()) }),
   };
 }

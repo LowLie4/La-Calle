@@ -9,7 +9,7 @@
 //      volumenMusica(v), volumenEfectos(v), volumenAmbiente(v), estado(), alCambiar(fn).
 
 export const CLAVE_SONIDO = 'la-calle:sonido';
-export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje', 'burbuja'];
+export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje', 'burbuja', 'frotar', 'bolsa', 'risita', 'limpio'];
 
 // ambiente: el murmullo de fondo del local (ruido filtrado que sube con la gente). Antes colgaba del volumen de la
 // música y con su vaivén lento sonaba a olas; ahora tiene su propio volumen, más bajo por defecto, y se puede quitar.
@@ -164,6 +164,27 @@ export function crearSonido({ contexto, almacen } = {}) {
     mensaje(d, t) {
       tono(d, { f: hz(79), t, dur: 0.14, vol: 0.12, tipo: 'sine', ataque: 0.004 });
       tono(d, { f: hz(84), t: t + 0.09, dur: 0.26, vol: 0.11, tipo: 'sine', ataque: 0.004 });
+    },
+    // Frotar con esponja, cepillo o escoba (minijuego de limpieza): dos roces cortos de ruido, algo distintos cada vez.
+    frotar(d, t) {
+      const v = 0.85 + Math.random() * 0.3;
+      soplo(d, { t, dur: 0.11, vol: 0.14, frec: 2600 * v, q: 0.9 });
+      soplo(d, { t: t + 0.09, dur: 0.12, vol: 0.11, frec: 1500 * v, q: 0.8 });
+    },
+    // Una bolsa de basura que cae en el contenedor: crujido de plástico y un golpe sordo.
+    bolsa(d, t) {
+      soplo(d, { t, dur: 0.09, vol: 0.16, frec: 4200, q: 0.7 });
+      soplo(d, { t: t + 0.05, dur: 0.1, vol: 0.1, frec: 3000, q: 0.7 });
+      tono(d, { f: 130, f2: 60, t: t + 0.04, dur: 0.18, vol: 0.32, tipo: 'sine' });
+    },
+    // Te han gastado una broma: una risita traviesa (notas cortas y saltarinas), sin ser un susto.
+    risita(d, t) {
+      [72, 76, 72, 79].forEach((m, i) => tono(d, { f: hz(m), t: t + i * 0.085, dur: 0.1, vol: 0.13, tipo: 'triangle', ataque: 0.004 }));
+    },
+    // Arreglo terminado: un chorrito de agua y un arpegio limpio y brillante.
+    limpio(d, t) {
+      soplo(d, { t, dur: 0.22, vol: 0.1, frec: 5000, q: 0.6 });
+      [84, 88, 91, 96].forEach((m, i) => tono(d, { f: hz(m), t: t + 0.06 + i * 0.08, dur: 0.4, vol: 0.12, tipo: 'sine', ataque: 0.004 }));
     },
     error(d, t) {
       tono(d, { f: 220, f2: 150, t, dur: 0.22, vol: 0.2, tipo: 'square', filtro: 1200 });

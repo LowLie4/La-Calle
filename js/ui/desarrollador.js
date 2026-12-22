@@ -38,7 +38,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
   const cuerpo = $('dev-panel-contenido');
   const dialogoClaveEl = $('dev-clave');
   const abiertas = new Set(['local']); // secciones desplegadas (se recuerdan entre aperturas)
-  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false };
+  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, sinFrotar: false };
   let temporizador = 0;
   let ocupado = false;
 
@@ -271,6 +271,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <label class="dev-check"><input type="checkbox" data-campo="conCamara"${vals.conCamara ? ' checked' : ''}> ${sa.conCamara}</label>
         <div class="dev-filas">${IDS_SABOTAJES.map((id) => boton(`${SABOTAJES[id].icono} ${esc(SABOTAJES[id].nombre)}`, 'sabotaje', id)).join('')}</div>
         <div class="dev-filas">${boton(sa.quitar, 'quitarSabotaje')}${boton(sa.sinProteccion, 'sinProteccion')}</div>
+        <h4>${sa.limpiezaTitulo}</h4>
+        <p class="nota">${sa.limpiezaNota}</p>
+        <label class="dev-check"><input type="checkbox" data-campo="sinFrotar"${vals.sinFrotar ? ' checked' : ''}> ${sa.sinFrotar}</label>
+        <div class="dev-filas">${boton(sa.limpiezaMancha, 'probarLimpieza', 'mancha')}${boton(sa.limpiezaBasura, 'probarLimpieza', 'basura')}</div>
         <h4>${sa.defensas}</h4>
         <div class="dev-filas">${IDS_DEFENSAS.map((id) => boton(`${DEFENSAS[id].icono} ${esc(DEFENSAS[id].nombre)}`, 'defensa', id)).join('')}</div>
         <h4>${sa.malaFama}</h4>
@@ -499,6 +503,15 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       const nuevo = alternarDefensa(estado(), id);
       ganchos.aplicar(nuevo);
       decir(tx.sabotajes.hechoDefensa(DEFENSAS[id].nombre, defensaLista(localDe(nuevo), id, nuevo.intervalo)));
+    },
+    probarLimpieza(variante) {
+      cerrarPanel(); // con un diálogo abierto no se puede abrir el minijuego
+      if (!minijuegos.probarArreglo('limpieza', { variante: variante === 'basura' ? 'basura' : 'mancha', antigrafiti: Boolean(vals.sinFrotar) })) {
+        abrirPanel();
+        decir(tx.errorGeneral, true);
+        return;
+      }
+      ganchos.avisar(tx.sabotajes.limpiezaLanzada, 2500);
     },
     probarSabotear() {
       cerrarPanel(); // con un diálogo abierto no se puede abrir otro

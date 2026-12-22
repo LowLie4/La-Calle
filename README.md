@@ -340,7 +340,8 @@ y pide contraseña.
   - 🎲 *Eventos y minijuegos*: fuerza el evento de calle de hoy y el de mañana (el de mañana se recuerda para que el cambio de
     día no lo pise) y abre cada minijuego al momento, sin cupo diario.
   - 😈 *Sabotajes*: recibe cualquiera de los diez sin reglas ni esperas (con o sin cámara), quítalo, pon o quita defensas, fija la
-    mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas.
+    mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas. Hay también botones para probar el
+    minijuego de limpieza (pintada o basura) sin sabotaje.
   - 🧑‍🤝‍🧑 *Clientes y estadísticas*: llena las colas y muestra en una tabla de solo lectura la fama, el ambiente, la
     capacidad y su cuello de botella, la cola, la espera, los ingresos del día y más.
   - 💾 *Partida de pruebas*: exportar e importar como texto, copiar tu partida real a la de pruebas y borrarla (con
@@ -425,11 +426,22 @@ y pide contraseña.
 Gamberradas entre los **jugadores de una misma calle**: pagas unas monedas y le fastidias un rato a un amigo, que lo
 arregla con un minijuego o pagando poco. El diseño completo está en [`docs/sabotaje.md`](docs/sabotaje.md).
 
-**Estado: fase S2 (interfaz), versión 0.29.0.** El motor y el servidor son los de S1; ahora hay botones, avisos y pantallas. Ya se
-pueden gastar **tres** bromas (pintada, basura y reseña falsa) y arreglarlas **pagando**. Falta S3 (minijuego de limpieza, mancha,
-basura y defensas dibujadas en 3D, sonidos propios), S4 (los otros siete sabotajes y sus minijuegos) y S5 (acciones de buen vecino).
+**Estado: fase S3 (mancha completa), versión 0.30.0.** El motor y el servidor son los de S1; la interfaz, la de S2. Ya se pueden gastar
+**tres** bromas (pintada, basura y reseña falsa); la pintada y la basura se **arreglan jugando** (gratis) o pagando, y se ven en 3D, igual que las
+defensas. Falta S4 (los otros siete sabotajes y sus minijuegos) y S5 (acciones de buen vecino).
 
-**Lo que hay en S2:**
+**Lo que añade S3:**
+
+- **Minijuego de limpieza** (`js/ui/minijuegos/arreglos/`): «🧽 Limpiar» en el aviso de arriba. Pintada: enjabonar, frotar y aclarar (con pintura
+  antigrafiti, sin frotar). Basura: recoger las bolsas en el contenedor, barrer los papeles y aclarar. Medio minuto, sin tiempo límite, sin fallo y
+  sin dinero; «perfecto» (rápido y sin mojar el rótulo) da el doble de protección. Con ratón, dedo (herramientas un 25 % más anchas) o solo teclado.
+  Si lo cierras a medias, «Seguir · N %» continúa por donde ibas (en memoria, hasta que recargues la página).
+- **En 3D:** las manchas, la basura, la cámara con su piloto rojo, la alarma que destella y el vigilante, en la fachada de la calle (y a ras de suelo
+  dentro del local). Respeta la calidad gráfica y no se ve en la vista 2D.
+- **Sonidos nuevos** hechos por código: frotar, bolsa, risita al recibir una broma y «limpio» al arreglar.
+- **Modo desarrollador → Sabotajes → «Probar el minijuego de limpieza»**, y en la consola `laCalle.minijuegos.forzar('limpieza')`.
+
+**Lo que hay desde S2:**
 
 - **Regla de la calle:** al crear una calle, casilla «Permitir sabotajes» (marcada por defecto). En las calles existentes (que siguen
   apagadas), el anfitrión tiene un interruptor en la pestaña Calle → «Reglas de la calle»; los demás ven si está activada. Cambiarla
@@ -554,6 +566,9 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   - `sabotajes.js`, `datos/sabotajes.js` y `datos/defensas.js`: sabotajes entre jugadores (estado `barrio.sabotaje`,
     `local.sabotajes` y `local.defensas`, v13): reglas, efectos, precios y lo que se oculta a los demás (`vistaParaVecino`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
+- `js/ui/minijuegos/arreglos/`: minijuegos de arreglo de los sabotajes (registro `ARREGLOS_UI`, aparte del de las bolitas; hoy `limpieza.js` y su lógica pura
+  `limpiezaLogica.js`). `js/ui/sabotajeVisual.js` y `sabotajeLienzo.js` son lo visual compartido (semilla → manchas y basura); en 3D lo dibujan
+  `js/ui/calle3d/capaSabotajes.js` (calle) y `js/ui/interior3d/capaSabotajeInterior.js` (dentro del local).
 - `js/ui/panelSabotajes.js` y `js/ui/textosSabotajes.js`: interfaz de los sabotajes (diálogo de sabotear, aviso y arreglo de la víctima;
   los textos puros, motivos de rechazo y novedades, comprobados en `tests/sabotajeUi.test.js`). La reseña falsa sale de la semilla
   en `js/ui/textosResenas.js` (`resenaFalsa`).

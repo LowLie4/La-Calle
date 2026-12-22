@@ -49,6 +49,7 @@ import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 import { crearControlador } from './minijuegos/controlador.js';
 import { crearPanelSabotajes } from './panelSabotajes.js';
+import { visualDeLocal } from './sabotajeVisual.js';
 import { textoResultado, duracionReal } from './textosSabotajes.js';
 import { ESPERA_REGLA } from '../sim/datos/sabotajes.js';
 import { enTemporadaNavidena, leerNieve, guardarNieve } from './calle3d/nieve.js';
@@ -655,7 +656,8 @@ function mensajeExito(accion, nuevo) {
 // Sonido de cada acción que sale bien (y confeti al subir de categoría).
 const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto']);
 const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'personalizar', 'comprarDefensa', 'arreglarSabotaje']);
-function sonidoDeAccion(tipo) {
+function sonidoDeAccion(tipo, accion = null) {
+  if (tipo === 'arreglarSabotaje' && accion?.modo === 'minijuego') return; // arreglarlo jugando no cuesta nada: ya suena el «limpio» del minijuego
   if (tipo === 'subirCategoria' || tipo === 'prestigiar') { sonido.efecto('categoria'); vista3d?.celebrar(); }
   else if (tipo === 'mejorarPrestigio') sonido.efecto('mision');
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
@@ -689,7 +691,7 @@ function ejecutar(accion) {
   estado = r.estado;
   const texto = mensajeExito(accion, estado);
   if (texto) registrar(texto);
-  sonidoDeAccion(accion.tipo);
+  sonidoDeAccion(accion.tipo, accion);
   if (accion.tipo === 'subirCategoria' || accion.tipo === 'prestigiar') {
     modo = null;
     seleccion = null;
@@ -1506,6 +1508,8 @@ Object.defineProperty(window, 'laCalle', {
     sonido: () => sonido.estado(),
     /** Minijuegos de ayuda (para probar a mano): info(), forzar(id) saca una bolita ya, abrir() la pulsa. */
     minijuegos: { info: () => minijuegos.info(), forzar: (id) => minijuegos.forzar(id), abrir: () => minijuegos.abrir(),
+      /** Arreglos de sabotaje (S3): forzar('limpieza') abre ya una prueba (sin sabotaje); probarArreglo('limpieza', { variante: 'basura' }) elige variante. */
+      probarArreglo: (id, extra) => minijuegos.probarArreglo(id, extra),
       pantallaDeBolita: () => vista3d?.pantallaDeBolita() ?? null },
     /** Nieve de Navidad (solo para probar): nieve.info(), nieve.forzar(true | false | null). Con `?nieve` en la URL se fuerza fuera de temporada. */
     nieve: { info: () => calle3d?.nieve.info() ?? null, forzar: (v) => calle3d?.nieve.forzar(v) },
@@ -1568,6 +1572,7 @@ function fotograma() {
       textoCobro: editable && ultimoResumen.porCliente > 0 ? (n) => `+${formatearMonedas(Math.round(ultimoResumen.porCliente * n))}` : null,
       resenaAlSalir: editable ? sacarResena : null,
       bolita: editable ? minijuegos.bolitaVisible() : null, // minijuegos de ayuda: la burbuja sobre quien pide ayuda
+      visual: visualDeLocal(estado, visto, estado.intervalo), // sabotaje y defensas del local que se ve (capa 3D aparte, fuera de la firma)
     });
   } else {
     vistaCalle().dibujar(performance.now(), {
@@ -1590,6 +1595,7 @@ function fotograma() {
           terrazaMesas: s.analisis.colocados.mesa_terraza ?? 0,
           ocupacion: s.capacidad > 0 ? Math.min(1, c / s.capacidad) : 0,
           esJugador: k === estado.jugador,
+          visual: visualDeLocal(estado, x, estado.intervalo), // sabotaje activo y defensas que se ven en la fachada (capa 3D aparte)
         };
       }),
     });
@@ -1634,6 +1640,7 @@ sabotajes = crearPanelSabotajes({
   registrar,
   sonido,
   ahora: ahoraJuego,
+  minijuegos,
 });
 // Nieve de Navidad (solo en temporada, 1 dic – 6 ene): ajuste «la-calle:nieve» con efecto inmediato en la calle en 3D.
 if (enTemporadaNavidena()) {

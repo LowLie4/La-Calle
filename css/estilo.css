@@ -880,6 +880,15 @@ body.tactil .mj-cerrar { width: 2.75rem; height: 2.75rem; }
 .mj-barra { height: 0.7rem; border-radius: 999px; background: #e9dfcc; border: 2px solid var(--borde); overflow: hidden; }
 .mj-barra-relleno { height: 100%; width: 100%; background: linear-gradient(var(--oliva-claro), var(--oliva)); transition: width 0.1s linear; }
 .mj-barra.mj-fuego .mj-barra-relleno { background: linear-gradient(#ffb02e, #d8452a); }
+/* Minijuego de limpieza (arreglo de sabotajes): pasos, lienzo y estado. */
+.mj-limpieza { display: grid; gap: 0.5rem; }
+.mj-fases { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: center; }
+.mj-fase { font-size: 0.82rem; padding: 0.2rem 0.7rem; border-radius: 999px; background: #efe6d4; border: 2px solid var(--borde); color: var(--gris); }
+.mj-fase.actual { background: #fff4c9; border-color: #d2a62a; color: var(--tinta); font-weight: 700; }
+.mj-fase.hecha { background: #e2f1da; border-color: #8fc57f; color: #2f6a21; }
+.mj-fase.hecha::after { content: ' ✓'; }
+.mj-lienzo-limpieza { cursor: none; background: #dcc6a0; }
+body.tactil .mj-fase { font-size: 0.9rem; padding: 0.3rem 0.8rem; }
 .mj-resultado { text-align: center; display: grid; gap: 0.5rem; padding: 0.4rem 0 0; }
 .mj-resultado-titulo { margin: 0; font-size: 1.5rem; font-weight: 600; }
 .mj-resultado .botones-dialogo { justify-content: center; margin-top: 0.4rem; }
@@ -1101,7 +1110,7 @@ body.tactil .sab-cerrar { width: 2.75rem; height: 2.75rem; flex: none; }
 .sab-resultado.pillado { border-color: #e9b49e; background: #fff4ef; }
 .sab-opciones { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .sab-opciones li { background: #fff; border: 2px solid var(--borde); border-radius: 12px; padding: 0.5rem 0.7rem; font-size: 0.9rem; }
-.sab-opciones .sab-minijuego { opacity: 0.65; border-style: dashed; }
+.sab-opciones .sab-minijuego { background: #f1f8ec; border-color: #9cc78a; }
 .arreglo-quien { margin: 0; font-size: 1.05rem; }
 .dialogo-sabotaje .botones-dialogo .boton { min-height: 2.75rem; }
 @media (max-width: 520px) {

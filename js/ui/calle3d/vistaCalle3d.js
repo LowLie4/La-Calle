@@ -18,6 +18,7 @@ import {
 import { formatearMonedas } from '../../formato.js';
 import { crearAmbienteEvento } from './ambienteEvento.js';
 import { crearNieve } from './nieve3d.js';
+import { crearCapaSabotajes } from './capaSabotajes.js';
 import { leerNieve } from './nieve.js';
 import { opcionDe, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../../sim/datos/apariencia.js';
 
@@ -146,6 +147,8 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   let lucesFarola = [];
   // Ambiente del evento de calle del día (lluvia, banderines, calor): ambienteEvento.js.
   const ambiente = crearAmbienteEvento(escena, { zFondo: 0.2, zFrente: ACERA + CALZADA + ACERA_ENFRENTE - 0.2, altura: ALTO_PB + 1.1 });
+  // Sabotajes y defensas en la fachada (S3, docs/sabotaje.md 6.5): capa propia, fuera de `grupo` y de la firma de la calle.
+  const sabotajes3d = crearCapaSabotajes(escena, { calidad });
   // Nieve de Navidad (1 dic – 6 ene, ajuste «la-calle:nieve»; con `?nieve` en la URL se fuerza para probar): nieve3d.js.
   const nieve = crearNieve(escena, {
     calidad,
@@ -627,7 +630,9 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     zona.userData.indice = h.indice;
     grupo.add(zona);
 
-    return { ...h, techo, zona, puerta: xPuerta, comensales, mesasTerraza, ocupacion: 0 };
+    // Los puntos de la fachada que usa la capa de sabotajes (pintadas, cámara, alarma, vigilante, basura).
+    const fachada = { x0, ancho: w, xVentana0, xVentana1, xPuerta, yVentana0, yVentana1 };
+    return { ...h, techo, zona, puerta: xPuerta, comensales, mesasTerraza, ocupacion: 0, fachada };
   }
 
   /** Edificio de esquina sin restaurante (bajo cerrado con persiana metálica). */
@@ -1020,6 +1025,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const noche = iluminar(e.minuto);
     ambiente.actualizar(e.evento ?? null, dt, actual.x, { hemi, sol, renderer, noche });
     nieve.actualizar(e.evento ?? null, dt, actual.x, noche);
+    sabotajes3d.actualizar(edificios, e.locales, t, dt);
 
     // Comensales visibles según la ocupación de cada local (solo se animan los que están cerca de la vista).
     const rango = mediaVista() + 3;
@@ -1120,6 +1126,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     if (!CALIDADES_CALLE[nueva] || nueva === calidad) return;
     calidad = nueva;
     nieve.fijarCalidad(nueva);
+    sabotajes3d.fijarCalidad(nueva);
     aplicarCalidad();
   }
   function ignorarClic() {
@@ -1146,6 +1153,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       triangulos: renderer.info.render.triangles,
       ambiente: ambiente.info(),
       nieve: nieve.info(),
+      sabotajes: sabotajes3d.info(),
     };
   }
 
