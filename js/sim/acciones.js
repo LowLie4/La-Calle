@@ -19,6 +19,9 @@ import { prestigioDe } from './datos/prestigio.js';
 import {
   motivoNoPrestigiar, estrellasPorPrestigio, destinoPrestigio, aplicarApertura, asegurarPrestigio, mejorarPrestigio,
 } from './prestigio.js';
+import {
+  sabotajesAlReabrir, sabotear, arreglarSabotaje, comprarDefensa, configurarCalle,
+} from './sabotajes.js';
 
 // Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
 // opcional: sin él se dan las cifras del bar de barrio.
@@ -196,9 +199,9 @@ function error(texto) {
  * estilo elegido (por defecto, el de ahora), el historial con el local que se deja (más `extra`, p. ej. las estrellas
  * ganadas al prestigiar), el día en curso de las estadísticas y lo que no es del local en sí: si es un bot, hasta
  * cuándo abre y cuenta su dueño como presente, y lo de la persona (diarias, racha, minijuegos, aspecto y prestigio,
- * que además da sus ventajas de apertura). Muta `local`.
+ * que además da sus ventajas de apertura, y sus sabotajes). Muta `local`. `intervalo`: el de la acción, si se sabe.
  */
-function reabrir(local, nuevo, estilo, extra = {}) {
+function reabrir(local, nuevo, estilo, intervalo, extra = {}) {
   const anterior = {
     categoria: local.categoria,
     clientes: Math.floor(local.stats?.clientesTotales ?? 0),
@@ -227,6 +230,12 @@ function reabrir(local, nuevo, estilo, extra = {}) {
   if (local.prestigio !== undefined) {
     nuevo.prestigio = local.prestigio;
     aplicarApertura(nuevo);
+  }
+  // Los topes, las esperas y la mala fama de los sabotajes son de la persona: traspasar no los reinicia. Las defensas son
+  // del local: se quedan en él.
+  if (!local.bot) {
+    nuevo.sabotajes = sabotajesAlReabrir(local, intervalo);
+    nuevo.defensas = {};
   }
   for (const k of Object.keys(local)) delete local[k];
   Object.assign(local, nuevo);
@@ -352,12 +361,12 @@ const MANEJADORES = {
    * y lo que no es del local en sí (si es un bot, y hasta cuándo abre y cuenta su dueño como presente en una calle
    * con amigos; lo de la persona: diarias, racha, minijuegos, aspecto y prestigio).
    */
-  subirCategoria(local, { estilo } = {}) {
+  subirCategoria(local, { estilo } = {}, contexto) {
     const motivo = motivoNoSubir(local);
     if (motivo) return motivo;
     if (estilo !== undefined && (typeof estilo !== 'string' || !Object.hasOwn(ESTILOS, estilo))) return 'Ese estilo no existe.';
     const nuevo = crearLocal(local.nombre, local.categoria + 1, local.linea);
-    reabrir(local, nuevo, estilo);
+    reabrir(local, nuevo, estilo, contexto?.intervalo);
     return null;
   },
   /**
@@ -366,7 +375,7 @@ const MANEJADORES = {
    * estrellas que da el local final (más cuanto más ha ingresado). Se pierde todo lo del local, igual que al
    * traspasar, y se conserva lo de la persona y su prestigio. { estilo? }: el del nuevo local, como al traspasar.
    */
-  prestigiar(local, { estilo } = {}) {
+  prestigiar(local, { estilo } = {}, contexto) {
     const motivo = motivoNoPrestigiar(local);
     if (motivo) return motivo;
     if (estilo !== undefined && (typeof estilo !== 'string' || !Object.hasOwn(ESTILOS, estilo))) return 'Ese estilo no existe.';
@@ -377,7 +386,7 @@ const MANEJADORES = {
       ...p, estrellas: p.estrellas + ganadas, total: p.total + ganadas, vueltas: p.vueltas + 1, mejoras: { ...p.mejoras },
     };
     const nuevo = crearLocal(local.nombre, destino.categoria, destino.linea);
-    reabrir(local, nuevo, estilo, { estrellas: ganadas });
+    reabrir(local, nuevo, estilo, contexto?.intervalo, { estrellas: ganadas });
     return null;
   },
   /** Compra un nivel de una mejora permanente del prestigio ({ id }, datos/prestigio.js) con estrellas. */
@@ -441,11 +450,22 @@ const MANEJADORES = {
     local.nombre = limpio;
     return null;
   },
+  // Sabotajes entre jugadores (sabotajes.js, docs/sabotaje.md). Necesitan el contexto con la calle entera.
+  /** Gasta una broma a otro jugador de la calle: { objetivo (índice de su local), sabotaje (id) }. */
+  sabotear,
+  /** Quita el sabotaje que tiene tu local: { uid, modo: 'minijuego', resultado } o { uid, modo: 'pagar' }. */
+  arreglarSabotaje,
+  /** Compra una defensa para tu local: { id } (datos/defensas.js). */
+  comprarDefensa,
+  /** Reglas de la calle: { sabotajes: true | false }. Solo el anfitrión. */
+  configurarCalle,
 };
 
 /**
  * Aplica una acción directamente sobre un local (lo muta). Devuelve null si va bien o el motivo del fallo.
- * La usan los bots dentro de la simulación, donde clonar toda la calle en cada compra sería caro.
+ * La usan los bots dentro de la simulación, donde clonar toda la calle en cada compra sería caro, y el servidor.
+ * contexto: { intervalo, estado, indice, solicitado?, ahora? }. `estado` es la calle de verdad: un sabotaje cambia también
+ * el local del otro. `solicitado` y `ahora` los pone solo el servidor (cuándo dice el navegador que la hizo y qué hora es).
  */
 export function aplicarEnLocal(local, accion, contexto = {}) {
   const manejador = accion && Object.hasOwn(MANEJADORES, accion.tipo) ? MANEJADORES[accion.tipo] : null;
@@ -457,6 +477,6 @@ export function aplicarAccion(estado, accion, indiceLocal = estado.jugador) {
   const manejador = accion && Object.hasOwn(MANEJADORES, accion.tipo) ? MANEJADORES[accion.tipo] : null;
   if (!manejador) return error('Acción desconocida.');
   const nuevo = structuredClone(estado);
-  const fallo = manejador(nuevo.locales[indiceLocal], accion, { intervalo: estado.intervalo });
+  const fallo = manejador(nuevo.locales[indiceLocal], accion, { intervalo: estado.intervalo, estado: nuevo, indice: indiceLocal });
   return fallo ? error(fallo) : { ok: true, estado: nuevo };
 }

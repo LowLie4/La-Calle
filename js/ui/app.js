@@ -51,6 +51,7 @@ import { crearControlador } from './minijuegos/controlador.js';
 import { enTemporadaNavidena, leerNieve, guardarNieve } from './calle3d/nieve.js';
 import { MINIJUEGOS_UI } from './minijuegos/index.js';
 import { recompensaMinijuego, motivoNoMinijuego } from '../sim/minijuegos.js';
+import { motivoNoSabotear, sabotajeActivo } from '../sim/sabotajes.js';
 import { crearReloj } from '../dev/reloj.js';
 import { crearSesionDesarrollo } from '../dev/sandbox.js';
 import { crearGestorClave } from '../dev/clave.js';
@@ -1220,6 +1221,14 @@ function programarSync(ms = 1500) {
   temporizadorSync = setTimeout(sincronizarAhora, ms);
 }
 
+/** Una vez por visita: el servidor responde con una versión del estado anterior a la de esta web. */
+let avisadoServidorAntiguo = false;
+function avisarServidorAntiguo() {
+  if (avisadoServidorAntiguo || !enLinea?.info().servidorAntiguo) return;
+  avisadoServidorAntiguo = true;
+  registrar(T.servidorAntiguo);
+}
+
 async function sincronizarAhora() {
   clearTimeout(temporizadorSync);
   if (!enLinea) return;
@@ -1245,6 +1254,7 @@ async function sincronizarAhora() {
   }
   if (!r.ok && r.estadoHttp === 401) avisar('Entra otra vez con tu cuenta (pestaña Amigos).');
   if (r.ok && r.aceptadas > 0) conexionCalle?.avisarCalle?.(calleGuardada.id); // que los vecinos lo vean ya
+  avisarServidorAntiguo();
   actualizarIndicadorRed();
   if (pestana === 'amigos') renderPanel();
   programarSync(syncCada());
@@ -1461,6 +1471,19 @@ Object.defineProperty(window, 'laCalle', {
       pantallaDeBolita: () => vista3d?.pantallaDeBolita() ?? null },
     /** Nieve de Navidad (solo para probar): nieve.info(), nieve.forzar(true | false | null). Con `?nieve` en la URL se fuerza fuera de temporada. */
     nieve: { info: () => calle3d?.nieve.info() ?? null, forzar: (v) => calle3d?.nieve.forzar(v) },
+    /**
+     * Sabotajes sin interfaz (fase S1, docs/sabotaje.md): solo con `npm run dev` y ?red-prueba. Pasan por ejecutar(), con las
+     * mismas reglas que el resto de acciones: sabotaje.permitir(), .lanzar(índice del local, 'mancha'), .arreglar('pagar')…
+     */
+    ...(modoPrueba ? { sabotaje: Object.freeze({
+      permitir: (si = true) => ejecutar({ tipo: 'configurarCalle', sabotajes: si }),
+      motivo: (objetivo, id) => motivoNoSabotear(estado, estado.jugador, objetivo, id, estado.intervalo),
+      lanzar: (objetivo, id) => ejecutar({ tipo: 'sabotear', objetivo, sabotaje: id }),
+      arreglar: (modoArreglo = 'pagar', resultado = 'bien') => ejecutar({
+        tipo: 'arreglarSabotaje', uid: sabotajeActivo(local())?.uid ?? 0, modo: modoArreglo, ...(modoArreglo === 'minijuego' ? { resultado } : {}),
+      }),
+      defensa: (id) => ejecutar({ tipo: 'comprarDefensa', id }),
+    }) } : {}),
     dispositivo: () => ({ ...dispositivo.actual(), controlesElegidos: dispositivo.controles() }),
     instalacion: () => ({ hayEvento: instalacion.hayEvento() }),
     vista: () => (vistaActual === 'interior'
@@ -1680,6 +1703,7 @@ $('ayuda-chat').hidden = !redDisponible;
 if (enLinea) {
   registrar(`👥 Juegas en la calle «${calleGuardada.nombre}» con tus amigos. Código para invitar: ${calleGuardada.codigo}.`);
   for (const t of avisosInicio) registrar(t);
+  avisarServidorAntiguo();
   ponerAlDia(ahoraJuego());
   programarSync(syncCada());
   conexionCalle?.escucharCalle?.(calleGuardada.id, alAvisoDeVecino, alMensajeDeVecino);

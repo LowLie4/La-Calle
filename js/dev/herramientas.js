@@ -19,8 +19,11 @@ import { asegurarOpiniones } from '../sim/resenas.js';
 import { asegurarEvento } from '../sim/eventos.js';
 import { progresoMisiones } from '../sim/misiones.js';
 import { minijuegosVacios } from '../sim/minijuegos.js';
+import { SABOTAJES } from '../sim/datos/sabotajes.js';
+import { DEFENSAS } from '../sim/datos/defensas.js';
+import { asegurarSabotajes, ponerSabotaje, sabotajeActivo, defensaLista, malaFama, reglaSabotajes } from '../sim/sabotajes.js';
 import {
-  INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, diaDeIntervalo, textoHora,
+  INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, MS_POR_INTERVALO, diaDeIntervalo, textoHora,
 } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero } from '../formato.js';
 import { T } from '../textos.js';
@@ -180,7 +183,8 @@ export function irALocal(estado, { linea = LINEA_RESTAURANTE, categoria = 0, tod
   const nuevo = crearLocal(viejo.nombre, categoria, linea);
   nuevo.estilo = viejo.estilo;
   if (viejo.apariencia !== undefined) nuevo.apariencia = viejo.apariencia;
-  for (const k of ['prestigio', 'diaria', 'racha', 'historial']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
+  for (const k of ['prestigio', 'diaria', 'racha', 'historial', 'sabotajes']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
+  asegurarSabotajes(nuevo).activos = []; // las defensas y el sabotaje activo eran del local anterior
   nuevo.stats = statsIniciales(e.intervalo);
   asegurarOpiniones(nuevo);
   if (todoConstruido) construirTodo(nuevo);
@@ -342,6 +346,58 @@ export function reiniciarCupoMinijuegos(estado) {
   local(estado).minijuegos = minijuegosVacios();
 }
 
+// ---------- Sabotajes ----------
+// Para ver los efectos sin un segundo jugador: se saltan todas las reglas (js/sim/sabotajes.js). Al usarlas, la partida de
+// pruebas pasa a permitir los sabotajes, que en solitario no sirven para nada más.
+
+function conSabotajes(estado, cambio) {
+  return sobreLocal(estado, (l, e) => {
+    e.barrio.sabotaje = { ...(e.barrio.sabotaje ?? reglaSabotajes()), activo: true };
+    asegurarSabotajes(l);
+    cambio(l, e);
+  });
+}
+
+/** Recibe ya el sabotaje `id` (sustituye al que hubiera). conCamara: consta el autor, que es el primer vecino. */
+export function forzarSabotaje(estado, id, { conCamara = false } = {}) {
+  if (!Object.hasOwn(SABOTAJES, id)) throw new Error('Ese sabotaje no existe.');
+  return conSabotajes(estado, (l, e) => {
+    const vecino = e.locales.findIndex((_, k) => k !== e.jugador);
+    ponerSabotaje(e, e.jugador, id, e.intervalo, conCamara && vecino >= 0 ? vecino : undefined);
+  });
+}
+
+export function quitarSabotaje(estado) {
+  return conSabotajes(estado, (l) => { l.sabotajes.activos = []; });
+}
+
+/** Pone la defensa `id` gratis o la quita si ya estaba. */
+export function alternarDefensa(estado, id) {
+  if (!Object.hasOwn(DEFENSAS, id)) throw new Error('Esa defensa no existe.');
+  return conSabotajes(estado, (l, e) => {
+    if (defensaLista(l, id, e.intervalo)) delete l.defensas[id];
+    else l.defensas[id] = id === 'alarma' ? { lista: e.intervalo } : id === 'vigilante' ? { hasta: e.intervalo + INTERVALOS_POR_DIA } : true;
+  });
+}
+
+export function fijarMalaFama(estado, valor) {
+  if (!Number.isInteger(valor) || valor < 0 || valor > 100) throw new Error('La mala fama va de 0 a 100.');
+  return conSabotajes(estado, (l, e) => { l.sabotajes.malaFama = { valor, desde: e.intervalo }; });
+}
+
+export function borrarProteccion(estado) {
+  return conSabotajes(estado, (l) => { l.sabotajes.protegidoHasta = 0; });
+}
+
+/** Sabotaje activo del local del jugador en una línea, con lo que le queda en minutos reales. */
+export function textoSabotaje(estado) {
+  const activo = sabotajeActivo(local(estado));
+  if (!activo) return 'Ninguno';
+  const s = Math.round((activo.queda * MS_POR_INTERVALO) / 1000);
+  const { icono, nombre } = SABOTAJES[activo.id];
+  return `${icono} ${nombre} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 const decimales = (x, d = 1) => x.toFixed(d).replace('.', ',');
 
 /** Filas de solo lectura con lo que sabe el juego del local del jugador: [{ id, etiqueta, valor }]. */
@@ -375,6 +431,8 @@ export function filasEstadisticas(estado) {
     { id: 'gastosHoy', etiqueta: t.gastosHoy, valor: `🪙 ${formatearMonedas(l.stats.hoy.gastos)}` },
     { id: 'ingresosTotales', etiqueta: t.ingresosTotales, valor: `🪙 ${formatearMonedas(l.stats.ingresosTotales)}` },
     { id: 'evento', etiqueta: t.evento, valor: ev?.id ? `${EVENTOS[ev.id].icono} ${EVENTOS[ev.id].nombre}` : 'Día normal' },
+    { id: 'sabotaje', etiqueta: t.sabotaje, valor: textoSabotaje(estado) },
+    { id: 'malaFama', etiqueta: t.malaFama, valor: String(malaFama(l, estado.intervalo)) },
     { id: 'semilla', etiqueta: t.semilla, valor: String(estado.semilla) },
   ];
 }

@@ -12,12 +12,16 @@ import {
   desbloquearRecetas, desbloquearMejoras, construirMuebles, cumplirMisiones, famaMaxima, resenasBuenas, desbloquearTodo,
   misionesPendientes, fijarPrestigio, quitarMejorasPrestigio, fijarIngresosLocal, avanzarIntervalos, intervalosHastaHora,
   textoResumenAvance, INTERVALOS_POR_HORA, listaEventos, forzarEvento, llenarClientes, filasEstadisticas,
+  forzarSabotaje, quitarSabotaje, alternarDefensa, fijarMalaFama, borrarProteccion, textoSabotaje,
 } from '../dev/herramientas.js';
+import { SABOTAJES, IDS_SABOTAJES } from '../sim/datos/sabotajes.js';
+import { DEFENSAS, IDS_DEFENSAS } from '../sim/datos/defensas.js';
+import { defensaLista } from '../sim/sabotajes.js';
 import { exportarTexto, importarTexto } from '../dev/sandbox.js';
 
 const tx = T.desarrollador;
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eventos', 'clientes', 'guardado'];
+const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eventos', 'sabotajes', 'clientes', 'guardado'];
 const REFRESCO_MS = 1000;
 
 /** Número escrito por una persona («1 000», «2,5»): NaN si no lo es. */
@@ -34,7 +38,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
   const cuerpo = $('dev-panel-contenido');
   const dialogoClaveEl = $('dev-clave');
   const abiertas = new Set(['local']); // secciones desplegadas (se recuerdan entre aperturas)
-  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '' };
+  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false };
   let temporizador = 0;
   let ocupado = false;
 
@@ -213,6 +217,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     const pr = tx.prestigio;
     const ti = tx.tiempo;
     const ev = tx.eventos;
+    const sa = tx.sabotajes;
     const g = tx.guardado;
     return [
       seccion('local', tx.secciones.local, `
@@ -261,6 +266,15 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <h4>${ev.minijuegos}</h4>
         <p class="nota">${ev.notaMinijuegos}</p>
         <div class="dev-filas">${IDS_MINIJUEGOS.map((id) => boton(`${MINIJUEGOS_UI[id].icono} ${esc(MINIJUEGOS_UI[id].titulo)}`, 'minijuego', id)).join('')}</div>`),
+      seccion('sabotajes', tx.secciones.sabotajes, `
+        <p class="nota">${sa.nota}</p>
+        <label class="dev-check"><input type="checkbox" data-campo="conCamara"${vals.conCamara ? ' checked' : ''}> ${sa.conCamara}</label>
+        <div class="dev-filas">${IDS_SABOTAJES.map((id) => boton(`${SABOTAJES[id].icono} ${esc(SABOTAJES[id].nombre)}`, 'sabotaje', id)).join('')}</div>
+        <div class="dev-filas">${boton(sa.quitar, 'quitarSabotaje')}${boton(sa.sinProteccion, 'sinProteccion')}</div>
+        <h4>${sa.defensas}</h4>
+        <div class="dev-filas">${IDS_DEFENSAS.map((id) => boton(`${DEFENSAS[id].icono} ${esc(DEFENSAS[id].nombre)}`, 'defensa', id)).join('')}</div>
+        <h4>${sa.malaFama}</h4>
+        <div class="dev-filas">${boton('0', 'malaFama', '0')}${boton('20', 'malaFama', '20')}${boton('60', 'malaFama', '60')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
         <h4>${tx.clientes.estadisticas}</h4>
@@ -462,6 +476,28 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         return;
       }
       ganchos.avisar(tx.eventos.lanzado(MINIJUEGOS_UI[id].titulo), 2500);
+    },
+    sabotaje(id) {
+      const nuevo = forzarSabotaje(estado(), id, { conCamara: Boolean(vals.conCamara) });
+      ganchos.aplicar(nuevo);
+      decir(tx.sabotajes.hecho(textoSabotaje(nuevo)));
+    },
+    quitarSabotaje() {
+      ganchos.aplicar(quitarSabotaje(estado()));
+      decir(tx.sabotajes.quitado);
+    },
+    sinProteccion() {
+      ganchos.aplicar(borrarProteccion(estado()));
+      decir(tx.sabotajes.hechoProteccion);
+    },
+    defensa(id) {
+      const nuevo = alternarDefensa(estado(), id);
+      ganchos.aplicar(nuevo);
+      decir(tx.sabotajes.hechoDefensa(DEFENSAS[id].nombre, defensaLista(localDe(nuevo), id, nuevo.intervalo)));
+    },
+    malaFama(arg) {
+      ganchos.aplicar(fijarMalaFama(estado(), Number(arg)));
+      decir(tx.sabotajes.hechoMalaFama(arg));
     },
     llenarClientes() {
       ganchos.aplicar(llenarClientes(estado()));

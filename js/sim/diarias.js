@@ -65,14 +65,28 @@ function elegir(prng, lista) {
   return lista[Math.floor(prng() * lista.length)];
 }
 
+/** Las estadísticas de ayer (el día `dia` − 1) si el local tuvo clientes; si no, null. */
+function statsDeAyer(local, dia) {
+  const ayer = local.stats?.ayer;
+  return ayer && ayer.dia === dia - 1 && ayer.clientes > 0 ? ayer : null;
+}
+
+/**
+ * Lo que ingresa el local en un día, como referencia (céntimos): lo de ayer, la mitad de su récord o el mínimo de su
+ * categoría, lo que sea mayor. La usan las misiones diarias y los precios de los sabotajes (sabotajes.js).
+ */
+export function referenciaIngresos(local, dia) {
+  return Math.max(
+    statsDeAyer(local, dia)?.ingresos ?? 0, (local.records?.mejorDiaIngresos ?? 0) / 2, escalar(PISO_INGRESOS, multiplicadorLocal(local)),
+  );
+}
+
 /** Genera las tres misiones del día `dia` para un local (no lo muta). */
 export function generarDiaria(local, semilla, indice, dia) {
   const prng = crearPrng(semillaDiaria(semilla, indice, dia));
-  const ayerStats = local.stats?.ayer;
-  const ayer = ayerStats && ayerStats.dia === dia - 1 && ayerStats.clientes > 0 ? ayerStats : null;
-  const rec = local.records ?? { mejorDiaClientes: 0, mejorDiaIngresos: 0 };
-  const refClientes = Math.max(ayer?.clientes ?? 0, rec.mejorDiaClientes / 2, PISO_CLIENTES);
-  const refIngresos = Math.max(ayer?.ingresos ?? 0, rec.mejorDiaIngresos / 2, escalar(PISO_INGRESOS, multiplicadorLocal(local)));
+  const ayer = statsDeAyer(local, dia);
+  const refClientes = Math.max(ayer?.clientes ?? 0, (local.records?.mejorDiaClientes ?? 0) / 2, PISO_CLIENTES);
+  const refIngresos = referenciaIngresos(local, dia);
   const refValoracion = ayer ? ayer.sumaValoraciones / ayer.clientes : local.fama;
   const activos = datosNegocio(local).idsProductos.filter((id) => local.platos[id]?.desbloqueado && local.platos[id]?.activo);
 

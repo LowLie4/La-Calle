@@ -30,6 +30,7 @@ import { anotar, crearBots, MAX_REGISTRO } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
 import { limpiarMensaje } from './textoMensaje.js';
 import { prestigioInicial } from '../js/sim/datos/prestigio.js';
+import { estrenarSabotajes, vistaParaVecino } from '../js/sim/sabotajes.js';
 
 export const MAX_ACCIONES = 60; // por llamada
 export const PRESUPUESTO_INTERVALOS = 6000; // intervalos simulados como mucho por llamada (≈0,3 s de CPU con la calle llena)
@@ -110,7 +111,11 @@ export function procesar(estadoEntrada, indice, acciones, ahora, presupuesto = {
     estado = r.estado;
     if (!r.llegado) { sinProcesar = ordenadas.length - k; break; }
     marcarPresencia(local(), estado.intervalo);
-    const motivo = aplicarEnLocal(local(), a.accion, { intervalo: estado.intervalo });
+    // Con la calle entera: un sabotaje cobra al que lo hace y cambia el local del otro en la misma escritura. `estado` es el
+    // de esta vuelta (avanzarCalle devuelve otro objeto) y `solicitado`, cuándo dice el navegador que la hizo.
+    const motivo = aplicarEnLocal(local(), a.accion, {
+      intervalo: estado.intervalo, estado, indice, solicitado: a.intervalo, ahora,
+    });
     if (motivo) rechazadas.push({ n: a.n, motivo });
     else {
       aceptadas.push(a.n);
@@ -133,9 +138,14 @@ function actualizar(estado) {
   return estado.version === VERSION_ESTADO ? estado : { ...migrarEstado(estado.version, estado), version: VERSION_ESTADO };
 }
 
-/** Respuesta con el estado tal como lo ve el jugador `indice`. */
-function vistaPara(estado, indice) {
-  return { ...estado, jugador: indice };
+/**
+ * Respuesta con el estado tal como lo ve el jugador `indice`: de los demás no se cuenta quién ha saboteado a quién
+ * (vistaParaVecino, js/sim/sabotajes.js). Es una copia para el navegador: nunca se guarda.
+ */
+export function vistaPara(estado, indice) {
+  return {
+    ...estado, jugador: indice, locales: estado.locales.map((l, k) => (k === indice ? l : vistaParaVecino(l, estado.intervalo))),
+  };
 }
 
 /** Vecinos automáticos al crear la calle: un entero de 0 a BOTS_POR_CALLE (sin indicar, todos). */
@@ -146,6 +156,13 @@ function botsValidos(bots) {
   return n;
 }
 
+/** ¿Se permiten los sabotajes en la calle nueva? Solo si se dice (una web antigua no lo manda: apagados). */
+function reglaValida(sabotajes) {
+  if (sabotajes === undefined || sabotajes === null) return false;
+  if (typeof sabotajes !== 'boolean') throw malaPeticion('«sabotajes» tiene que ser verdadero o falso.');
+  return sabotajes;
+}
+
 /** Miembros de la calle tal como los ve un jugador (sin los ids de usuario). */
 async function listaMiembros(almacen, calleId) {
   return (await almacen.miembros(calleId))
@@ -153,10 +170,10 @@ async function listaMiembros(almacen, calleId) {
     .sort((a, b) => a.indice - b.indice);
 }
 
-async function crear(almacen, usuario, { nombreCalle, nombreLocal, bots }, ahoraMs, semilla) {
+async function crear(almacen, usuario, { nombreCalle, nombreLocal, bots, sabotajes }, ahoraMs, semilla) {
   const nombre = nombreValido(nombreCalle, 40);
   const local = nombreValido(nombreLocal);
-  const estado = crearEstado({ semilla, nombre: local, ahoraMs, bots: botsValidos(bots) });
+  const estado = crearEstado({ semilla, nombre: local, ahoraMs, bots: botsValidos(bots), sabotajes: reglaValida(sabotajes) });
   marcarPresencia(estado.locales[0], estado.intervalo);
   for (let intento = 0; intento < 5; intento++) {
     const codigo = nuevoCodigo();
@@ -223,6 +240,7 @@ function abrirLocalSiHaceFalta(estado, indice, nombre) {
   const local = crearLocal(nombre ?? 'Nuevo local');
   local.prestigio = prestigioInicial(); // el prestigio es de la persona (los bots no llevan)
   local.stats = statsIniciales(estado.intervalo);
+  estrenarSabotajes(local, estado.intervalo);
   marcarPresencia(local, estado.intervalo);
   estado.locales[indice] = local;
   estado.registro.push({ intervalo: estado.intervalo, local: indice, tipo: 'llegada' });
@@ -299,7 +317,7 @@ async function listarMensajes(almacen, usuario, { calle, desde, limite }) {
 
 /**
  * Atiende una petición de un usuario ya autenticado.
- * peticion: { op: 'crear', nombreCalle, nombreLocal, bots? } | { op: 'unirse', codigo, nombreLocal }
+ * peticion: { op: 'crear', nombreCalle, nombreLocal, bots?, sabotajes? } | { op: 'unirse', codigo, nombreLocal }
  *         | { op: 'sincronizar', calle, acciones: [{ intervalo, accion }], presente? } | { op: 'calles' }
  *         | { op: 'enviarMensaje', calle, texto } | { op: 'listarMensajes', calle, desde?, limite? }
  * Devuelve { ok: true, ... } o lanza ErrorServidor. crear, unirse y sincronizar devuelven también

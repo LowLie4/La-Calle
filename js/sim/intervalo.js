@@ -18,6 +18,9 @@ import {
   asegurarEvento, efectosDelDia, factorDemanda, analisisConEvento, factorAtraccion, factorEspera, factorCoste,
   ajusteSanidad,
 } from './eventos.js';
+import {
+  NEUTRO, efectosSabotaje, analisisConSabotaje, factorMalaFama, pasarSabotajes,
+} from './sabotajes.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
 /** Afluencia relativa (0–1) interpolada entre horas (curva: 24 valores, 0–100; por defecto, la del restaurante). */
@@ -95,13 +98,20 @@ export function simularIntervalo(estado) {
     const persona = llevaDiarias(local);
     if (persona) { asegurarDiaria(local, estado.semilla, k, dia); asegurarOpiniones(local); }
     if (!abierto(local, i)) return { local, mercado, cerrado: true, pedidos: {} };
-    const stats = estadisticasLocal(local);
+    // Sabotaje activo y mala fama del dueño (sabotajes.js). Sin ellos, ni una operación de más: el resultado es el de siempre.
+    const sab = efectosSabotaje(estado, local, i, franja);
+    const reputacion = factorMalaFama(estado, local, i);
+    let stats = estadisticasLocal(local);
+    if (sab !== NEUTRO) stats = { ...stats, ambiente: stats.ambiente * sab.ambiente };
     if (negocio.alEmpezarIntervalo) negocio.alEmpezarIntervalo(local, i, stats);
     const pedidos = {};
     for (const id of IDS_PERFILES) pedidos[id] = pedidoMedio(local, ev.perfiles[id], franja, stats.calidad, persona, stats);
     // Con evento: plazas que se usan hoy (la lluvia deja la terraza casi vacía) y cuánto atrae el local.
-    const analisis = analisisConEvento(ev, stats.analisis);
-    return { local, mercado, stats, pedidos, persona, analisis, atraccion: factorAtraccion(ev, local, stats.analisis) };
+    let analisis = analisisConEvento(ev, stats.analisis);
+    let atraccion = factorAtraccion(ev, local, stats.analisis);
+    if (sab !== NEUTRO) { analisis = analisisConSabotaje(sab, analisis); atraccion *= sab.atraccion; }
+    if (reputacion !== 1) atraccion *= reputacion;
+    return { local, mercado, stats, pedidos, persona, analisis, atraccion, sab };
   });
 
   // 2. Reparto de la demanda de cada perfil entre los locales de cada mercado.
@@ -118,7 +128,7 @@ export function simularIntervalo(estado) {
   }
 
   // 3. Servicio, cobro, valoraciones y fama.
-  return datos.map(({ local, mercado, stats, pedidos, cerrado, persona, analisis }, k) => {
+  return datos.map(({ local, mercado, stats, pedidos, cerrado, persona, analisis, sab }, k) => {
     const { negocio, ev } = mercado;
     const { perfiles } = ev;
     if (cerrado) { // cerrado: ni clientes ni sueldos; la cola se va
@@ -132,11 +142,13 @@ export function simularIntervalo(estado) {
       enCola += local.cola[id];
       prep += local.cola[id] * pedidos[id].preparacion;
     }
-    const cap = capacidad(local, enCola > 0 ? prep / enCola : 8, analisis);
+    let cap = capacidad(local, enCola > 0 ? prep / enCola : 8, analisis);
+    if (sab !== NEUTRO) cap *= sab.capacidad;
     // Inspección de sanidad: ir con holgura (en un restaurante, de fregado) suma valoración; al límite, resta.
-    const extra = ev.efectos.sanidad ? ajusteSanidad(ev, negocio.holguraSanidad(limitesCapacidad(local, enCola > 0 ? prep / enCola : 8, analisis), local, analisis)) : 0;
+    let extra = ev.efectos.sanidad ? ajusteSanidad(ev, negocio.holguraSanidad(limitesCapacidad(local, enCola > 0 ? prep / enCola : 8, analisis), local, analisis)) : 0;
     const espera = factorEspera(ev);
-    const coste = factorCoste(ev);
+    let coste = factorCoste(ev);
+    if (sab !== NEUTRO) { extra += sab.valoracion; coste *= sab.coste; }
     const servidos = Math.min(enCola, cap);
     const proporcion = enCola > 0 ? servidos / enCola : 0;
 
@@ -212,6 +224,7 @@ export function simularIntervalo(estado) {
       }
     }
     anotarRecords(local);
+    pasarSabotajes(estado, local, i);
     return r;
   });
 }

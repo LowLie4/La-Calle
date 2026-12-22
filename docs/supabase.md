@@ -59,6 +59,10 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
    aplican solas en ese paso (`supabase db push` aplica solo las que faltan): no hay que tocar nada a mano.
    **Despliega antes el servidor que el juego:** si se publica un juego nuevo con un servidor viejo, faltan
    datos (por ejemplo, quién está conectado) hasta que se despliegue.
+   **Desde la 0.27.0 (sabotajes, estado v13) no se puede volver a una función anterior** una vez guardada una calle: no
+   sabría leerla y toda sincronización daría error. Si algo falla, se despliega un arreglo. La migración
+   `20261222120000_ocultar_estados.sql` quita a los jugadores la lectura directa de `estados` y `acciones`: el juego no la
+   usa (la calle le llega por `sync`) y ahí consta quién ha saboteado a quién.
 2. **Actions → Publicar en GitHub Pages → Run workflow** (o cualquier push a `main`): el juego publicado ya lleva
    la URL y la clave, y aparece la pestaña **Amigos**.
 3. Comprueba el despliegue (sección siguiente).

@@ -339,6 +339,8 @@ y pide contraseña.
     reloj del juego es exactamente `Date.now()`.
   - 🎲 *Eventos y minijuegos*: fuerza el evento de calle de hoy y el de mañana (el de mañana se recuerda para que el cambio de
     día no lo pise) y abre cada minijuego al momento, sin cupo diario.
+  - 😈 *Sabotajes*: recibe cualquiera de los diez sin reglas ni esperas (con o sin cámara), quítalo, pon o quita defensas, fija la
+    mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas.
   - 🧑‍🤝‍🧑 *Clientes y estadísticas*: llena las colas y muestra en una tabla de solo lectura la fama, el ambiente, la
     capacidad y su cuello de botella, la cola, la espera, los ingresos del día y más.
   - 💾 *Partida de pruebas*: exportar e importar como texto, copiar tu partida real a la de pruebas y borrarla (con
@@ -418,6 +420,37 @@ y pide contraseña.
     tabla y publicar las operaciones nuevas.
 - Para activarlo en tu copia del juego hace falta un proyecto de Supabase: mira [`docs/supabase.md`](docs/supabase.md).
 
+## Sabotaje
+
+Gamberradas entre los **jugadores de una misma calle**: pagas unas monedas y le fastidias un rato a un amigo, que lo
+arregla con un minijuego o pagando poco. El diseño completo está en [`docs/sabotaje.md`](docs/sabotaje.md).
+
+**Estado: fase S1 (motor y servidor).** Todo está en la simulación y en el servidor, pero **aún no hay interfaz**: ningún jugador
+puede sabotear ni nota nada. Falta S2 (regla de la calle, diálogo, avisos, defensas y arreglo pagando), S3 (minijuego de
+limpieza y manchas, basura y defensas en 3D), S4 (los demás minijuegos y efectos) y S5 (acciones de buen vecino).
+
+- **Quién:** solo entre personas y solo en calles con amigos. Los vecinos automáticos ni sabotean ni son saboteados.
+- **Se activa por calle:** lo enciende y apaga el anfitrión (quien creó la calle). Las calles existentes y las que se creen hasta S2
+  empiezan apagadas. Apagar es inmediato y quita los activos; para volver a encender hay que esperar 30 min.
+- **Diez sabotajes suaves:** pintada, reseña falsa, moscas, basura, palomas, reserva fantasma, proveedor, apagón, ruido e
+  inspección. Duran de medio minuto a 5 min reales y ninguno, aunque se ignore, quita de media más de un 1 % de las ventas de un día
+  (`node herramientas/medir-sabotaje.mjs`). No tocan el dinero, los muebles ni las mejoras, y no cierran el local.
+- **Precio:** del 1,5 % al 2,5 % de lo que ingresa en un día el que sabotea (o la mitad de lo que ingresa el otro, si es más);
+  un 50 % más si tu local ingresa más de 2,5 veces lo del otro, y si pasa de 5 veces no puedes.
+- **Topes y esperas** (minutos reales): un sabotaje a la vez, dos recibidos y dos hechos cada 30 min; 2,5 min entre dos tuyos,
+  15 min para repetir con la misma persona y 30 min para repetir el mismo. Al acabar uno, el local queda protegido 7,5 min (15 si
+  el minijuego sale perfecto); 1 h al llegar a la calle y 30 min al traspasar. Sabotear te quita tu protección.
+- **Ausentes:** no se puede sabotear a quien lleva 5 min sin dar señales, y lo que ya tuviera se congela hasta que vuelva.
+- **Anónimo salvo con cámara:** la víctima solo sabe quién ha sido si tenía cámara de seguridad. Entonces el otro gana mala fama
+  (algo menos de clientes; con 60 puntos no puede sabotear) y ella tiene 1 h para devolvérsela a mitad de precio.
+- **Defensas** (se pierden al traspasar): cámara, pintura antigrafiti (pintadas y basura, la mitad de tiempo), alarma (frustra uno
+  y tarda 1 h en rearmarse) y vigilante por un día (ni te sabotean ni saboteas).
+- **Trampas:** la acción solo dice a quién y cuál; el servidor calcula precio, efecto y reglas con su propio estado. Lo que un
+  jugador no debe ver de los demás se le quita antes de enviárselo.
+- **Para probarlo sin interfaz:** modo desarrollador → «Sabotajes», o en desarrollo (`npm run dev` con `?red-prueba`)
+  `laCalle.sabotaje` en la consola: `permitir()`, `motivo(local, id)`, `lanzar(local, id)`, `arreglar('pagar')` y `defensa(id)`.
+- **Despliegue:** hay que lanzar «Desplegar Supabase» antes de publicar la web y no se puede volver a la función anterior.
+
 ## Instalar el juego
 
 La Calle es una **app instalable (PWA)** y, una vez visitada, abre también sin conexión (el juego en solitario; Amigos
@@ -461,6 +494,7 @@ node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato d
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
 node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría (SIN_DIARIAS=1: sin cobrar las misiones diarias;
                                  # SIN_MUEBLES=1: sin mejorar muebles; MUEBLES_AGRESIVO=1: mejorándolos de más)
+node herramientas/medir-sabotaje.mjs   # cuánto quita cada sabotaje a la peor hora (unos 10 minutos con las 8 semillas)
 node herramientas/huella-motor.mjs   # hash de una batería de partidas, para demostrar que un cambio del motor no altera nada
 ```
 
@@ -498,6 +532,8 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
     estrellas, destino (`destinoPrestigio`), árbol de mejoras permanentes, dificultad por vuelta y líneas de negocio
     (estado `local.prestigio` y `local.linea`, v12). Los exclusivos están en `datos/objetos.js` (`requierePrestigio`) y
     `datos/apariencia.js` (`requiereVueltas`).
+  - `sabotajes.js`, `datos/sabotajes.js` y `datos/defensas.js`: sabotajes entre jugadores (estado `barrio.sabotaje`,
+    `local.sabotajes` y `local.defensas`, v13): reglas, efectos, precios y lo que se oculta a los demás (`vistaParaVecino`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/dev/` y `js/ui/desarrollador.js`: modo desarrollador (partida de pruebas aparte con contraseña; ver su sección).
@@ -555,15 +591,15 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 22 escenarios (con y sin vecinos, la carrera entera con
-prestigio, todas las acciones, ausencias, servidor, migración…) y saca un hash de cada uno. Si coinciden con los de otra
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 24 escenarios (con y sin vecinos, la carrera entera con
+prestigio, todas las acciones, ausencias, servidor, migración, sabotajes…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 
 ```bash
 mkdir -p /tmp/base && git archive origin/main js servidor herramientas package.json | tar -x -C /tmp/base
 node herramientas/huella-motor.mjs /tmp/base > /tmp/antes.txt
 node herramientas/huella-motor.mjs > /tmp/despues.txt
-diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos
+diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código sin sabotajes, los dos `sabotajes-*` salen «no aplicable»)
 ```
 
 ## Próximas fases

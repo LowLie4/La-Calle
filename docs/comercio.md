@@ -525,8 +525,8 @@ intervalos de `PRESUPUESTO_INTERVALOS` por debajo de 0,6 s) y, si no llega, prob
 Campos nuevos, **solo en locales de comercio**: `existencias` (6 números), `reservas`, `reparto`, `stats.hoy.pedidas`,
 `stats.hoy.vendidas`, `records.mejorSurtido`. `linea` ya viene del prestigio. Un local ocupa lo mismo que hoy, más unos 200 bytes.
 
-**Versión.** El PR #25 usa la 12. El comercio usa la **13**, en C2, y **nunca antes de que se mergee el #25**: dos ramas con la
-misma versión y distinto contenido romperían partidas. Migración 12 → 13: `linea: l.linea ?? 'restaurante'` y
+**Versión.** El PR #25 usa la 12 y los sabotajes (docs/sabotaje.md, S1), la 13. El comercio usa la **14**, en C2, y **nunca antes de que se mergee el #25**: dos ramas con la
+misma versión y distinto contenido romperían partidas. Migración 13 → 14: `linea: l.linea ?? 'restaurante'` y
 `historial[].linea = 'restaurante'` donde falte; a un local de comercio incompleto le pone su `estadoInicial`. No crea ningún
 comercio ni cambia ninguna cifra. Se sube la versión aunque la migración sea casi vacía para que un cliente viejo no intente
 simular un local que no entiende. **Orden de despliegue: función de Supabase primero, web después.**
@@ -722,7 +722,7 @@ tests se escriben, y las comprobaciones manuales van en la lista de cada PR para
 | Fase | Contenido | Tamaño | Riesgo | Depende de |
 |---|---|---|---|---|
 | **C1** Motor por negocio | secciones 2.2–2.4; solo restaurante registrado | mediano (≈ 12 ficheros) | **alto**: toca todo el motor | #25 mergeado (recomendado) |
-| **C2** Simulación del comercio | datos, `negocios/comercio.js`, acciones, misiones, eventos, reseñas, estado v13, equilibrio | **grande** | alto: equilibrio | C1 y #25 |
+| **C2** Simulación del comercio | datos, `negocios/comercio.js`, acciones, misiones, eventos, reseñas, estado v14, equilibrio | **grande** | alto: equilibrio | C1 y #25 |
 | **C3** Interfaz | textos, pestañas, Surtido, Local, tutorial, reseñas | mediano | medio | C2 |
 | **C4** 3D y sonido | modelos, `servicioTienda`, personajes, fachadas | **grande** | medio: rendimiento móvil | C2 (mejor tras C3) |
 | **C5** Puerta de entrada | `destinoPrestigio`, elección de línea, pantalla de paso, diarias al cambiar | pequeño | **alto**: afecta a partidas reales | C3 y C4 |
@@ -750,7 +750,7 @@ rechaza. La salida de `equilibrar-categorias.mjs` es idéntica byte a byte.
 *Usuario:* abrir la partida de siempre → mismo dinero y fama; comprar, colocar y vender un mueble; cambiar un precio; visitar a un vecino.
 
 **C2.** Criterios de 4.2; dos tramos dan lo mismo que uno, también cortando antes y después de las 6:00; existencias nunca
-negativas ni sobre el tope; una estantería nueva llega vacía; dormir la calle no pierde el camión; migración 12 → 13 sin cambiar
+negativas ni sobre el tope; una estantería nueva llega vacía; dormir la calle no pierde el camión; migración 13 → 14 sin cambiar
 cifras; calle mixta donde los restaurantes dan lo mismo que sin el comercio, **a igual fama de barrio**.
 *Usuario:* nada visible; revisar la tabla de días.
 
