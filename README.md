@@ -302,6 +302,71 @@ está siempre presente, así que el Encargado de confianza no se mide.
 Con el árbol entero (unas 6 vueltas sin esperar): 54–60 % la 2.ª vuelta, 59–60 % la 3.ª y 61–66 % la 4.ª. El doble de
 espera da unas 1,3 veces las estrellas (la raíz, ×1,4).
 
+## Modo desarrollador
+
+Una **partida de pruebas aparte** para probar el juego sin estropear nada: saltar a cualquier local, poner dinero,
+desbloquearlo todo, tocar el prestigio, avanzar el tiempo o forzar un evento. Está en **Ajustes → Modo desarrollador**
+y pide contraseña.
+
+- **Cómo se entra:** Ajustes (⚙️) → «🛠️ Modo desarrollador». Solo desde el juego en solitario: dentro de una calle con
+  amigos el botón está desactivado («Sal de la calle con amigos para usar el modo desarrollador»), porque el servidor
+  reproduce las acciones y tocar el estado local desincronizaría la calle. No se puede activar con una dirección (URL)
+  ni desde la consola.
+- **Partida de pruebas aparte (sandbox):** al entrar se carga (o se crea) una partida local separada, guardada en la
+  clave `la-calle:desarrollo`. La partida real (`la-calle:partida`) **no se toca ni se guarda** mientras estés dentro,
+  y la de la calle con amigos tampoco; la de pruebas no envía ni sincroniza nada con el servidor. Al salir (botón
+  «Salir» de la franja roja o <kbd>Mayús</kbd> + <kbd>P</kbd>) vuelves a tu partida real tal cual la dejaste (como
+  siempre, el tiempo que ha pasado fuera cuenta como ausencia: puede salir «Mientras no estabas»). La partida de pruebas
+  se conserva para la próxima vez; se puede borrar desde el panel.
+- **Franja roja y teclas:** mientras estás dentro, el HUD lleva una franja roja fija «MODO DESARROLLADOR · partida de
+  pruebas» con los botones «Panel» y «Salir». <kbd>P</kbd> abre y cierra el panel (no choca con otras teclas) y
+  <kbd>Mayús</kbd> + <kbd>P</kbd> sale.
+- **Panel** (secciones plegables, con botones de 44 px para el móvil):
+  - 📍 *Ir a un local*: elige línea y categoría (el selector sale de los datos: cuando haya más líneas aparecerán solas)
+    y crea un local nuevo de esa categoría (`crearLocal`) conservando nombre, aspecto, prestigio y misiones diarias.
+    «Con todo ya construido» deja las mejoras al máximo de la categoría, todas las recetas, los muebles colocados lo mejor
+    posible (cocina equipada, decoración, terraza y mesas hasta que la sala no se agobie o se llegue a las plazas que
+    piden las misiones) al nivel máximo de la categoría, y dos unidades más de cada objeto en el almacén.
+  - 💰 *Dinero*: +1 000, +100 000, +100 M, cantidad exacta y «dinero infinito» (pone 10 000 millones de monedas y lo
+    repone si baja de mil millones).
+  - 🔓 *Desbloquear todo*: recetas, mejoras al máximo, muebles, misiones cumplidas (marca los récords y construye lo que
+    piden), fama máxima y 120 reseñas de nota media 4,5; cada una por separado o todo de golpe.
+  - 🌟 *Prestigio*: estrellas para gastar, total ganado y vueltas, para probar el árbol, los exclusivos y las opciones
+    del aspecto bloqueadas; también los ingresos acumulados del local (de ellos salen las estrellas al abrir un negocio).
+  - ⏱️ *Tiempo*: pausar y reanudar, avanzar horas o días (hasta 14 de golpe) **simulándolos de verdad** con `avanzar`, e ir
+    a una hora del día (avanza hasta la próxima vez que sea esa hora). El modo lleva su propio reloj; fuera del modo el
+    reloj del juego es exactamente `Date.now()`.
+  - 🎲 *Eventos y minijuegos*: fuerza el evento de calle de hoy y el de mañana (el de mañana se recuerda para que el cambio de
+    día no lo pise) y abre cada minijuego al momento, sin cupo diario.
+  - 🧑‍🤝‍🧑 *Clientes y estadísticas*: llena las colas y muestra en una tabla de solo lectura la fama, el ambiente, la
+    capacidad y su cuello de botella, la cola, la espera, los ingresos del día y más.
+  - 💾 *Partida de pruebas*: exportar e importar como texto, copiar tu partida real a la de pruebas y borrarla (con
+    confirmación).
+- **Contraseña:** la primera vez en cada dispositivo se **crea** (dos veces, mínimo 6 caracteres) y las siguientes se pide.
+  Solo se guarda un **hash SHA-256 con sal** (WebCrypto) en `localStorage['la-calle:dev-clave']`, nunca la contraseña.
+  «Cambiar contraseña» (también en Ajustes) pide la actual. Tras 3 fallos seguidos hay que esperar (5 s, que se duplican con
+  cada fallo, hasta 5 min). WebCrypto solo existe en `https` y `localhost`.
+- **Fijar la contraseña en el código:** si `HASH_DESARROLLADOR` (en `js/dev/clave.js`, vacío por defecto) no está vacío, la
+  contraseña es la que dé ese hash (SHA-256 hexadecimal de `SAL_FIJA` + contraseña, con `SAL_FIJA = 'la-calle:desarrollador:v1:'`)
+  y no se puede crear ni cambiar desde el juego. Para generarlo **en local**, sin que la contraseña pase por nadie ni quede
+  en el historial del terminal:
+
+  ```bash
+  read -rs -p 'Contraseña: ' P && echo && P="$P" node -e "console.log(require('node:crypto').createHash('sha256').update('la-calle:desarrollador:v1:' + process.env.P).digest('hex'))"; unset P
+  # o, sin Node: read -rs -p 'Contraseña: ' P && echo && printf '%s' "la-calle:desarrollador:v1:$P" | sha256sum | cut -d' ' -f1; unset P
+  ```
+
+  Pega el resultado (64 caracteres) en `HASH_DESARROLLADOR`.
+- **Aviso honesto:** esto es una barrera contra curiosos, **no seguridad real**. Todo el código va en el navegador de
+  quien abre el juego: cualquiera puede leerlo, saltarse la comprobación o borrar el hash guardado y crear otra
+  contraseña (con la fijada en el código, ni siquiera hace falta tocar nada para ver el hash). Lo que sí garantiza es que
+  nadie entra por error ni por una URL, y que la partida de pruebas no puede estropear la real ni la de una calle con
+  amigos (que, además, valida el servidor).
+- **Dónde está el código:** `js/dev/` (sin DOM, con tests): `clave.js` (contraseña y límite de intentos), `reloj.js`,
+  `sandbox.js` (guardar, exportar e importar, sesión de entrada y salida) y `herramientas.js` (las funciones de cada
+  sección); la interfaz está en `js/ui/desarrollador.js` y el cableado, en `js/ui/app.js`. Va **fuera de `js/sim`**
+  (que sigue siendo determinista) y solo llama a la simulación.
+
 ## Tutorial
 
 - En el primer arranque aparece la tarjeta flotante **Tutorial** (arriba a la izquierda) con el objetivo actual, el
@@ -431,6 +496,7 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
     `datos/apariencia.js` (`requiereVueltas`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
+- `js/dev/` y `js/ui/desarrollador.js`: modo desarrollador (partida de pruebas aparte con contraseña; ver su sección).
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
   con el servidor de prueba (`servidorPrueba.js`, solo en desarrollo con `?red-prueba`), la partida en línea con
   su cola de acciones y la conciliación con el servidor (`enLinea.js`), la pestaña Amigos (`panelAmigos.js`) y el
@@ -453,7 +519,8 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 - `css/estilo.css`: la interfaz de juego (HUD, barra de menús, ventanas, tarjetas de mejora y catálogo).
 - Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
   `la-calle:tutorial` (progreso del tutorial), `la-calle:sonido` (silencio y volúmenes),
-  `la-calle:minijuegos` (minijuegos de ayuda: `si` o `no`), `la-calle:modo` (calle con amigos en la que juegas), `la-calle:calle:<id>` (copia de cada calle con los cambios
+  `la-calle:minijuegos` (minijuegos de ayuda: `si` o `no`), `la-calle:desarrollo` (partida de pruebas del modo desarrollador),
+  `la-calle:dev-clave` (hash de su contraseña) y `la-calle:dev-intentos` (espera tras fallar), `la-calle:modo` (calle con amigos en la que juegas), `la-calle:calle:<id>` (copia de cada calle con los cambios
   aún sin enviar) y `la-calle:chat-leido:<id de calle>` (último mensaje del chat que viste). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
