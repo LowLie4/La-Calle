@@ -311,7 +311,11 @@ test('frotar: las pasadas de una celda deben separarse al menos 0,25 s', () => {
 
 test('aclarar: la espuma escurre hacia abajo si se aclara de abajo arriba', () => {
   const j = crearJuego({ variante: 'mancha', semilla: 12345, antigrafiti: true });
-  for (const i of j.celdasSucias) j.tocar(((i % D.columnas) + 0.5) * D.celda, (Math.floor(i / D.columnas) + 0.5) * D.celda);
+  // se enjabona hasta que cambia de fase (con el mínimo del 90 % la fase acaba antes de tocar la última celda)
+  for (const i of j.celdasSucias) {
+    if (j.fase !== 'enjabonar') break;
+    j.tocar(((i % D.columnas) + 0.5) * D.celda, (Math.floor(i / D.columnas) + 0.5) * D.celda);
+  }
   assert.equal(j.fase, 'aclarar');
   assert.ok(j.celdasSucias.every((i) => j.espuma[i] === 1), 'al empezar a aclarar todo tiene espuma');
   // una celda con otra con espuma justo encima
@@ -471,10 +475,11 @@ test('ARREGLOS_UI: limpieza cumple el contrato de un arreglo', () => {
   const m = ARREGLOS_UI.limpieza;
   assert.equal(m.id, 'limpieza');
   assert.equal(typeof m.iniciar, 'function');
-  for (const campo of ['nombre', 'icono', 'titulo', 'instrucciones', 'instruccionesTactil']) assert.ok(typeof m[campo] === 'string' && m[campo].length > 3, campo);
+  const texto = (v, min) => typeof v === 'string' && v.length >= min; // el icono es un emoji: ocupa 2 caracteres
+  for (const campo of ['nombre', 'icono', 'titulo', 'instrucciones', 'instruccionesTactil']) assert.ok(texto(m[campo], campo === 'icono' ? 1 : 4), campo);
   for (const v of ['mancha', 'basura']) {
     const x = m.variantes[v];
-    for (const campo of ['icono', 'titulo', 'instrucciones', 'instruccionesTactil']) assert.ok(typeof x[campo] === 'string' && x[campo].length > 3, `${v}.${campo}`);
+    for (const campo of ['icono', 'titulo', 'instrucciones', 'instruccionesTactil']) assert.ok(texto(x[campo], campo === 'icono' ? 1 : 4), `${v}.${campo}`);
     assert.match(x.instrucciones, /teclado|Espacio/i, 'dice cómo se juega con teclado');
     assert.match(x.instruccionesTactil, /dedo/i);
   }
