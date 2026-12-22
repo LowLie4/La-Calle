@@ -24,7 +24,8 @@
 import { crearPrng, mezclarSemilla } from './prng.js';
 import { escalar, multiplicadorLocal } from './local.js';
 import { valorPrestigio } from './datos/prestigio.js';
-import { PLATOS, IDS_PLATOS } from './datos/platos.js';
+import { PLATOS } from './datos/platos.js';
+import { datosNegocio } from './datos/negocios.js';
 
 export const NIVELES_DIARIA = ['facil', 'media', 'dificil'];
 
@@ -73,7 +74,7 @@ export function generarDiaria(local, semilla, indice, dia) {
   const refClientes = Math.max(ayer?.clientes ?? 0, rec.mejorDiaClientes / 2, PISO_CLIENTES);
   const refIngresos = Math.max(ayer?.ingresos ?? 0, rec.mejorDiaIngresos / 2, escalar(PISO_INGRESOS, multiplicadorLocal(local)));
   const refValoracion = ayer ? ayer.sumaValoraciones / ayer.clientes : local.fama;
-  const activos = IDS_PLATOS.filter((id) => local.platos[id]?.desbloqueado && local.platos[id]?.activo);
+  const activos = datosNegocio(local).idsProductos.filter((id) => local.platos[id]?.desbloqueado && local.platos[id]?.activo);
 
   const usados = new Set();
   const misiones = NIVELES_DIARIA.map((nivel, n) => {

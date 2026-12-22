@@ -6,6 +6,8 @@
 // Recompensa: base del minijuego (céntimos de un bar de barrio) × multiplicador de la categoría (escalar con
 // multiplicadorLocal, como los ingresos); «perfecto» paga un 50 % más. No hay penalización por fallar: simplemente no se cobra.
 //
+// Cada línea de negocio tiene los suyos (idsMinijuegos en datos/negocios.js): solo se cobran los del negocio del local.
+//
 // Límites (por local, guardados en local.minijuegos = { dia, hechos, ultimo }):
 //   · como mucho MAX_POR_DIA cobros por día de juego (dia = día de juego del último cobro; hechos = cobros de ese día);
 //   · al menos ESPERA_MINIMA intervalos de juego entre dos cobros (ultimo = intervalo del último cobro, o null).
@@ -13,6 +15,7 @@
 // categoría (la referencia mínima de las misiones diarias: 400 monedas de bar); a un local normal, bastante menos.
 import { escalar, multiplicadorLocal } from './local.js';
 import { diaDeIntervalo } from './tiempo.js';
+import { datosNegocio } from './datos/negocios.js';
 
 /** base: lo que paga «bien» en un bar de barrio (céntimos). Los ids no se renombran: viajan en las acciones. */
 export const MINIJUEGOS = {
@@ -34,9 +37,14 @@ export function minijuegosVacios() {
   return { dia: -1, hechos: 0, ultimo: null };
 }
 
-/** Lo que paga un minijuego en este local (céntimos). 0 si el juego o el resultado no existen. */
+/** ¿Existe este minijuego en la línea de negocio del local? */
+export function esMinijuegoDe(local, juego) {
+  return Object.hasOwn(MINIJUEGOS, juego) && datosNegocio(local).idsMinijuegos.includes(juego);
+}
+
+/** Lo que paga un minijuego en este local (céntimos). 0 si el juego (en su línea) o el resultado no existen. */
 export function recompensaMinijuego(local, juego, resultado) {
-  if (!Object.hasOwn(MINIJUEGOS, juego) || !RESULTADOS.includes(resultado)) return 0;
+  if (!esMinijuegoDe(local, juego) || !RESULTADOS.includes(resultado)) return 0;
   const base = MINIJUEGOS[juego].base;
   const bruto = resultado === 'perfecto' ? Math.floor((base * BONUS_PERFECTO) / 100) : base;
   return escalar(bruto, multiplicadorLocal(local));
@@ -60,7 +68,7 @@ export function motivoNoMinijuego(local, intervalo) {
 /** Cobra un minijuego en el intervalo `intervalo`. Muta el local; null si va bien o el motivo del fallo. */
 export function cobrarMinijuego(local, accion, intervalo) {
   const { juego, resultado } = accion ?? {};
-  if (typeof juego !== 'string' || !Object.hasOwn(MINIJUEGOS, juego)) return 'Ese minijuego no existe.';
+  if (typeof juego !== 'string' || !esMinijuegoDe(local, juego)) return 'Ese minijuego no existe.';
   if (typeof resultado !== 'string' || !RESULTADOS.includes(resultado)) return 'El resultado del minijuego no es válido.';
   const motivo = motivoNoMinijuego(local, intervalo);
   if (motivo) return motivo;

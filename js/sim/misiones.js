@@ -1,16 +1,20 @@
 // Misiones de la categoría del local y subida a la siguiente.
-import { CATEGORIAS, ULTIMA_CATEGORIA } from './datos/categorias.js';
-import { MEJORAS, IDS_MEJORAS } from './datos/mejoras.js';
+import { MEJORAS } from './datos/mejoras.js';
 import { OBJETOS } from './datos/objetos.js';
+import { datosNegocio } from './datos/negocios.js';
+import { negocioDe } from './negocios/index.js';
 import { analizarPlano } from './plano.js';
 import { maxMejora, mejoraAlMaximo } from './local.js';
 
 /** Nombre de los grupos de mejoras de las misiones `grupoMax` (el campo `categoria` de datos/mejoras.js). */
 const NOMBRES_GRUPO = { fachada: 'Fachada', personal: 'Personal' };
 
-/** Mejoras de un grupo (por ejemplo, 'fachada': rótulo, toldo, escaparate y luces). */
-export function mejorasDelGrupo(grupo) {
-  return IDS_MEJORAS.filter((id) => MEJORAS[id].categoria === grupo);
+/**
+ * Mejoras de un grupo (por ejemplo, 'fachada': rótulo, toldo, escaparate y luces) en la línea de negocio del local
+ * (sin local, las de un restaurante).
+ */
+export function mejorasDelGrupo(grupo, local) {
+  return datosNegocio(local).idsMejoras.filter((id) => MEJORAS[id].categoria === grupo);
 }
 
 /** Texto corto de una misión (para la interfaz). */
@@ -40,34 +44,37 @@ function valorActual(local, m, analisis) {
     case 'fama': return Math.max(r.mejorFama ?? 0, local.fama); // basta con llegar una vez
     case 'mejora': return local.niveles[m.mejora];
     // Al máximo de la categoría; las que la categoría no deja comprar (límite 0) no cuentan.
-    case 'mejorasMax': return IDS_MEJORAS.filter((id) => maxMejora(id, local) > 0 && mejoraAlMaximo(id, local)).length;
+    case 'mejorasMax': return datosNegocio(local).idsMejoras.filter((id) => maxMejora(id, local) > 0 && mejoraAlMaximo(id, local)).length;
     // Cuántas mejoras del grupo están al máximo de la categoría (con límite 0, ya lo están).
-    case 'grupoMax': return mejorasDelGrupo(m.grupo).filter((id) => mejoraAlMaximo(id, local)).length;
+    case 'grupoMax': return mejorasDelGrupo(m.grupo, local).filter((id) => mejoraAlMaximo(id, local)).length;
     case 'objetos': return analisis.colocados[m.objeto] ?? 0;
     case 'plazas': return analisis.plazas;
     case 'recetas': return Object.values(local.platos).filter((p) => p.desbloqueado).length;
-    default: return 0;
+    default: { // tipos de misión propios de su línea de negocio
+      const { valorMision } = negocioDe(local);
+      return valorMision ? valorMision(local, m, analisis) : 0;
+    }
   }
 }
 
-function objetivo(m) {
+function objetivo(m, local) {
   if (m.tipo === 'mejora') return m.nivel;
-  if (m.tipo === 'grupoMax') return mejorasDelGrupo(m.grupo).length;
+  if (m.tipo === 'grupoMax') return mejorasDelGrupo(m.grupo, local).length;
   return m.valor;
 }
 
 /** Progreso de las misiones de la categoría actual: [{ id, tipo, texto, actual, objetivo, hecha }]. */
 export function progresoMisiones(local, analisis = analizarPlano(local)) {
-  const cat = CATEGORIAS[local.categoria ?? 0];
+  const cat = datosNegocio(local).categorias[local.categoria ?? 0];
   return cat.misiones.map((m) => {
     const actual = valorActual(local, m, analisis);
-    return { id: m.id, tipo: m.tipo, texto: textoMision(m), actual, objetivo: objetivo(m), hecha: actual >= objetivo(m) };
+    return { id: m.id, tipo: m.tipo, texto: textoMision(m), actual, objetivo: objetivo(m, local), hecha: actual >= objetivo(m, local) };
   });
 }
 
 /** ¿Puede el local subir a la categoría siguiente? null si sí; si no, el motivo. */
 export function motivoNoSubir(local, analisis = analizarPlano(local)) {
-  if ((local.categoria ?? 0) >= ULTIMA_CATEGORIA) return 'Ya tienes el local de más categoría.';
+  if ((local.categoria ?? 0) >= datosNegocio(local).ultimaCategoria) return 'Ya tienes el local de más categoría.';
   if (!progresoMisiones(local, analisis).every((m) => m.hecha)) return 'Te faltan misiones por cumplir.';
   return null;
 }

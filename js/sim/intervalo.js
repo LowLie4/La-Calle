@@ -1,30 +1,31 @@
 // Simulación agregada de un intervalo (5 min de juego) para toda la calle.
 // No se simula cliente a cliente: cada perfil llega como una cantidad (fraccionaria) de personas.
+//
+// Cada línea de negocio de la calle es un mercado aparte (quien sale a comer no compite con quien sale a comprar):
+// sus locales traen sus propios paseantes y se los reparten entre ellos. Lo propio de cada negocio son los datos y
+// los ganchos de negocios/index.js; un gancho null se salta, sin cuentas de más.
 import { anotarRecords } from './misiones.js';
 import { asegurarDiaria, anotarDiaria, llevaDiarias } from './diarias.js';
-import {
-  IDS_PERFILES, MEZCLA_POR_FRANJA, CURVA_HORARIA, PASEANTES_BASE, PUNTUACION_FUERA,
-} from './datos/perfiles.js';
-import { IDS_MEJORAS } from './datos/mejoras.js';
+import { IDS_PERFILES, CURVA_HORARIA } from './datos/perfiles.js';
+import { datosNegocio, idNegocio } from './datos/negocios.js';
+import { NEGOCIOS } from './negocios/index.js';
 import { estadisticasLocal, capacidad, limitesCapacidad } from './local.js';
 import { pedidoMedio, factores, puntuacion, cuotas, presupuestoEn } from './clientes.js';
-import { asegurarOpiniones, generarResenas, anotarResenas, faltaLimpieza } from './resenas.js';
+import { asegurarOpiniones, generarResenas, anotarResenas } from './resenas.js';
 import { crearPrng, mezclarSemilla } from './prng.js';
 import { netoConAusencia } from './ausencia.js';
 import {
   asegurarEvento, efectosDelDia, factorDemanda, analisisConEvento, factorAtraccion, factorEspera, factorCoste,
-  holguraFregado, ajusteSanidad,
+  ajusteSanidad,
 } from './eventos.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
-const PESO_FAMA = 40; // cuántos clientes hacen falta para mover la fama a la mitad del camino
-
-/** Afluencia relativa (0–1) interpolada entre horas. */
-export function curvaEnMinuto(min) {
+/** Afluencia relativa (0–1) interpolada entre horas (curva: 24 valores, 0–100; por defecto, la del restaurante). */
+export function curvaEnMinuto(min, curva = CURVA_HORARIA) {
   const h = Math.floor(min / 60);
   const t = (min % 60) / 60;
-  const a = CURVA_HORARIA[h];
-  const b = CURVA_HORARIA[(h + 1) % 24];
+  const a = curva[h];
+  const b = curva[(h + 1) % 24];
   return (a + (b - a) * t) / 100;
 }
 
@@ -37,7 +38,7 @@ export function variacionDia(semilla, dia) {
 export function factorBarrio(locales) {
   let total = 0;
   for (const l of locales) {
-    for (const id of IDS_MEJORAS) total += l.niveles[id];
+    for (const id of datosNegocio(l).idsMejoras) total += l.niveles[id];
     total += l.plano.objetos.length / 2;
   }
   return 1 + total / locales.length / 40;
@@ -45,12 +46,6 @@ export function factorBarrio(locales) {
 
 export function statsVacias(dia) {
   return { dia, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0, platos: {} };
-}
-
-/** factorEspera: cuánto más resta la espera hoy (eventos de calle: la fiesta del barrio); extra: suma del evento. */
-function valoracion(f, espera, factorEspera = 1, extra = 0) {
-  const v = 1.5 + 1.1 * Math.min(f.calidad, 2.5) + 0.35 * Math.min(f.ambiente, 2.5) - 0.35 * factorEspera * Math.min(espera, 3) + extra;
-  return Math.min(5, Math.max(1, v));
 }
 
 /**
@@ -69,18 +64,29 @@ export function simularIntervalo(estado) {
   const franja = franjaDeMinuto(minutoDelDia(i));
   const locales = estado.locales;
   // Evento de calle del día (el mismo para todos los locales); se rota al empezar el día.
-  const ev = efectosDelDia(asegurarEvento(estado, dia).id);
-  const perfiles = ev.perfiles;
+  const idEvento = asegurarEvento(estado, dia).id;
 
   const barrio = factorBarrio(locales);
   estado.barrio.fama = barrio;
+  // 0. El mercado de cada línea de negocio presente en la calle, en el orden de NEGOCIOS.
   // Cada local trae a la calle sus propios paseantes y su propia competencia de «comer en otra parte»:
   // si todos los locales fueran iguales, cada uno tendría los mismos clientes que solo en la calle.
-  const n = locales.length;
-  const paseantes = n * PASEANTES_BASE * curvaEnMinuto(minutoDelDia(i)) * barrio * variacionDia(estado.semilla, dia);
+  const lineas = locales.map(idNegocio);
+  const mercados = {};
+  for (const linea of Object.keys(NEGOCIOS)) {
+    const n = lineas.filter((l) => l === linea).length;
+    if (n === 0) continue;
+    const negocio = NEGOCIOS[linea];
+    mercados[linea] = {
+      n, negocio, ev: efectosDelDia(idEvento, linea), // el evento es el mismo, pero cada línea puede notarlo distinto
+      paseantes: n * negocio.paseantesBase * curvaEnMinuto(minutoDelDia(i), negocio.curvaHoraria) * barrio * variacionDia(estado.semilla, dia),
+    };
+  }
 
   // 1. Cada local: estadísticas y pedido medio por perfil.
   const datos = locales.map((local, k) => {
+    const mercado = mercados[lineas[k]];
+    const { negocio, ev } = mercado;
     if (local.stats.hoy.dia !== dia) {
       local.stats.ayer = local.stats.hoy;
       local.stats.hoy = statsVacias(dia);
@@ -88,26 +94,33 @@ export function simularIntervalo(estado) {
     // Los locales de personas llevan misiones diarias y cuentan las raciones de cada plato.
     const persona = llevaDiarias(local);
     if (persona) { asegurarDiaria(local, estado.semilla, k, dia); asegurarOpiniones(local); }
-    if (!abierto(local, i)) return { local, cerrado: true, pedidos: {} };
+    if (!abierto(local, i)) return { local, mercado, cerrado: true, pedidos: {} };
     const stats = estadisticasLocal(local);
+    if (negocio.alEmpezarIntervalo) negocio.alEmpezarIntervalo(local, i, stats);
     const pedidos = {};
-    for (const id of IDS_PERFILES) pedidos[id] = pedidoMedio(local, perfiles[id], franja, stats.calidad, persona);
+    for (const id of IDS_PERFILES) pedidos[id] = pedidoMedio(local, ev.perfiles[id], franja, stats.calidad, persona, stats);
     // Con evento: plazas que se usan hoy (la lluvia deja la terraza casi vacía) y cuánto atrae el local.
     const analisis = analisisConEvento(ev, stats.analisis);
-    return { local, stats, pedidos, persona, analisis, atraccion: factorAtraccion(ev, local, stats.analisis) };
+    return { local, mercado, stats, pedidos, persona, analisis, atraccion: factorAtraccion(ev, local, stats.analisis) };
   });
 
-  // 2. Reparto de la demanda de cada perfil entre los locales de la calle.
-  for (const id of IDS_PERFILES) {
-    const demanda = (paseantes * MEZCLA_POR_FRANJA[franja][id] * factorDemanda(ev, franja, id)) / 100;
-    if (demanda <= 0) continue;
-    const punt = datos.map((d) => (d.pedidos[id] ? puntuacion(d.local, perfiles[id], franja, d.stats) * d.atraccion : 0));
-    const c = cuotas(punt, PUNTUACION_FUERA, n);
-    datos.forEach((d, k) => { d.local.cola[id] += demanda * c[k]; });
+  // 2. Reparto de la demanda de cada perfil entre los locales de cada mercado.
+  for (const mercado of Object.values(mercados)) {
+    const { n, negocio, ev, paseantes } = mercado;
+    const suyos = datos.filter((d) => d.mercado === mercado);
+    for (const id of IDS_PERFILES) {
+      const demanda = (paseantes * negocio.mezclaPorFranja[franja][id] * factorDemanda(ev, franja, id)) / 100;
+      if (demanda <= 0) continue;
+      const punt = suyos.map((d) => (d.pedidos[id] ? puntuacion(d.local, ev.perfiles[id], franja, d.stats) * d.atraccion : 0));
+      const c = cuotas(punt, negocio.puntuacionFuera, n);
+      suyos.forEach((d, k) => { d.local.cola[id] += demanda * c[k]; });
+    }
   }
 
   // 3. Servicio, cobro, valoraciones y fama.
-  return datos.map(({ local, stats, pedidos, cerrado, persona, analisis }, k) => {
+  return datos.map(({ local, mercado, stats, pedidos, cerrado, persona, analisis }, k) => {
+    const { negocio, ev } = mercado;
+    const { perfiles } = ev;
     if (cerrado) { // cerrado: ni clientes ni sueldos; la cola se va
       for (const id of IDS_PERFILES) local.cola[id] = 0;
       local.espera = 0;
@@ -120,8 +133,8 @@ export function simularIntervalo(estado) {
       prep += local.cola[id] * pedidos[id].preparacion;
     }
     const cap = capacidad(local, enCola > 0 ? prep / enCola : 8, analisis);
-    // Inspección de sanidad: el fregado con holgura suma valoración; al límite, resta.
-    const extra = ev.efectos.sanidad ? ajusteSanidad(ev, holguraFregado(limitesCapacidad(local, enCola > 0 ? prep / enCola : 8, analisis))) : 0;
+    // Inspección de sanidad: ir con holgura (en un restaurante, de fregado) suma valoración; al límite, resta.
+    const extra = ev.efectos.sanidad ? ajusteSanidad(ev, negocio.holguraSanidad(limitesCapacidad(local, enCola > 0 ? prep / enCola : 8, analisis), local, analisis)) : 0;
     const espera = factorEspera(ev);
     const coste = factorCoste(ev);
     const servidos = Math.min(enCola, cap);
@@ -131,6 +144,8 @@ export function simularIntervalo(estado) {
     if (persona) r.platos = {};
     const muestras = persona ? [] : null; // lo servido a cada perfil, para las reseñas (resenas.js)
     const esperaAntes = local.espera;
+    // Lo servido a cada perfil. Primero todos, porque lo que se vende puede depender del conjunto (negocio.vender).
+    const servido = [];
     for (const id of IDS_PERFILES) {
       const p = pedidos[id];
       if (!p) continue;
@@ -139,16 +154,18 @@ export function simularIntervalo(estado) {
       const marchan = local.cola[id] * perfiles[id].abandono;
       local.cola[id] -= marchan;
       r.perdidos += marchan;
-      if (s > 0) {
-        r.clientes += s;
-        r.ingresos += s * p.precio * stats.propina; // propina de las mesas mejoradas (1 sin mejoras)
-        r.gastos += s * p.coste * coste; // el día de mercado, ingredientes más baratos
-        const f = factores(local, perfiles[id], franja, p, stats);
-        const v = valoracion(f, local.espera, espera, extra);
-        r.sumaValoraciones += s * v;
-        if (muestras) muestras.push({ perfil: perfiles[id], s, pedido: p, valoracion: v, relacionPrecio: p.precio / presupuestoEn(local, perfiles[id]) });
-        if (persona) for (const [plato, parte] of p.reparto) r.platos[plato] = (r.platos[plato] ?? 0) + s * parte;
-      }
+      if (s > 0) servido.push({ id, s, pedido: p });
+    }
+    if (negocio.vender) negocio.vender(local, servido, stats);
+    for (const { id, s, pedido: p } of servido) {
+      r.clientes += s;
+      r.ingresos += s * p.precio * stats.propina; // propina de las mesas mejoradas (1 sin mejoras)
+      r.gastos += s * p.coste * coste; // el día de mercado, ingredientes más baratos
+      const f = factores(local, perfiles[id], franja, p, stats);
+      const v = negocio.valoracion(f, p, local.espera, espera, extra, local);
+      r.sumaValoraciones += s * v;
+      if (muestras) muestras.push({ perfil: perfiles[id], s, pedido: p, valoracion: v, relacionPrecio: p.precio / presupuestoEn(local, perfiles[id]) });
+      if (persona) for (const [plato, parte] of p.reparto) r.platos[plato] = (r.platos[plato] ?? 0) + s * parte;
     }
     r.gastos += stats.sueldoDia / INTERVALOS_POR_DIA;
 
@@ -167,7 +184,7 @@ export function simularIntervalo(estado) {
 
     if (r.clientes > 0) {
       const media = r.sumaValoraciones / r.clientes;
-      local.fama += ((media - local.fama) * r.clientes) / (r.clientes + PESO_FAMA);
+      local.fama += ((media - local.fama) * r.clientes) / (r.clientes + negocio.pesoFama);
     }
     let resto = 0;
     for (const id of IDS_PERFILES) resto += local.cola[id];
@@ -188,8 +205,8 @@ export function simularIntervalo(estado) {
       if (r.clientes > 0) {
         r.resenas = generarResenas(muestras, {
           semilla: estado.semilla, indice: k, intervalo: i, espera: esperaAntes, agobio: stats.analisis.agobio,
-          limpieza: faltaLimpieza(local, enCola > 0 ? prep / enCola : 8, analisis, cap > 0 ? enCola / cap : 0),
-          evento: ev.id,
+          limpieza: negocio.falta(local, enCola > 0 ? prep / enCola : 8, analisis, cap > 0 ? enCola / cap : 0),
+          evento: ev.id, negocio,
         });
         anotarResenas(local, r.resenas);
       }

@@ -179,7 +179,8 @@ tecla **B**) y se abre un minijuego de 10 a 20 segundos en un diálogo. **Esc** 
   el navegador la aplica y la manda; el servidor la rehace con `aplicarEnLocal(local, accion, { intervalo })` y rechaza
   ids o resultados desconocidos, el cupo lleno o el cobro demasiado pronto.
 - **Añadir uno nuevo**: módulo con el contrato descrito en `js/ui/minijuegos/ayudas.js`, alta en
-  `js/ui/minijuegos/index.js` y en `MINIJUEGOS` de `js/sim/minijuegos.js` (id y base). Para probar a mano, desde la
+  `js/ui/minijuegos/index.js`, en `MINIJUEGOS` de `js/sim/minijuegos.js` (id y base) y en `idsMinijuegos` de su línea de
+  negocio (`js/sim/datos/negocios.js`). Para probar a mano, desde la
   consola: `laCalle.minijuegos.forzar('cocina')` saca una burbuja ya.
 
 ## Aspecto del local
@@ -366,6 +367,7 @@ node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato d
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
 node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría (SIN_DIARIAS=1: sin cobrar las misiones diarias;
                                  # SIN_MUEBLES=1: sin mejorar muebles; MUEBLES_AGRESIVO=1: mejorándolos de más)
+node herramientas/huella-motor.mjs   # hash de una batería de partidas, para demostrar que un cambio del motor no altera nada
 ```
 
 ## Estructura
@@ -374,6 +376,8 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
   (`+ − × ÷`, `sqrt`, `floor`) y un generador aleatorio repetible, para que el servidor pueda recalcular la partida.
   - `tiempo.js`: reloj común (intervalos de 5 minutos de juego = 6,25 s reales).
   - `datos/`: perfiles de cliente, platos, mejoras, objetos del plano y estilos. **Sus ids no se renombran nunca.**
+  - `datos/negocios.js` y `negocios/`: **líneas de negocio**. El motor elige las reglas de cada local por `local.linea`
+    en un registro donde hoy solo está el restaurante (ver «Líneas de negocio», más abajo).
   - `plano.js`: cuadrícula del interior, colocación, acceso, distancias, agobio y autocolocación; también suma los
     efectos de los muebles según su nivel (campo `nivel` de cada objeto del plano; sin él, nivel 1).
   - `migraciones.js`: conversión de partidas guardadas entre versiones.
@@ -432,6 +436,39 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 - `js/ui/tutorial.js`: tutorial por objetivos del primer arranque.
 - `js/ui/minijuegos/`: minijuegos de ayuda (`index.js` con la lista, `controlador.js` con la aparición de las burbujas y el diálogo, `ayudas.js` con lo común y un módulo por minijuego).
 - `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright (`comprobar.mjs`, `amigos.mjs`, `movil.mjs`, la prueba en móvil, y `pwa.mjs`).
+
+### Líneas de negocio
+
+El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un **registro** que se consulta con
+`local.linea`. Hoy solo está registrado `restaurante`; es la base de la futura línea de comercio y no cambia nada del juego.
+
+- **Datos** (`js/sim/datos/negocios.js`, `DATOS_NEGOCIOS`): categorías, listas de mejoras, objetos y productos, perfiles y
+  horario, tamaños y plano inicial, causas de queja, minijuegos y vecinos. `datosNegocio(local)` devuelve los del local.
+- **Lógica** (`js/sim/negocios/index.js`, `NEGOCIOS`, y un módulo por negocio): análisis del plano, límites de capacidad,
+  estadísticas, pedido, valoración, quejas y en qué se fijan los bots. `negocioDe(local)` devuelve el módulo, que
+  incluye también los datos. El contrato completo está en la cabecera de `index.js`.
+- **Ganchos opcionales** (`estadoInicial`, `alEmpezarIntervalo`, `factoresExtra`, `vender`, `valorMision`): en el restaurante
+  valen `null` y el motor se los salta, sin multiplicar por 1 ni sumar 0.
+- `local.js` y `plano.js` no importan la lógica (habría ciclos): la reciben con `registrarCalculos` y
+  `registrarAnalizador`, que `index.js` llama por cada negocio. Los del restaurante ya vienen registrados.
+- Un local **sin línea, o con una que no está registrada, es un restaurante**. Una línea con datos y sin lógica
+  registrada falla con un mensaje claro.
+- **Cada línea es un mercado aparte**: sus locales traen sus paseantes y se los reparten entre ellos. La fama del barrio
+  suma los locales de todas.
+- Los catálogos se buscan por id, pero **se recorren con la lista del negocio**, y las acciones rechazan un id que no
+  sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
+  generador aleatorio por cada id que miran.
+
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 22 escenarios (con y sin vecinos, la carrera entera con
+prestigio, todas las acciones, ausencias, servidor, migración…) y saca un hash de cada uno. Si coinciden con los de otra
+versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
+
+```bash
+mkdir -p /tmp/base && git archive origin/main js servidor herramientas package.json | tar -x -C /tmp/base
+node herramientas/huella-motor.mjs /tmp/base > /tmp/antes.txt
+node herramientas/huella-motor.mjs > /tmp/despues.txt
+diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos
+```
 
 ## Próximas fases
 

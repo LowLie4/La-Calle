@@ -1,9 +1,12 @@
-// Estado de un restaurante y sus estadísticas derivadas (capacidad, calidad, ambiente…), calculadas a partir
+// Estado de un local y sus estadísticas derivadas (capacidad, calidad, ambiente…), calculadas a partir
 // del plano (objetos colocados) y de las mejoras por niveles.
-import { IDS_MEJORAS, MEJORAS } from './datos/mejoras.js';
-import { PLATOS, IDS_PLATOS } from './datos/platos.js';
+//
+// Los catálogos salen de la línea de negocio del local (datos/negocios.js) y las cuentas de capacidad y estadísticas
+// las pone cada negocio con registrarCalculos. Las del restaurante están aquí y vienen ya registradas.
+import { MEJORAS } from './datos/mejoras.js';
+import { PLATOS } from './datos/platos.js';
 import { IDS_PERFILES } from './datos/perfiles.js';
-import { CATEGORIAS } from './datos/categorias.js';
+import { datosNegocio, idNegocio } from './datos/negocios.js';
 import { analizarPlano, planoInicial, MAX_CAMARAS_UTILES } from './plano.js';
 import { NIVEL_MAX_OBJETO } from './datos/objetos.js';
 import { aparienciaInicial } from './datos/apariencia.js';
@@ -18,10 +21,12 @@ export { MAX_CAMARAS_UTILES };
 // Un local de más categoría cobra más por lo mismo (multiplicadorLocal), pero le cuesta casi otro tanto
 // montarse (multiplicadorCostes) y sus clientes son más exigentes (exigenciaLocal, en clientes.js): cada
 // categoría es más difícil y más larga que la anterior. Todos los multiplicadores van en tantos por cien. Las funciones aceptan el local (o
-// cualquier objeto con `categoria`); sin local, valen las cifras del bar de barrio (categoría 0).
+// cualquier objeto con `categoria` y, si no es un restaurante, `linea`); sin local, valen las cifras del bar de
+// barrio (categoría 0).
 
 function datosCategoria(local) {
-  return CATEGORIAS[local?.categoria ?? 0] ?? CATEGORIAS[0];
+  const { categorias } = datosNegocio(local);
+  return categorias[local?.categoria ?? 0] ?? categorias[0];
 }
 
 /** Escala una cantidad en céntimos por un multiplicador en tantos por cien (entero, redondeado hacia abajo). */
@@ -32,6 +37,15 @@ export function escalar(centimos, multiplicador) {
 /** Cuánto más cobra (y paga en ingredientes) este local que un bar de barrio, en tantos por cien. */
 export function multiplicadorLocal(local) {
   return datosCategoria(local).multiplicador;
+}
+
+/**
+ * Escala de los precios de referencia y del coste de cada producto, en tantos por cien. En un restaurante es
+ * multiplicadorLocal; una categoría con el campo `precios` los separa (allí se gana por vender más, no más caro).
+ */
+export function multiplicadorPrecios(local) {
+  const cat = datosCategoria(local);
+  return cat.precios ?? cat.multiplicador;
 }
 
 /**
@@ -50,12 +64,12 @@ export function exigenciaLocal(local) {
 
 /** Precio de referencia de un plato en este local (céntimos). */
 export function precioReferencia(idPlato, local) {
-  return escalar(PLATOS[idPlato].precioRef, multiplicadorLocal(local));
+  return escalar(PLATOS[idPlato].precioRef, multiplicadorPrecios(local));
 }
 
 /** Coste de los ingredientes de un plato en este local (céntimos por ración). */
 export function costePlato(idPlato, local) {
-  return escalar(PLATOS[idPlato].coste, multiplicadorLocal(local));
+  return escalar(PLATOS[idPlato].coste, multiplicadorPrecios(local));
 }
 
 /** Lo que cuesta investigar una receta en este local (céntimos). El recetario de la familia (prestigio) lo rebaja. */
@@ -88,28 +102,29 @@ export function sueldoMejora(id, local) {
   return escalar(MEJORAS[id].sueldo, multiplicadorCostes(local));
 }
 
-/** Dinero con el que se abre un local de esa categoría. */
-export function dineroInicial(categoria = 0) {
-  return escalar(DINERO_INICIAL, multiplicadorCostes({ categoria }));
+/** Dinero con el que se abre un local de esa categoría (y línea de negocio). */
+export function dineroInicial(categoria = 0, linea = LINEA_RESTAURANTE) {
+  return escalar(DINERO_INICIAL, multiplicadorCostes({ linea, categoria }));
 }
 
 /**
- * categoria: índice en datos/categorias.js (0 = bar de barrio). linea: línea de negocio (datos/prestigio.js; hoy
+ * categoria: índice en las categorías de su línea (0 = bar de barrio). linea: línea de negocio (datos/negocios.js; hoy
  * solo 'restaurante'). El prestigio no va aquí: es de la persona (crearEstado, el servidor y prestigiar lo ponen).
  */
 export function crearLocal(nombre, categoria = 0, linea = LINEA_RESTAURANTE) {
-  const cat = { categoria };
-  const niveles = Object.fromEntries(IDS_MEJORAS.map((id) => [id, 0]));
-  const platos = Object.fromEntries(IDS_PLATOS.map((id) => {
+  const cat = { linea, categoria };
+  const { idsMejoras, idsProductos } = datosNegocio(cat);
+  const niveles = Object.fromEntries(idsMejoras.map((id) => [id, 0]));
+  const platos = Object.fromEntries(idsProductos.map((id) => {
     const p = PLATOS[id];
     return [id, { desbloqueado: p.inicial, activo: p.inicial, precio: precioReferencia(id, cat) }];
   }));
-  const plano = planoInicial();
+  const plano = planoInicial(cat);
   const poseidos = {};
   for (const o of plano.objetos) poseidos[o.tipo] = (poseidos[o.tipo] ?? 0) + 1;
-  return {
+  const local = {
     nombre,
-    dinero: dineroInicial(categoria),
+    dinero: dineroInicial(categoria, linea),
     restoCentimos: 0,
     niveles,
     platos,
@@ -122,11 +137,14 @@ export function crearLocal(nombre, categoria = 0, linea = LINEA_RESTAURANTE) {
     cola: Object.fromEntries(IDS_PERFILES.map((id) => [id, 0])),
     espera: 0,
     linea, // línea de negocio (datos/prestigio.js); el prestigio decide la del local siguiente
-    categoria, // índice en CATEGORIAS; sube con la acción subirCategoria
+    categoria, // índice en las categorías de su línea; sube con la acción subirCategoria
     records: { mejorDiaClientes: 0, mejorDiaIngresos: 0, mejorFama: 0 }, // de este local (para las misiones)
     historial: [], // locales anteriores: { categoria, clientes, ingresos, invertido }
     minijuegos: { dia: -1, hechos: 0, ultimo: null }, // límites de los minijuegos de ayuda (minijuegos.js)
   };
+  const { estadoInicial } = calculosDe(local);
+  if (estadoInicial) Object.assign(local, estadoInicial(local)); // campos propios de su línea (el restaurante no tiene)
+  return local;
 }
 
 /** ¿Se cumple el requisito de una receta? */
@@ -160,6 +178,52 @@ export function factorDistancia(distanciaMedia) {
   return 1 / (1 + 0.05 * Math.max(0, distanciaMedia - 2));
 }
 
+// --- Capacidad y estadísticas de cada negocio ---------------------------------------------------------
+// Cuentas de cada línea: id → { limites, partesCapacidad, estadisticas, estadoInicial } (el contrato, en
+// negocios/index.js).
+const calculos = new Map();
+
+/** Registra las cuentas de los locales de una línea (lo llama negocios/index.js con cada negocio). */
+export function registrarCalculos(linea, { limites, partesCapacidad, estadisticas, estadoInicial = null }) {
+  calculos.set(linea, { limites, partesCapacidad, estadisticas, estadoInicial });
+}
+
+function calculosDe(local) {
+  const linea = idNegocio(local);
+  const c = calculos.get(linea);
+  if (!c) throw new Error(`La línea de negocio «${linea}» no tiene cuentas de capacidad: falta importar js/sim/negocios/index.js.`);
+  return c;
+}
+
+/** Clientes por intervalo que permite cada parte del local: el mínimo es el cuello de botella. */
+export function limitesCapacidad(local, preparacionMedia = 8, analisis = analizarPlano(local)) {
+  return calculosDe(local).limites(local, preparacionMedia, analisis);
+}
+
+/** Capacidad de servicio por intervalo según el tiempo medio de preparación de lo que se pide. */
+export function capacidad(local, preparacionMedia = 8, analisis = analizarPlano(local)) {
+  const { limites, partesCapacidad } = calculosDe(local);
+  const l = limites(local, preparacionMedia, analisis);
+  return Math.min(...partesCapacidad.map((parte) => l[parte]));
+}
+
+/** Estadísticas del local: capacidad, calidad, ambiente, sueldos… */
+export function estadisticasLocal(local, analisis = analizarPlano(local)) {
+  return calculosDe(local).estadisticas(local, analisis);
+}
+
+/** Lo que cobra al día todo el personal del local (céntimos). */
+export function sueldosDelDia(local) {
+  let total = 0;
+  for (const id of datosNegocio(local).idsMejoras) total += sueldoMejora(id, local) * local.niveles[id];
+  return total;
+}
+
+// --- Restaurante ---------------------------------------------------------------------------------------
+
+/** Las partes de un restaurante que frenan el servicio (las de limitesRestaurante). */
+export const PARTES_RESTAURANTE = ['mesas', 'cocina', 'sala', 'fregado'];
+
 function estadisticasBase(local, analisis) {
   const n = local.niveles;
   return {
@@ -174,24 +238,15 @@ function estadisticasBase(local, analisis) {
   };
 }
 
-/** Clientes por intervalo que permite cada parte del local: el mínimo es el cuello de botella. */
-export function limitesCapacidad(local, preparacionMedia = 8, analisis = analizarPlano(local)) {
+export function limitesRestaurante(local, preparacionMedia, analisis) {
   const e = estadisticasBase(local, analisis);
   const cocina = (Math.min(e.fogones, e.cocineros * 2) * 5 * e.velocidad) / Math.max(1, preparacionMedia);
   return { mesas: e.rotacion, cocina, sala: e.sala, fregado: e.fregado };
 }
 
-/** Capacidad de servicio por intervalo según el tiempo medio de preparación de lo que se pide. */
-export function capacidad(local, preparacionMedia = 8, analisis = analizarPlano(local)) {
-  const l = limitesCapacidad(local, preparacionMedia, analisis);
-  return Math.min(l.mesas, l.cocina, l.sala, l.fregado);
-}
-
-export function estadisticasLocal(local, analisis = analizarPlano(local)) {
+export function estadisticasRestaurante(local, analisis) {
   const n = local.niveles;
   const base = estadisticasBase(local, analisis);
-  let sueldoDia = 0;
-  for (const id of IDS_MEJORAS) sueldoDia += sueldoMejora(id, local) * n[id];
   const propinaPrestigio = factorPropinasPrestigio(local);
   return {
     ...base,
@@ -201,9 +256,13 @@ export function estadisticasLocal(local, analisis = analizarPlano(local)) {
     calidad: (1 + 0.06 * Math.min(analisis.camaras, MAX_CAMARAS_UTILES) * analisis.factorCamaras) * (1 + 0.1 * n.jefe) * (1 + 0.03 * n.manteles),
     ambiente: (20 + analisis.ambienteObjetos + 3 * n.manteles) * analisis.agobio,
     visibilidad: visibilidad(local, 'comida'),
-    sueldoDia,
+    sueldoDia: sueldosDelDia(local),
     limiteHoras: Math.min(24, 4 + 2 * n.turno_noche),
     // Multiplica lo que paga cada cliente: mesas mejoradas y propinas del prestigio (1 sin ninguna de las dos).
     propina: propinaPrestigio === 1 ? analisis.propina : analisis.propina * propinaPrestigio,
   };
 }
+
+registrarCalculos(LINEA_RESTAURANTE, {
+  limites: limitesRestaurante, partesCapacidad: PARTES_RESTAURANTE, estadisticas: estadisticasRestaurante,
+});
