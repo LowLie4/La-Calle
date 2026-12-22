@@ -17,6 +17,8 @@ import {
 } from './texturasCalle.js';
 import { formatearMonedas } from '../../formato.js';
 import { crearAmbienteEvento } from './ambienteEvento.js';
+import { crearNieve } from './nieve3d.js';
+import { leerNieve } from './nieve.js';
 import { opcionDe, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../../sim/datos/apariencia.js';
 
 const ALTO_PB = 2.0; // planta baja (el restaurante)
@@ -144,6 +146,12 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   let lucesFarola = [];
   // Ambiente del evento de calle del día (lluvia, banderines, calor): ambienteEvento.js.
   const ambiente = crearAmbienteEvento(escena, { zFondo: 0.2, zFrente: ACERA + CALZADA + ACERA_ENFRENTE - 0.2, altura: ALTO_PB + 1.1 });
+  // Nieve de Navidad (1 dic – 6 ene, ajuste «la-calle:nieve»; con `?nieve` en la URL se fuerza para probar): nieve3d.js.
+  const nieve = crearNieve(escena, {
+    calidad,
+    activo: leerNieve(typeof window !== 'undefined' ? window.localStorage : null),
+    forzado: typeof location !== 'undefined' && new URLSearchParams(location.search).has('nieve'),
+  });
 
   // ---------- Cámara en raíl ----------
   const camara = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 160);
@@ -1011,6 +1019,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     colocarCamara(dt);
     const noche = iluminar(e.minuto);
     ambiente.actualizar(e.evento ?? null, dt, actual.x, { hemi, sol, renderer, noche });
+    nieve.actualizar(e.evento ?? null, dt, actual.x, noche);
 
     // Comensales visibles según la ocupación de cada local (solo se animan los que están cerca de la vista).
     const rango = mediaVista() + 3;
@@ -1110,6 +1119,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   function fijarCalidad(nueva) {
     if (!CALIDADES_CALLE[nueva] || nueva === calidad) return;
     calidad = nueva;
+    nieve.fijarCalidad(nueva);
     aplicarCalidad();
   }
   function ignorarClic() {
@@ -1135,9 +1145,10 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       llamadas: renderer.info.render.calls,
       triangulos: renderer.info.render.triangles,
       ambiente: ambiente.info(),
+      nieve: nieve.info(),
     };
   }
 
   aplicarCalidad();
-  return { dibujar, alIntervalo, localEn, pantallaDeLocal, girar, desplazar, acercar, centrarEn, fijarCalidad, ignorarClic, info, escena: () => escenaActual };
+  return { dibujar, alIntervalo, localEn, pantallaDeLocal, girar, desplazar, acercar, centrarEn, fijarCalidad, ignorarClic, info, nieve, escena: () => escenaActual };
 }

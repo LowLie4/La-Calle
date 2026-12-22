@@ -48,6 +48,7 @@ import { crearTutorial } from './tutorial.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 import { crearControlador } from './minijuegos/controlador.js';
+import { enTemporadaNavidena, leerNieve, guardarNieve } from './calle3d/nieve.js';
 import { MINIJUEGOS_UI } from './minijuegos/index.js';
 import { recompensaMinijuego, motivoNoMinijuego } from '../sim/minijuegos.js';
 import { crearReloj } from '../dev/reloj.js';
@@ -1458,6 +1459,8 @@ Object.defineProperty(window, 'laCalle', {
     /** Minijuegos de ayuda (para probar a mano): info(), forzar(id) saca una bolita ya, abrir() la pulsa. */
     minijuegos: { info: () => minijuegos.info(), forzar: (id) => minijuegos.forzar(id), abrir: () => minijuegos.abrir(),
       pantallaDeBolita: () => vista3d?.pantallaDeBolita() ?? null },
+    /** Nieve de Navidad (solo para probar): nieve.info(), nieve.forzar(true | false | null). Con `?nieve` en la URL se fuerza fuera de temporada. */
+    nieve: { info: () => calle3d?.nieve.info() ?? null, forzar: (v) => calle3d?.nieve.forzar(v) },
     dispositivo: () => ({ ...dispositivo.actual(), controlesElegidos: dispositivo.controles() }),
     instalacion: () => ({ hayEvento: instalacion.hayEvento() }),
     vista: () => (vistaActual === 'interior'
@@ -1553,6 +1556,16 @@ const minijuegos = crearControlador({
   alExito: (resultado) => { if (resultado === 'perfecto') vista3d?.celebrar(); },
 });
 $('aviso-ayuda').addEventListener('click', () => minijuegos.abrir());
+// Nieve de Navidad (solo en temporada, 1 dic – 6 ene): ajuste «la-calle:nieve» con efecto inmediato en la calle en 3D.
+if (enTemporadaNavidena()) {
+  $('nieve-campo').hidden = false;
+  $('nieve-ajuste').value = leerNieve(almacen) ? 'si' : 'no';
+  $('nieve-ajuste').addEventListener('change', (ev) => {
+    guardarNieve(almacen, ev.target.value === 'si');
+    calle3d?.nieve.fijarActivo(ev.target.value === 'si');
+    ev.target.blur();
+  });
+}
 
 // ---------- Modo desarrollador: entrar y salir de la partida de pruebas ----------
 /** Vuelve a mirar el estado desde cero (tras cambiar de partida): lo ya cumplido o anunciado no es noticia. */
