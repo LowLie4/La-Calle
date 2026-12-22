@@ -10,6 +10,26 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.23.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Modo desarrollador (Ajustes → «Modo desarrollador»): una partida de pruebas aparte para probar el juego sin estropear nada. Pide una contraseña (la primera vez en cada dispositivo la creas, con al menos 6 caracteres, y después te la pide; «Cambiar contraseña» está en Ajustes). Solo se guarda un resumen SHA-256 con sal, nunca la contraseña; es una barrera contra curiosos, no seguridad real (todo el código va en el navegador). En el README se explica cómo fijar la contraseña con un hash en el código.',
+      'La partida de pruebas se guarda en su propia clave (la-calle:desarrollo) y se conserva para la próxima vez; tu partida real no se toca ni se guarda mientras estés dentro, y al salir (botón «Salir» de la franja roja del HUD, o Mayús + P) vuelves a ella tal cual estaba. No funciona dentro de una calle con amigos y la partida de pruebas no envía nada al servidor ni sincroniza.',
+      'Panel del modo (botón «Panel» o tecla P, con secciones plegables, pensado también para el móvil): ir a un local de cualquier línea y categoría (con la opción «con todo ya construido»: mejoras al máximo, recetas, muebles colocados y mejorados y almacén lleno), dinero (+1 000, +100 000, +100 M, cantidad exacta y dinero infinito), desbloquear todo (recetas, mejoras, muebles, misiones, fama y reseñas), prestigio (estrellas, total, vueltas e ingresos del local), tiempo (pausar, avanzar horas o días simulándolos de verdad, ir a una hora), eventos de calle de hoy y de mañana, los seis minijuegos sin cupo diario, colas llenas de clientes, estadísticas internas del local y exportar, importar o borrar la partida de pruebas.',
+      'Sin cambios en la partida real: la simulación no se toca (el modo vive en js/dev y js/ui/desarrollador.js), no cambia la versión del estado guardado y el reloj del juego es exactamente el de siempre fuera del modo.',
+    ],
+  },
+  {
+    version: '0.22.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Más decoración para tu restaurante: 24 objetos nuevos en la Tienda (filtro Decoración, y en Terraza los de fuera). Baratos (de 🪙 15 a 45): jarrón con flores, cuadro, farolillos, reloj de pared, jardinera, espejo, cortinas y guirnalda de luces. Medios (de 🪙 85 a 300): banco con cojines, biombo, tocadiscos, lámpara colgante, mural, estufa de terraza, estantería de vinos, barra de neón, chimenea y acuario. Caros (de 🪙 400 a 1.200): bonsái, fuente pequeña, parasol de lujo, jardín zen, pérgola con vides y escultura moderna. Todos dan ambiente y se pueden mejorar como el resto de muebles; tienen modelo 3D hecho por código y los que dan luz (farolillos, guirnalda, estufa, neón, chimenea, lámpara colgante, parasol y pérgola) brillan, y con luz suave si tu calidad gráfica la permite.',
+      'Estilos: cada objeto nuevo lleva su etiqueta (Taberna, Moderno, Rústico, Japonés o Neutro) y, si el estilo de tu local coincide, rinde un 25 % más de ambiente («+25 % con tu estilo», en la Tienda y al elegir el mueble). Los objetos de antes no tienen etiqueta y valen lo mismo que siempre.',
+      'Repetir lo mismo rinde menos: de los objetos nuevos, las 3 primeras unidades del mismo tipo dan todo su ambiente, de la 4.ª a la 6.ª la mitad y de la 7.ª en adelante una cuarta parte, para que mezcles. También lo cumplen las plantas, lámparas de pie, vitrinas, rincones de música, macetas y barras, pero con límites muy altos (plantas 30 y 45, macetas 50 y 75, lámparas 24 y 36, vitrinas 15 y 22, rincones y barras 8 y 12): con las cantidades que compran los vecinos y un jugador normal, su ambiente es exactamente el de antes. En la Tienda sale «↘ rinde menos» cuando ya tienes varias iguales.',
+      'Los vecinos automáticos no compran la decoración nueva (su forma de jugar no cambia). Las partidas existentes no cambian: no hay estado nuevo (sigue la v12) y los ids son nuevos. En la Tienda, los objetos nuevos enseñan su icono en lugar de foto hasta que se generen las miniaturas (node herramientas/miniaturas.mjs).',
+    ],
+  },
+  {
     version: '0.21.0',
     fecha: '2026-12-21',
     cambios: [

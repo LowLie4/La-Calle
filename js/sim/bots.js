@@ -14,7 +14,7 @@
 // listas del restaurante no puede cambiar: cada compra que se mira gasta un número del generador.
 import { BOTS_POR_CALLE, NOMBRES_BOTS, ESTRATEGIAS, IDS_ESTRATEGIAS } from './datos/bots.js';
 import { PLATOS } from './datos/platos.js';
-import { OBJETOS } from './datos/objetos.js';
+import { OBJETOS, esDecoracionNueva } from './datos/objetos.js';
 import { datosNegocio } from './datos/negocios.js';
 import { negocioDe } from './negocios/index.js';
 import {
@@ -147,8 +147,9 @@ function candidatos(local, analisis, r) {
     lista.push({ coste, puntos: puntuar('receta', coste), accion: { tipo: 'investigarPlato', id } });
   }
   for (const tipo of idsObjetos) {
-    // Los exclusivos del prestigio no son para los bots (y no se miran: así no gastan números del generador).
-    if (peso(tipo) === 0 || OBJETOS[tipo].requierePrestigio) continue;
+    // Los exclusivos del prestigio y la decoración nueva (0.22.0) no son para los bots (y no se miran: así no
+    // gastan números del generador y su secuencia de compras es la de siempre).
+    if (peso(tipo) === 0 || OBJETOS[tipo].requierePrestigio || esDecoracionNueva(tipo)) continue;
     const coste = costeObjeto(tipo, local.poseidos[tipo] ?? 0, local);
     lista.push({ coste, puntos: puntuar(tipo, coste), accion: { tipo: 'comprarObjeto', objeto: tipo } });
   }

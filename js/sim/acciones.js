@@ -6,7 +6,7 @@ import { datosNegocio } from './datos/negocios.js';
 import {
   opcionDe, aparienciaInicial, CAMPOS_APARIENCIA, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO, COSTE_ICONO_LOGO, COSTE_COLOR_LOGO,
 } from './datos/apariencia.js';
-import { OBJETOS, COSTE_NIVEL_OBJETO, NIVEL_MAX_OBJETO, nivelObjeto } from './datos/objetos.js';
+import { OBJETOS, COSTE_NIVEL_OBJETO, NIVEL_MAX_OBJETO, nivelObjeto, esDecoracionNueva } from './datos/objetos.js';
 import { comprobarColocacion, insertarObjeto } from './plano.js';
 import {
   cumpleRequisito, crearLocal, escalar, multiplicadorCostes, precioReferencia, costeInvestigacion, maxMejora,
@@ -122,6 +122,7 @@ export function costeLogo(actual, icono, color, local) {
  * haber ganado en total al menos esas estrellas de prestigio. null si se puede; si no, el motivo.
  */
 export function motivoObjetoBloqueado(local, tipo) {
+  if (local.bot && esDecoracionNueva(tipo)) return 'Los vecinos automáticos no compran decoración.';
   const desde = OBJETOS[tipo]?.desdeCategoria;
   if (desde && (local.categoria ?? 0) < desde) return `Disponible a partir de: ${datosNegocio(local).categorias[desde].nombre.toLowerCase()}.`;
   const req = OBJETOS[tipo]?.requierePrestigio;

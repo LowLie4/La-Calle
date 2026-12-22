@@ -4,7 +4,9 @@
 // La cuadrícula, la colocación y la caché son comunes a todas las líneas de negocio; el tamaño del local y los
 // muebles de salida salen de los datos de cada una (datos/negocios.js) y el análisis lo pone cada negocio con
 // registrarAnalizador. El del restaurante está aquí y viene ya registrado.
-import { OBJETOS, TAMANOS, nivelObjeto, factorNivel, PROPINA_POR_NIVEL } from './datos/objetos.js';
+import {
+  OBJETOS, TAMANOS, nivelObjeto, factorNivel, PROPINA_POR_NIVEL, BONO_ESTILO, coincideEstilo, factorRepeticion,
+} from './datos/objetos.js';
 import { datosNegocio, idNegocio } from './datos/negocios.js';
 import { LINEA_RESTAURANTE } from './datos/prestigio.js';
 
@@ -148,6 +150,8 @@ function analizadorDe(local) {
 
 function huellaPlano(local) {
   let h = Math.imul(local.niveles.ampliacion + 1, 0x9e3779b1) ^ Math.imul(local.niveles.terraza + 7, 0x85ebca6b);
+  const estilo = local.estilo ?? 'taberna'; // el bono de estilo de la decoración depende de él
+  for (let i = 0; i < estilo.length; i++) h = Math.imul(h ^ estilo.charCodeAt(i), 0x2545f491);
   for (const o of local.plano.objetos) {
     const v = ((((o.uid * 64 + o.x) * 64 + o.y) * 2 + o.rot) * 4 + CODIGO_ZONA[o.zona]) * 4 + nivelObjeto(o);
     h = Math.imul(h ^ v, 0x27d4eb2f) ^ (h >>> 15);
@@ -183,7 +187,10 @@ export function analizarPlano(local) {
  *  - factorFregado: media de los fregaderos;
  *  - factorCamaras: media de las MAX_CAMARAS_UTILES cámaras de más nivel (las demás no suman calidad);
  *  - propina: 1 + PROPINA_POR_NIVEL × (niveles por encima del 1 de las mesas usables, ponderados por plazas);
- *  - ambienteObjetos ya suma el ambiente de cada objeto multiplicado por su factor de nivel.
+ *  - ambienteObjetos ya suma el ambiente de cada objeto multiplicado por su factor de nivel, por el rendimiento
+ *    decreciente de repetir el mismo tipo (factorRepeticion, datos/objetos.js) y, en la decoración nueva, por el
+ *    bono de estilo (+BONO_ESTILO si el estilo del local es uno de los suyos). Sin decoración nueva y con las
+ *    cantidades normales de los objetos de antes, ambas cosas valen 1 y la suma es la de siempre.
  * mejorados: cuántos muebles colocados están por encima del nivel 1.
  */
 export function analizarPlanoRestaurante(local) {
@@ -214,6 +221,8 @@ export function analizarPlanoRestaurante(local) {
   // Sumas para los multiplicadores de nivel (solo se usan si hay algún mueble mejorado).
   let fogonesNivel = 0, fregaderosNivel = 0, plazasExtra = 0;
   const nivelesCamaras = [];
+  const estiloLocal = local.estilo ?? 'taberna';
+  const repetidos = {}; // tipo → unidades ya contadas (para el rendimiento decreciente del ambiente)
   for (const o of local.plano.objetos) {
     const def = OBJETOS[o.tipo];
     const z = zonas[o.zona];
@@ -224,7 +233,15 @@ export function analizarPlanoRestaurante(local) {
     const nivel = nivelObjeto(o);
     const f = factorNivel(nivel);
     if (nivel > 1) r.mejorados += 1;
-    r.ambienteObjetos += nivel > 1 ? (e.ambiente ?? 0) * f : e.ambiente ?? 0;
+    let ambiente = nivel > 1 ? (e.ambiente ?? 0) * f : e.ambiente ?? 0;
+    if (ambiente > 0) {
+      const k = repetidos[o.tipo] ?? 0;
+      repetidos[o.tipo] = k + 1;
+      const rendimiento = factorRepeticion(o.tipo, k);
+      if (rendimiento !== 1) ambiente *= rendimiento;
+      if (coincideEstilo(o.tipo, estiloLocal)) ambiente *= 1 + BONO_ESTILO;
+    }
+    r.ambienteObjetos += ambiente;
     r.fogones += e.fogones ?? 0;
     r.fregaderos += e.fregadero ?? 0;
     r.camaras += e.camara ?? 0;
