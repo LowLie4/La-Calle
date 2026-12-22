@@ -280,3 +280,80 @@ export function estrellasTexto(n) {
 export function resenaBreve(r) {
   return `${'⭐'.repeat(Math.max(1, Math.min(5, r.estrellas)))} ${textoCorto(r)}`;
 }
+
+// ---------- Reseñas falsas (sabotaje `resena_falsa`, docs/sabotaje.md) ----------
+// No entran en `local.opiniones`: viven en el sabotaje activo, que solo guarda una `semilla` (un entero de 32 bits).
+// De ella salen la frase y el autor con una cuenta determinista, sin azar: todos los jugadores de la calle ven la
+// misma reseña, y recargar la página no la cambia. Frases de «reseña de mentira» creíbles pero con algo que chirría
+// (quien la escribe ni ha comido, o se queja de algo absurdo); tono de broma, sin ofender a nadie.
+export const FRASES_FALSAS = [
+  'He pedido paella y me han traído un sofá.',
+  'No he estado, pero me han contado cosas terribles. Una estrella.',
+  'Mi primo dice que se le cayó un pelo en la sopa. Lo cuento por si acaso.',
+  'Pedí una ensalada y llegó un cactus. Entiendo que era decoración, pero aun así.',
+  'Comí aquí ayer (creo). Nada que ver con lo que esperaba.',
+  'Servicio pésimo. Lo sé porque lo vi desde la acera.',
+  'El camarero me miró raro. Dos estrellas menos.',
+  'La cuenta venía en una moneda que no existe. Estafa.',
+  'Fui a las cuatro de la madrugada y estaba cerrado. Fatal.',
+  'Una sola estrella porque no me dejan poner cero.',
+  'Pedí un café y me dieron la razón. Yo quería un café.',
+  'Me dijeron que el menú del día era «lo que haya». Había poco.',
+  'Todo mal. Bueno, solo vi la puerta, pero se notaba.',
+  'Mi perro prefirió el bar de enfrente.',
+  'Música demasiado alta. Y yo estaba en mi casa, tres calles más allá.',
+  'La tortilla no tenía patata, ni huevo, ni tortilla. Un misterio.',
+  'Reservé mesa para doce y éramos tres. Culpa suya, claro.',
+  'No recomiendo este sitio. Tampoco lo he probado, pero me da mala espina.',
+  'Me sirvieron el postre antes que el café. En mi familia eso es motivo de pelea.',
+  'Trajeron la cuenta sin que la pidiera. Qué prisas.',
+  'Cobran las servilletas aparte, he oído. Lo he oído yo, que conste.',
+  'El baño no tenía espejo con luces de camerino. Decepcionante.',
+  'Pregunté por el wifi y me contestaron con otra pregunta.',
+  'Leí en un foro que aquí hay moscas. El foro lo acabo de escribir yo.',
+  'Pedí «lo de siempre» y no sabían qué era. Llevo años sin venir, pero aun así.',
+  'Las bravas no bravearon nada. Cero valentía.',
+  'Esperé una hora. En realidad pasé por delante y no entré, pero la espera se intuía.',
+  'Mi cuñado dice que está mejor el de la esquina. Mi cuñado siempre dice eso.',
+  'Se me cayó la servilleta y nadie salió a recogerla. Hasta aquí hemos llegado.',
+  'Olía raro. Quizá era yo, pero lo anoto.',
+  'Los camareros llevaban una camiseta de un color que no era el que esperaba. Imperdonable.',
+  'Nada que ver con las fotos que vi. Eran de otro bar, lo sé, pero igual.',
+  'La silla cojeaba y yo, de pie, también. Mala experiencia.',
+  'Dicen que los jueves hay croquetas. Fui un martes y no había. Estafa.',
+  'No me gustó la cara de la lechuga. La lechuga lo sabe.',
+  'Recomiendo no ir. Y menos aún sin haber ido.',
+  'Prometían tapa con la caña y me dieron la caña. Con la tapa del vaso.',
+  'Un sitio con muchas mesas… y ninguna donde yo quería sentarme.',
+  'No he comido, pero la factura, por si acaso, la guardo.',
+  'Pedí la sopa del día y me dieron la del día anterior. Que lo sepan.',
+  'Había una cola tremenda. Era para el local de al lado, pero la culpa es suya.',
+];
+
+/** Quién firma la reseña de mentira: perfiles que huelen a cuenta recién creada. */
+export const AUTORES_FALSOS = [
+  'Usuario sin foto', 'Cuenta creada hoy', 'Perfil sin historial', 'Un vecino anónimo', 'Cliente misterioso',
+  'Alguien con mucho tiempo libre', 'Visitante de paso', 'Opinador profesional', 'Un tal Manolo de Internet',
+  'Perfil con una sola reseña', 'Crítico gastronómico (de oficio: ninguno)', 'Revisor',
+];
+
+/** Mezcla de 32 bits (como la de MurmurHash3): cada `sal` da un número distinto y estable para una misma semilla. */
+function derivar(semilla, sal) {
+  let h = Math.imul(((semilla >>> 0) ^ Math.imul(sal, 0x9e3779b1)) >>> 0, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/**
+ * La reseña falsa que sale de la semilla del sabotaje: { estrellas, texto, autor }. Es determinista (la misma semilla da
+ * siempre lo mismo, en cualquier navegador) y una semilla rara (no entera) vale como 0. Siempre una estrella.
+ */
+export function resenaFalsa(semilla) {
+  const s = Number.isFinite(semilla) ? Math.floor(semilla) >>> 0 : 0;
+  const texto = FRASES_FALSAS[derivar(s, 1) % FRASES_FALSAS.length];
+  const quien = derivar(s, 2) % AUTORES_FALSOS.length;
+  const autor = AUTORES_FALSOS[quien] === 'Revisor' ? `Revisor_${1000 + (derivar(s, 3) % 9000)}` : AUTORES_FALSOS[quien];
+  return { estrellas: 1, texto, autor };
+}

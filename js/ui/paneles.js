@@ -36,9 +36,13 @@ import { ESTRATEGIAS } from '../sim/datos/bots.js';
 import { redDisponible } from '../red/config.js';
 import { diagnostico, notaMedia, CAUSAS_QUEJA } from '../sim/resenas.js';
 import {
-  textoResena, autorResena, estrellasTexto, CONSEJOS, CONSEJO_ESPERA, CONTENTOS, SIN_RESENAS, NOMBRES_CAUSA, ICONOS_CAUSA,
+  textoResena, autorResena, estrellasTexto, CONSEJOS, CONSEJO_ESPERA, CONTENTOS, SIN_RESENAS, NOMBRES_CAUSA, ICONOS_CAUSA, resenaFalsa,
 } from './textosResenas.js';
 import { tarjetaEvento } from './textosEventos.js';
+import { sabotajesPermitidos, sabotajeActivo, defensaLista, malaFama, costeDefensa, costeArreglo } from '../sim/sabotajes.js';
+import { DEFENSAS, IDS_DEFENSAS } from '../sim/datos/defensas.js';
+import { MALA_FAMA_SUMA, MALA_FAMA_VETO } from '../sim/datos/sabotajes.js';
+import { textoNovedadSabotaje, estadoRegla, datosUi, duracionReal, textoFinal } from './textosSabotajes.js';
 
 // «Amigos» y «Chat» solo aparecen si esta copia del juego tiene servidor (js/red/config.js); el Chat, además, solo
 // se muestra en barra mientras juegas en una calle con amigos (renderPestanas lo oculta en solitario).
@@ -483,7 +487,7 @@ function panelMenu(local, stats) {
     <h4 class="seccion">Recetas por investigar</h4>${bloqueados}`;
 }
 
-function panelLocal(estado, local, stats) {
+function panelLocal(estado, local, stats, opciones = {}) {
   const lim = limitesCapacidad(local, 8, stats.analisis);
   const a = stats.analisis;
   const minimo = Math.min(lim.mesas, lim.cocina, lim.sala, lim.fregado);
@@ -522,6 +526,7 @@ function panelLocal(estado, local, stats) {
     </dl>
     <h4 class="seccion">Ayer</h4>
     <dl class="datos">${filasAyer}</dl>
+    ${seccionSeguridad(estado, local, opciones)}
     <h4 class="seccion">Gestión</h4>
     ${listaMejoras(local, 'general')}
     <p class="nota"><button class="enlace" data-accion="repetirTutorial" title="${T.tutorial.repetirAyuda}">🎓 ${T.tutorial.repetir}</button></p>`;
@@ -545,6 +550,9 @@ export function textoNovedad(estado, r) {
   }
   if (r.tipo === 'objeto') return `${nombre} ha comprado: ${OBJETOS[r.id].nombre.toLowerCase()}.`;
   if (r.tipo === 'prestigio') return T.prestigio.novedad(nombre, r.nivel);
+  // Sabotajes: la noticia es de la víctima (o del anfitrión, en la regla) y nunca dice quién ha sido (textosSabotajes.js).
+  const deSabotaje = textoNovedadSabotaje(r, nombre);
+  if (deSabotaje) return deSabotaje;
   return `${nombre} ha hecho cambios.`;
 }
 
@@ -607,10 +615,102 @@ function seccionEvento(estado) {
     <p class="nota">Cada día puede pasar algo que afecta a toda la calle a la vez (también a los vecinos). El de mañana se anuncia la víspera: prepárate.</p>`;
 }
 
+// ---------- Sabotajes (docs/sabotaje.md, fase S2) ----------
+
+/** Una defensa de la pestaña Local → Seguridad: lo que hace, cómo está y el botón de compra. */
+function tarjetaDefensa(local, id, intervalo, permitidos) {
+  const d = DEFENSAS[id];
+  const t = T.sabotaje.seguridad;
+  const coste = costeDefensa(id, local);
+  const lista = defensaLista(local, id, intervalo);
+  const comprada = id === 'vigilante' ? lista : Object.hasOwn(local.defensas ?? {}, id);
+  let estadoTexto = '';
+  if (comprada) {
+    if (id === 'alarma') estadoTexto = lista ? t.lista : t.rearmando(duracionReal(local.defensas.alarma.lista - intervalo));
+    else if (id === 'vigilante') estadoTexto = t.vigilanteHasta(duracionReal(local.defensas.vigilante.hasta - intervalo));
+    else estadoTexto = t.puesta;
+  }
+  let boton;
+  if (comprada) boton = `<button class="boton comprar maximo" disabled><small>Estado</small><b>✔ ${escapar(estadoTexto)}</b></button>`;
+  else if (!permitidos) boton = `<button class="boton comprar" disabled title="${escapar(T.sabotaje.botonApagado)}"><small>${t.sinSabotajes}</small><b>🪙 ${formatearMonedas(coste)}</b></button>`;
+  else boton = botonPrecio('Comprar', coste, local.dinero, { accion: 'comprarDefensa', id });
+  const clase = comprada ? 'maxima' : permitidos && local.dinero >= coste ? 'asequible' : '';
+  return `<article class="mejora defensa ${clase}" data-defensa="${id}">
+    <div class="mejora-icono" style="--tono:#c9d6e8" aria-hidden="true">${d.icono}</div>
+    <h3>${escapar(d.nombre)}</h3>
+    <p>${escapar(d.descripcion)}</p>
+    <p class="sueldo">${escapar(t.detalle[id])}</p>
+    <div class="mejora-compra">${boton}</div>
+  </article>`;
+}
+
 /**
- * opciones: { miembros: [{ indice, nombre, ultimaConexion }] (calle con amigos), ahora (ms), visitando (índice o null) }
+ * Local → «Seguridad»: las cuatro defensas, tu mala fama, las últimas bromas que te han gastado y las revanchas. Solo en
+ * una calle con amigos o con los sabotajes permitidos (en solitario no hay a quién temer).
+ * opciones: { enLinea, servidorAntiguo }
  */
-function panelCalle(estado, elegido, { miembros = [], ahora = Date.now(), visitando = null } = {}) {
+export function seccionSeguridad(estado, local, { enLinea = false, servidorAntiguo = false } = {}) {
+  if (local.bot) return '';
+  const permitidos = sabotajesPermitidos(estado);
+  if (!enLinea && !permitidos) return '';
+  const t = T.sabotaje.seguridad;
+  const i = estado.intervalo;
+  const mf = permitidos ? malaFama(local, i) : 0;
+  const recibidas = (local.sabotajes?.recibidos ?? []).slice(-5).reverse().map((r) => {
+    const ui = datosUi(r.id);
+    if (!ui) return '';
+    const quien = r.de !== undefined ? ` · ${t.grabada(escapar(estado.locales[r.de]?.nombre ?? T.sabotaje.vecino))}` : '';
+    return `<li><span aria-hidden="true">${ui.icono}</span> ${escapar(ui.nombre)} <small>· ${escapar(textoFinal(r.como))}${quien}</small></li>`;
+  }).join('');
+  const revanchas = permitidos && enLinea && !servidorAntiguo
+    ? (local.sabotajes?.revanchas ?? []).filter((r) => i < r.hasta && estado.locales[r.contra] && !estado.locales[r.contra].bot).map((r) => `<li>
+        <span>${escapar(t.revancha(estado.locales[r.contra].nombre, duracionReal(r.hasta - i)))}</span>
+        <button type="button" class="boton secundario" data-broma="${r.contra}">${t.devolver}</button></li>`).join('')
+    : '';
+  return `<section class="seguridad" aria-label="${t.titulo}">
+    <h4 class="seccion">${t.titulo}</h4>
+    <p class="nota">${t.nota}</p>
+    ${permitidos ? '' : `<p class="aviso">${t.apagado}</p>`}
+    ${IDS_DEFENSAS.map((id) => tarjetaDefensa(local, id, i, permitidos)).join('')}
+    ${mf > 0 ? `<p class="nota mala-fama-propia">${t.malaFama(mf, MALA_FAMA_VETO)}</p>` : ''}
+    <h5 class="subseccion">${t.recibidas}</h5>
+    ${recibidas ? `<ul class="novedades">${recibidas}</ul>` : `<p class="nota">${t.sinRecibidas}</p>`}
+    ${revanchas ? `<h5 class="subseccion">${t.revanchas}</h5><p class="nota">${t.revanchaNota}</p><ul class="lista-revanchas">${revanchas}</ul>` : ''}
+  </section>`;
+}
+
+/**
+ * Pestaña Calle → «Reglas de la calle»: si se permiten los sabotajes (lo ven todos) y, solo para el anfitrión, el
+ * interruptor. Solo en una calle con amigos. opciones: { enLinea, servidorAntiguo }
+ */
+export function seccionRegla(estado, { enLinea = false, servidorAntiguo = false } = {}) {
+  if (!enLinea) return '';
+  const r = estadoRegla(estado);
+  const t = T.sabotaje.regla;
+  let control;
+  if (servidorAntiguo) control = `<p class="aviso">${t.servidorAntiguo}</p>`;
+  else if (r.esAnfitrion) {
+    control = `<button type="button" class="boton secundario regla-interruptor" role="switch" aria-checked="${r.activo}"
+        data-accion="reglaSabotajes" data-valor="${r.siguiente ? 'si' : 'no'}" ${r.puedeCambiar ? '' : 'disabled'}>
+        <span class="interruptor-pista" aria-hidden="true"><span></span></span> ${t.interruptor}</button>
+      ${r.espera ? `<p class="nota">${t.espera(r.espera)}</p>` : ''}
+      <p class="nota">${t.aviso}</p>`;
+  } else control = `<p class="nota">${t.soloAnfitrion(escapar(r.anfitrion))}</p>`;
+  return `<h4 class="seccion">${t.titulo}</h4>
+    <div class="regla-calle" data-regla="sabotajes" data-activo="${r.activo}">
+      <p class="regla-estado"><b>${t.estado(r.activo)}</b></p>
+      <p class="nota">${t.nota}</p>
+      ${control}
+    </div>`;
+}
+
+/**
+ * opciones: { miembros: [{ indice, nombre, ultimaConexion }] (calle con amigos), ahora (ms), visitando (índice o null),
+ *             enLinea (¿calle con amigos?), servidorAntiguo (el servidor aún no sabe de sabotajes) }
+ */
+function panelCalle(estado, elegido, opciones = {}) {
+  const { miembros = [], ahora = Date.now(), visitando = null, enLinea = false, servidorAntiguo = false } = opciones;
+  const permitidos = sabotajesPermitidos(estado);
   const porIndice = new Map(miembros.map((m) => [m.indice, m]));
   const filas = estado.locales.map((l, k) => ({ l, k, hoy: l.stats.hoy.clientes, ayer: l.stats.ayer?.clientes ?? 0, cat: l.categoria ?? 0 }));
   const total = filas.reduce((a, f) => a + f.hoy, 0);
@@ -625,16 +725,22 @@ function panelCalle(estado, elegido, { miembros = [], ahora = Date.now(), visita
     const conexion = !tuyo && !f.l.bot ? indicadorConexion(porIndice.get(f.k), ahora) : '';
     const ver = visitando === f.k ? '<span class="etiqueta">Visitando</span>'
       : `<button class="boton secundario ver-dentro" data-visitar="${f.k}" title="${tuyo ? 'Entrar en tu local' : 'Ver el local por dentro (solo mirar)'}">${tuyo ? 'Entrar' : 'Ver por dentro'}</button>`;
+    // Sabotajes: «Gastar una broma» a otro jugador (apagado si la calle no los permite) y la etiqueta de mala fama.
+    const broma = enLinea && !servidorAntiguo && !tuyo && !f.l.bot
+      ? `<button type="button" class="boton secundario broma" data-broma="${f.k}" ${permitidos ? '' : `disabled title="${escapar(T.sabotaje.botonApagado)}"`}
+          aria-label="${escapar(T.sabotaje.botonTitulo(f.l.nombre))}">${T.sabotaje.boton}</button>` : '';
+    const mf = permitidos && !f.l.bot ? malaFama(f.l, estado.intervalo) : 0;
+    const etiquetaMala = mf >= MALA_FAMA_SUMA ? `<span class="etiqueta mala-fama" title="${escapar(T.sabotaje.malaFamaTitulo(mf))}">${T.sabotaje.malaFama}</span>` : '';
     return `<li class="fila-local${tuyo ? ' tuyo' : ''}${elegido === f.k ? ' elegida' : ''}" data-local="${f.k}">
       <span class="puesto">${puesto + 1}</span>
       <div>
-        <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta} ${conexion}
+        <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta} ${etiquetaMala} ${conexion}
         <span class="categoria-fila" title="${escapar(CATEGORIAS[f.cat].nombre)}">${CATEGORIAS[f.cat].icono} ${escapar(CATEGORIAS[f.cat].nombre)}</span>
         <div class="barra-cuota" title="${cuota} % de los clientes de la calle hoy"><span style="width:${cuota}%"></span></div>
         <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
           · precio medio 🪙 ${formatearMonedas(Math.round(precioMedio(f.l)))} · ${plazas} plazas · estilo ${ESTILOS[f.l.estilo]?.nombre.toLowerCase() ?? ''}</small>
       </div>
-      ${ver}
+      <div class="fila-botones">${ver}${broma}</div>
     </li>`;
   }).join('');
   // Clasificación de carrera: categoría y, a igual categoría, lo ingresado en toda la carrera (también en los
@@ -653,6 +759,7 @@ function panelCalle(estado, elegido, { miembros = [], ahora = Date.now(), visita
     <p class="nota">Los clientes eligen entre todos los locales de la calle por precio, calidad, espera, ambiente y fama.
       Lo que gana un local lo pierde otro, pero cada mejora de cualquiera sube la <b>fama del barrio</b> y trae más gente para todos.
       Haz clic en una fachada para ver ese local aquí.</p>
+    ${seccionRegla(estado, opciones)}
     <dl class="datos"><dt>Fama del barrio</dt><dd>×${estado.barrio.fama.toFixed(2).replace('.', ',')} paseantes</dd></dl>
     ${seccionEvento(estado)}
     <h4 class="seccion">Hoy en la calle</h4>
@@ -913,10 +1020,36 @@ function detalleConsejo(causa, local, stats) {
   return null;
 }
 
-function panelOpiniones(local, stats) {
+/**
+ * La reseña falsa de un sabotaje, arriba en Opiniones y marcada como dudosa. No está en `local.opiniones`: no cuenta
+ * para la nota media, el diagnóstico ni las estrellas de prestigio. La frase y el autor salen de la semilla del sabotaje.
+ * «Desmentirla» es el derecho de réplica: en S2 se paga (el minijuego `desmentir` llega en S4).
+ */
+export function seccionResenaDudosa(estado, local) {
+  const a = sabotajeActivo(local);
+  if (local.bot || !a || a.id !== 'resena_falsa' || !sabotajesPermitidos(estado)) return '';
+  const r = resenaFalsa(a.semilla);
+  const t = T.sabotaje.resenaDudosa;
+  const coste = costeArreglo(local, estado.intervalo);
+  return `<section class="resena-dudosa" aria-label="${t.titulo}">
+    <h4 class="seccion">${t.titulo}</h4>
+    <ul class="resenas"><li class="resena dudosa mala" data-dudosa="${a.uid}">
+      <span class="resena-estrellas" aria-label="${r.estrellas} de 5 estrellas">${estrellasTexto(r.estrellas)}</span>
+      <span class="etiqueta etiqueta-dudosa">${t.etiqueta}</span>
+      <p>«${escapar(r.texto)}»</p>
+      <small>— ${escapar(r.autor)} · ${t.perfil}</small>
+    </li></ul>
+    <p class="nota">${t.nota(duracionReal(a.queda))}</p>
+    <button type="button" class="boton comprar" data-accion="arreglarSabotaje" data-uid="${a.uid}" data-coste="${coste}" title="${escapar(t.desmentirTitulo)}"
+      ${local.dinero < coste ? 'disabled' : ''}><small>${t.desmentir}</small><b>🪙 ${formatearMonedas(coste)}</b></button>
+  </section>`;
+}
+
+function panelOpiniones(local, stats, estado) {
   const o = local.opiniones;
   const media = notaMedia(o);
-  if (!o || media === null) return `<p class="nota sin-resenas">${SIN_RESENAS}</p>`;
+  const dudosa = seccionResenaDudosa(estado, local);
+  if (!o || media === null) return `${dudosa}<p class="nota sin-resenas">${SIN_RESENAS}</p>`;
   const d = diagnostico(o);
   const barras = CAUSAS_QUEJA.map((c) => {
     const pct = d.porcentaje[c];
@@ -927,7 +1060,7 @@ function panelOpiniones(local, stats) {
   }).join('');
   const consejo = d.dominante ? CONSEJOS[d.dominante](d.porcentaje[d.dominante], detalleConsejo(d.dominante, local, stats)) : CONTENTOS;
   const recientes = o.resenas.slice().reverse();
-  return `<section class="opiniones-resumen" aria-label="Nota media">
+  return `${dudosa}<section class="opiniones-resumen" aria-label="Nota media">
       <div class="nota-media"><b>${formatearEstrellas(media)}</b><span class="resena-estrellas" aria-hidden="true">${estrellasTexto(media)}</span>
         <small>${formatearNumero(o.total)} ${o.total === 1 ? 'reseña' : 'reseñas'}</small></div>
       <p class="nota">Lo que tus clientes cuentan al salir. El diagnóstico mira las ${d.recientes} más recientes
@@ -950,10 +1083,10 @@ export function renderPestana(id, estado, modo = null, elegido = null, opcionesC
     case 'menu': return panelMenu(local, stats);
     case 'fachada': return `<p class="nota">La fachada es lo que ven los paseantes: con más atractivo
       (ahora <b>×${stats.visibilidad.toFixed(2).replace('.', ',')}</b>) entran más clientes. Los cambios se ven en la calle.</p>${listaMejoras(local, 'fachada')}`;
-    case 'local': return panelLocal(estado, local, stats);
+    case 'local': return panelLocal(estado, local, stats, opcionesCalle);
     case 'calle': return panelCalle(estado, elegido, opcionesCalle);
     case 'misiones': return panelMisiones(local, stats.analisis, estado.intervalo);
-    case 'opiniones': return panelOpiniones(local, stats);
+    case 'opiniones': return panelOpiniones(local, stats, estado);
     default: return '';
   }
 }
