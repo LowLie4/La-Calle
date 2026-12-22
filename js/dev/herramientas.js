@@ -1,0 +1,380 @@
+// Herramientas del modo desarrollador: funciones que reciben el estado de la PARTIDA DE PRUEBAS y devuelven otro
+// (o lo mutan, si se dice) para saltar de local, poner dinero, desbloquearlo todo, tocar el prestigio o mover el
+// tiempo. Solo llaman a la simulación (crearLocal, avanzar, autocolocar…); no están dentro de js/sim porque no son
+// deterministas ni forman parte de las reglas. Nada de esto se usa con la partida real.
+import { avanzar, statsIniciales } from '../sim/estado.js';
+import {
+  crearLocal, estadisticasLocal, limitesCapacidad, maxMejora, maxNivelObjeto,
+} from '../sim/local.js';
+import { CATEGORIAS } from '../sim/datos/categorias.js';
+import { IDS_MEJORAS } from '../sim/datos/mejoras.js';
+import { IDS_PLATOS } from '../sim/datos/platos.js';
+import { IDS_OBJETOS } from '../sim/datos/objetos.js';
+import { IDS_PERFILES } from '../sim/datos/perfiles.js';
+import { EVENTOS, IDS_EVENTOS } from '../sim/datos/eventos.js';
+import { LINEAS, LINEA_RESTAURANTE } from '../sim/datos/prestigio.js';
+import { analizarPlano, autocolocar, insertarObjeto, DENSIDAD_COMODA } from '../sim/plano.js';
+import { asegurarPrestigio } from '../sim/prestigio.js';
+import { asegurarOpiniones } from '../sim/resenas.js';
+import { asegurarEvento } from '../sim/eventos.js';
+import { progresoMisiones } from '../sim/misiones.js';
+import { minijuegosVacios } from '../sim/minijuegos.js';
+import {
+  INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, diaDeIntervalo, textoHora,
+} from '../sim/tiempo.js';
+import { formatearMonedas, formatearNumero } from '../formato.js';
+import { T } from '../textos.js';
+
+const local = (estado) => estado.locales[estado.jugador];
+const clon = (estado) => structuredClone(estado);
+
+// ---------- Líneas y categorías ----------
+
+/**
+ * Líneas de negocio con sus categorías, a partir de los datos del juego (hoy solo el restaurante, con las cinco de
+ * datos/categorias.js). Una línea nueva aparece sola si trae su lista `categorias` en LINEAS; una línea sin
+ * categorías conocidas no se ofrece. [{ id, nombre, icono, categorias: [{ indice, id, nombre, icono }] }]
+ */
+export function catalogoLineas() {
+  const lineas = [];
+  for (const l of Object.values(LINEAS)) {
+    const lista = l.categorias ?? (l.id === LINEA_RESTAURANTE ? CATEGORIAS : []);
+    const categorias = lista.map((c, indice) => ({ indice, id: c.id, nombre: c.nombre, icono: c.icono }));
+    if (categorias.length > 0) lineas.push({ id: l.id, nombre: l.nombre, icono: l.icono, categorias });
+  }
+  return lineas;
+}
+
+// ---------- Construirlo todo ----------
+
+/** Qué se coloca y cuántas unidades como mucho (las mesas de sala, las de terraza y los fogones, hasta donde quepan). */
+const PLAN_COCINA = [['horno', 1], ['freidora', 1], ['paellera', 1], ['camara', 2], ['fregadero', 3], ['fogon', 99]];
+const PLAN_DECORACION = [['rincon_musica', 1], ['vitrina', 1], ['lampara', 2], ['planta', 2]];
+const PLAN_TERRAZA = [['mesa_terraza', 99], ['maceta', 2]];
+const PLAN_MESAS = [['mesa_6', 99], ['mesa_4', 99], ['mesa_2', 99]];
+export const UNIDADES_ALMACEN = 2; // de cada objeto, para colocar a mano
+
+/** Todas las recetas conocidas y en la carta. Muta el local. */
+export function desbloquearRecetas(l) {
+  for (const id of IDS_PLATOS) {
+    l.platos[id].desbloqueado = true;
+    l.platos[id].activo = true;
+  }
+}
+
+/** Todas las mejoras al máximo de la categoría del local (las que ya estaban por encima, se quedan). Muta el local. */
+export function desbloquearMejoras(l) {
+  for (const id of IDS_MEJORAS) l.niveles[id] = Math.max(l.niveles[id], maxMejora(id, l));
+}
+
+/** Plazas que piden las misiones de la categoría (0 si ninguna). */
+function plazasQuePiden(l) {
+  const misiones = CATEGORIAS[l.categoria ?? 0]?.misiones ?? [];
+  return Math.max(0, ...misiones.filter((m) => m.tipo === 'plazas').map((m) => m.valor));
+}
+
+/**
+ * Compra y coloca los muebles lo mejor posible (cocina equipada, algo de decoración, terraza y mesas hasta que la
+ * sala no esté agobiada o se llegue a las plazas que piden las misiones), sube cada uno al nivel máximo de la
+ * categoría y deja UNIDADES_ALMACEN de cada objeto (también los exclusivos del prestigio) en el almacén para colocar
+ * a mano. No gasta dinero. Muta el local.
+ */
+export function construirMuebles(l) {
+  const colocar = (tipo) => {
+    const sitio = autocolocar(l, tipo);
+    if (!sitio) return false;
+    insertarObjeto(l, tipo, sitio.zona, sitio.x, sitio.y, sitio.rot);
+    l.poseidos[tipo] = (l.poseidos[tipo] ?? 0) + 1;
+    return true;
+  };
+  const rellenar = (plan, quiere = () => true) => {
+    for (const [tipo, max] of plan) {
+      for (let k = 0; k < max && quiere(); k++) if (!colocar(tipo)) break;
+    }
+  };
+  const objetivoPlazas = plazasQuePiden(l);
+  const sigueHuecoDeMesas = () => {
+    const a = analizarPlano(l);
+    return a.densidad < DENSIDAD_COMODA || a.plazas < objetivoPlazas;
+  };
+  rellenar(PLAN_COCINA);
+  rellenar(PLAN_DECORACION);
+  rellenar(PLAN_TERRAZA);
+  rellenar(PLAN_MESAS, sigueHuecoDeMesas);
+  const nivel = maxNivelObjeto(l);
+  if (nivel > 1) for (const o of l.plano.objetos) o.nivel = nivel;
+  for (const tipo of IDS_OBJETOS) {
+    l.almacen[tipo] = (l.almacen[tipo] ?? 0) + UNIDADES_ALMACEN;
+    l.poseidos[tipo] = (l.poseidos[tipo] ?? 0) + UNIDADES_ALMACEN;
+  }
+}
+
+/** Mejoras, recetas y muebles de golpe (el orden importa: las obras amplían el espacio antes de colocar). Muta el local. */
+export function construirTodo(l) {
+  desbloquearRecetas(l);
+  desbloquearMejoras(l);
+  construirMuebles(l);
+}
+
+/** Fama al máximo (y el récord). Muta el local. */
+export function famaMaxima(l) {
+  l.fama = 5;
+  l.records.mejorFama = 5;
+}
+
+/** Reseñas: al menos 120 con una nota media de 4,5 (lo que pide el extra de prestigio). Muta el local. */
+export function resenasBuenas(l) {
+  asegurarOpiniones(l);
+  const o = l.opiniones;
+  o.total = Math.max(o.total, 120);
+  o.sumaEstrellas = Math.max(o.sumaEstrellas, Math.ceil(o.total * 4.5));
+}
+
+/** Cumple las misiones de la categoría: marca los récords y construye lo que piden. Muta el local. */
+export function cumplirMisiones(l) {
+  const r = l.records ??= { mejorDiaClientes: 0, mejorDiaIngresos: 0, mejorFama: 0 };
+  for (const m of CATEGORIAS[l.categoria ?? 0].misiones) {
+    if (m.tipo === 'clientesDia') r.mejorDiaClientes = Math.max(r.mejorDiaClientes, m.valor);
+    else if (m.tipo === 'ingresosDia') r.mejorDiaIngresos = Math.max(r.mejorDiaIngresos, m.valor);
+    else if (m.tipo === 'clientesTotales') l.stats.clientesTotales = Math.max(l.stats.clientesTotales, m.valor);
+    else if (m.tipo === 'fama') { r.mejorFama = Math.max(r.mejorFama, m.valor); l.fama = Math.max(l.fama, m.valor); }
+  }
+  desbloquearRecetas(l);
+  desbloquearMejoras(l);
+  construirMuebles(l);
+}
+
+/** Cuántas misiones de la categoría siguen sin cumplirse. */
+export function misionesPendientes(l) {
+  return progresoMisiones(l).filter((m) => !m.hecha).length;
+}
+
+/** Aplica `cambio(local)` a una copia del estado y la devuelve. */
+export function sobreLocal(estado, cambio) {
+  const e = clon(estado);
+  cambio(local(e), e);
+  return e;
+}
+
+/** Recetas, mejoras, muebles, misiones, fama y reseñas de golpe. */
+export function desbloquearTodo(estado) {
+  return sobreLocal(estado, (l) => {
+    cumplirMisiones(l);
+    famaMaxima(l);
+    resenasBuenas(l);
+  });
+}
+
+// ---------- Ir a un local ----------
+
+/**
+ * Cambia el local del jugador por uno nuevo de esa línea y categoría (con crearLocal), conservando lo de la persona:
+ * nombre, estilo, aspecto, prestigio, misiones diarias y racha e historial. `todoConstruido` lo deja montado del
+ * todo (construirTodo). Lanza un Error si la línea o la categoría no existen.
+ */
+export function irALocal(estado, { linea = LINEA_RESTAURANTE, categoria = 0, todoConstruido = false } = {}) {
+  const cat = catalogoLineas().find((x) => x.id === linea)?.categorias.find((c) => c.indice === categoria);
+  if (!cat) throw new Error(`No existe la categoría ${categoria} de la línea «${linea}».`);
+  const e = clon(estado);
+  const viejo = local(e);
+  const nuevo = crearLocal(viejo.nombre, categoria, linea);
+  nuevo.estilo = viejo.estilo;
+  if (viejo.apariencia !== undefined) nuevo.apariencia = viejo.apariencia;
+  for (const k of ['prestigio', 'diaria', 'racha', 'historial']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
+  nuevo.stats = statsIniciales(e.intervalo);
+  asegurarOpiniones(nuevo);
+  if (todoConstruido) construirTodo(nuevo);
+  e.locales[e.jugador] = nuevo;
+  return e;
+}
+
+// ---------- Dinero ----------
+
+/** El dinero infinito deja el local en TOPE y lo repone si baja de UMBRAL (céntimos). */
+export const DINERO_TOPE = 1e12;
+export const DINERO_UMBRAL = 1e11;
+
+export const monedas = (n) => Math.round(n * 100);
+
+export function sumarDinero(estado, centimos) {
+  if (!Number.isFinite(centimos)) throw new Error('La cantidad no es válida.');
+  return sobreLocal(estado, (l) => { l.dinero += centimos; });
+}
+
+export function fijarDinero(estado, centimos) {
+  if (!Number.isFinite(centimos) || centimos < 0) throw new Error('La cantidad no es válida.');
+  return sobreLocal(estado, (l) => { l.dinero = centimos; l.restoCentimos = 0; });
+}
+
+/** Con dinero infinito, repone el dinero si ha bajado de DINERO_UMBRAL. Muta el estado; devuelve si hizo algo. */
+export function reponerDinero(estado, ajustes) {
+  const l = local(estado);
+  if (!ajustes?.dineroInfinito || l.dinero >= DINERO_UMBRAL) return false;
+  l.dinero = DINERO_TOPE;
+  return true;
+}
+
+// ---------- Prestigio ----------
+
+const entero = (v) => Number.isInteger(v) && v >= 0 && v <= 999999;
+
+/** Pone el saldo de estrellas, el total ganado y las vueltas. Lanza un Error si no son enteros ≥ 0. */
+export function fijarPrestigio(estado, { estrellas, total, vueltas }) {
+  if (![estrellas, total, vueltas].every(entero)) throw new Error(T.desarrollador.prestigio.invalido);
+  return sobreLocal(estado, (l) => {
+    const p = asegurarPrestigio(l);
+    p.estrellas = estrellas;
+    p.total = total;
+    p.vueltas = vueltas;
+  });
+}
+
+/** Quita las mejoras permanentes compradas (no devuelve estrellas). */
+export function quitarMejorasPrestigio(estado) {
+  return sobreLocal(estado, (l) => { asegurarPrestigio(l).mejoras = {}; });
+}
+
+/** Pone los ingresos acumulados del local (céntimos), de los que salen las estrellas al abrir un negocio nuevo. */
+export function fijarIngresosLocal(estado, centimos) {
+  if (!Number.isFinite(centimos) || centimos < 0) throw new Error(T.desarrollador.prestigio.invalido);
+  return sobreLocal(estado, (l) => { l.stats.ingresosTotales = centimos; });
+}
+
+// ---------- Tiempo ----------
+
+export const INTERVALOS_POR_HORA = 60 / MINUTOS_POR_INTERVALO;
+export const MAX_INTERVALOS_DE_GOLPE = 14 * INTERVALOS_POR_DIA;
+
+/**
+ * Pone en el estado el evento de calle programado (`programado` = { dia, id }) cuando llega su día, para que el cambio
+ * de día no lo pise con el que sale de la semilla. Muta el estado. Devuelve si el programado sigue vigente.
+ */
+export function aplicarProgramado(estado, programado) {
+  const dia = diaDeIntervalo(estado.intervalo);
+  const ev = asegurarEvento(estado, dia);
+  if (!programado || programado.dia < ev.dia) return false;
+  if (programado.dia === ev.dia) ev.id = programado.id;
+  else if (programado.dia === ev.dia + 1) ev.proximo = programado.id;
+  return true;
+}
+
+/**
+ * Avanza `n` intervalos simulando de verdad (sin recortes de ausencia), día a día para respetar el evento
+ * programado. Devuelve { estado, resumen: { intervalos, clientes, ingresos, gastos } }.
+ */
+export function avanzarIntervalos(estado, n, programado = null) {
+  if (!Number.isInteger(n) || n < 0 || n > MAX_INTERVALOS_DE_GOLPE) throw new Error(T.desarrollador.tiempo.invalido);
+  const hasta = estado.intervalo + n;
+  let e = clon(estado);
+  const resumen = { intervalos: 0, clientes: 0, ingresos: 0, gastos: 0 };
+  aplicarProgramado(e, programado);
+  while (e.intervalo < hasta) {
+    const finDia = (diaDeIntervalo(e.intervalo) + 1) * INTERVALOS_POR_DIA;
+    const r = avanzar(e, Math.min(hasta, finDia));
+    e = r.estado;
+    resumen.intervalos += r.resumen.intervalos;
+    resumen.clientes += r.resumen.clientes;
+    resumen.ingresos += r.resumen.ingresos;
+    resumen.gastos += r.resumen.gastos;
+    aplicarProgramado(e, programado);
+  }
+  return { estado: e, resumen };
+}
+
+/** Intervalos que faltan para la próxima vez que sea esa hora (0 si ya lo es). */
+export function intervalosHastaHora(estado, horas, minutos = 0) {
+  if (!Number.isInteger(horas) || horas < 0 || horas > 23 || !Number.isInteger(minutos) || minutos < 0 || minutos > 59) {
+    throw new Error(T.desarrollador.tiempo.horaInvalida);
+  }
+  const t = Math.floor((horas * 60 + minutos) / MINUTOS_POR_INTERVALO);
+  const hoy = diaDeIntervalo(estado.intervalo) * INTERVALOS_POR_DIA + t;
+  return (hoy >= estado.intervalo ? hoy : hoy + INTERVALOS_POR_DIA) - estado.intervalo;
+}
+
+/** Texto corto de lo ocurrido en un avance, para el mensaje del panel. */
+export function textoResumenAvance(r) {
+  const dias = Math.floor(r.intervalos / INTERVALOS_POR_DIA);
+  const horas = Math.floor((r.intervalos % INTERVALOS_POR_DIA) / INTERVALOS_POR_HORA);
+  const tiempo = [dias ? `${dias} d` : '', horas || !dias ? `${horas} h` : ''].filter(Boolean).join(' ');
+  return `${tiempo} · ${formatearNumero(Math.floor(r.clientes))} clientes · ${formatearMonedas(r.ingresos - r.gastos)} monedas netas`;
+}
+
+// ---------- Eventos de calle ----------
+
+/** Eventos para elegir: [{ id, nombre, icono }]. */
+export function listaEventos() {
+  return IDS_EVENTOS.map((id) => ({ id, nombre: EVENTOS[id].nombre, icono: EVENTOS[id].icono }));
+}
+
+/**
+ * Fuerza el evento de hoy y/o el de mañana (id de EVENTOS, o null para un día normal; undefined = no tocar).
+ * Devuelve { estado, programado }: `programado` ({ dia, id } del de mañana, o el que se pasó) hay que guardarlo y
+ * pasárselo a avanzarIntervalos y aplicarProgramado para que el cambio de día no lo pise.
+ */
+export function forzarEvento(estado, { hoy, manana } = {}, programadoAnterior = null) {
+  for (const id of [hoy, manana]) {
+    if (id !== undefined && id !== null && !Object.hasOwn(EVENTOS, id)) throw new Error('Ese evento no existe.');
+  }
+  const e = clon(estado);
+  const ev = e.barrio.evento ?? asegurarEvento(e, diaDeIntervalo(e.intervalo));
+  let programado = programadoAnterior;
+  if (hoy !== undefined) ev.id = hoy;
+  if (manana !== undefined) {
+    ev.proximo = manana;
+    programado = { dia: ev.dia + 1, id: manana };
+  }
+  return { estado: e, programado };
+}
+
+// ---------- Clientes y estadísticas ----------
+
+export const COLA_LLENA = 40;
+
+/** Rellena las colas del local del jugador (clientes esperando de cada perfil). */
+export function llenarClientes(estado) {
+  return sobreLocal(estado, (l) => {
+    for (const id of IDS_PERFILES) l.cola[id] = Math.max(l.cola[id], COLA_LLENA);
+  });
+}
+
+/** Cupo de los minijuegos de ayuda a cero (la partida de pruebas no tiene límite). Muta el estado. */
+export function reiniciarCupoMinijuegos(estado) {
+  local(estado).minijuegos = minijuegosVacios();
+}
+
+const decimales = (x, d = 1) => x.toFixed(d).replace('.', ',');
+
+/** Filas de solo lectura con lo que sabe el juego del local del jugador: [{ id, etiqueta, valor }]. */
+export function filasEstadisticas(estado) {
+  const l = local(estado);
+  const t = T.desarrollador.estadisticas;
+  const s = estadisticasLocal(l);
+  const lim = limitesCapacidad(l, 8, s.analisis);
+  const cuello = Object.entries(lim).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+  const cola = IDS_PERFILES.reduce((n, id) => n + l.cola[id], 0);
+  const ev = estado.barrio?.evento;
+  const dia = diaDeIntervalo(estado.intervalo) - diaDeIntervalo(estado.inicio) + 1;
+  const cat = CATEGORIAS[l.categoria ?? 0];
+  return [
+    { id: 'dia', etiqueta: t.dia, valor: `Día ${dia} · ${textoHora(estado.intervalo)}` },
+    { id: 'categoria', etiqueta: t.categoria, valor: `${cat.icono} ${cat.nombre}` },
+    { id: 'dinero', etiqueta: t.dinero, valor: `🪙 ${formatearMonedas(l.dinero)}` },
+    { id: 'fama', etiqueta: t.fama, valor: `${decimales(l.fama, 2)} ⭐` },
+    { id: 'famaBarrio', etiqueta: t.famaBarrio, valor: decimales(estado.barrio?.fama ?? 0, 2) },
+    { id: 'ambiente', etiqueta: t.ambiente, valor: decimales(s.ambiente) },
+    { id: 'capacidad', etiqueta: t.capacidad, valor: decimales(s.capacidad, 2) },
+    { id: 'cuello', etiqueta: t.cuello, valor: T.limites[cuello] ?? cuello },
+    { id: 'calidad', etiqueta: t.calidad, valor: decimales(s.calidad, 2) },
+    { id: 'visibilidad', etiqueta: t.visibilidad, valor: decimales(s.visibilidad, 2) },
+    { id: 'plazas', etiqueta: t.plazas, valor: decimales(s.asientos, 0) },
+    { id: 'mesas', etiqueta: t.mesas, valor: String(s.mesas) },
+    { id: 'cola', etiqueta: t.cola, valor: decimales(cola) },
+    { id: 'espera', etiqueta: t.espera, valor: decimales(l.espera ?? 0, 2) },
+    { id: 'clientesHoy', etiqueta: t.clientesHoy, valor: formatearNumero(Math.floor(l.stats.hoy.clientes)) },
+    { id: 'ingresosHoy', etiqueta: t.ingresosHoy, valor: `🪙 ${formatearMonedas(l.stats.hoy.ingresos)}` },
+    { id: 'gastosHoy', etiqueta: t.gastosHoy, valor: `🪙 ${formatearMonedas(l.stats.hoy.gastos)}` },
+    { id: 'ingresosTotales', etiqueta: t.ingresosTotales, valor: `🪙 ${formatearMonedas(l.stats.ingresosTotales)}` },
+    { id: 'evento', etiqueta: t.evento, valor: ev?.id ? `${EVENTOS[ev.id].icono} ${EVENTOS[ev.id].nombre}` : 'Día normal' },
+    { id: 'semilla', etiqueta: t.semilla, valor: String(estado.semilla) },
+  ];
+}

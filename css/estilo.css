@@ -963,3 +963,46 @@ body.tactil .chat-ayuda { display: none; }
 /* Teclado en pantalla abierto (lo detecta panelChat.js con visualViewport): la ventana sube por encima de él. */
 body.teclado-abierto .barra-abajo, body.teclado-abierto .boton-vista, body.teclado-abierto .controles-3d { display: none; }
 body.teclado-abierto .ventana { bottom: calc(var(--teclado, 0px) + 0.4rem); max-height: calc(100dvh - var(--teclado, 0px) - 1rem); }
+
+/* ---------- Modo desarrollador (js/ui/desarrollador.js) ---------- */
+.franja-dev {
+  flex: 1 0 100%; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.5rem;
+  padding: 0.3rem 0.7rem; border-radius: 10px; background: #b3261e; color: #fff; border: 2px solid #7d1912;
+  font-weight: 700; font-size: 0.9rem; letter-spacing: 0.02em; box-shadow: 0 2px 0 #5c0f0a;
+}
+.franja-dev-texto { flex: 1 1 auto; text-align: center; }
+.franja-dev-boton {
+  min-height: 2.75rem; padding: 0.2rem 0.9rem; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.7); cursor: pointer;
+  background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 700;
+}
+.franja-dev-boton:hover { background: rgba(255, 255, 255, 0.3); }
+.franja-dev-boton kbd { background: rgba(255, 255, 255, 0.2); color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+body.tactil .franja-dev-boton kbd { display: none; }
+.campo input:not([type="range"]):not([type="checkbox"]), .campo textarea {
+  width: 100%; min-width: 0; font: inherit; padding: 0.4rem 0.5rem; border-radius: 10px; border: 2px solid var(--borde);
+  background: #fff; color: var(--tinta); min-height: 2.75rem;
+}
+.campo textarea { min-height: 6rem; resize: vertical; font-family: ui-monospace, monospace; font-size: 0.8rem; }
+dialog .error { margin: 0 0 0.6rem; font-size: 0.9rem; }
+.dialogo-dev { max-width: 40rem; padding: 1rem 1.1rem; }
+.dev-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.dev-cabecera h2 { margin: 0; }
+.dev-cabecera .cerrar { color: var(--tinta); border-color: var(--borde); background: #fff; width: 2.75rem; height: 2.75rem; flex: none; }
+.dev-aviso { margin: 0.4rem 0 0.7rem; padding: 0.4rem 0.7rem; border-radius: 10px; background: #f6ddd5; color: #7d1912; font-size: 0.85rem; }
+.dev-seccion { border: 2px solid var(--borde); border-radius: 14px; background: #fff; margin-bottom: 0.5rem; }
+.dev-seccion > summary { min-height: 2.75rem; display: flex; align-items: center; padding: 0.3rem 0.8rem; cursor: pointer; font-weight: 600; }
+.dev-seccion[open] > summary { border-bottom: 2px solid var(--borde); }
+.dev-cuerpo { padding: 0.6rem 0.8rem 0.8rem; }
+.dev-cuerpo h4 { margin: 0.8rem 0 0.2rem; font-size: 0.95rem; }
+.dev-filas { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 0.7rem; }
+.dev-filas .boton { min-height: 2.75rem; white-space: normal; }
+.dev-fila-campos { display: grid; grid-template-columns: 1fr 1.4fr; gap: 0.5rem; }
+.dev-check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.92rem; }
+.dev-check input { width: 1.3rem; height: 1.3rem; flex: none; accent-color: var(--terracota); }
+.dev-mensaje { min-height: 1.4rem; margin: 0.4rem 0; font-size: 0.92rem; font-weight: 600; color: var(--oliva); }
+.dev-mensaje.error { color: #8a2d1c; }
+.dev-tabla { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.dev-tabla th, .dev-tabla td { padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--borde); text-align: left; }
+.dev-tabla th { font-weight: 500; color: var(--gris); width: 55%; }
+.dev-tabla td { font-variant-numeric: tabular-nums; }
+body.modo-dev #tutorial { display: none !important; } /* la partida de pruebas no enseña ni toca el tutorial */

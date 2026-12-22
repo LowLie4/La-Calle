@@ -25,6 +25,12 @@
   </div>
 
   <header id="barra" class="hud-arriba">
+    <!-- Modo desarrollador (js/ui/desarrollador.js): franja roja fija mientras juegas en la partida de pruebas. -->
+    <div id="franja-dev" class="franja-dev" role="status" hidden>
+      <span class="franja-dev-texto">🛠️ MODO DESARROLLADOR · partida de pruebas</span>
+      <button id="dev-abrir-panel" type="button" class="franja-dev-boton" title="Abrir el panel del modo desarrollador (P)">Panel <kbd>P</kbd></button>
+      <button id="dev-salir" type="button" class="franja-dev-boton" title="Salir del modo desarrollador y volver a tu partida real (Mayús + P)">Salir <kbd>⇧P</kbd></button>
+    </div>
     <button id="nombre-local" class="placa" title="Cambiar el nombre del restaurante"></button>
     <button id="prestigio-hud" class="insignia-prestigio" hidden title="Estrellas de prestigio: ver el prestigio"></button>
     <button id="categoria-local" class="insignia-categoria" title="Categoría del local: ver las misiones"></button>
@@ -115,6 +121,10 @@
       <button id="instalar-app" class="boton principal">📲 Instalar la app</button>
       <p id="instalar-ayuda" class="nota" hidden></p>
     </div>
+    <h3>🛠️ Modo desarrollador</h3>
+    <p id="dev-nota" class="nota"></p>
+    <button id="dev-entrar" class="boton secundario">🛠️ Modo desarrollador</button>
+    <button id="dev-cambiar-clave" class="boton secundario" hidden>🔑 Cambiar contraseña</button>
     <h3>Controles</h3>
     <ul class="ayuda ayuda-teclado">
       <li><kbd>1</kbd>–<kbd><span id="teclas-pestanas">6</span></kbd> abren y cierran los menús · <kbd>Esc</kbd> cierra<span id="ayuda-chat" hidden> · <kbd>0</kbd> abre el Chat (con amigos)</span></li>
@@ -133,6 +143,34 @@
     </ul>
     <p class="nota"><span id="version"></span> · <button id="ver-creditos" class="enlace">Créditos</button></p>
     <form method="dialog"><button class="boton principal">Volver al juego</button></form>
+  </dialog>
+
+  <!-- Modo desarrollador: contraseña (entrar, crear o cambiar) y panel de herramientas. Lo rellena js/ui/desarrollador.js. -->
+  <dialog id="dev-clave" class="dialogo" aria-labelledby="dev-clave-titulo">
+    <form id="dev-clave-form" autocomplete="off" novalidate>
+      <h2 id="dev-clave-titulo"></h2>
+      <p id="dev-clave-texto" class="nota"></p>
+      <label class="campo" id="dev-clave-actual-campo"><span id="dev-clave-actual-etiqueta"></span>
+        <input id="dev-clave-actual" type="password" autocomplete="current-password" spellcheck="false"></label>
+      <label class="campo" id="dev-clave-nueva-campo"><span id="dev-clave-nueva-etiqueta"></span>
+        <input id="dev-clave-nueva" type="password" autocomplete="new-password" spellcheck="false"></label>
+      <label class="campo" id="dev-clave-repetir-campo"><span id="dev-clave-repetir-etiqueta"></span>
+        <input id="dev-clave-repetir" type="password" autocomplete="new-password" spellcheck="false"></label>
+      <p id="dev-clave-error" class="error" role="alert" hidden></p>
+      <div class="botones-dialogo">
+        <button type="button" id="dev-clave-cancelar" class="boton secundario">Cancelar</button>
+        <button type="submit" id="dev-clave-aceptar" class="boton principal">Aceptar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dev-panel" class="dialogo dialogo-dev" aria-labelledby="dev-panel-titulo">
+    <header class="dev-cabecera">
+      <h2 id="dev-panel-titulo">🛠️ Modo desarrollador</h2>
+      <button id="dev-panel-cerrar" type="button" class="cerrar" title="Cerrar el panel (P o Esc)" aria-label="Cerrar el panel">✕</button>
+    </header>
+    <p class="dev-aviso">Partida de pruebas aparte: tu partida real no se toca ni se guarda mientras estés aquí.</p>
+    <div id="dev-panel-contenido"></div>
   </dialog>
 
   <dialog id="traspaso" class="dialogo">

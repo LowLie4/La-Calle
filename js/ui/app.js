@@ -50,11 +50,22 @@ import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 import { crearControlador } from './minijuegos/controlador.js';
 import { MINIJUEGOS_UI } from './minijuegos/index.js';
 import { recompensaMinijuego, motivoNoMinijuego } from '../sim/minijuegos.js';
+import { crearReloj } from '../dev/reloj.js';
+import { crearSesionDesarrollo } from '../dev/sandbox.js';
+import { crearGestorClave } from '../dev/clave.js';
+import { aplicarProgramado, reponerDinero, reiniciarCupoMinijuegos } from '../dev/herramientas.js';
+import { crearDesarrollador } from './desarrollador.js';
 
 const UMBRAL_RESUMEN = 48; // intervalos (5 min reales): a partir de aquí se muestra «Mientras no estabas»
 const $ = (id) => document.getElementById(id);
 
 const almacen = window.localStorage;
+// Modo desarrollador (js/dev, js/ui/desarrollador.js): una partida de pruebas aparte con su propio reloj. Fuera del modo, el
+// reloj del juego es exactamente Date.now() y no se guarda nada distinto: la partida real no nota que existe.
+const reloj = crearReloj();
+const ahoraJuego = () => reloj.ahora();
+const sesionDev = crearSesionDesarrollo({ almacen, reloj });
+const gestorClave = crearGestorClave({ almacen });
 // Tipo de dispositivo y modo de controles (táctil o ratón y teclado): pone las clases de <body> antes de pintar nada.
 const dispositivo = crearDispositivo({ ventana: window, cuerpo: document.body, almacen });
 const versionGuardada = (() => { try { return JSON.parse(almacen.getItem(CLAVE))?.version ?? null; } catch { return null; } })();
@@ -405,6 +416,10 @@ function ponerAlDia(ahora) {
     clientesUltimos = clientesPorLocal.map((c) => c / r.resumen.intervalos);
     vistaCalle().alIntervalo({ clientesPorLocal, ingresos: r.resumen.ingresos, jugador: estado.jugador });
   }
+  if (sesionDev.activa()) { // partida de pruebas: el evento forzado de mañana y el dinero infinito siguen tras el cambio de día
+    aplicarProgramado(estado, sesionDev.ajustes().programado);
+    reponerDinero(estado, sesionDev.ajustes());
+  }
   comprobarCambioDeDia(diaAntes);
   contarNovedades();
   revisarMisiones();
@@ -449,7 +464,7 @@ function actualizarBarra(ahora) {
 }
 
 function renderPanel(forzar = false) {
-  tutorial.actualizar(estado, ventanaAbierta ? pestana : null); // tutorial por objetivos (js/ui/tutorial.js)
+  if (!sesionDev.activa()) tutorial.actualizar(estado, ventanaAbierta ? pestana : null); // tutorial por objetivos (js/ui/tutorial.js); la partida de pruebas no lo toca
   actualizarBotones($('estado-edicion'), local().dinero); // «Mejorar» del mueble elegido, según el dinero
   const chatAbierto = ventanaAbierta && pestana === 'chat' && !document.hidden;
   if (chat?.establecerAbierto(chatAbierto) && chatAbierto) programarChat(); // al abrirlo, se pregunta por novedades ya
@@ -473,7 +488,7 @@ function renderPanel(forzar = false) {
   if (sinLeer > 0) { avisos.chat = T.chat.sinLeer(sinLeer); numeros.chat = sinLeer; }
   // Solo se redibuja la barra si cambió: si no, un toque que empieza justo antes de un redibujado (cada intervalo del juego)
   // pierde su botón y no llega a hacer clic.
-  const htmlPestanas = renderPestanas(ventanaAbierta ? pestana : null, avisos, numeros, enLinea ? [] : ['chat']);
+  const htmlPestanas = renderPestanas(ventanaAbierta ? pestana : null, avisos, numeros, [...(enLinea ? [] : ['chat']), ...(sesionDev.activa() ? ['amigos'] : [])]);
   if (htmlPestanas !== ultimoHtmlPestanas) { $('pestanas').innerHTML = htmlPestanas; ultimoHtmlPestanas = htmlPestanas; }
   $('ventana').hidden = !ventanaAbierta;
   document.body.classList.toggle('con-ventana', ventanaAbierta);
@@ -487,7 +502,7 @@ function renderPanel(forzar = false) {
   }
   panelChat.desmontar();
   contenido.innerHTML = pestana === 'amigos' ? renderAmigos(infoAmigos())
-    : renderPestana(pestana, estado, modo, localElegido, { miembros: enLinea ? enLinea.miembros() : [], ahora: Date.now(), visitando }, filtroTienda);
+    : renderPestana(pestana, estado, modo, localElegido, { miembros: enLinea ? enLinea.miembros() : [], ahora: ahoraJuego(), visitando }, filtroTienda);
   contenido.scrollTop = scroll;
   if (filtroConFoco) contenido.querySelector(`button[data-filtro="${filtroConFoco}"]`)?.focus({ preventScroll: true });
   mostrarFiltroActivo(contenido.querySelector('.filtros'), scrollFiltros);
@@ -513,6 +528,7 @@ function mostrarFiltroActivo(fila, scrollAnterior) {
 /** Abre la ventana de un menú (o la deja abierta si ya lo estaba). */
 function cambiarPestana(id) {
   if (!PESTANAS.includes(id) || (id === 'chat' && !enLinea)) return; // el Chat es solo para calles con amigos
+  if (id === 'amigos' && sesionDev.activa()) { avisar(T.desarrollador.avisoSinAmigos); return; } // la partida de pruebas no habla con el servidor
   const nueva = id !== pestana || !ventanaAbierta;
   pestana = id;
   ventanaAbierta = true;
@@ -634,7 +650,7 @@ function ejecutar(accion) {
     renderPanel(true);
     return false;
   }
-  ponerAlDia(Date.now()); // las acciones se aplican sobre el estado al día
+  ponerAlDia(ahoraJuego()); // las acciones se aplican sobre el estado al día
   // En línea, el servidor te marca presente justo antes de aplicar la acción: aquí igual, para predecir lo mismo.
   const r = aplicarAccion(enLinea ? conPresencia(estado) : estado, accion);
   if (!r.ok) {
@@ -661,13 +677,14 @@ function ejecutar(accion) {
   }
   guardarAhora();
   renderPanel(true);
-  actualizarBarra(Date.now());
+  actualizarBarra(ahoraJuego());
   return true;
 }
 
 /** Cobra un minijuego (lo llama el controlador): la acción pasa por ejecutar(), así también va al servidor en línea. */
 function cobrarMinijuego(juego, resultado) {
-  ponerAlDia(Date.now());
+  ponerAlDia(ahoraJuego());
+  if (sesionDev.activa()) reiniciarCupoMinijuegos(estado); // la partida de pruebas no tiene cupo diario de minijuegos
   const motivo = motivoNoMinijuego(local(), estado.intervalo);
   if (motivo) return { ok: false, ganado: 0, motivo };
   const antes = local().dinero;
@@ -1128,7 +1145,7 @@ $('vol-efectos').addEventListener('input', (ev) => sonido.volumenEfectos(ev.targ
 $('vol-efectos').addEventListener('change', () => sonido.efecto('cobro')); // para oír cómo suena
 $('ver-creditos').addEventListener('click', () => $('creditos').showModal());
 $('cerrar-ventana').addEventListener('click', cerrarVentana);
-$('abrir-ajustes').addEventListener('click', () => $('ajustes').showModal());
+$('abrir-ajustes').addEventListener('click', () => { dev.actualizarAjustes(); $('ajustes').showModal(); });
 
 // ---------- Pantalla completa ----------
 function alternarPantallaCompleta() {
@@ -1173,6 +1190,7 @@ document.addEventListener('keydown', (ev) => {
 });
 
 function guardarAhora() {
+  if (sesionDev.activa()) { sesionDev.guardar(estado); return; } // en el modo desarrollador solo se guarda la partida de pruebas
   if (enLinea) enLinea.guardar(estado);
   else guardar(almacen, estado, Date.now());
 }
@@ -1180,7 +1198,7 @@ setInterval(guardarAhora, 10000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) guardarAhora();
   else {
-    if (ponerAlDia(Date.now())) renderPanel();
+    if (ponerAlDia(ahoraJuego())) renderPanel();
     if (enLinea) programarSync(300);
     if (chat) { renderPanel(); programarChat(300); }
   }
@@ -1207,7 +1225,7 @@ async function sincronizarAhora() {
   if (r.estado) {
     const diaAntes = diaDeIntervalo(estado.intervalo - 1);
     estado = r.estado;
-    ponerAlDia(Date.now());
+    ponerAlDia(ahoraJuego());
     if (ausenciaAntes) { // primera vez que llega la calle tras una ausencia: quién te ha adelantado
       const cambios = cambiosClasificacion(ausenciaAntes, estado);
       ausenciaAntes = null;
@@ -1325,6 +1343,7 @@ function enlaceInvitacion(codigo) {
 
 /** Cambia de partida (solitario o una calle) y recarga la página: así todo arranca limpio. */
 function jugarEn(calle) {
+  if (sesionDev.activa()) { avisar(T.desarrollador.avisoSinAmigos); return; }
   guardarAhora();
   try {
     if (calle) almacen.setItem(CLAVE_MODO, JSON.stringify(calle));
@@ -1448,7 +1467,7 @@ Object.defineProperty(window, 'laCalle', {
 
 // ---------- Bucle ----------
 function fotograma() {
-  const ahora = Date.now();
+  const ahora = ahoraJuego();
   if (ponerAlDia(ahora)) renderPanel();
   actualizarBarra(ahora);
   minijuegos.actualizar(); // bolitas de ayuda: aparecen, caducan y muestran su aviso
@@ -1526,13 +1545,94 @@ const minijuegos = crearControlador({
   dialogo: $('minijuego'),
   boton: $('aviso-ayuda'),
   leerEstado: () => estado,
-  bloqueado: () => visitando !== null || tutorialAbierto() || Boolean(document.querySelector('dialog[open]')),
+  bloqueado: () => visitando !== null || (!sesionDev.activa() && tutorialAbierto()) || Boolean(document.querySelector('dialog[open]')),
   cobrar: cobrarMinijuego,
   tactil: () => dispositivo.tactil(),
   sonido,
   alExito: (resultado) => { if (resultado === 'perfecto') vista3d?.celebrar(); },
 });
 $('aviso-ayuda').addEventListener('click', () => minijuegos.abrir());
+
+// ---------- Modo desarrollador: entrar y salir de la partida de pruebas ----------
+/** Vuelve a mirar el estado desde cero (tras cambiar de partida): lo ya cumplido o anunciado no es noticia. */
+function reiniciarSeguimiento() {
+  ultimaNovedad = estado.registro.reduce((m, r) => Math.max(m, r.intervalo), -1);
+  ultimaResena = ultimaDe(local());
+  avisoResena = false;
+  colaResenas = [];
+  categoriaVigilada = null;
+  misionesAvisadas.clear();
+  avisadoTodas = false;
+  diariasAvisadas.clear();
+  diariasVigiladas = false;
+  claveEvento = null;
+  diaAnunciado = null;
+  localElegido = null;
+  localEncima = null;
+  visitando = null;
+  modo = null;
+  seleccion = null;
+  raton = null;
+  ventaPendiente = null;
+  ultimoResumen = { clientes: 0, ingresos: 0 };
+  clientesUltimos = [];
+  ausenciaAntes = null;
+  revisarMisiones(false);
+  revisarDiarias();
+  anunciarEvento(false);
+  actualizarEdicion();
+  renderPanel(true);
+  actualizarBarra(ahoraJuego());
+}
+
+/** Entra en la partida de pruebas: la real queda guardada tal cual y en memoria hasta salir. */
+function entrarPruebas() {
+  guardarAhora(); // última copia de la partida real; a partir de aquí solo se guarda la de pruebas
+  estado = sesionDev.entrar(estado);
+  if (pestana === 'amigos' || pestana === 'chat') pestana = 'mobiliario';
+  $('registro').replaceChildren();
+  reiniciarSeguimiento();
+  registrar(T.desarrollador.avisoEntrar);
+}
+
+/** Sale: guarda la de pruebas y vuelve a la real, que sigue su curso como si hubieras estado fuera. */
+function salirPruebas() {
+  estado = sesionDev.salir(estado);
+  $('registro').replaceChildren();
+  reiniciarSeguimiento();
+  ponerAlDia(ahoraJuego());
+  registrar(T.desarrollador.avisoSalir);
+  guardarAhora();
+}
+
+/** Pone en juego un estado nuevo de la partida de pruebas (lo que ha hecho una herramienta del panel). */
+function aplicarPruebas(nuevo, { reiniciar = false, avanzado = false } = {}) {
+  if (!sesionDev.activa()) return;
+  const diaAntes = diaDeIntervalo(estado.intervalo - 1);
+  estado = nuevo;
+  if (avanzado) reloj.fijarIntervalo(estado.intervalo); // el tiempo que se ha saltado ya está simulado
+  modo = null;
+  seleccion = null;
+  if (reiniciar) {
+    $('registro').replaceChildren();
+    reiniciarSeguimiento();
+  } else {
+    contarNovedades();
+    comprobarCambioDeDia(diaAntes);
+    revisarMisiones();
+    revisarDiarias();
+    revisarResenas(false);
+    actualizarEdicion();
+    renderPanel(true);
+    actualizarBarra(ahoraJuego());
+  }
+  guardarAhora();
+}
+
+const dev = crearDesarrollador({
+  $, sesion: sesionDev, gestor: gestorClave, reloj, minijuegos,
+  ganchos: { enLinea: () => Boolean(enLinea), leerEstado: () => estado, entrar: entrarPruebas, salir: salirPruebas, aplicar: aplicarPruebas, avisar },
+});
 $('minijuegos-ajuste').value = minijuegos.activado() ? 'si' : 'no';
 $('minijuegos-ajuste').addEventListener('change', (ev) => {
   minijuegos.fijarActivado(ev.target.value === 'si');
@@ -1566,14 +1666,14 @@ $('ayuda-chat').hidden = !redDisponible;
 if (enLinea) {
   registrar(`👥 Juegas en la calle «${calleGuardada.nombre}» con tus amigos. Código para invitar: ${calleGuardada.codigo}.`);
   for (const t of avisosInicio) registrar(t);
-  ponerAlDia(Date.now());
+  ponerAlDia(ahoraJuego());
   programarSync(syncCada());
   conexionCalle?.escucharCalle?.(calleGuardada.id, alAvisoDeVecino, alMensajeDeVecino);
   if (chat) { chat.actualizar(); programarChat(); }
 } else if (esNueva) registrar(T.bienvenida);
 else {
   if (llegaLaCalle) registrar(dispositivo.tactil() ? T.llegaCalle.replace(' (tecla 6)', '') : T.llegaCalle);
-  ponerAlDia(Date.now());
+  ponerAlDia(ahoraJuego());
 }
 if (!enLinea) for (const t of avisosInicio) registrar(t);
 anunciarEvento(false);
