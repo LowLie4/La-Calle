@@ -1,7 +1,17 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.22.0';
+export const VERSION = '0.23.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.23.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Modo desarrollador (Ajustes → «Modo desarrollador»): una partida de pruebas aparte para probar el juego sin estropear nada. Pide una contraseña (la primera vez en cada dispositivo la creas, con al menos 6 caracteres, y después te la pide; «Cambiar contraseña» está en Ajustes). Solo se guarda un resumen SHA-256 con sal, nunca la contraseña; es una barrera contra curiosos, no seguridad real (todo el código va en el navegador). En el README se explica cómo fijar la contraseña con un hash en el código.',
+      'La partida de pruebas se guarda en su propia clave (la-calle:desarrollo) y se conserva para la próxima vez; tu partida real no se toca ni se guarda mientras estés dentro, y al salir (botón «Salir» de la franja roja del HUD, o Mayús + P) vuelves a ella tal cual estaba. No funciona dentro de una calle con amigos y la partida de pruebas no envía nada al servidor ni sincroniza.',
+      'Panel del modo (botón «Panel» o tecla P, con secciones plegables, pensado también para el móvil): ir a un local de cualquier línea y categoría (con la opción «con todo ya construido»: mejoras al máximo, recetas, muebles colocados y mejorados y almacén lleno), dinero (+1 000, +100 000, +100 M, cantidad exacta y dinero infinito), desbloquear todo (recetas, mejoras, muebles, misiones, fama y reseñas), prestigio (estrellas, total, vueltas e ingresos del local), tiempo (pausar, avanzar horas o días simulándolos de verdad, ir a una hora), eventos de calle de hoy y de mañana, los seis minijuegos sin cupo diario, colas llenas de clientes, estadísticas internas del local y exportar, importar o borrar la partida de pruebas.',
+      'Sin cambios en la partida real: la simulación no se toca (el modo vive en js/dev y js/ui/desarrollador.js), no cambia la versión del estado guardado y el reloj del juego es exactamente el de siempre fuera del modo.',
+    ],
+  },
   {
     version: '0.22.0',
     fecha: '2026-12-22',
