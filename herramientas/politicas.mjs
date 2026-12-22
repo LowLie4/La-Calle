@@ -2,7 +2,7 @@
 import {
   aplicarAccion, aplicarEnLocal, costeMejora, costeObjeto, costeMejoraObjeto, motivoObjetoBloqueado,
 } from '../js/sim/acciones.js';
-import { IDS_OBJETOS, nivelObjeto, BONUS_POR_NIVEL } from '../js/sim/datos/objetos.js';
+import { IDS_OBJETOS, nivelObjeto, BONUS_POR_NIVEL, esDecoracionNueva } from '../js/sim/datos/objetos.js';
 import { autocolocar, analizarPlano } from '../js/sim/plano.js';
 import {
   cumpleRequisito, costeInvestigacion, limitesCapacidad, estadisticasLocal, sueldoMejora, maxMejora, maxNivelObjeto,
@@ -17,6 +17,10 @@ export function reclamarDiarias(l) {
   for (const id of ['d0', 'd1', 'd2', 'bonus']) aplicarEnLocal(l, { tipo: 'reclamarDiaria', id });
 }
 
+// La decoración nueva de la 0.22.0 (con etiqueta de estilo) no entra en estas políticas, para que los informes de
+// equilibrio sigan dando las mismas cifras que antes. CON_DECORACION=1 la incluye (para probar su efecto).
+const omitirDecoracion = (tipo) => process.env.CON_DECORACION !== '1' && esDecoracionNueva(tipo);
+
 /** Compra siempre lo más barato que pueda (hasta 20 compras seguidas). Devuelve el estado nuevo. */
 export function codicioso(e, indice = e.jugador) {
   for (let k = 0; k < 20; k++) {
@@ -28,7 +32,7 @@ export function codicioso(e, indice = e.jugador) {
       if (!l.platos[id].desbloqueado && cumpleRequisito(l, p.requiere)) ops.push({ c: costeInvestigacion(id, l), a: { tipo: 'investigarPlato', id } });
     }
     for (const tipo of IDS_OBJETOS) {
-      if (motivoObjetoBloqueado(l, tipo)) continue;
+      if (motivoObjetoBloqueado(l, tipo) || omitirDecoracion(tipo)) continue;
       const c = costeObjeto(tipo, l.poseidos[tipo] ?? 0, l);
       if (c > l.dinero) continue;
       const posicion = autocolocar(l, tipo);
@@ -128,7 +132,7 @@ export function razonable(e, indice = e.jugador) {
       ops.push({ c, s: 0, p: (pend.recetas ? 6 : 1.5) / Math.max(1, c), a: { tipo: 'investigarPlato', id } });
     }
     for (const tipo of IDS_OBJETOS) {
-      if (motivoObjetoBloqueado(l, tipo)) continue; // exclusivo del prestigio aún sin desbloquear
+      if (motivoObjetoBloqueado(l, tipo) || omitirDecoracion(tipo)) continue; // exclusivo del prestigio aún sin desbloquear
       const posicion = autocolocar(l, tipo);
       if (!posicion) continue; // no cabe
       const c = costeObjeto(tipo, l.poseidos[tipo] ?? 0, l);

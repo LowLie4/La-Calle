@@ -4,6 +4,7 @@ import { PLATOS, IDS_PLATOS } from '../sim/datos/platos.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
 import {
   OBJETOS, IDS_OBJETOS, IDS_OBJETOS_PRESTIGIO, NIVEL_MAX_OBJETO, BONUS_POR_NIVEL, PROPINA_POR_NIVEL, nivelObjeto,
+  BONO_ESTILO, esDecoracionNueva, coincideEstilo, umbralesRepeticion,
 } from '../sim/datos/objetos.js';
 import {
   costeMejora, costeObjeto, valorVenta, nivelAVender, costeMejoraObjeto, precioMaximo, PRECIO_MINIMO, costeAspecto, costeLogo,
@@ -142,6 +143,17 @@ function efectosObjeto(def) {
   return partes;
 }
 
+/** Etiquetas de estilo de la decoración nueva (vacío en los objetos de antes): «Taberna · Rústico» o «Neutro». */
+export function textoEstilos(def) {
+  if (!Array.isArray(def.estilos)) return '';
+  return def.estilos.length ? def.estilos.map((e) => ESTILOS[e]?.nombre ?? e).join(' · ') : 'Neutro';
+}
+
+/** «+25 % con tu estilo» si el objeto es de decoración nueva y su estilo es el del local; si no, vacío. */
+export function textoBonoEstilo(tipo, estilo) {
+  return coincideEstilo(tipo, estilo) ? `+${Math.round(BONO_ESTILO * 100)} % con tu estilo` : '';
+}
+
 function textoEfectos(def) {
   return efectosObjeto(def).join(' · ');
 }
@@ -186,8 +198,8 @@ export function edicionNivelMueble(local, o) {
 /** Foto cuadrada del objeto (renderizada de su modelo 3D con herramientas/miniaturas.mjs). */
 function fotoObjeto(id, extra = '') {
   const def = OBJETOS[id];
-  // Los exclusivos del prestigio aún no tienen miniatura (herramientas/miniaturas.mjs): se enseña su icono.
-  const imagen = def.requierePrestigio
+  // Los exclusivos del prestigio y la decoración nueva (0.22.0) aún no tienen miniatura (herramientas/miniaturas.mjs): se enseña su icono.
+  const imagen = def.requierePrestigio || esDecoracionNueva(id)
     ? `<span class="foto-emoji" role="img" aria-label="${escapar(def.nombre)}">${def.icono}</span>`
     : `<img src="${BASE}miniaturas/${id}.png" alt="${escapar(def.nombre)}" width="256" height="256" loading="lazy" draggable="false">`;
   return `<div class="articulo-foto">
@@ -211,11 +223,20 @@ function tarjetaObjeto(local, id, colocados, modo, zonaDisponible) {
       ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar <kbd>Esc</kbd></button>'
       : botonPrecio('Comprar', coste, local.dinero, { accion: 'elegirObjeto', objeto: id });
   const chips = efectosObjeto(def).map((t) => `<span class="chip">${t}</span>`).join('');
+  // Decoración nueva: a qué estilo pertenece, el +25 % si es el del local y un aviso si ya tienes varias iguales.
+  let etiquetas = '';
+  if (esDecoracionNueva(id)) {
+    const bono = textoBonoEstilo(id, local.estilo);
+    const repetida = enPlano >= umbralesRepeticion(id)[0];
+    etiquetas = `<div class="chips etiquetas-estilo"><span class="chip estilo" title="Estilo de decoración al que pertenece">🎨 ${escapar(textoEstilos(def))}</span>`
+      + (bono ? `<span class="chip estilo-coincide" title="Es el estilo de tu local">✨ ${bono}</span>` : '')
+      + (repetida ? '<span class="chip repetida" title="Repetir lo mismo rinde menos ambiente">↘ rinde menos</span>' : '') + '</div>';
+  }
   return `<article class="articulo ${eligiendo ? 'elegida' : ''} ${zonaDisponible && local.dinero < coste ? 'caro' : ''}${bloqueo ? ' bloqueado' : ''}${def.requierePrestigio ? ' exclusivo' : ''}" data-objeto="${id}" title="${escapar(def.descripcion)}">
     ${fotoObjeto(id, enPlano ? `<span class="insignia" title="Colocados en tu local">× ${enPlano}</span>` : '')}
     <h3>${escapar(def.nombre)}</h3>
     <p class="articulo-desc">${escapar(def.descripcion)}</p>
-    <div class="chips">${chips}</div>
+    <div class="chips">${chips}</div>${etiquetas}
     ${boton}
   </article>`;
 }

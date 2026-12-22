@@ -1,6 +1,6 @@
 # Fase 6 · Qué hacer después (plan, en marcha)
 
-Plan ordenado de lo que queda por hacer. Hecho: 0.1 (aspecto del local, 0.20.0) y A2 (prestigio, 0.21.0). Se pensó a partir de lo que dicen los jugadores de
+Plan ordenado de lo que queda por hacer. Hecho: 0.1 (aspecto del local, 0.20.0), A2 (prestigio, 0.21.0) y 0.2 (decoración con sentido, 0.22.0). Se pensó a partir de lo que dicen los jugadores de
 juegos idle y de restaurantes (prestigio, logros, personalización, que el progreso no se rompa, nada de anuncios) y de lo
 que el usuario ha ido proponiendo. Cada bloque se hace en su rama y su PR, sin apilar PRs.
 
@@ -22,7 +22,8 @@ Estado nuevo: campo `apariencia` en el local (paredes, suelo, toldo, logo, unifo
   elegir material y color de paredes y suelo por zona (se reutilizan las texturas CC0 de ambientCG), color del toldo y
   tipo de rótulo, un logo de un conjunto cerrado de iconos y colores, y color de uniformes y gorros del personal. La
   fachada y el logo se ven también cuando un amigo visita el local o mira la calle.
-- **0.2 Más decoración con sentido:** unos 20–25 objetos decorativos nuevos (cuadros, cortinas, acuario, neón, chimenea,
+- **0.2 Más decoración con sentido:** ✅ Hecho en 0.22.0 (24 objetos, estilos con +25 %, rendimiento decreciente 3/6 en lo nuevo y
+  umbrales altos en lo antiguo; detalles en el README, sección «Decoración con sentido»). Planteamiento original: unos 20–25 objetos decorativos nuevos (cuadros, cortinas, acuario, neón, chimenea,
   farolillos, estantería de vinos…), cada uno con una etiqueta de estilo: los del estilo del local rinden más ambiente.
   Rendimiento decreciente por repetir el mismo objeto (diez plantas no valen diez veces una), para empujar a mezclar.
 - **0.3 Premios que se enseñan:** trofeos y detalles que solo se ganan jugando (logros, subir de categoría, temporadas,

@@ -12,7 +12,7 @@
 import { BOTS_POR_CALLE, NOMBRES_BOTS, ESTRATEGIAS, IDS_ESTRATEGIAS } from './datos/bots.js';
 import { IDS_MEJORAS } from './datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from './datos/platos.js';
-import { IDS_OBJETOS, OBJETOS } from './datos/objetos.js';
+import { IDS_OBJETOS, OBJETOS, esDecoracionNueva } from './datos/objetos.js';
 import { CATEGORIAS } from './datos/categorias.js';
 import {
   crearLocal, cumpleRequisito, limitesCapacidad, estadisticasLocal, precioReferencia, costeInvestigacion, sueldoMejora,
@@ -152,8 +152,9 @@ function candidatos(local, analisis, r) {
     lista.push({ coste, puntos: puntuar('receta', coste), accion: { tipo: 'investigarPlato', id } });
   }
   for (const tipo of IDS_OBJETOS) {
-    // Los exclusivos del prestigio no son para los bots (y no se miran: así no gastan números del generador).
-    if (peso(tipo) === 0 || OBJETOS[tipo].requierePrestigio) continue;
+    // Los exclusivos del prestigio y la decoración nueva (0.22.0) no son para los bots (y no se miran: así no
+    // gastan números del generador y su secuencia de compras es la de siempre).
+    if (peso(tipo) === 0 || OBJETOS[tipo].requierePrestigio || esDecoracionNueva(tipo)) continue;
     const coste = costeObjeto(tipo, local.poseidos[tipo] ?? 0, local);
     lista.push({ coste, puntos: puntuar(tipo, coste), accion: { tipo: 'comprarObjeto', objeto: tipo } });
   }

@@ -346,6 +346,10 @@ kbd {
 }
 .chips { display: flex; flex-wrap: wrap; gap: 0.2rem; }
 .chip { font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: #f1e7d6; color: var(--madera); white-space: nowrap; }
+/* Decoración nueva: etiqueta de estilo, bono del estilo del local y aviso de repetición (Tienda). */
+.etiquetas-estilo .chip.estilo { background: #e6eadb; color: #4f5a2a; }
+.etiquetas-estilo .chip.estilo-coincide { background: #f6e3a1; color: #6a4a00; font-weight: 600; }
+.etiquetas-estilo .chip.repetida { background: #f3d9cf; color: #8a3a22; }
 .articulo .boton { margin-top: auto; width: 100%; }
 .articulo .boton + .boton { margin-top: 0.25rem; }
 
