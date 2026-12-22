@@ -14,6 +14,7 @@ import { ARREGLOS_UI } from './arreglos/index.js';
 import { T } from '../../textos.js';
 import { motivoNoMinijuego } from '../../sim/minijuegos.js';
 import { formatearMonedas } from '../../formato.js';
+import { SABOTAJES } from '../../sim/datos/sabotajes.js';
 
 export const CLAVE_MINIJUEGOS = 'la-calle:minijuegos';
 export const VIDA_BOLITA_MS = 60000; // lo que dura la bolita si no se pulsa
@@ -253,16 +254,33 @@ export function crearControlador({
     return true;
   }
 
-  /** Prueba de un arreglo sin sabotaje ni servidor (consola y modo desarrollador): no cambia nada en la partida. */
+  /**
+   * Prueba de un arreglo sin sabotaje ni servidor (consola y modo desarrollador): no cambia nada en la partida. `extra.variante`
+   * elige la variante (la primera del juego si no se da).
+   */
   function probarArreglo(id, extra = {}) {
+    if (typeof id !== 'string' || !Object.hasOwn(ARREGLOS_UI, id)) return false;
+    const primera = Object.keys(ARREGLOS_UI[id].variantes ?? {})[0] ?? 'mancha';
     return abrirArreglo({
       juego: id,
       opciones: {
-        variante: 'mancha', semilla: Math.floor(azar() * 4294967296), antigrafiti: false, prueba: true,
+        variante: primera, semilla: Math.floor(azar() * 4294967296), antigrafiti: false, prueba: true,
         alTerminar: () => ({ ok: true, icono: '🧪', titulo: T.sabotaje.limpieza.prueba.titulo, detalle: T.sabotaje.limpieza.prueba.detalle }),
         ...extra,
       },
     });
+  }
+
+  /**
+   * Resuelve lo que se pide por la consola para probar un arreglo: el id del juego ('limpieza'), el juego con su variante
+   * ('espantar:palomas') o el id de un sabotaje ('palomas'). Devuelve { juego, variante } o null.
+   */
+  function resolverArreglo(id) {
+    if (typeof id !== 'string') return null;
+    const [juego, variante] = id.split(':');
+    if (Object.hasOwn(ARREGLOS_UI, juego)) return { juego, variante: variante || undefined };
+    if (Object.hasOwn(SABOTAJES, id) && Object.hasOwn(ARREGLOS_UI, SABOTAJES[id].arreglo ?? '')) return { juego: SABOTAJES[id].arreglo, variante: id };
+    return null;
   }
 
   // «✕» y Escape (que el diálogo atiende solo) cierran sin recompensa; la bolita sigue hasta que caduque.
@@ -302,7 +320,8 @@ export function crearControlador({
     bolitaVisible: () => (visible && bolita ? { id: bolita.uid, icono: bolita.icono, ancla: bolita.ancla } : null),
     /** Hace salir ya una bolita (de un minijuego concreto, si se da su id). Útil para probar a mano. */
     forzar(id = null) {
-      if (id !== null && Object.hasOwn(ARREGLOS_UI, id)) return !sesion && probarArreglo(id); // un arreglo no es una bolita: se abre ya
+      const arreglo = resolverArreglo(id);
+      if (arreglo) return !sesion && probarArreglo(arreglo.juego, arreglo.variante ? { variante: arreglo.variante } : {}); // un arreglo no es una bolita: se abre ya
       if (!activado() || sesion) return false;
       if (id !== null && !MINIJUEGOS_UI[id]) return false;
       crear(ahora(), id);

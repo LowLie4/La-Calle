@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.30.0';
+export const VERSION = '0.31.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.31.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Ya están los diez sabotajes: además de pintada, basura y reseña falsa, ahora puedes gastar moscas en la sala, palomas en la terraza, reservas fantasma, una rueda pinchada al proveedor, un apagón, una charanga a todo volumen y una inspección de sanidad. El diálogo de «Gastar una broma» los agrupa en tres apartados (fachada y acera, dentro del local, papeles y proveedores) y se desplaza bien en el móvil.',
+      'Cuatro minijuegos nuevos para arreglarlas tú, gratis, sin tiempo límite ni forma de fallar (y puedes dejarlos a medias): espantar las moscas a manotazos o las palomas con la escoba; desmentir la reseña falsa comparándola con tu carta, tachar las reservas inventadas o entregar a sanidad los papeles en el orden que pide; cambiar la rueda de la furgoneta (aflojar en cruz, sacar, poner y apretar); y volver a conectar los cables del apagón (cada color lleva su símbolo) o bajar los mandos de la charanga en el orden en que suenan. Si sale rápido y sin errores es «perfecto» y la protección dura el doble. La reseña dudosa de Opiniones también se desmiente jugando.',
+      'En la calle en 3D se ve cada broma: el enjambre de moscas (que salen volando al arreglarlo), las palomas picoteando (que levantan el vuelo), las tarjetas «Reservado» y un fantasma, la furgoneta ladeada con su triángulo y su intermitente, el altavoz que vibra y suelta notas, los conos y la cinta de sanidad y un globo con «★☆☆☆☆» sobre el tejado. En el apagón se apaga la luz de ese local —la sala, el rótulo, las bombillas y la puerta— pero no las del resto de la calle. Dentro del local se ven las que pasan allí (el apagón baja la luz, sin dejarte a oscuras). Con la calidad baja, la mitad de bichos y notas.',
+      'Sonidos nuevos, hechos por código: manotazo, zumbido de mosca, aleteo, papeles, chispa, tuerca, pinchazo, enchufe y los cuatro mandos del altavoz. Cada sabotaje suena a su manera al llegar.',
+      'Modo desarrollador: un botón por cada minijuego de arreglo (los diez sabotajes) y, en la consola, laCalle.minijuegos.forzar(\'espantar:palomas\') o forzar(\'apagon\'). Para ver cada efecto en 3D, recíbelo desde la sección Sabotajes.',
+    ],
+  },
   {
     version: '0.30.0',
     fecha: '2026-12-22',

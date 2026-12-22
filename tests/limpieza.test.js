@@ -471,7 +471,7 @@ test('terminado: no queda nada que guardar y nada más cambia', () => {
 // ---------- Registro, hueco de S2 y textos ----------
 
 test('ARREGLOS_UI: limpieza cumple el contrato de un arreglo', () => {
-  assert.deepEqual(IDS_ARREGLOS, ['limpieza']);
+  assert.ok(IDS_ARREGLOS.includes('limpieza')); // S4 añade espantar, desmentir, rueda y cables (tests/arreglos.test.js)
   const m = ARREGLOS_UI.limpieza;
   assert.equal(m.id, 'limpieza');
   assert.equal(typeof m.iniciar, 'function');
@@ -514,9 +514,10 @@ test('opcionesDeArreglo: el minijuego va primero y es gratis; pagar sigue ahí',
   }
 });
 
-test('opcionesDeArreglo: sin minijuego (todavía) solo se puede pagar', () => {
+test('opcionesDeArreglo: con un id que no existe o sin minijuego registrado solo se puede pagar', () => {
   const e = calle();
-  ponerSabotaje(e, 0, 'resena_falsa', e.intervalo);
+  ponerSabotaje(e, 0, 'mancha', e.intervalo);
   const l = e.locales[0];
-  assert.deepEqual(opcionesDeArreglo(l, l.sabotajes.activos[0], e.intervalo).map((o) => o.modo), ['pagar']);
+  const activo = { ...l.sabotajes.activos[0], id: 'inventado' };
+  assert.deepEqual(opcionesDeArreglo(l, activo, e.intervalo).map((o) => o.modo), ['pagar']);
 });

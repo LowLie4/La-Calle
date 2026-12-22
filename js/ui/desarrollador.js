@@ -7,6 +7,7 @@ import { T } from '../textos.js';
 import { formatearNumero } from '../formato.js';
 import { prestigioDe } from '../sim/datos/prestigio.js';
 import { MINIJUEGOS_UI, IDS_MINIJUEGOS } from './minijuegos/index.js';
+import { ARREGLOS_UI } from './minijuegos/arreglos/index.js';
 import {
   catalogoLineas, irALocal, monedas, sumarDinero, fijarDinero, DINERO_TOPE, reponerDinero, sobreLocal,
   desbloquearRecetas, desbloquearMejoras, construirMuebles, cumplirMisiones, famaMaxima, resenasBuenas, desbloquearTodo,
@@ -25,6 +26,12 @@ const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eve
 const REFRESCO_MS = 1000;
 
 /** Número escrito por una persona («1 000», «2,5»): NaN si no lo es. */
+/** Todas las variantes de los minijuegos de arreglo, para los botones de prueba: [{ juego, variante, icono, titulo }]. */
+function variantesDeArreglos() {
+  return Object.entries(ARREGLOS_UI).flatMap(([juego, m]) => Object.entries(m.variantes ?? {})
+    .map(([variante, v]) => ({ juego, variante, icono: v.icono ?? m.icono, titulo: v.titulo ?? m.titulo })));
+}
+
 function leerNumero(texto) {
   const t = String(texto ?? '').replace(/\s/g, '').replace(',', '.');
   return t === '' ? NaN : Number(t);
@@ -274,7 +281,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <h4>${sa.limpiezaTitulo}</h4>
         <p class="nota">${sa.limpiezaNota}</p>
         <label class="dev-check"><input type="checkbox" data-campo="sinFrotar"${vals.sinFrotar ? ' checked' : ''}> ${sa.sinFrotar}</label>
-        <div class="dev-filas">${boton(sa.limpiezaMancha, 'probarLimpieza', 'mancha')}${boton(sa.limpiezaBasura, 'probarLimpieza', 'basura')}</div>
+        <div class="dev-filas">${variantesDeArreglos().map(({ juego, variante, icono, titulo }) => boton(`${icono} ${esc(titulo)}`, 'probarArreglo', `${juego}:${variante}`)).join('')}</div>
         <h4>${sa.defensas}</h4>
         <div class="dev-filas">${IDS_DEFENSAS.map((id) => boton(`${DEFENSAS[id].icono} ${esc(DEFENSAS[id].nombre)}`, 'defensa', id)).join('')}</div>
         <h4>${sa.malaFama}</h4>
@@ -503,6 +510,20 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       const nuevo = alternarDefensa(estado(), id);
       ganchos.aplicar(nuevo);
       decir(tx.sabotajes.hechoDefensa(DEFENSAS[id].nombre, defensaLista(localDe(nuevo), id, nuevo.intervalo)));
+    },
+    /** Abre una prueba del minijuego de arreglo `juego:variante` (cualquiera de ARREGLOS_UI). La casilla «sin frotar» solo vale para la limpieza. */
+    probarArreglo(arg) {
+      const [juego, variante] = String(arg).split(':');
+      if (!Object.hasOwn(ARREGLOS_UI, juego)) { decir(tx.errorGeneral, true); return; }
+      cerrarPanel(); // con un diálogo abierto no se puede abrir el minijuego
+      const extra = { ...(variante ? { variante } : {}), ...(juego === 'limpieza' ? { antigrafiti: Boolean(vals.sinFrotar) } : {}) };
+      if (!minijuegos.probarArreglo(juego, extra)) {
+        abrirPanel();
+        decir(tx.errorGeneral, true);
+        return;
+      }
+      const v = ARREGLOS_UI[juego].variantes?.[variante] ?? ARREGLOS_UI[juego];
+      ganchos.avisar(tx.sabotajes.arregloLanzado(v.titulo), 2500);
     },
     probarLimpieza(variante) {
       cerrarPanel(); // con un diálogo abierto no se puede abrir el minijuego

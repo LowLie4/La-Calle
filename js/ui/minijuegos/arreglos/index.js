@@ -5,14 +5,20 @@
 //
 // Contrato de cada uno (como el de ../ayudas.js, con lo que cambia):
 //   export default {
-//     id,                    // el mismo que `arreglo` en js/sim/datos/sabotajes.js ('limpieza', luego 'espantar', 'desmentir'…)
+//     id,                    // el mismo que `arreglo` en js/sim/datos/sabotajes.js: 'limpieza', 'espantar', 'desmentir', 'rueda', 'cables'
 //     nombre, icono, titulo, instrucciones, instruccionesTactil?, variantes?  // variantes: { id: { icono, titulo, instrucciones, instruccionesTactil } }
+//                            // la variante es el id del SABOTAJE que se arregla (mancha, basura, moscas, palomas, resena_falsa,
+//                            // reserva_fantasma, inspeccion, proveedor, apagon, ruido): `opcionesDeArreglo` la pasa tal cual
 //     iniciar(contenedor, { terminar, tactil, variante, semilla, antigrafiti, progreso, sonido, pared, toldo, nombre })
 //       → { destruir(), guardar() → avance (JSON simple) | null }
 //   }
 // `terminar('perfecto' | 'bien')` se llama una sola vez, al acabar (nunca hay «fallo»). `guardar()` devuelve lo que hay que
 // pasar como `progreso` para retomarlo; `null` si todavía no se ha empezado.
 import limpieza from './limpieza.js';
+import espantar from './espantar.js';
+import desmentir from './desmentir.js';
+import rueda from './rueda.js';
+import cables from './cables.js';
 
-export const ARREGLOS_UI = { limpieza };
+export const ARREGLOS_UI = { limpieza, espantar, desmentir, rueda, cables };
 export const IDS_ARREGLOS = Object.keys(ARREGLOS_UI);

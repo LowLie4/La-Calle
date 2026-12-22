@@ -12,77 +12,121 @@ import { formatearMonedas } from '../formato.js';
 
 /**
  * Lo que la interfaz sabe de cada sabotaje, además del catálogo de la simulación.
- *  listo:    ¿se ofrece ya en el diálogo? En S2 solo mancha, basura y reseña falsa; S4 activa el resto (junto con su
- *            minijuego de arreglo y su efecto en 3D).
+ *  listo:    ¿se ofrece ya en el diálogo? Desde S4 están los diez (cada uno con su minijuego de arreglo y su efecto en 3D).
+ *  grupo:    en qué apartado del diálogo se agrupa: 'fachada' | 'sala' | 'papeleo' (T.sabotaje.dialogo.grupos).
+ *  iconoArreglo, jugar: el icono y el texto del botón para arreglarlo jugando; sonidoLlegada: el efecto con el que llega el aviso.
  *  victima:  lo que lee la víctima en su aviso (anónimo).
  *  novedad:  lo que lee el resto de la calle en las novedades.
- *  arreglo:  cómo se quita (el minijuego es de S3 y S4: por ahora se paga).
+ *  arreglo:  cómo se quita (jugando al minijuego o pagando).
  *  sinGracia: por qué «Aquí no tendría gracia» en ese sabotaje.
  */
 export const CATALOGO_UI = {
   mancha: {
     listo: true,
+    grupo: 'fachada',
+    iconoArreglo: '🧽',
+    jugar: '🧽 Limpiar jugando',
+    sonidoLlegada: 'risita',
     victima: 'Alguien ha pintado tu fachada',
     novedad: (n) => `La fachada de ${n} ha amanecido pintada.`,
     arreglo: 'Se limpia con agua y cepillo.',
   },
   resena_falsa: {
     listo: true,
+    grupo: 'papeleo',
+    iconoArreglo: '🗣️',
+    jugar: '🗣️ Desmentirla jugando',
+    sonidoLlegada: 'risita',
     victima: 'Alguien ha publicado una reseña falsa sobre tu local',
     novedad: (n) => `${n} ha recibido una reseña muy sospechosa.`,
     arreglo: 'Se desmiente: derecho de réplica.',
   },
   moscas: {
-    listo: false,
+    listo: true,
+    grupo: 'sala',
+    iconoArreglo: '🪰',
+    jugar: '🪰 Espantar jugando',
+    sonidoLlegada: 'zumbido',
     victima: 'Alguien ha soltado un bote de moscas en tu sala',
     novedad: (n) => `Hay moscas de más en el local de ${n}.`,
     arreglo: 'Se espantan a manotazos.',
   },
   basura: {
     listo: true,
+    grupo: 'fachada',
+    iconoArreglo: '🗑️',
+    jugar: '🧹 Recoger jugando',
+    sonidoLlegada: 'risita',
     victima: 'Alguien ha dejado basura en tu puerta',
     novedad: (n) => `Alguien ha dejado bolsas de basura en la puerta de ${n}.`,
     arreglo: 'Se recoge y se friega la acera.',
   },
   palomas: {
-    listo: false,
+    listo: true,
+    grupo: 'fachada',
+    iconoArreglo: '🕊️',
+    jugar: '🕊️ Espantar jugando',
+    sonidoLlegada: 'aleteo',
     victima: 'Alguien ha llenado tu terraza de pan para las palomas',
     novedad: (n) => `Las palomas han tomado la terraza de ${n}.`,
     arreglo: 'Se espantan con una escoba.',
     sinGracia: 'No tiene terraza.',
   },
   reserva_fantasma: {
-    listo: false,
+    listo: true,
+    grupo: 'sala',
+    iconoArreglo: '📒',
+    jugar: '📒 Tachar jugando',
+    sonidoLlegada: 'risita',
     victima: 'Alguien ha hecho reservas a nombre de nadie',
     novedad: (n) => `${n} tiene mesas reservadas a nombre de nadie.`,
     arreglo: 'Se tachan las reservas falsas.',
   },
   proveedor: {
-    listo: false,
+    listo: true,
+    grupo: 'papeleo',
+    iconoArreglo: '🛞',
+    jugar: '🛞 Cambiar la rueda',
+    sonidoLlegada: 'pinchazo',
     victima: 'Alguien ha pinchado la furgoneta de tu proveedor',
     novedad: (n) => `La furgoneta del proveedor de ${n} ha amanecido con una rueda pinchada.`,
     arreglo: 'Se cambia la rueda.',
   },
   apagon: {
-    listo: false,
+    listo: true,
+    grupo: 'sala',
+    iconoArreglo: '💡',
+    jugar: '💡 Conectar jugando',
+    sonidoLlegada: 'chispa',
     victima: 'Alguien ha quitado los fusibles de tu local',
     novedad: (n) => `Se han ido los plomos en el local de ${n}.`,
     arreglo: 'Se vuelven a conectar los cables.',
     sinGracia: 'El apagón solo luce entre las 20:30 y las 22:30.',
   },
   ruido: {
-    listo: false,
+    listo: true,
+    grupo: 'fachada',
+    iconoArreglo: '📢',
+    jugar: '📢 Bajar el volumen',
+    sonidoLlegada: 'risita',
     victima: 'Alguien ha puesto una charanga a todo volumen frente a tu puerta',
     novedad: (n) => `Una charanga ha montado un concierto frente al local de ${n}.`,
     arreglo: 'Se baja el volumen.',
   },
   inspeccion: {
-    listo: false,
+    listo: true,
+    grupo: 'sala',
+    iconoArreglo: '📋',
+    jugar: '📋 Presentar papeles',
+    sonidoLlegada: 'risita',
     victima: 'Alguien ha avisado a sanidad para que inspeccione tu local',
     novedad: (n) => `Sanidad ha pasado a inspeccionar el local de ${n}.`,
     arreglo: 'Se presentan los papeles en regla.',
   },
 };
+
+/** Apartados del diálogo, en orden. */
+export const GRUPOS_SABOTAJES = ['fachada', 'sala', 'papeleo'];
 
 /** Ids de los sabotajes que se ofrecen hoy en el diálogo, en el orden del catálogo. */
 export const IDS_SABOTAJES_LISTOS = IDS_SABOTAJES.filter((id) => CATALOGO_UI[id]?.listo === true);

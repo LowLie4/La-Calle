@@ -6,17 +6,22 @@
 // la capa vuelve a colocarlo todo sin fundido; cuando cambia el sabotaje de un local, el nuevo aparece y el viejo se desvanece
 // (la pintada se «limpia» poco a poco).
 //
-// Sabotajes que esta capa todavía no dibuja (los de S4) se ignoran sin error.
+// Los diez sabotajes tienen su efecto (mancha y basura en constructoresSabotaje.js; el resto en
+// constructoresSabotajeCatalogo.js). Un id que no esté en el registro se ignora sin error.
+//
+// Apagón: además de dibujar su caja de fusibles, el apagón da `luzDe(indice)` (de 0 a 1): la calle se lo aplica a las luces
+// de ESE local (sala, rótulo, puerta, bombillas) y a ninguna otra, ni a las farolas.
 import * as THREE from 'three';
 import { crearKit, construirPintada, construirBasura, construirCamara, construirAlarma, construirVigilante } from './constructoresSabotaje.js';
+import { CONSTRUCTORES_CATALOGO } from './constructoresSabotajeCatalogo.js';
 
 const SEGUNDOS_DE_FUNDIDO = 1.3;
-const CONSTRUCTORES_DE_SABOTAJE = { mancha: construirPintada, basura: construirBasura };
+export const CONSTRUCTORES_DE_SABOTAJE = Object.freeze({ mancha: construirPintada, basura: construirBasura, ...CONSTRUCTORES_CATALOGO });
 
 /**
  * escena: la escena de three de la calle. calidad: 'baja' | 'media' | 'alta' (con la baja, la mitad de papeles y vaho y
  * texturas más pequeñas).
- * Devuelve { actualizar(edificios, locales, t, dt), fijarCalidad(c), info(), dispose() }.
+ * Devuelve { actualizar(edificios, locales, t, dt), fijarCalidad(c), luzDe(indice), info(), dispose() }.
  */
 export function crearCapaSabotajes(escena, { calidad = 'media' } = {}) {
   const raiz = new THREE.Group();
@@ -26,12 +31,12 @@ export function crearCapaSabotajes(escena, { calidad = 'media' } = {}) {
   let calidadActual = calidad;
   let anclaje = null; // el arreglo `edificios` con el que se colocó todo
   let rehacer = false;
-  const entradas = new Map(); // índice del local → { raiz, sab, saliendo: [], camara, alarma, vigilante }
+  const entradas = new Map(); // índice del local → { raiz, sab, saliendo: [], camara, alarma, vigilante, luz }
 
   function crearEntrada() {
     const g = new THREE.Group();
     raiz.add(g);
-    return { raiz: g, sab: null, saliendo: [], camara: null, alarma: null, vigilante: null };
+    return { raiz: g, sab: null, saliendo: [], camara: null, alarma: null, vigilante: null, luz: 1 };
   }
 
   function quitar(item) {
@@ -92,7 +97,7 @@ export function crearCapaSabotajes(escena, { calidad = 'media' } = {}) {
         entrada.sab = null;
       }
       if (quiere && !entrada.sab) {
-        const item = CONSTRUCTORES_DE_SABOTAJE[quiere.id](kit, f, quiere.semilla);
+        const item = CONSTRUCTORES_DE_SABOTAJE[quiere.id](kit, f, quiere.semilla, { interior: false, mesas: f.mesas ?? [], terraza: f.terraza ?? [], techo: f.techo ?? null, zBase: 0 });
         item.uid = quiere.uid;
         item.o = reciente ? 1 : 0;
         item.fijarOpacidad(item.o);
@@ -111,6 +116,11 @@ export function crearCapaSabotajes(escena, { calidad = 'media' } = {}) {
         if (s.o <= 0) { quitar(s); entrada.saliendo.splice(i, 1); } else s.actualizar(t);
       }
 
+      // --- La luz que le queda al local (solo el apagón la baja; al arreglarlo, sube con el fundido) ---
+      let luz = 1;
+      for (const s of [entrada.sab, ...entrada.saliendo]) if (s?.luz) luz = Math.min(luz, 1 - s.o * (1 - s.luz(t)));
+      entrada.luz = luz;
+
       // --- Las defensas que se ven ---
       const d = vis?.defensas ?? {};
       conmutar(entrada, 'camara', d.camara === true, () => construirCamara(kit, f));
@@ -128,17 +138,24 @@ export function crearCapaSabotajes(escena, { calidad = 'media' } = {}) {
     rehacer = true;
   }
 
+  /** Cuánta luz le queda al local `indice` (1: normal; un apagón la baja casi a 0). Los índices que no conoce, 1. */
+  function luzDe(indice) {
+    return entradas.get(indice)?.luz ?? 1;
+  }
+
   function info() {
     let pintadas = 0, basuras = 0, saliendo = 0, camaras = 0, alarmas = 0, vigilantes = 0;
+    const porSabotaje = {}; // nombre del efecto (el id del sabotaje, salvo 'pintada' que es la mancha) → cuántos hay
     for (const e of entradas.values()) {
       if (e.sab?.obj.name === 'pintada') pintadas++;
       if (e.sab?.obj.name === 'basura') basuras++;
+      if (e.sab) porSabotaje[e.sab.obj.name] = (porSabotaje[e.sab.obj.name] ?? 0) + 1;
       saliendo += e.saliendo.length;
       if (e.camara) camaras++;
       if (e.alarma) alarmas++;
       if (e.vigilante) vigilantes++;
     }
-    return { calidad: calidadActual, locales: entradas.size, pintadas, basuras, saliendo, camaras, alarmas, vigilantes, texturas: kit.texturas.info() };
+    return { calidad: calidadActual, locales: entradas.size, pintadas, basuras, porSabotaje, saliendo, camaras, alarmas, vigilantes, texturas: kit.texturas.info() };
   }
 
   function dispose() {
@@ -148,5 +165,5 @@ export function crearCapaSabotajes(escena, { calidad = 'media' } = {}) {
     anclaje = null;
   }
 
-  return { actualizar, fijarCalidad, info, dispose };
+  return { actualizar, fijarCalidad, luzDe, info, dispose };
 }

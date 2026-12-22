@@ -1023,7 +1023,7 @@ function detalleConsejo(causa, local, stats) {
 /**
  * La reseña falsa de un sabotaje, arriba en Opiniones y marcada como dudosa. No está en `local.opiniones`: no cuenta
  * para la nota media, el diagnóstico ni las estrellas de prestigio. La frase y el autor salen de la semilla del sabotaje.
- * «Desmentirla» es el derecho de réplica: en S2 se paga (el minijuego `desmentir` llega en S4).
+ * «Desmentirla» es el derecho de réplica: se paga, o desde S4 se juega el minijuego `desmentir` (gratis, `jugarArreglo`).
  */
 export function seccionResenaDudosa(estado, local) {
   const a = sabotajeActivo(local);
@@ -1040,8 +1040,11 @@ export function seccionResenaDudosa(estado, local) {
       <small>— ${escapar(r.autor)} · ${t.perfil}</small>
     </li></ul>
     <p class="nota">${t.nota(duracionReal(a.queda))}</p>
-    <button type="button" class="boton comprar" data-accion="arreglarSabotaje" data-uid="${a.uid}" data-coste="${coste}" title="${escapar(t.desmentirTitulo)}"
-      ${local.dinero < coste ? 'disabled' : ''}><small>${t.desmentir}</small><b>🪙 ${formatearMonedas(coste)}</b></button>
+    <div class="resena-botones">
+      <button type="button" class="boton principal" data-accion="jugarArreglo" data-uid="${a.uid}" title="${escapar(t.desmentirJugandoTitulo)}">${t.desmentirJugando}</button>
+      <button type="button" class="boton comprar" data-accion="arreglarSabotaje" data-uid="${a.uid}" data-coste="${coste}" title="${escapar(t.desmentirTitulo)}"
+        ${local.dinero < coste ? 'disabled' : ''}><small>${t.desmentir}</small><b>🪙 ${formatearMonedas(coste)}</b></button>
+    </div>
   </section>`;
 }
 

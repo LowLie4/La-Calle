@@ -750,7 +750,8 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'reclamarDiaria') ejecutar({ tipo: 'reclamarDiaria', id });
   else if (accion === 'comprarDefensa') ejecutar({ tipo: 'comprarDefensa', id });
   else if (accion === 'reglaSabotajes') cambiarReglaSabotajes(b.dataset.valor === 'si');
-  else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' }); // S3: aquí también podrá ser el minijuego «desmentir» (S4)
+  else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' });
+  else if (accion === 'jugarArreglo') sabotajes.jugarArreglo(); // el minijuego de arreglo (gratis); la reseña falsa se desmiente también desde Opiniones
 });
 
 /** Interruptor del anfitrión (pestaña Calle). Apagar pide confirmación: quita los sabotajes que haya y tiene espera. */
@@ -1508,7 +1509,7 @@ Object.defineProperty(window, 'laCalle', {
     sonido: () => sonido.estado(),
     /** Minijuegos de ayuda (para probar a mano): info(), forzar(id) saca una bolita ya, abrir() la pulsa. */
     minijuegos: { info: () => minijuegos.info(), forzar: (id) => minijuegos.forzar(id), abrir: () => minijuegos.abrir(),
-      /** Arreglos de sabotaje (S3): forzar('limpieza') abre ya una prueba (sin sabotaje); probarArreglo('limpieza', { variante: 'basura' }) elige variante. */
+      /** Arreglos de sabotaje (S3 y S4): forzar('limpieza'), forzar('espantar:palomas') o forzar('apagon') abren ya una prueba (sin sabotaje); probarArreglo('cables', { variante: 'ruido' }) elige variante. */
       probarArreglo: (id, extra) => minijuegos.probarArreglo(id, extra),
       pantallaDeBolita: () => vista3d?.pantallaDeBolita() ?? null },
     /** Nieve de Navidad (solo para probar): nieve.info(), nieve.forzar(true | false | null). Con `?nieve` en la URL se fuerza fuera de temporada. */

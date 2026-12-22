@@ -1,5 +1,6 @@
 // Constructores de lo que los sabotajes dejan ver en la fachada de la calle en 3D (docs/sabotaje.md, 6.5): las manchas de
 // pintura, la basura de la acera, la cámara de seguridad con su piloto rojo, la alarma con su luz y el vigilante.
+// (Los otros ocho sabotajes están en constructoresSabotajeCatalogo.js; comparten el `kit` y el contrato de aquí.)
 //
 // Cada constructor devuelve un objeto { obj, fijarOpacidad(o), actualizar(t), dispose() }:
 //   obj: el THREE.Object3D (en coordenadas de mundo de la calle: la fachada está en z = 0 y la acera llega hasta z = ACERA)
@@ -17,7 +18,7 @@ import { crearPersonaje, animarQuieto } from '../interior3d/personajes.js';
 const Z_PINTURA = 0.062; // justo delante del zócalo y los pilares (z ≈ 0,05)
 const Y_TOPE_PINTURA = 1.4; // la pintura no sube al rótulo (que empieza hacia 1,46)
 
-const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
+export const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
 const suave = (o) => o * o * (3 - 2 * o);
 
 /** Geometrías y texturas compartidas por todos los objetos de una capa. */
@@ -26,6 +27,9 @@ export function crearKit(calidad = 'media') {
   const geo = {
     plano: new THREE.PlaneGeometry(1, 1),
     esfera: new THREE.SphereGeometry(0.5, 10, 8),
+    esferaBaja: new THREE.SphereGeometry(0.5, 7, 5), // moscas y palomas: muchas copias, poco detalle
+    cono: new THREE.ConeGeometry(0.5, 1, 10),
+    prisma: new THREE.CylinderGeometry(0.5, 0.5, 1, 3), // el triángulo de aviso
     nudo: new THREE.ConeGeometry(0.1, 0.22, 6),
     caja: new THREE.BoxGeometry(1, 1, 1),
     cilindro: new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
@@ -43,7 +47,7 @@ export function crearKit(calidad = 'media') {
 }
 
 /** Un material propio (se libera con el objeto que lo usa). */
-const material = (opciones) => new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0, ...opciones });
+export const material = (opciones) => new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0, ...opciones });
 
 // ---------- Pintada ----------
 /**

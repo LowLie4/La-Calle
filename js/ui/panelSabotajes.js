@@ -23,7 +23,7 @@ import { msDesdeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas } from '../formato.js';
 import { vecinoDePrueba } from '../dev/herramientas.js';
 import {
-  IDS_SABOTAJES_LISTOS, datosUi, explicarMotivo, MOTIVOS_UI, duracionReal, cuentaAtras, textoResultado,
+  IDS_SABOTAJES_LISTOS, GRUPOS_SABOTAJES, datosUi, explicarMotivo, MOTIVOS_UI, duracionReal, cuentaAtras, textoResultado,
 } from './textosSabotajes.js';
 
 const tx = T.sabotaje;
@@ -138,6 +138,16 @@ export function crearPanelSabotajes(ctx) {
     </li>`;
   }
 
+  /** Un apartado del diálogo (fachada, sala, papeleo): su título y sus bromas. Vacío si no hay ninguna lista en él. */
+  function htmlGrupo(e, k, grupo) {
+    const ids = IDS_SABOTAJES_LISTOS.filter((id) => datosUi(id).grupo === grupo);
+    if (!ids.length) return '';
+    return `<section class="sab-grupo" aria-labelledby="sab-grupo-${grupo}">
+      <h3 class="sab-grupo-titulo" id="sab-grupo-${grupo}">${escapar(tx.dialogo.grupos[grupo])}</h3>
+      <ul class="sab-lista">${ids.map((id) => htmlItem(e, k, id)).join('')}</ul>
+    </section>`;
+  }
+
   function htmlLista(e, k) {
     const victima = e.locales[k];
     const yo = yoDe(e);
@@ -150,7 +160,7 @@ export function crearPanelSabotajes(ctx) {
         ${htmlDefensas(victima, e.intervalo)}
       </section>
       ${sesion.error ? `<p class="aviso" role="alert">${escapar(sesion.error)}</p>` : ''}
-      <ul class="sab-lista">${IDS_SABOTAJES_LISTOS.map((id) => htmlItem(e, k, id)).join('')}</ul>
+      ${GRUPOS_SABOTAJES.map((g) => htmlGrupo(e, k, g)).join('')}
       <p class="nota sab-pie">${tx.dialogo.topes(enviadas, MAX_ENVIADOS, duracionReal(VENTANA))}${mf > 0 ? ` ${tx.dialogo.tuMalaFama(mf)}` : ''}</p>
       <p class="nota sab-pie">${tx.dialogo.avisoNotara}</p>
       <div class="botones-dialogo"><button type="button" class="boton secundario" data-sab="cerrar">${tx.dialogo.cerrar} <kbd>Esc</kbd></button></div>`;
@@ -346,7 +356,7 @@ export function crearPanelSabotajes(ctx) {
       <p id="arreglo-error" class="aviso" role="alert" hidden></p>
       <div class="botones-dialogo">
         <button type="button" class="boton secundario" data-arreglo="luego">${tx.arreglo.luego}</button>
-        ${juego ? `<button type="button" class="boton principal" data-arreglo="limpiar">${avance ? tx.arreglo.seguirLimpiando(pct) : tx.arreglo.limpiar}</button>` : ''}
+        ${juego ? `<button type="button" class="boton principal" data-arreglo="limpiar">${avance ? tx.arreglo.seguir(ui.jugar, pct) : ui.jugar}</button>` : ''}
         <button type="button" class="boton ${juego ? 'secundario' : 'principal'} comprar" data-arreglo="pagar" ${falta > 0 ? 'disabled' : ''}>
           <small>${falta > 0 ? tx.arreglo.faltan(formatearMonedas(falta)) : tx.arreglo.pagarBoton}</small><b>🪙 ${formatearMonedas(pagar.coste)}</b></button>
       </div>`;
@@ -435,7 +445,7 @@ export function crearPanelSabotajes(ctx) {
       const proteccion = duracionReal(perfecto ? PROTECCION_PERFECTO : PROTECCION);
       return {
         ok: true,
-        icono: perfecto ? '🌟' : '🧽',
+        icono: perfecto ? '🌟' : (datosUi(activo.id)?.iconoArreglo ?? '🧽'),
         titulo: perfecto ? tx.arreglo.tituloPerfecto : tx.arreglo.tituloBien,
         detalle: perfecto ? tx.arreglo.limpioPerfecto(proteccion) : tx.arreglo.limpioBien(proteccion),
       };
@@ -498,7 +508,7 @@ export function crearPanelSabotajes(ctx) {
         const ui = datosUi(n.activo.id);
         registrar(`😈 ${ui.victima}. ${textoAutor(e, n.activo)}`);
         avisar(`😈 ${ui.victima}. ${tx.aviso.pulsa}`, 6000);
-        sonido.efecto('risita');
+        sonido.efecto(ui.sonidoLlegada ?? 'risita');
       } else {
         const ui = datosUi(n.frustrado.id);
         const quien = n.frustrado.de === undefined ? tx.anonimo : tx.grabado(nombreDe(e, n.frustrado.de));
@@ -517,6 +527,7 @@ export function crearPanelSabotajes(ctx) {
     abrir,
     abrirPrueba,
     abrirArreglo,
+    jugarArreglo,
     puedeOfrecer,
     reiniciar,
     /** Se llama en cada fotograma: avisos nuevos, aviso del HUD y cuentas atrás. */

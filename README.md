@@ -340,8 +340,8 @@ y pide contraseña.
   - 🎲 *Eventos y minijuegos*: fuerza el evento de calle de hoy y el de mañana (el de mañana se recuerda para que el cambio de
     día no lo pise) y abre cada minijuego al momento, sin cupo diario.
   - 😈 *Sabotajes*: recibe cualquiera de los diez sin reglas ni esperas (con o sin cámara), quítalo, pon o quita defensas, fija la
-    mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas. Hay también botones para probar el
-    minijuego de limpieza (pintada o basura) sin sabotaje.
+    mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas. Hay también un botón por cada
+    minijuego de arreglo (los diez sabotajes) para probarlos sin sabotaje. Para ver cada efecto en 3D, recíbelo desde aquí.
   - 🧑‍🤝‍🧑 *Clientes y estadísticas*: llena las colas y muestra en una tabla de solo lectura la fama, el ambiente, la
     capacidad y su cuello de botella, la cola, la espera, los ingresos del día y más.
   - 💾 *Partida de pruebas*: exportar e importar como texto, copiar tu partida real a la de pruebas y borrarla (con
@@ -426,11 +426,21 @@ y pide contraseña.
 Gamberradas entre los **jugadores de una misma calle**: pagas unas monedas y le fastidias un rato a un amigo, que lo
 arregla con un minijuego o pagando poco. El diseño completo está en [`docs/sabotaje.md`](docs/sabotaje.md).
 
-**Estado: fase S3 (mancha completa), versión 0.30.0.** El motor y el servidor son los de S1; la interfaz, la de S2. Ya se pueden gastar
-**tres** bromas (pintada, basura y reseña falsa); la pintada y la basura se **arreglan jugando** (gratis) o pagando, y se ven en 3D, igual que las
-defensas. Falta S4 (los otros siete sabotajes y sus minijuegos) y S5 (acciones de buen vecino).
+**Estado: fase S4 (resto del catálogo), versión 0.31.0.** El motor y el servidor son los de S1; la interfaz, la de S2. Ya se pueden gastar los
+**diez** sabotajes; cada uno se **arregla jugando** (gratis) o pagando, y se ve en 3D. Falta S5 (acciones de buen vecino).
 
-**Lo que añade S3:**
+**Lo que añade S4:**
+
+- **Cuatro minijuegos nuevos** (`js/ui/minijuegos/arreglos/`, como el de limpieza: sin tiempo límite, sin fallo, sin dinero, ratón, dedo o teclado, y se pueden
+  dejar a medias): `espantar` (moscas con matamoscas, palomas con escoba), `desmentir` (la reseña falsa, las reservas fantasma y los papeles de sanidad, con papeleo),
+  `rueda` (cambiar la rueda pinchada del proveedor en cuatro pasos) y `cables` (volver a conectar los fusibles del apagón o bajar los mandos de la charanga en el orden en que suenan).
+- **Ocho efectos 3D nuevos:** moscas, palomas (se van volando al arreglarlo), reservas fantasma, la furgoneta pinchada, el apagón (solo apaga **ese** local), la charanga,
+  la inspección y el globo de la reseña falsa. Con la calidad baja, la mitad de bichos y notas.
+- **Diálogo de sabotear con diez bromas**, agrupadas en tres apartados con título fijo al desplazar. En Opiniones, la reseña dudosa también se desmiente jugando.
+- **Sonidos nuevos** hechos por código (manotazo, zumbido, aleteo, papel, chispa, tuerca, pinchazo, enchufe y los cuatro mandos).
+- **Modo desarrollador → Sabotajes → «Probar los minijuegos de arreglo»** (un botón por variante), y en la consola `laCalle.minijuegos.forzar('espantar:palomas')` o `forzar('apagon')`.
+
+**Lo que añadió S3:**
 
 - **Minijuego de limpieza** (`js/ui/minijuegos/arreglos/`): «🧽 Limpiar» en el aviso de arriba. Pintada: enjabonar, frotar y aclarar (con pintura
   antigrafiti, sin frotar). Basura: recoger las bolsas en el contenedor, barrer los papeles y aclarar. Medio minuto, sin tiempo límite, sin fallo y
@@ -566,9 +576,10 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   - `sabotajes.js`, `datos/sabotajes.js` y `datos/defensas.js`: sabotajes entre jugadores (estado `barrio.sabotaje`,
     `local.sabotajes` y `local.defensas`, v13): reglas, efectos, precios y lo que se oculta a los demás (`vistaParaVecino`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
-- `js/ui/minijuegos/arreglos/`: minijuegos de arreglo de los sabotajes (registro `ARREGLOS_UI`, aparte del de las bolitas; hoy `limpieza.js` y su lógica pura
-  `limpiezaLogica.js`). `js/ui/sabotajeVisual.js` y `sabotajeLienzo.js` son lo visual compartido (semilla → manchas y basura); en 3D lo dibujan
-  `js/ui/calle3d/capaSabotajes.js` (calle) y `js/ui/interior3d/capaSabotajeInterior.js` (dentro del local).
+- `js/ui/minijuegos/arreglos/`: minijuegos de arreglo de los sabotajes (registro `ARREGLOS_UI`, aparte del de las bolitas; `limpieza`, `espantar`, `desmentir`, `rueda` y `cables`,
+  cada uno con su lógica pura `*Logica.js` y probado en `tests/limpieza.test.js` y `tests/arreglos.test.js`). `js/ui/sabotajeVisual.js` y `sabotajeLienzo.js` son lo visual compartido (semilla → manchas y basura); en 3D lo dibujan
+  `js/ui/calle3d/capaSabotajes.js` (calle; los constructores están en `constructoresSabotaje.js` y `constructoresSabotajeCatalogo.js`) y
+  `js/ui/interior3d/capaSabotajeInterior.js` (dentro del local); `tests/sabotaje3d.test.js` comprueba su contrato.
 - `js/ui/panelSabotajes.js` y `js/ui/textosSabotajes.js`: interfaz de los sabotajes (diálogo de sabotear, aviso y arreglo de la víctima;
   los textos puros, motivos de rechazo y novedades, comprobados en `tests/sabotajeUi.test.js`). La reseña falsa sale de la semilla
   en `js/ui/textosResenas.js` (`resenaFalsa`).
