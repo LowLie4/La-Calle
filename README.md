@@ -345,7 +345,7 @@ y pide contraseña.
     capacidad y su cuello de botella, la cola, la espera, los ingresos del día y más.
   - 💾 *Partida de pruebas*: exportar e importar como texto, copiar tu partida real a la de pruebas y borrarla (con
     confirmación).
-- **Contraseña:** la primera vez en cada dispositivo se **crea** (dos veces, mínimo 6 caracteres) y las siguientes se pide.
+- **Contraseña:** desde 0.28.0 viene **fijada en el código** (el resumen SHA-256 está en `HASH_DESARROLLADOR`; la contraseña no está en el repositorio) y no se crea ni se cambia desde Ajustes. Sin hash fijado, la primera vez en cada dispositivo se **crea** (dos veces, mínimo 6 caracteres) y las siguientes se pide.
   Solo se guarda un **hash SHA-256 con sal** (WebCrypto) en `localStorage['la-calle:dev-clave']`, nunca la contraseña.
   «Cambiar contraseña» (también en Ajustes) pide la actual. Tras 3 fallos seguidos hay que esperar (5 s, que se duplican con
   cada fallo, hasta 5 min). WebCrypto solo existe en `https` y `localhost`.

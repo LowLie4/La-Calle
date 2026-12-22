@@ -1,7 +1,14 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.27.0';
+export const VERSION = '0.28.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.28.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Modo desarrollador: la contraseña ya viene fijada de fábrica (su resumen SHA-256 va en js/dev/clave.js), así que ya no pide crearla en cada dispositivo ni se puede cambiar desde Ajustes. La contraseña se la da su dueño aparte; no está escrita en el repositorio.',
+    ],
+  },
   {
     version: '0.27.0',
     fecha: '2026-12-22',

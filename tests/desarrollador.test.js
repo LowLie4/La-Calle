@@ -64,7 +64,7 @@ test('iguales compara cadenas', () => {
 
 test('la primera vez se crea la contraseña (mínimo 6, dos veces) y solo se guarda su hash con sal', async () => {
   const a = almacenFalso();
-  const g = crearGestorClave({ almacen: a, subtle, azar: () => 'sal-de-prueba' });
+  const g = crearGestorClave({ almacen: a, subtle, hashFijo: '', azar: () => 'sal-de-prueba' });
   assert.equal(g.hayClave(), false);
   assert.equal((await g.verificar('lo que sea')).ok, false);
   assert.equal((await g.crear('corta', 'corta')).ok, false); // 5 caracteres
@@ -82,20 +82,20 @@ test('la primera vez se crea la contraseña (mínimo 6, dos veces) y solo se gua
 
 test('verificar acepta la buena y rechaza la mala, sin dar pistas', async () => {
   const a = almacenFalso();
-  const g = crearGestorClave({ almacen: a, subtle, azar: () => 's' });
+  const g = crearGestorClave({ almacen: a, subtle, hashFijo: '', azar: () => 's' });
   await g.crear('secreto1', 'secreto1');
   assert.deepEqual(await g.verificar('secreto1'), { ok: true });
   const mala = await g.verificar('secreto2');
   assert.equal(mala.ok, false);
   assert.equal(mala.error, 'Contraseña incorrecta.');
-  const g2 = crearGestorClave({ almacen: a, subtle }); // otra «sesión» con el mismo almacén
+  const g2 = crearGestorClave({ almacen: a, subtle, hashFijo: '' }); // otra «sesión» con el mismo almacén
   assert.equal((await g2.verificar('secreto1')).ok, true);
 });
 
 test('tras varios fallos hay que esperar, y la espera se cumple y se olvida al acertar', async () => {
   let ahora = 1000000;
   const a = almacenFalso();
-  const g = crearGestorClave({ almacen: a, subtle, azar: () => 's', ahora: () => ahora });
+  const g = crearGestorClave({ almacen: a, subtle, hashFijo: '', azar: () => 's', ahora: () => ahora });
   await g.crear('secreto1', 'secreto1');
   for (let i = 0; i < FALLOS_LIBRES; i++) assert.equal((await g.verificar('mala-clave')).ok, false);
   assert.ok(g.esperaMs() >= ESPERA_BASE_MS - 1);
@@ -115,7 +115,7 @@ test('tras varios fallos hay que esperar, y la espera se cumple y se olvida al a
 
 test('cambiar pide la actual y valida la nueva', async () => {
   const a = almacenFalso();
-  const g = crearGestorClave({ almacen: a, subtle, azar: () => 's' });
+  const g = crearGestorClave({ almacen: a, subtle, hashFijo: '', azar: () => 's' });
   assert.equal((await g.cambiar('x', 'nueva-clave', 'nueva-clave')).ok, false); // sin contraseña aún
   await g.crear('secreto1', 'secreto1');
   assert.equal((await g.cambiar('equivocada', 'nueva-clave', 'nueva-clave')).ok, false);
@@ -144,7 +144,7 @@ test('con un hash fijado en el código, la contraseña es la suya y no se crea n
 });
 
 test('sin WebCrypto no se puede comprobar y lo dice', async () => {
-  const g = crearGestorClave({ almacen: almacenFalso(), subtle: null, azar: () => 's' });
+  const g = crearGestorClave({ almacen: almacenFalso(), subtle: null, hashFijo: '', azar: () => 's' });
   const r = await g.crear('secreto1', 'secreto1');
   assert.equal(r.ok, false);
   assert.match(r.error, /WebCrypto/);

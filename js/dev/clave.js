@@ -22,7 +22,7 @@ export const CLAVE_INTENTOS = 'la-calle:dev-intentos'; // { fallos, hasta }
 /** Sal de la contraseña fijada en el código. Si cambias HASH_DESARROLLADOR, usa esta misma sal para generarlo. */
 export const SAL_FIJA = 'la-calle:desarrollador:v1:';
 /** Hash SHA-256 hexadecimal de SAL_FIJA + contraseña. Vacío = cada dispositivo crea la suya. */
-export const HASH_DESARROLLADOR = '';
+export const HASH_DESARROLLADOR = '68ebf4abdab5b852a6e83f058440ba9f2b48c8d4cdf91c4655662d76e0eb14d9';
 export const MIN_CARACTERES = 6;
 export const FALLOS_LIBRES = 3;
 export const ESPERA_BASE_MS = 5000;
