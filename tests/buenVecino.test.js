@@ -285,7 +285,7 @@ test('la simulación nota la alianza y sin nada de esto da lo mismo que siempre'
 });
 
 test('sin subir la versión: una partida v13 sin los campos vale tal cual y migrar conserva los nuevos', () => {
-  assert.equal(VERSION_ESTADO, 13);
+  assert.equal(VERSION_ESTADO, 14); // la de comercio (C2): las acciones de buen vecino no la han subido
   const e = calle();
   assert.equal('alianzas' in e.barrio, false);
   assert.equal(e.locales.some((l) => 'vecindad' in l), false);

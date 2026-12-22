@@ -124,6 +124,23 @@ export function asegurarDiaria(local, semilla, indice, dia) {
   if (local.racha.ultimoDia === null || local.racha.ultimoDia < dia - 1) local.racha.dias = 0;
 }
 
+/**
+ * Al pasar a un local de otra línea de negocio, las misiones de hoy que piden un producto que allí no existe se cambian
+ * por una de clientes del mismo nivel (las ya cumplidas se quedan como están). Muta `diaria`; devuelve la misma.
+ */
+export function convertirDiaria(diaria, local) {
+  if (!diaria) return diaria;
+  const { idsProductos } = datosNegocio(local);
+  diaria.misiones = diaria.misiones.map((m) => {
+    if (m.tipo !== 'platosDia' || m.hecha || idsProductos.includes(m.plato)) return m;
+    const { plato, ...resto } = m;
+    // Cuenta también a los clientes de hoy en el local de antes.
+    return { ...resto, tipo: 'clientesDia', objetivo: Math.floor((PISO_CLIENTES * PROPORCION[m.nivel]) / 100) };
+  });
+  for (const id of Object.keys(diaria.cuenta.platos)) if (!idsProductos.includes(id)) delete diaria.cuenta.platos[id];
+  return diaria;
+}
+
 /** Valor actual de una misión diaria (lo que se compara con su objetivo). */
 export function valorDiaria(d, m) {
   const c = d.cuenta;
@@ -225,7 +242,7 @@ export function textoDiaria(m) {
   switch (m.tipo) {
     case 'clientesDia': return `Atiende a ${m.objetivo} clientes hoy`;
     case 'ingresosDia': return `Cobra ${Math.round(m.objetivo / 100)} monedas hoy`;
-    case 'platosDia': return `Sirve ${m.objetivo} × ${PLATOS[m.plato]?.nombre.toLowerCase() ?? m.plato} hoy`;
+    case 'platosDia': return `${PLATOS[m.plato]?.seccion ? 'Vende' : 'Sirve'} ${m.objetivo} × ${PLATOS[m.plato]?.nombre.toLowerCase() ?? m.plato} hoy`;
     case 'valoracionDia': return `Valoración media de ${String(m.objetivo).replace('.', ',')} ★ hoy (mín. ${m.minClientes} clientes)`;
     default: return m.id;
   }

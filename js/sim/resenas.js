@@ -16,7 +16,8 @@
 // Estado (por local de persona):
 //   local.opiniones = {
 //     resenas: [{ intervalo, estrellas (1–5), causa, frase, autor, evento? }],  // las MAX_RESENAS últimas, la más nueva al final
-//                                                         // (evento: id del evento de calle de ese día, si lo hubo)
+//                                                         // (evento: id del evento de calle de ese día, si lo hubo;
+//                                                         // seccion: en un comercio, la sección de la queja `surtido`)
 //     causas: { precio, espera, agobio, calidad, limpieza, gracia, todoBien },  // reseñas acumuladas de cada causa
 //     total, sumaEstrellas,  // acumulados (enteros)
 //   }
@@ -95,7 +96,7 @@ export function elegirCausa(estrellas, motivos, azar, causasQueja = CAUSAS_QUEJA
  * Reseñas de un local en un intervalo (lo llama simularIntervalo con lo servido). No muta nada; devuelve la lista.
  * muestras: [{ perfil, s (clientes servidos), pedido, f, relacionPrecio, valoracion }].
  * ctx: { semilla, indice, intervalo, espera, agobio, limpieza, evento? (id del evento de calle del día),
- *        negocio? (el del local, negocios/index.js; sin él, el restaurante) }.
+ *        negocio? (el del local, negocios/index.js; sin él, el restaurante), local? (el que se valora) }.
  */
 export function generarResenas(muestras, ctx) {
   let clientes = 0;
@@ -115,13 +116,15 @@ export function generarResenas(muestras, ctx) {
     const estrellas = Math.min(5, Math.max(1, Math.round(bruto)));
     const gracia = prng() < PROB_GRACIA;
     const azar = prng();
+    const causa = gracia ? 'gracia' : elegirCausa(estrellas, motivos, azar, negocio.causasQueja);
     resenas.push({
       intervalo: ctx.intervalo,
       estrellas,
-      causa: gracia ? 'gracia' : elegirCausa(estrellas, motivos, azar, negocio.causasQueja),
+      causa,
       frase: Math.floor(prng() * VARIANTES),
       autor: Math.floor(prng() * VARIANTES),
       ...(ctx.evento ? { evento: ctx.evento } : {}), // evento de calle de ese día (la interfaz puede mencionarlo)
+      ...(negocio.detalleResena ? negocio.detalleResena(m, causa) : {}), // en un comercio, la sección que falla
     });
   }
   return resenas;

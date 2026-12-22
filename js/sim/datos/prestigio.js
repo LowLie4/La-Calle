@@ -1,9 +1,10 @@
 // Prestigio: «Abrir un nuevo negocio». Datos y lecturas sencillas del estado (sin lógica de juego, para que
 // local.js, ausencia.js y diarias.js puedan leerlas sin dependencias circulares; la lógica está en js/sim/prestigio.js).
 //
-// Líneas de negocio: el juego se recorre por líneas, cada una con sus categorías. Hoy solo existe la del
-// restaurante (las cinco categorías de datos/categorias.js). Más adelante vendrá una línea de comercio (tienda de
-// barrio → mercadillo → tienda grande → supermercado). Cada local guarda su línea en `local.linea` (id estable;
+// Líneas de negocio: el juego se recorre por líneas, cada una con sus categorías: la del restaurante (las cinco de
+// datos/categorias.js) y la de comercio (tienda de barrio → mercadillo → tienda grande → supermercado,
+// datos/comercio/categorias.js). Al comercio todavía no se llega jugando: destinoPrestigio (js/sim/prestigio.js) sigue
+// llevando al bar, y solo el modo desarrollador abre uno. Cada local guarda su línea en `local.linea` (id estable;
 // sin el campo, 'restaurante'). Los ids de las líneas no se renombran nunca.
 //
 // Estado (solo locales de personas; los vecinos automáticos no prestigian):
@@ -17,18 +18,23 @@
 
 export const LINEA_RESTAURANTE = 'restaurante';
 
-/** Líneas de negocio: id → { id, nombre, icono }. Hoy solo la del restaurante. */
+export const LINEA_COMERCIO = 'comercio';
+
+/** Líneas de negocio: id → { id, nombre, icono }. */
 export const LINEAS = {
   restaurante: { id: LINEA_RESTAURANTE, nombre: 'Restaurante', icono: '🍽️' },
+  comercio: { id: LINEA_COMERCIO, nombre: 'Comercio', icono: '🛒' },
 };
 
 // --- Fórmula de las estrellas ------------------------------------------------------------------------------
 // estrellas = ESTRELLAS_BASE + √(ingresos del local final / ESCALA_INGRESOS) + fama + reseñas, hacia abajo y con
 // tope TOPE_VUELTA. Los ingresos son los del local actual (local.stats.ingresosTotales, que empieza en 0 al
 // traspasar a esa categoría): cuanto más tardas en reabrir, más ingresos y más estrellas, pero con rendimientos
-// decrecientes (el doble de ingresos da unas 1,4 veces la parte de la raíz).
+// decrecientes (el doble de ingresos da unas 1,4 veces la parte de la raíz). Cada línea tiene su escala
+// (`escalaPrestigio` en datos/negocios.js): un supermercado factura mucho más que un lujo, con menos margen.
 export const ESTRELLAS_BASE = 3;
-export const ESCALA_INGRESOS = 3000000; // céntimos (30 000 monedas)
+export const ESCALA_INGRESOS = 3000000; // céntimos (30 000 monedas); la del restaurante
+export const ESCALA_INGRESOS_COMERCIO = 9000000; // con la otra, el súper daba 13–20 estrellas; así, las de un lujo
 export const TOPE_VUELTA = 20;
 export const FAMA_BONUS_DESDE = 4; // cada décima de récord de fama por encima de 4,0 da media estrella (hasta FAMA_BONUS_MAX)
 export const FAMA_BONUS_MAX = 3;

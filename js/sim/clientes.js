@@ -53,9 +53,8 @@ export function factores(local, perfil, franja, pedido, stats) {
   return f;
 }
 
-/** Puntuación (≥ 0) de un local para un perfil en una franja. */
-export function puntuacion(local, perfil, franja, stats = estadisticasLocal(local)) {
-  const pedido = pedidoMedio(local, perfil, franja, stats.calidad, false, stats);
+/** Puntuación (≥ 0) de un local para un perfil en una franja. pedido: su pedidoMedio con esas stats, si ya se tiene. */
+export function puntuacion(local, perfil, franja, stats = estadisticasLocal(local), pedido = pedidoMedio(local, perfil, franja, stats.calidad, false, stats)) {
   if (!pedido) return 0;
   const f = factores(local, perfil, franja, pedido, stats);
   const w = perfil.pesos;

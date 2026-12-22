@@ -2,7 +2,7 @@
 // El servidor podrá reaplicarlas para validar la partida.
 import { MEJORAS, ESTILOS } from './datos/mejoras.js';
 import { PLATOS } from './datos/platos.js';
-import { datosNegocio } from './datos/negocios.js';
+import { datosNegocio, idNegocio } from './datos/negocios.js';
 import {
   opcionDe, aparienciaInicial, CAMPOS_APARIENCIA, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO, COSTE_ICONO_LOGO, COSTE_COLOR_LOGO,
 } from './datos/apariencia.js';
@@ -13,9 +13,9 @@ import {
   maxNivelObjeto,
 } from './local.js';
 import { motivoNoSubir } from './misiones.js';
-import { reclamarDiaria } from './diarias.js';
+import { reclamarDiaria, convertirDiaria } from './diarias.js';
 import { cobrarMinijuego } from './minijuegos.js';
-import { prestigioDe } from './datos/prestigio.js';
+import { prestigioDe, LINEA_RESTAURANTE, LINEA_COMERCIO } from './datos/prestigio.js';
 import {
   motivoNoPrestigiar, estrellasPorPrestigio, destinoPrestigio, aplicarApertura, asegurarPrestigio, mejorarPrestigio,
 } from './prestigio.js';
@@ -32,6 +32,18 @@ import { recomendar, alianza } from './vecinos.js';
 const tieneMejora = (local, id) => datosNegocio(local).idsMejoras.includes(id);
 const tieneObjeto = (local, tipo) => datosNegocio(local).idsObjetos.includes(tipo);
 const tieneProducto = (local, id) => datosNegocio(local).idsProductos.includes(id);
+// Lo que en un restaurante son platos y recetas, en un comercio son productos y proveedores.
+const TEXTOS = {
+  [LINEA_RESTAURANTE]: {
+    noExiste: 'Ese plato no existe.', yaConocido: 'Ya conoces esa receta.', faltaEquipo: 'Te falta equipo para esta receta.',
+    noConocido: 'Todavía no conoces esa receta.',
+  },
+  [LINEA_COMERCIO]: {
+    noExiste: 'Ese producto no existe.', yaConocido: 'Ya trabajas con ese proveedor.',
+    faltaEquipo: 'Te falta equipo para trabajar con ese proveedor.', noConocido: 'Todavía no trabajas con ese proveedor.',
+  },
+};
+const textos = (local) => TEXTOS[idNegocio(local)] ?? TEXTOS[LINEA_RESTAURANTE];
 
 /** Coste de subir la mejora `id` desde `nivel` hasta nivel + 1. */
 export function costeMejora(id, nivel, local) {
@@ -121,8 +133,8 @@ export function costeLogo(actual, icono, color, local) {
 }
 
 /**
- * ¿Se puede comprar este objeto? Los que tienen `desdeCategoria` (índice de categoría de su línea de negocio; hoy,
- * ninguno) piden que el local haya llegado a ella. Los exclusivos (`requierePrestigio` en datos/objetos.js) piden
+ * ¿Se puede comprar este objeto? Los que tienen `desdeCategoria` (índice de categoría de su línea de negocio; ninguno
+ * del restaurante) piden que el local haya llegado a ella. Los exclusivos (`requierePrestigio` en datos/objetos.js) piden
  * haber ganado en total al menos esas estrellas de prestigio. null si se puede; si no, el motivo.
  */
 export function motivoObjetoBloqueado(local, tipo) {
@@ -203,7 +215,9 @@ function error(texto) {
  * que además da sus ventajas de apertura, y sus sabotajes). Muta `local`. `intervalo`: el de la acción, si se sabe.
  */
 function reabrir(local, nuevo, estilo, intervalo, extra = {}) {
+  const otraLinea = idNegocio(nuevo) !== idNegocio(local);
   const anterior = {
+    ...(idNegocio(local) === LINEA_RESTAURANTE ? {} : { linea: idNegocio(local) }), // sin el campo, un restaurante
     categoria: local.categoria,
     clientes: Math.floor(local.stats?.clientesTotales ?? 0),
     ingresos: Math.floor(local.stats?.ingresosTotales ?? 0),
@@ -212,8 +226,10 @@ function reabrir(local, nuevo, estilo, intervalo, extra = {}) {
   };
   nuevo.estilo = estilo ?? local.estilo; // el estilo del nuevo local se elige al traspasar (por defecto, el de ahora)
   nuevo.historial = [...(local.historial ?? []), anterior];
+  const { pedidas, vendidas, ...hoy } = local.stats?.hoy ?? {}; // lo buscado y encontrado hoy es del local que se deja
+  if (otraLinea && hoy.platos) hoy.platos = {};
   nuevo.stats = local.stats
-    ? { clientesTotales: 0, ingresosTotales: 0, hoy: { ...local.stats.hoy, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 }, ayer: null }
+    ? { clientesTotales: 0, ingresosTotales: 0, hoy: { ...hoy, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 }, ayer: null }
     : undefined;
   if (local.bot) nuevo.bot = local.bot;
   if (local.abiertoHasta !== undefined) nuevo.abiertoHasta = local.abiertoHasta;
@@ -221,7 +237,7 @@ function reabrir(local, nuevo, estilo, intervalo, extra = {}) {
   if (local.presenteHasta !== undefined) nuevo.presenteHasta = local.presenteHasta;
   if (local.netoAusente !== undefined) nuevo.netoAusente = local.netoAusente;
   // Las misiones diarias y la racha son del jugador, no del local: siguen igual en el nuevo.
-  if (local.diaria !== undefined) nuevo.diaria = local.diaria;
+  if (local.diaria !== undefined) nuevo.diaria = otraLinea ? convertirDiaria(local.diaria, nuevo) : local.diaria;
   if (local.racha !== undefined) nuevo.racha = local.racha;
   // Los límites de los minijuegos también son de la persona: traspasar no reinicia el cupo del día.
   if (local.minijuegos !== undefined) nuevo.minijuegos = local.minijuegos;
@@ -258,10 +274,10 @@ const MANEJADORES = {
     return null;
   },
   investigarPlato(local, { id }) {
-    if (!tieneProducto(local, id)) return 'Ese plato no existe.';
+    if (!tieneProducto(local, id)) return textos(local).noExiste;
     const p = PLATOS[id];
-    if (local.platos[id].desbloqueado) return 'Ya conoces esa receta.';
-    if (!cumpleRequisito(local, p.requiere)) return 'Te falta equipo para esta receta.';
+    if (local.platos[id].desbloqueado) return textos(local).yaConocido;
+    if (!cumpleRequisito(local, p.requiere)) return textos(local).faltaEquipo;
     const coste = costeInvestigacion(id, local);
     if (local.dinero < coste) return 'No tienes dinero suficiente.';
     local.dinero -= coste;
@@ -270,15 +286,15 @@ const MANEJADORES = {
     return null;
   },
   fijarPrecio(local, { plato, precio }) {
-    if (!tieneProducto(local, plato)) return 'Ese plato no existe.';
+    if (!tieneProducto(local, plato)) return textos(local).noExiste;
     if (typeof precio !== 'number' || !Number.isInteger(precio)) return 'El precio no es válido.';
     if (precio < PRECIO_MINIMO || precio > precioMaximo(plato, local)) return 'Ese precio está fuera de lo razonable.';
     local.platos[plato].precio = precio;
     return null;
   },
   alternarPlato(local, { plato, activo }) {
-    if (!tieneProducto(local, plato)) return 'Ese plato no existe.';
-    if (!local.platos[plato].desbloqueado) return 'Todavía no conoces esa receta.';
+    if (!tieneProducto(local, plato)) return textos(local).noExiste;
+    if (!local.platos[plato].desbloqueado) return textos(local).noConocido;
     local.platos[plato].activo = Boolean(activo);
     return null;
   },

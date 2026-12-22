@@ -13,6 +13,7 @@ import { MINIJUEGOS_UI, IDS_MINIJUEGOS } from './index.js';
 import { ARREGLOS_UI } from './arreglos/index.js';
 import { T } from '../../textos.js';
 import { motivoNoMinijuego } from '../../sim/minijuegos.js';
+import { datosNegocio } from '../../sim/datos/negocios.js';
 import { formatearMonedas } from '../../formato.js';
 import { SABOTAJES } from '../../sim/datos/sabotajes.js';
 
@@ -76,7 +77,10 @@ export function crearControlador({
   }
 
   function crear(t, id = null) {
-    const pool = IDS_MINIJUEGOS.filter((x) => x !== ultimoId);
+    const e = leerEstado();
+    const { idsMinijuegos } = datosNegocio(e?.locales?.[e.jugador]); // un comercio solo cobra los suyos
+    const suyos = IDS_MINIJUEGOS.filter((x) => idsMinijuegos.includes(x));
+    const pool = suyos.length > 1 ? suyos.filter((x) => x !== ultimoId) : suyos;
     const elegido = id && MINIJUEGOS_UI[id] ? id : pool[Math.floor(azar() * pool.length)];
     const juego = MINIJUEGOS_UI[elegido];
     ultimoId = elegido;

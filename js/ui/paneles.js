@@ -1,9 +1,12 @@
 // Contenido de las pestañas del panel lateral. Devuelve HTML; app.js gestiona los clics por delegación.
-import { MEJORAS, IDS_MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
-import { PLATOS, IDS_PLATOS } from '../sim/datos/platos.js';
+import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
+import { PLATOS } from '../sim/datos/platos.js';
+import { datosNegocio } from '../sim/datos/negocios.js';
+import { SECCIONES, IDS_SECCIONES } from '../sim/datos/comercio/productos.js';
+import { OBJETOS_COMERCIO } from '../sim/datos/comercio/objetos.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
 import {
-  OBJETOS, IDS_OBJETOS, IDS_OBJETOS_PRESTIGIO, NIVEL_MAX_OBJETO, BONUS_POR_NIVEL, PROPINA_POR_NIVEL, nivelObjeto,
+  OBJETOS, IDS_OBJETOS_PRESTIGIO, NIVEL_MAX_OBJETO, BONUS_POR_NIVEL, PROPINA_POR_NIVEL, nivelObjeto,
   BONO_ESTILO, esDecoracionNueva, coincideEstilo, umbralesRepeticion,
 } from '../sim/datos/objetos.js';
 import {
@@ -11,7 +14,7 @@ import {
   motivoObjetoBloqueado, motivoOpcionBloqueada,
 } from '../sim/acciones.js';
 import {
-  MEJORAS_PRESTIGIO, IDS_MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio, valorPrestigio, factorCostesPrestigio, TOPE_VUELTA,
+  LINEA_COMERCIO, MEJORAS_PRESTIGIO, IDS_MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio, valorPrestigio, factorCostesPrestigio, TOPE_VUELTA,
 } from '../sim/datos/prestigio.js';
 import {
   motivoNoPrestigiar, estrellasPorPrestigio, ingresosParaSiguiente, costeMejoraPrestigio,
@@ -23,7 +26,7 @@ import {
   maxMejora, maxNivelObjeto, FAMA_INICIAL,
 } from '../sim/local.js';
 import { zonasDelLocal } from '../sim/plano.js';
-import { CATEGORIAS, ULTIMA_CATEGORIA } from '../sim/datos/categorias.js';
+import { PARTES_COMERCIO, preparacionTipica } from '../sim/negocios/comercio.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
 import {
   textoDiaria, valorDiaria, premioDiaria, rachaVigente, extraRacha, todasHechas, RACHA_TOPE,
@@ -34,9 +37,9 @@ import { T, textoDuracion } from '../textos.js';
 import { GRACIA_INTERVALOS, FACTOR_AUSENCIA, factorAusencia } from '../sim/ausencia.js';
 import { ESTRATEGIAS } from '../sim/datos/bots.js';
 import { redDisponible } from '../red/config.js';
-import { diagnostico, notaMedia, CAUSAS_QUEJA } from '../sim/resenas.js';
+import { diagnostico, notaMedia } from '../sim/resenas.js';
 import {
-  textoResena, autorResena, estrellasTexto, CONSEJOS, CONSEJO_ESPERA, CONTENTOS, SIN_RESENAS, NOMBRES_CAUSA, ICONOS_CAUSA, resenaFalsa,
+  textoResena, autorResena, estrellasTexto, CONSEJOS, CONSEJOS_COMERCIO, CONSEJO_ESPERA, CONSEJO_ESPERA_COMERCIO, CONTENTOS, SIN_RESENAS, NOMBRES_CAUSA, ICONOS_CAUSA, resenaFalsa,
 } from './textosResenas.js';
 import { tarjetaEvento } from './textosEventos.js';
 import { sabotajesPermitidos, sabotajeActivo, defensaLista, malaFama, costeDefensa, costeArreglo } from '../sim/sabotajes.js';
@@ -44,6 +47,11 @@ import { DEFENSAS, IDS_DEFENSAS } from '../sim/datos/defensas.js';
 import { MALA_FAMA_SUMA, MALA_FAMA_VETO } from '../sim/datos/sabotajes.js';
 import { vecinoValido, relacionCon, textoBoton, etiquetasVecino, textoNovedadVecinos } from './textosVecinos.js';
 import { textoNovedadSabotaje, estadoRegla, datosUi, duracionReal, textoFinal } from './textosSabotajes.js';
+
+// Los paneles recorren los catálogos del negocio de cada local (datosNegocio). Lo propio del comercio tiene aquí solo un
+// respaldo para verlo con el modo desarrollador: su interfaz de verdad llega con la fase C3 (docs/comercio.md).
+const esComercio = (local) => local.linea === LINEA_COMERCIO;
+const categoriaDe = (local) => datosNegocio(local).categorias[local.categoria ?? 0] ?? datosNegocio(local).categorias[0];
 
 // «Amigos» y «Chat» solo aparecen si esta copia del juego tiene servidor (js/red/config.js); el Chat, además, solo
 // se muestra en barra mientras juegas en una calle con amigos (renderPestanas lo oculta en solitario).
@@ -92,9 +100,9 @@ function botonPrecio(verbo, coste, dinero, datos, clase = '') {
 /**
  * Puntos de nivel (hasta 10) o una barra si la mejora tiene muchos niveles. `max` es el tope de la categoría
  * del local (maxMejora) y `maxReal` el de la mejora: si la categoría la limita, se dice y se enseña hasta dónde
- * llega en la última categoría.
+ * llega en la última categoría (`ultima`: cómo se llama).
  */
-function nivelesMejora(nivel, max, maxReal = max) {
+function nivelesMejora(nivel, max, maxReal = max, ultima = '') {
   const deCategoria = max < maxReal;
   const lleno = Math.min(nivel, max); // una partida antigua puede estar por encima del tope de la categoría
   const titulo = `${T.nivel} ${nivel} de ${max}${deCategoria ? ' (máximo de la categoría)' : ''}`;
@@ -104,7 +112,7 @@ function nivelesMejora(nivel, max, maxReal = max) {
   else if (max <= 10) puntos = Array.from({ length: max }, (_, i) => `<span class="pip${i < lleno ? ' lleno' : ''}"></span>`).join('') + texto;
   else puntos = `<span class="barra-nivel"><span style="width:${Math.round((100 * lleno) / max)}%"></span></span>${texto}`;
   const tope = deCategoria
-    ? `<p class="tope-mejora">En el ${CATEGORIAS[ULTIMA_CATEGORIA].nombre.toLowerCase()} llega a ${maxReal}</p>` : '';
+    ? `<p class="tope-mejora">En el ${ultima} llega a ${maxReal}</p>` : '';
   return `<div class="niveles" title="${titulo}">${puntos}</div>${tope}`;
 }
 
@@ -127,14 +135,14 @@ function tarjetaMejora(local, id) {
   return `<article class="mejora ${clase}" data-mejora="${id}">
     <div class="mejora-icono" style="--tono:${TONOS_CATEGORIA[m.categoria] ?? '#d9c3a1'}" aria-hidden="true">${ICONOS_MEJORA[id] ?? '⭐'}</div>
     <h3>${escapar(m.nombre)}</h3>
-    ${nivelesMejora(nivel, max, m.max)}
+    ${nivelesMejora(nivel, max, m.max, datosNegocio(local).categorias.at(-1).nombre.toLowerCase())}
     <p>${escapar(m.descripcion)}</p>${sueldo}
     <div class="mejora-compra">${boton}</div>
   </article>`;
 }
 
 function listaMejoras(local, categoria) {
-  return IDS_MEJORAS.filter((id) => MEJORAS[id].categoria === categoria).map((id) => tarjetaMejora(local, id)).join('');
+  return datosNegocio(local).idsMejoras.filter((id) => MEJORAS[id].categoria === categoria).map((id) => tarjetaMejora(local, id)).join('');
 }
 
 function efectosObjeto(def) {
@@ -145,6 +153,9 @@ function efectosObjeto(def) {
   if (e.fogones) partes.push(e.fogones === 1 ? '🔥 +1 fogón' : `🔥 +${String(e.fogones).replace('.', ',')} fogón`);
   if (e.fregadero) partes.push('🧽 +1 fregadero');
   if (e.camara) partes.push('❄️ +6 % calidad');
+  if (e.seccion) partes.push(`${SECCIONES[e.seccion].icono} ${e.unidades} unidades`);
+  if (e.reservas) partes.push(`📦 ${e.reservas} unidades`);
+  if (e.caja) partes.push('🧾 +1 caja');
   return partes;
 }
 
@@ -173,6 +184,8 @@ export function textoEfectoNivel(tipo, nivel) {
   if (e.fregadero) partes.push(`🧽 friega un ${pct} % más`);
   if (e.camara) partes.push(`❄️ +${pct} % de frescura`);
   if (e.plazas) partes.push(`🪙 +${Math.round(PROPINA_POR_NIVEL * (nivel - 1) * 100)} % de propina en sus plazas`);
+  if (e.seccion || e.reservas) partes.push(`📦 caben un ${pct} % más`);
+  if (e.caja) partes.push(`🧾 cobra un ${pct} % más rápido`);
   if (e.ambiente) partes.push(`✨ +${String(Math.round(e.ambiente * BONUS_POR_NIVEL * (nivel - 1) * 100) / 100).replace('.', ',')} ambiente`);
   return partes.join(' · ');
 }
@@ -203,8 +216,9 @@ export function edicionNivelMueble(local, o) {
 /** Foto cuadrada del objeto (renderizada de su modelo 3D con herramientas/miniaturas.mjs). */
 function fotoObjeto(id, extra = '') {
   const def = OBJETOS[id];
-  // Los exclusivos del prestigio y la decoración nueva (0.22.0) aún no tienen miniatura (herramientas/miniaturas.mjs): se enseña su icono.
-  const imagen = def.requierePrestigio || esDecoracionNueva(id)
+  // Los exclusivos del prestigio y la decoración nueva (0.22.0) y los muebles de comercio (hasta la fase C4)
+  // aún no tienen miniatura (herramientas/miniaturas.mjs): se enseña su icono.
+  const imagen = def.requierePrestigio || esDecoracionNueva(id) || Object.hasOwn(OBJETOS_COMERCIO, id)
     ? `<span class="foto-emoji" role="img" aria-label="${escapar(def.nombre)}">${def.icono}</span>`
     : `<img src="${BASE}miniaturas/${id}.png" alt="${escapar(def.nombre)}" width="256" height="256" loading="lazy" draggable="false">`;
   return `<div class="articulo-foto">
@@ -221,7 +235,7 @@ function tarjetaObjeto(local, id, colocados, modo, zonaDisponible) {
   const eligiendo = modo && modo.tipo === 'comprar' && modo.objeto === id;
   const bloqueo = motivoObjetoBloqueado(local, id);
   const boton = bloqueo
-    ? `<button class="boton comprar" disabled title="${escapar(bloqueo)}"><small>${T.prestigio.exclusivo}</small><b>🔒 🌟 ${def.requierePrestigio}</b></button>`
+    ? `<button class="boton comprar" disabled title="${escapar(bloqueo)}"><small>${def.requierePrestigio ? T.prestigio.exclusivo : 'Aún no'}</small><b>🔒${def.requierePrestigio ? ` 🌟 ${def.requierePrestigio}` : ''}</b></button>`
     : !zonaDisponible
     ? '<button class="boton comprar" disabled><small>Necesitas</small><b>Terraza</b></button>'
     : eligiendo
@@ -269,7 +283,7 @@ export const FILTRO_TIENDA_INICIAL = 'sala';
  *  - Todo: todo el catálogo de objetos (sin mejoras, estilo ni almacén).
  */
 function articuloEnFiltro(def, filtro) {
-  const plazas = def.efectos.plazas ?? 0;
+  const plazas = def.efectos.plazas ?? (def.efectos.seccion || def.efectos.caja ? 1 : 0); // en un comercio, lo que vende o cobra
   switch (filtro) {
     case 'todo': return true;
     case 'sala': return def.zona === 'sala' && plazas > 0;
@@ -407,7 +421,7 @@ function panelMobiliario(local, analisis, modo, filtroElegido = FILTRO_TIENDA_IN
       <span aria-hidden="true">${f.icono}</span> ${etiqueta}</button>`;
   }).join('');
   const aviso = analisis.sinAcceso > 0
-    ? `<p class="aviso">⚠️ ${analisis.sinAcceso === 1 ? 'Hay 1 mesa' : `Hay ${analisis.sinAcceso} mesas`} sin paso desde la puerta o el pase: están en rojo y no se usan.</p>`
+    ? `<p class="aviso">⚠️ ${analisis.sinAcceso === 1 ? `Hay 1 ${esComercio(local) ? 'mueble' : 'mesa'}` : `Hay ${analisis.sinAcceso} ${esComercio(local) ? 'muebles' : 'mesas'}`} sin paso desde la puerta o el pase: están en rojo y no se usan.</p>`
     : '';
   let cuerpo = '';
   if (filtro === 'almacen') {
@@ -428,7 +442,7 @@ function panelMobiliario(local, analisis, modo, filtroElegido = FILTRO_TIENDA_IN
   } else if (filtro === 'estilo') {
     cuerpo = panelAspecto(local);
   } else {
-    const tarjetas = IDS_OBJETOS.filter((id) => articuloEnFiltro(OBJETOS[id], filtro))
+    const tarjetas = datosNegocio(local).idsObjetos.filter((id) => articuloEnFiltro(OBJETOS[id], filtro))
       .map((id) => tarjetaObjeto(local, id, analisis.colocados, modo, zonas[OBJETOS[id].zona].alto > 0)).join('');
     cuerpo = `<div class="catalogo">${tarjetas}</div>`;
   }
@@ -444,6 +458,7 @@ function panelMobiliario(local, analisis, modo, filtroElegido = FILTRO_TIENDA_IN
 function requisitoTexto(p) {
   const r = p.requiere;
   if (!r) return 'Solo necesitas los fogones.';
+  if (r.seccion && !r.objeto && !r.mejora) return `Requiere un mueble de ${SECCIONES[r.seccion].nombre.toLowerCase()} colocado.`;
   if (r.objeto) {
     const nombre = OBJETOS[r.objeto].nombre.toLowerCase();
     return r.cantidad > 1 ? `Requiere ${r.cantidad} × ${nombre} colocados.` : `Requiere ${nombre} colocado.`;
@@ -453,15 +468,16 @@ function requisitoTexto(p) {
 }
 
 function panelMenu(local, stats) {
-  const activos = IDS_PLATOS.filter((id) => local.platos[id].desbloqueado && local.platos[id].activo).length;
+  const ids = datosNegocio(local).idsProductos;
+  const activos = ids.filter((id) => local.platos[id].desbloqueado && local.platos[id].activo).length;
   const aviso = activos === 0 ? '<p class="aviso">⚠️ No tienes ningún plato activo: nadie puede comer en tu local.</p>' : '';
-  const desbloqueados = IDS_PLATOS.filter((id) => local.platos[id].desbloqueado).map((id) => {
+  const desbloqueados = ids.filter((id) => local.platos[id].desbloqueado).map((id) => {
     const p = PLATOS[id];
     const e = local.platos[id];
     const sugerido = Math.round((precioReferencia(id, local) * stats.calidad) / 10) * 10;
     const coste = costePlato(id, local);
     const margen = e.precio - coste;
-    const franjas = p.franjas.map((f) => NOMBRES_FRANJA[f]).join(', ');
+    const franjas = p.franjas?.map((f) => NOMBRES_FRANJA[f]).join(', ') ?? SECCIONES[p.seccion].nombre; // un producto se vende todo el día
     return `<article class="tarjeta" data-plato="${id}">
       <h3>${escapar(p.nombre)}</h3>
       <div class="acciones">
@@ -472,7 +488,7 @@ function panelMenu(local, stats) {
       <p>${franjas} · coste ${formatearMonedas(coste)} · margen ${formatearMonedas(margen)} · sugerido ${formatearMonedas(sugerido)}</p>
     </article>`;
   }).join('');
-  const bloqueados = IDS_PLATOS.filter((id) => !local.platos[id].desbloqueado).map((id) => {
+  const bloqueados = ids.filter((id) => !local.platos[id].desbloqueado).map((id) => {
     const p = PLATOS[id];
     const puede = cumpleRequisito(local, p.requiere, stats.analisis);
     const boton = puede
@@ -488,16 +504,27 @@ function panelMenu(local, stats) {
     <h4 class="seccion">Recetas por investigar</h4>${bloqueados}`;
 }
 
+/** Local → «Distribución» de un comercio: respaldo hasta la fase C3. */
+function filasDistribucionComercio(local, a) {
+  const secciones = IDS_SECCIONES.filter((s) => a.capacidadSeccion[s] > 0).map((s) =>
+    `<dt>${SECCIONES[s].icono} ${SECCIONES[s].nombre}</dt><dd>${formatearNumero(Math.floor(local.existencias[s]))} / ${formatearNumero(Math.floor(a.capacidadSeccion[s]))}</dd>`).join('');
+  return `${secciones}
+      <dt>Trastienda</dt><dd>${formatearNumero(Math.floor(local.reservas))} / ${formatearNumero(Math.floor(a.capacidadTrastienda))}</dd>
+      <dt>Muebles sin paso</dt><dd class="${a.sinAcceso ? 'cuello' : ''}">${a.sinAcceso}</dd>
+      <dt>Distancia media de la trastienda</dt><dd>${a.distanciaMedia.toFixed(1)} casillas</dd>`;
+}
+
 function panelLocal(estado, local, stats, opciones = {}) {
-  const lim = limitesCapacidad(local, 8, stats.analisis);
   const a = stats.analisis;
-  const minimo = Math.min(lim.mesas, lim.cocina, lim.sala, lim.fregado);
+  const comercio = esComercio(local);
+  const lim = limitesCapacidad(local, comercio ? preparacionTipica(local) : 8, a);
+  const minimo = Math.min(...(comercio ? PARTES_COMERCIO : ['mesas', 'cocina', 'sala', 'fregado']).map((k) => lim[k]));
   const filasLim = Object.entries(lim).map(([k, v]) =>
     `<dt>${T.limites[k]}</dt><dd class="${v === minimo ? 'cuello' : ''}">${v.toFixed(1)}${v === minimo ? ' ← te frena' : ''}</dd>`).join('');
   const ayer = local.stats.ayer;
   const filasAyer = ayer ? `
     <dt>Clientes</dt><dd>${formatearNumero(Math.floor(ayer.clientes))}</dd>
-    <dt>Se fueron sin comer</dt><dd>${formatearNumero(Math.floor(ayer.perdidos))}</dd>
+    <dt>${comercio ? 'Se fueron sin comprar' : 'Se fueron sin comer'}</dt><dd>${formatearNumero(Math.floor(ayer.perdidos))}</dd>
     <dt>Ingresos</dt><dd>🪙 ${formatearMonedas(ayer.ingresos)}</dd>
     <dt>Gastos</dt><dd>🪙 ${formatearMonedas(ayer.gastos)}</dd>
     <dt>Valoración media</dt><dd>${ayer.clientes > 0 ? formatearEstrellas(ayer.sumaValoraciones / ayer.clientes) : '—'} ⭐</dd>`
@@ -507,16 +534,16 @@ function panelLocal(estado, local, stats, opciones = {}) {
     <dl class="datos">${filasLim}</dl>
     <h4 class="seccion">Distribución</h4>
     <dl class="datos">
-      <dt>Mesas en uso · plazas</dt><dd>${stats.mesas} · ${stats.asientos}</dd>
+${comercio ? filasDistribucionComercio(local, a) : `      <dt>Mesas en uso · plazas</dt><dd>${stats.mesas} · ${stats.asientos}</dd>
       <dt>Mesas sin paso</dt><dd class="${a.sinAcceso ? 'cuello' : ''}">${a.sinAcceso}</dd>
       <dt>Distancia media del pase</dt><dd>${a.distanciaMedia.toFixed(1)} casillas</dd>
       <dt>Plazas por casilla (sala)</dt><dd>${a.densidad.toFixed(2)}${a.agobio < 1 ? ` · agobio ×${a.agobio.toFixed(2)}` : ''}</dd>
-      <dt>Fogones · fregaderos</dt><dd>${String(a.fogones).replace('.', ',')} · ${a.fregaderos}</dd>
+      <dt>Fogones · fregaderos</dt><dd>${String(a.fogones).replace('.', ',')} · ${a.fregaderos}</dd>`}
     </dl>
     <h4 class="seccion">Tu local</h4>
     <dl class="datos">
-      <dt>Calidad de la cocina</dt><dd>×${stats.calidad.toFixed(2)}</dd>
-      <dt>Ambiente</dt><dd>${stats.ambiente}</dd>
+      <dt>${comercio ? 'Calidad del género' : 'Calidad de la cocina'}</dt><dd>×${stats.calidad.toFixed(2)}</dd>
+      <dt>Ambiente</dt><dd>${comercio ? stats.ambiente.toFixed(1).replace('.', ',') : stats.ambiente}</dd>
       <dt>Atractivo de la fachada</dt><dd>×${stats.visibilidad.toFixed(2)}</dd>
       <dt>Sueldos al día</dt><dd>🪙 ${formatearMonedas(stats.sueldoDia)}</dd>
       <dt>Abierto sin ti hasta</dt><dd>${stats.limiteHoras} h</dd>
@@ -546,7 +573,7 @@ export function textoNovedad(estado, r) {
   if (r.tipo === 'receta') return `${nombre} estrena receta: ${PLATOS[r.id].nombre.toLowerCase()}.`;
   if (r.tipo === 'llegada') return `${nombre} ha abierto en la calle.`;
   if (r.tipo === 'categoria') {
-    const c = CATEGORIAS.find((x) => x.id === r.id);
+    const c = datosNegocio(estado.locales[r.local]).categorias.find((x) => x.id === r.id);
     return c ? `${nombre} se ha traspasado y abre como ${c.nombre.toLowerCase()} ${c.icono}.` : `${nombre} sube de categoría.`;
   }
   if (r.tipo === 'objeto') return `${nombre} ha comprado: ${OBJETOS[r.id].nombre.toLowerCase()}.`;
@@ -560,7 +587,7 @@ export function textoNovedad(estado, r) {
 }
 
 function precioMedio(local) {
-  const activos = IDS_PLATOS.filter((id) => local.platos[id].desbloqueado && local.platos[id].activo);
+  const activos = datosNegocio(local).idsProductos.filter((id) => local.platos[id].desbloqueado && local.platos[id].activo);
   if (!activos.length) return 0;
   return activos.reduce((a, id) => a + local.platos[id].precio, 0) / activos.length;
 }
@@ -745,10 +772,10 @@ function panelCalle(estado, elegido, opciones = {}) {
       <span class="puesto">${puesto + 1}</span>
       <div>
         <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta} ${etiquetaMala} ${deVecino} ${conexion}
-        <span class="categoria-fila" title="${escapar(CATEGORIAS[f.cat].nombre)}">${CATEGORIAS[f.cat].icono} ${escapar(CATEGORIAS[f.cat].nombre)}</span>
+        <span class="categoria-fila" title="${escapar(categoriaDe(f.l).nombre)}">${categoriaDe(f.l).icono} ${escapar(categoriaDe(f.l).nombre)}</span>
         <div class="barra-cuota" title="${cuota} % de los clientes de la calle hoy"><span style="width:${cuota}%"></span></div>
         <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
-          · precio medio 🪙 ${formatearMonedas(Math.round(precioMedio(f.l)))} · ${plazas} plazas · estilo ${ESTILOS[f.l.estilo]?.nombre.toLowerCase() ?? ''}</small>
+          · precio medio 🪙 ${formatearMonedas(Math.round(precioMedio(f.l)))}${esComercio(f.l) ? '' : ` · ${plazas} plazas`} · estilo ${ESTILOS[f.l.estilo]?.nombre.toLowerCase() ?? ''}</small>
       </div>
       <div class="fila-botones">${ver}${broma}${vecino}</div>
     </li>`;
@@ -760,7 +787,7 @@ function panelCalle(estado, elegido, opciones = {}) {
     .map((f, puesto) => `<li class="fila-carrera${f.k === estado.jugador ? ' tuyo' : ''}" data-carrera="${f.k}">
       <span class="puesto">${puesto + 1}</span>
       <span class="nombre-carrera"><b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)}${f.k === estado.jugador ? ' <span class="etiqueta tuya">Tú</span>' : ''}</span>
-      <span class="categoria-fila" title="${escapar(CATEGORIAS[f.cat].nombre)}">${CATEGORIAS[f.cat].icono}</span>
+      <span class="categoria-fila" title="${escapar(categoriaDe(f.l).nombre)}">${categoriaDe(f.l).icono}</span>
       <span class="total-carrera" title="Ingresos de toda la carrera">🪙 ${formatearMonedas(Math.round(f.total))}</span>
     </li>`).join('');
   const novedades = estado.registro.filter((r) => r.local !== estado.jugador).slice(-10).reverse()
@@ -861,22 +888,23 @@ function tarjetaDiarias(local, intervalo) {
 
 function panelMisiones(local, analisis, intervalo = 0) {
   const actual = local.categoria ?? 0;
-  const cat = CATEGORIAS[actual];
+  const { categorias, ultimaCategoria } = datosNegocio(local);
+  const cat = categorias[actual];
   const misiones = progresoMisiones(local, analisis);
   const hechas = misiones.filter((m) => m.hecha).length;
   const motivo = motivoNoSubir(local, analisis);
-  const pasos = CATEGORIAS.map((c, i) => {
+  const pasos = categorias.map((c, i) => {
     const estado = i < actual ? 'hecho' : i === actual ? 'actual' : 'bloqueado';
     return `<li class="paso ${estado}" title="${escapar(c.nombre)}${i < actual ? ' (superada)' : i > actual ? ' (por desbloquear)' : ' (la de ahora)'}">
       <span class="paso-icono" aria-hidden="true">${i < actual ? '✔' : i > actual ? '🔒' : c.icono}</span><small>${escapar(c.nombre)}</small></li>`;
   }).join('');
-  const siguiente = CATEGORIAS[actual + 1];
+  const siguiente = categorias[actual + 1];
   const historial = (local.historial ?? []).length
     ? `<h4 class="seccion">Locales anteriores</h4><ul class="novedades">${local.historial.map((h) =>
-      `<li>${CATEGORIAS[h.categoria]?.icono ?? ''} ${escapar(CATEGORIAS[h.categoria]?.nombre ?? '')}: ${formatearNumero(Math.floor(h.clientes))} clientes · 🪙 ${formatearMonedas(h.ingresos)}${h.estrellas !== undefined ? ` · <b>${T.prestigio.cerroCon(h.estrellas)}</b>` : ''}</li>`).join('')}</ul>`
+      `<li>${categoriaDe(h).icono} ${escapar(categoriaDe(h).nombre)}: ${formatearNumero(Math.floor(h.clientes))} clientes · 🪙 ${formatearMonedas(h.ingresos)}${h.estrellas !== undefined ? ` · <b>${T.prestigio.cerroCon(h.estrellas)}</b>` : ''}</li>`).join('')}</ul>`
     : '';
   let cierre;
-  if (actual >= ULTIMA_CATEGORIA) {
+  if (actual >= ultimaCategoria) {
     cierre = `<div class="enhorabuena"><span aria-hidden="true">🏆</span><p><b>¡Enhorabuena!</b> Tienes el local de más categoría de la calle.
       ${motivoNoPrestigiar(local, analisis) ? T.prestigio.enhorabuenaFalta : T.prestigio.enhorabuenaListo}</p></div>`;
   } else {
@@ -888,7 +916,7 @@ function panelMisiones(local, analisis, intervalo = 0) {
       <div class="mejora-icono" style="--tono:#f2d28a" aria-hidden="true">${cat.icono}</div>
       <h3>${escapar(cat.nombre)}</h3>
       <p>${escapar(cat.descripcion)}</p>
-      <p class="sueldo">📈 Ingresos ×${String(cat.multiplicador / 100).replace('.', ',')} · 💸 costes ×${String(cat.costes / 100).replace('.', ',')}${cat.exigencia > 100 ? ` · 🧐 clientes +${cat.exigencia - 100} % exigentes` : ''} · categoría ${actual + 1} de ${CATEGORIAS.length}</p>
+      <p class="sueldo">📈 Ingresos ×${String(cat.multiplicador / 100).replace('.', ',')} · 💸 costes ×${String(cat.costes / 100).replace('.', ',')}${cat.exigencia > 100 ? ` · 🧐 clientes +${cat.exigencia - 100} % exigentes` : ''} · categoría ${actual + 1} de ${categorias.length}</p>
     </article>
     <ol class="recorrido" aria-label="Recorrido de categorías">${pasos}</ol>
     ${tarjetaDiarias(local, intervalo)}
@@ -965,10 +993,11 @@ function desbloqueosPrestigio(local) {
 function seccionPrestigio(local, analisis) {
   if (local.bot) return '';
   const p = prestigioDe(local);
-  const ultima = CATEGORIAS[ULTIMA_CATEGORIA];
+  const { categorias, ultimaCategoria } = datosNegocio(local);
+  const ultima = categorias[ultimaCategoria];
   const dificultad = factorCostesPrestigio(local) - 100 + valorPrestigio(local, 'proveedores');
   let reabrir;
-  if ((local.categoria ?? 0) >= ULTIMA_CATEGORIA) {
+  if ((local.categoria ?? 0) >= ultimaCategoria) {
     const motivo = motivoNoPrestigiar(local, analisis);
     const e = estrellasPorPrestigio(local);
     const falta = ingresosParaSiguiente(local);
@@ -1013,7 +1042,7 @@ export function filaResena(r) {
 function detalleConsejo(causa, local, stats) {
   if (causa === 'precio') {
     let peor = null, ratio = 0;
-    for (const id of IDS_PLATOS) {
+    for (const id of datosNegocio(local).idsProductos) {
       const e = local.platos[id];
       if (!e?.desbloqueado || !e.activo) continue;
       const r = e.precio / precioReferencia(id, local);
@@ -1022,6 +1051,7 @@ function detalleConsejo(causa, local, stats) {
     return peor && ratio > 1.05 ? `${PLATOS[peor].nombre.toLowerCase()}, que está un ${Math.round((ratio - 1) * 100)} % por encima de lo normal` : null;
   }
   if (causa === 'espera') {
+    if (esComercio(local)) return CONSEJO_ESPERA_COMERCIO;
     const lim = limitesCapacidad(local, 8, stats.analisis);
     let cuello = 'mesas';
     for (const k of ['cocina', 'sala', 'fregado']) if (lim[k] < lim[cuello]) cuello = k;
@@ -1063,15 +1093,17 @@ function panelOpiniones(local, stats, estado) {
   const media = notaMedia(o);
   const dudosa = seccionResenaDudosa(estado, local);
   if (!o || media === null) return `${dudosa}<p class="nota sin-resenas">${SIN_RESENAS}</p>`;
-  const d = diagnostico(o);
-  const barras = CAUSAS_QUEJA.map((c) => {
+  const { causasQueja } = datosNegocio(local);
+  const d = diagnostico(o, causasQueja);
+  const consejos = esComercio(local) ? CONSEJOS_COMERCIO : CONSEJOS;
+  const barras = causasQueja.map((c) => {
     const pct = d.porcentaje[c];
     return `<li class="barra-causa${c === d.dominante ? ' dominante' : ''}" data-causa="${c}">
       <span class="nombre-causa">${ICONOS_CAUSA[c]} ${NOMBRES_CAUSA[c]}</span>
       <span class="barra-nivel" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></span>
       <span class="texto-nivel">${pct} %</span></li>`;
   }).join('');
-  const consejo = d.dominante ? CONSEJOS[d.dominante](d.porcentaje[d.dominante], detalleConsejo(d.dominante, local, stats)) : CONTENTOS;
+  const consejo = d.dominante ? consejos[d.dominante](d.porcentaje[d.dominante], detalleConsejo(d.dominante, local, stats)) : CONTENTOS;
   const recientes = o.resenas.slice().reverse();
   return `${dudosa}<section class="opiniones-resumen" aria-label="Nota media">
       <div class="nota-media"><b>${formatearEstrellas(media)}</b><span class="resena-estrellas" aria-hidden="true">${estrellasTexto(media)}</span>

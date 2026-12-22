@@ -92,6 +92,7 @@ export function simularIntervalo(estado) {
     const mercado = mercados[lineas[k]];
     const { negocio, ev } = mercado;
     if (local.stats.hoy.dia !== dia) {
+      if (negocio.alCerrarDia) negocio.alCerrarDia(local, local.stats.hoy);
       local.stats.ayer = local.stats.hoy;
       local.stats.hoy = statsVacias(dia);
     }
@@ -124,7 +125,7 @@ export function simularIntervalo(estado) {
     for (const id of IDS_PERFILES) {
       const demanda = (paseantes * negocio.mezclaPorFranja[franja][id] * factorDemanda(ev, franja, id)) / 100;
       if (demanda <= 0) continue;
-      const punt = suyos.map((d) => (d.pedidos[id] ? puntuacion(d.local, ev.perfiles[id], franja, d.stats) * d.atraccion : 0));
+      const punt = suyos.map((d) => (d.pedidos[id] ? puntuacion(d.local, ev.perfiles[id], franja, d.stats, d.pedidos[id]) * d.atraccion : 0));
       const c = cuotas(punt, negocio.puntuacionFuera, n);
       suyos.forEach((d, k) => { d.local.cola[id] += demanda * c[k]; });
     }
@@ -221,7 +222,7 @@ export function simularIntervalo(estado) {
         r.resenas = generarResenas(muestras, {
           semilla: estado.semilla, indice: k, intervalo: i, espera: esperaAntes, agobio: stats.analisis.agobio,
           limpieza: negocio.falta(local, enCola > 0 ? prep / enCola : 8, analisis, cap > 0 ? enCola / cap : 0),
-          evento: ev.id, negocio,
+          evento: ev.id, negocio, local,
         });
         anotarResenas(local, r.resenas);
       }

@@ -34,6 +34,7 @@ import { GRACIA_INTERVALOS } from './ausencia.js';
 import { referenciaIngresos } from './diarias.js';
 import { escalar, limitesCapacidad } from './local.js';
 import { analizarPlano } from './plano.js';
+import { datosNegocio } from './datos/negocios.js';
 import { negocioDe } from './negocios/index.js';
 import { MANO_MALA_FAMA, ESPERA_MANO } from './datos/vecinos.js';
 import { asegurarVecindad, contextoDeCalle, motivoNoVecino, sonAliados, vistaVecindad } from './vecinos.js';
@@ -84,6 +85,14 @@ export function sabotajesPermitidos(estado) {
   return estado?.barrio?.sabotaje?.activo === true;
 }
 
+/**
+ * ¿Entra este local en el juego de los sabotajes? De momento, solo los restaurantes: las bromas (y sus defensas) están
+ * pensadas para ellos. En un comercio no se reciben ni se gastan: si no, sería un refugio desde el que molestar.
+ */
+export function admiteSabotajes(local) {
+  return datosNegocio(local).sabotajes === true;
+}
+
 /** Sabotaje activo de un local, o null. */
 export function sabotajeActivo(local) {
   return local.sabotajes?.activos?.[0] ?? null;
@@ -109,6 +118,7 @@ export function efectosSabotaje(estado, local, i, franja) {
   if (local.bot) return NEUTRO;
   const activo = sabotajeActivo(local);
   if (!activo || !sabotajesPermitidos(estado) || !Object.hasOwn(SABOTAJES, activo.id) || !atento(local, i)) return NEUTRO;
+  if (!admiteSabotajes(local)) return NEUTRO;
   const { franjas } = SABOTAJES[activo.id];
   return franjas && !franjas.includes(franja) ? NEUTRO : EFECTOS[activo.id];
 }
@@ -260,6 +270,8 @@ export function motivoNoSabotear(estado, de, a, id, i) {
   if (!victima || !autor) return 'Ese local no existe.';
   if (a === de || autor.bot || victima.bot) return 'Solo se puede gastar una broma a otro jugador.';
   if (!sabotajesPermitidos(estado)) return 'En esta calle no se permiten sabotajes.';
+  if (!admiteSabotajes(victima)) return 'Los comercios no entran en las bromas de la calle.';
+  if (!admiteSabotajes(autor)) return 'Desde un comercio no se gastan bromas.';
   if (sonAliados(estado, de, a, i)) return 'Sois aliados: entre vosotros no hay bromas.';
   if (!atento(victima, i)) return 'Ahora no está: sería jugar sucio.';
   if (sabotajeActivo(victima)) return 'Ya tiene bastante con lo que tiene.';
@@ -423,6 +435,7 @@ export function comprarDefensa(local, { id } = {}, { estado, intervalo: i } = {}
   if (local.bot) return 'Los vecinos automáticos no compran defensas.';
   if (typeof id !== 'string' || !Object.hasOwn(DEFENSAS, id)) return 'Esa defensa no existe.';
   if (!Number.isInteger(i) || !sabotajesPermitidos(estado)) return 'En esta calle no hay sabotajes: no te hace falta.';
+  if (!admiteSabotajes(local)) return 'A los comercios no se les gastan bromas: no te hace falta.';
   if (id === 'vigilante' ? defensaLista(local, id, i) : Object.hasOwn(local.defensas ?? {}, id)) return 'Ya la tienes.';
   const coste = costeDefensa(id, local);
   if (local.dinero < coste) return 'No tienes dinero suficiente.';

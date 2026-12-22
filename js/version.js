@@ -26,7 +26,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '0.30.0',
+    version: '0.30.1',
     fecha: '2026-12-22',
     cambios: [
       'Si te pintan la fachada o te dejan basura en la puerta, ya puedes arreglarlo tú, gratis, jugando: «🧽 Limpiar» en el aviso de arriba. Pintada: enjabona, frota y aclara (la manguera de arriba abajo, que la espuma escurre; con pintura antigrafiti te ahorras el frotado). Basura: lleva las bolsas al contenedor, barre los papeles y aclara la acera. Dura medio minuto, no hay límite de tiempo ni se puede fallar, y no da dinero: es solo un arreglo. Si sale rápido y sin mojar el rótulo es «perfecto» y tu local queda protegido el doble de tiempo. Pagar sigue siendo la otra opción.',
@@ -34,6 +34,16 @@ export const CHANGELOG = [
       'En la calle en 3D se ven las bromas y las defensas en la fachada: las manchas de pintura (que se desvanecen al limpiarlas), las bolsas, papeles y la caja de basura en la acera, la cámara de seguridad con su piloto rojo, la alarma con su luz destellante y el vigilante con su gorra. Dentro del local se ve lo que cae a ras de suelo en la acera de delante. Respeta la calidad gráfica (con la baja, menos papeles y vaho y texturas más pequeñas). Solo en la vista 3D.',
       'Sonidos nuevos: frotar, bolsa que cae al contenedor, una risita al recibir una broma y un «limpio» al terminar el arreglo.',
       'Modo desarrollador: botones para probar el minijuego de limpieza (pintada o basura, con o sin fase de frotar) sin dos jugadores, y en la consola, laCalle.minijuegos.forzar(\'limpieza\'). Al recibir una pintada o basura desde la sección Sabotajes, ya la ves en la calle.',
+    ],
+  },
+  {
+    version: '0.30.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Sin cambios visibles en tu partida: el motor y el servidor ya saben simular la línea de comercio (tienda de barrio, mercadillo, tienda grande y supermercado). Todavía no se puede llegar a ella jugando: faltan sus pantallas, su 3D y la puerta de entrada al prestigiar. Los restaurantes dan exactamente los mismos resultados que antes.',
+      'Por dentro: camión, trastienda, reponedores, estanterías que se vacían y cajas; 24 productos en 6 secciones, 16 muebles, 7 mejoras propias y sus misiones. Comercios y restaurantes no se quitan clientes: solo comparten la fama del barrio. Los comercios no entran en los sabotajes.',
+      'Modo desarrollador: «Ir a un local» ya ofrece los cuatro comercios, vacíos o con todo construido, y las estadísticas enseñan existencias, trastienda, camión, cajas y lo que frena. Los textos y los muebles de comercio son provisionales.',
+      'Partidas guardadas: estado v14; las anteriores se convierten solas sin cambiar nada. Hay que volver a desplegar la función de Supabase antes de publicar esta versión.',
     ],
   },
   {

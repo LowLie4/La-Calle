@@ -61,17 +61,17 @@ Hoy, al cumplir las misiones del último restaurante, no hay nada más que hacer
      El local guarda ya su línea de negocio (`local.linea`, hoy siempre `'restaurante'`) y `destinoPrestigio` decide a
      dónde se va al prestigiar: hoy, al bar de barrio; con la línea de comercio, a la tienda (ver abajo).
 
-   **Siguiente paso acordado: la línea de comercio** (sin diseñar todavía). Después del restaurante no se vuelve al bar: se
+   **Siguiente paso acordado: la línea de comercio** (ya simulada, sin puerta de entrada: [comercio.md](comercio.md)). Después del restaurante no se vuelve al bar: se
    pasa al siguiente comercio, con su propia escalera de categorías: **tienda de barrio → mercadillo → tienda grande →
    supermercado**. El restaurante se pierde al pasar (como al prestigiar hoy) y, al llegar al final de cada local, cuanto
-   más tardes en reiniciarlo, más prestigio ganas. Antes de hacerlo hay que diseñar qué cambia en la simulación (clientes,
-   productos en vez de platos, estanterías en vez de mesas), sus misiones y modelos, y cómo convive con los amigos.
+   más tardes en reiniciarlo, más prestigio ganas.
    Las mejoras del árbol y los exclusivos de prestigio deberían valer en cualquier línea.
 3. **Ampliar el tamaño del local** (aparcado por ahora). Dos opciones: local inicial más grande, o ampliaciones con más
    espacio. Cualquiera necesita migrar las partidas guardadas (que ningún mueble acabe sobre la puerta) y reequilibrar.
 
 **Después del prestigio: la línea de comercio** (tienda de barrio → mercadillo → tienda grande → supermercado, con cajas y
-reponedores). Diseño completo, con valores, fases y preguntas abiertas, en [comercio.md](comercio.md).
+reponedores). Diseño completo, con valores, fases y preguntas abiertas, en [comercio.md](comercio.md). Hechas la C1 (0.26.0) y la
+C2, la simulación (0.30.0); faltan la interfaz, el 3D y la puerta de entrada.
 
 ## Bloque B · Engancharse con amigos
 

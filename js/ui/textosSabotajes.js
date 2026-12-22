@@ -163,6 +163,10 @@ export function cuentaAtras(ms) {
 const MOTIVOS = [
   { tipo: 'inexistente', icono: '❓', coincide: /^Ese (sabotaje|local) no existe\.$/, ayuda: 'Eso ya no está en la calle.' },
   {
+    tipo: 'comercio', icono: '🏪', coincide: /^(Los comercios no entran en las bromas de la calle|Desde un comercio no se gastan bromas)\.$/,
+    ayuda: 'Las bromas solo se gastan entre restaurantes: los comercios ni las reciben ni las hacen.',
+  },
+  {
     tipo: 'solo_jugadores', icono: '🤖', coincide: /^Solo se puede gastar una broma a otro jugador\.$/,
     ayuda: 'Las bromas son entre personas: los vecinos automáticos ni las hacen ni las reciben, y a ti mismo no te las puedes gastar.',
   },

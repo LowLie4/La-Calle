@@ -1,7 +1,8 @@
 // Tutorial por objetivos del primer arranque: tarjeta flotante con el objetivo actual y un resaltado pulsante
 // sobre el botón o la pestaña indicados. Lee el estado del juego (no toca la simulación) y guarda su progreso
 // en la clave `la-calle:tutorial` ({ paso, saltado, completado }, más `oculto` y `repaso`).
-import { PLATOS, IDS_PLATOS } from '../sim/datos/platos.js';
+import { PLATOS } from '../sim/datos/platos.js';
+import { datosNegocio } from '../sim/datos/negocios.js';
 import { precioReferencia } from '../sim/local.js';
 import { T } from '../textos.js';
 
@@ -12,7 +13,7 @@ const MESAS_INICIALES = 2;
 
 const local = (estado) => estado.locales[estado.jugador];
 const mesasColocadas = (l) => l.plano.objetos.filter((o) => o.tipo.startsWith('mesa')).length;
-const recetasIniciales = (l) => IDS_PLATOS.filter((id) => PLATOS[id].inicial).length;
+const recetasIniciales = (l) => datosNegocio(l).idsProductos.filter((id) => PLATOS[id].inicial).length;
 
 /**
  * Pasos del tutorial, en orden. `hecho(estado, pestana)` lee el estado (y la pestaña abierta, para los de «mira»);
@@ -27,7 +28,7 @@ export const PASOS = [
     id: 'carta', pestana: 'menu', objetivo: 'input[data-precio]',
     hecho: (estado) => {
       const l = local(estado);
-      const desbloqueadas = IDS_PLATOS.filter((id) => l.platos[id].desbloqueado);
+      const desbloqueadas = datosNegocio(l).idsProductos.filter((id) => l.platos[id].desbloqueado);
       return desbloqueadas.length > recetasIniciales(l) || desbloqueadas.some((id) => l.platos[id].precio !== precioReferencia(id, l));
     },
   },

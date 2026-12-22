@@ -8,6 +8,10 @@
 // ESTILOS en datos/mejoras.js) a los que pertenece el objeto; [] = neutro. Si el estilo del local coincide, rinde
 // BONO_ESTILO más de ambiente. Los objetos sin este campo (los de antes) no tienen bono y valen lo mismo que siempre.
 // Los bots no compran la decoración nueva (bots.js): su secuencia de compras no cambia.
+//
+// OBJETOS es para buscar por id y lleva también los muebles del comercio (datos/comercio/objetos.js); IDS_OBJETOS es la
+// lista del restaurante, en su orden.
+import { OBJETOS_COMERCIO } from './comercio/objetos.js';
 
 function objeto(id, zona, nombre, descripcion, ancho, alto, costeBase, crecimiento, efectos, icono, extra = {}) {
   return { id, zona, nombre, descripcion, ancho, alto, costeBase, crecimiento, efectos, icono, ...extra };
@@ -74,7 +78,7 @@ const DECORACION = [
 ];
 LISTA.push(...DECORACION);
 
-export const OBJETOS = Object.fromEntries(LISTA.map((o) => [o.id, o]));
+export const OBJETOS = { ...Object.fromEntries(LISTA.map((o) => [o.id, o])), ...OBJETOS_COMERCIO };
 export const IDS_OBJETOS = LISTA.map((o) => o.id);
 /** Objetos exclusivos del prestigio (los que tienen requierePrestigio), de menos a más estrellas. */
 export const IDS_OBJETOS_PRESTIGIO = LISTA.filter((o) => o.requierePrestigio).map((o) => o.id);

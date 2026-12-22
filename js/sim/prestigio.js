@@ -4,14 +4,15 @@
 // el local final y más estrellas gana, con rendimientos decrecientes (raíz cuadrada): siempre hay que decidir si
 // seguir un poco más o reabrir ya.
 //
-// Hoy el destino del prestigio es siempre el bar de barrio de la línea del restaurante (una vuelta más). Cuando
-// exista la línea de comercio, destinoPrestigio decidirá a qué línea se pasa; el resto del código ya lo lee de ahí.
+// Hoy el destino del prestigio es siempre el bar de barrio de la línea del restaurante (una vuelta más). La línea de
+// comercio ya existe en la simulación, pero no se abre hasta la fase C5 (docs/comercio.md): entonces destinoPrestigio
+// decidirá a qué línea se pasa; el resto del código ya lo lee de ahí.
 //
 // Todo es determinista: sumas, restas, multiplicaciones, divisiones y Math.sqrt (correctamente redondeada en
 // cualquier motor), la misma cuenta en el navegador y en el servidor.
 import { datosNegocio } from './datos/negocios.js';
 import {
-  ESTRELLAS_BASE, ESCALA_INGRESOS, TOPE_VUELTA, FAMA_BONUS_DESDE, FAMA_BONUS_MAX, RESENAS_MINIMAS, LINEA_RESTAURANTE,
+  ESTRELLAS_BASE, TOPE_VUELTA, FAMA_BONUS_DESDE, FAMA_BONUS_MAX, RESENAS_MINIMAS, LINEA_RESTAURANTE,
   MEJORAS_PRESTIGIO, prestigioInicial, prestigioDe, nivelPrestigio, valorPrestigio,
 } from './datos/prestigio.js';
 import { progresoMisiones } from './misiones.js';
@@ -54,7 +55,7 @@ function bonusResenas(local) {
  */
 export function estrellasPorPrestigio(local) {
   const ingresos = Math.max(0, Math.floor(local.stats?.ingresosTotales ?? 0));
-  const raiz = Math.sqrt(ingresos / ESCALA_INGRESOS);
+  const raiz = Math.sqrt(ingresos / datosNegocio(local).escalaPrestigio);
   const fama = bonusFama(local);
   const resenas = bonusResenas(local);
   const sinTope = Math.floor(ESTRELLAS_BASE + raiz + fama + resenas);
@@ -70,7 +71,7 @@ export function ingresosParaSiguiente(local) {
   if (e.total >= TOPE_VUELTA) return null;
   const r = e.total + 1 - e.base - e.fama - e.resenas; // lo que tiene que dar la raíz
   if (!(r > 0)) return 0;
-  const necesarios = Math.ceil(r * r * ESCALA_INGRESOS) + 1;
+  const necesarios = Math.ceil(r * r * datosNegocio(local).escalaPrestigio) + 1;
   return Math.max(0, necesarios - e.ingresos);
 }
 
@@ -99,7 +100,8 @@ export function asegurarPrestigio(local) {
 
 /**
  * Lo que da el prestigio a un local recién abierto (al prestigiar y al traspasar): más dinero (ahorros, escalados
- * con la categoría), más fama y el guiso de lentejas con el recetario. Sin prestigio no cambia nada. Muta el local.
+ * con la categoría), más fama y el guiso de lentejas (o el primer proveedor) con el recetario. Sin prestigio no cambia
+ * nada. Muta el local.
  */
 export function aplicarApertura(nuevo) {
   if (!nuevo.prestigio) return;
@@ -107,9 +109,11 @@ export function aplicarApertura(nuevo) {
   if (ahorros > 0) nuevo.dinero += escalar(ahorros, multiplicadorCostes({ linea: nuevo.linea, categoria: nuevo.categoria }));
   const fama = valorPrestigio(nuevo, 'fama_inicial');
   if (fama > 0) nuevo.fama = FAMA_INICIAL + fama / 100;
-  if (nivelPrestigio(nuevo, 'recetario') >= 1 && nuevo.platos.guiso_lentejas) {
-    nuevo.platos.guiso_lentejas.desbloqueado = true;
-    nuevo.platos.guiso_lentejas.activo = true;
+  // El recetario regala el guiso de lentejas; en un comercio, el primer proveedor (pasta y arroz).
+  const regalo = nuevo.platos.guiso_lentejas ?? nuevo.platos.pasta_arroz;
+  if (nivelPrestigio(nuevo, 'recetario') >= 1 && regalo) {
+    regalo.desbloqueado = true;
+    regalo.activo = true;
   }
 }
 

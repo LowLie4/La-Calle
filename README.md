@@ -286,7 +286,7 @@ qué se conserva y cuántas estrellas ganas, y deja elegir el estilo del local n
 - **Estado (v12)**: `local.prestigio = { estrellas, total, vueltas, mejoras: { id: nivel } }` (solo personas) y
   `local.linea` (línea de negocio, hoy siempre `'restaurante'`; todos los locales). `destinoPrestigio` decide a qué
   línea y categoría se va al prestigiar: hoy, al bar de barrio. El siguiente paso acordado es la línea de comercio
-  (tienda de barrio → mercadillo → tienda grande → supermercado), aún sin diseñar (ver `docs/fase-6.md`).
+  (ver [Comercio](#comercio)), a la que todavía no se puede llegar jugando.
 
 **Equilibrio** (medido con una copia de `herramientas/equilibrar-categorias.mjs` que encadena vueltas, el jugador
 razonable de `herramientas/politicas.mjs`, semillas 1–3; la primera vuelta no cambia: 48–50 días). N = días que esperas
@@ -530,6 +530,28 @@ Pendiente de la PWA y los controles táctiles: probar la instalación en un móv
 (hoy se toca el destino y se confirma); y la última pasada completa de `npm run navegador` tras ajustar la barra de edición
 en pantallas estrechas (cada prueba suelta pasó por separado).
 
+### Comercio
+
+La segunda línea de negocio: **tienda de barrio → mercadillo → tienda grande → supermercado**. Diseño, cifras y plan por fases en
+[`docs/comercio.md`](docs/comercio.md).
+
+**Estado: fase C2 (simulación), versión 0.30.0. Todavía no se puede jugar**: prestigiar lleva, como siempre, a otro bar. Solo se
+llega con el [modo desarrollador](#modo-desarrollador) (Panel → «Ir a un local» → Comercio), en su partida de pruebas.
+
+- **Cómo funciona:** el camión llena la trastienda a las 6:00, los reponedores pasan el género a las estanterías, los clientes se
+  llevan una cesta y las cajas cobran. Si falta género, la cesta se queda a medias y lo cuentan. Hay 6 secciones, 24 productos,
+  16 muebles y 7 mejoras propias, y 4 categorías con sus misiones.
+- **Lo que cambia:** frenan las cajas y los pasillos en vez de las mesas y la cocina, y se gana por volumen (margen del 45 %).
+- **Lo que sigue igual:** reloj, cola, fama, plano y editor, diarias, eventos, ausencia, prestigio y sincronización. No hay
+  acciones nuevas: «investigar» es fichar a un proveedor. Los comercios y los restaurantes no se quitan clientes; solo comparten la
+  fama del barrio.
+- **Sabotajes:** los comercios no entran, ni como víctima ni como autor.
+- **Estado (v14):** `existencias`, `reservas` y `reparto` en los locales de comercio. Las partidas v13 cargan sin cambiar una cifra.
+- **Equilibrio** (jugador razonable, 8 semillas y 3 barrios): 3,6 / 8,8 / 13,5 / 18,5 días por categoría, 44,4 en total.
+
+**Falta:** la interfaz (C3: pestañas, textos, reseñas y tutorial), los modelos y clientes en 3D (C4), poder llegar al prestigiar (C5)
+y los vecinos comerciantes y minijuegos propios (C6).
+
 ## Desarrollo
 
 Requisitos: Node 20 o posterior. Dependencias: three.js (vista 3D), Vite (servidor y compilación) y
@@ -551,6 +573,7 @@ node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: repa
 node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría (SIN_DIARIAS=1: sin cobrar las misiones diarias;
                                  # SIN_MUEBLES=1: sin mejorar muebles; MUEBLES_AGRESIVO=1: mejorándolos de más)
 node herramientas/medir-sabotaje.mjs   # cuánto quita cada sabotaje a la peor hora (unos 10 minutos con las 8 semillas)
+BARRIO=2.2 node herramientas/equilibrar-comercio.mjs 1,2,3 90   # lo mismo para el comercio (BARRIO: lo crecida que está la calle)
 node herramientas/huella-motor.mjs   # hash de una batería de partidas, para demostrar que un cambio del motor no altera nada
 ```
 
@@ -638,14 +661,15 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
 ### Líneas de negocio
 
 El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un **registro** que se consulta con
-`local.linea`. Hoy solo está registrado `restaurante`; es la base de la futura línea de comercio y no cambia nada del juego.
+`local.linea`. Hay dos registrados: `restaurante` y `comercio` (este, todavía sin puerta de entrada para el jugador).
 
 - **Datos** (`js/sim/datos/negocios.js`, `DATOS_NEGOCIOS`): categorías, listas de mejoras, objetos y productos, perfiles y
   horario, tamaños y plano inicial, causas de queja, minijuegos y vecinos. `datosNegocio(local)` devuelve los del local.
 - **Lógica** (`js/sim/negocios/index.js`, `NEGOCIOS`, y un módulo por negocio): análisis del plano, límites de capacidad,
   estadísticas, pedido, valoración, quejas y en qué se fijan los bots. `negocioDe(local)` devuelve el módulo, que
   incluye también los datos. El contrato completo está en la cabecera de `index.js`.
-- **Ganchos opcionales** (`estadoInicial`, `alEmpezarIntervalo`, `factoresExtra`, `vender`, `valorMision`): en el restaurante
+- **Ganchos opcionales** (`estadoInicial`, `alCerrarDia`, `alEmpezarIntervalo`, `factoresExtra`, `vender`, `valorMision`,
+  `textoMision`, `detalleResena`): en el restaurante
   valen `null` y el motor se los salta, sin multiplicar por 1 ni sumar 0.
 - `local.js` y `plano.js` no importan la lógica (habría ciclos): la reciben con `registrarCalculos` y
   `registrarAnalizador`, que `index.js` llama por cada negocio. Los del restaurante ya vienen registrados.
@@ -657,15 +681,15 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 26 escenarios (con y sin vecinos, la carrera entera con
-prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino…) y saca un hash de cada uno. Si coinciden con los de otra
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 34 escenarios (con y sin vecinos, la carrera entera con
+prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 
 ```bash
 mkdir -p /tmp/base && git archive origin/main js servidor herramientas package.json | tar -x -C /tmp/base
 node herramientas/huella-motor.mjs /tmp/base > /tmp/antes.txt
 node herramientas/huella-motor.mjs > /tmp/despues.txt
-diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código anterior, los `sabotajes-*` y los `vecinos-*` salen «no aplicable»)
+diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código anterior, los `sabotajes-*`, los `vecinos-*` y los `comercio-*` salen «no aplicable»)
 ```
 
 ## Próximas fases

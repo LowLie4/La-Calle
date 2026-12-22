@@ -1,18 +1,20 @@
 # Línea de comercio · Diseño técnico y de juego
 
-Estado: **diseño, sin código**. Parte de `main` 0.20.0 y de la lectura del PR #25 (prestigio, 0.21.0, sin mergear), que ya
-define `local.linea`, `lineaDe()` y `destinoPrestigio()`.
+Estado: **C1 (0.26.0) y C2 (0.30.0) hechas**: la simulación del comercio está completa y equilibrada, pero ningún jugador puede
+llegar a él todavía (solo el modo desarrollador). Faltan la interfaz (C3), el 3D (C4), la puerta de entrada (C5) y los vecinos
+comerciantes y minijuegos (C6). En lo que C2 se aparta del diseño, las tablas ya llevan el valor definitivo y el porqué está en la
+[sección 11](#11-decisiones-tomadas-en-c2).
 
 **Decidido por el usuario:** después del restaurante (bar → casa de comidas → marisquería → cocina de autor → lujo) y de su
 prestigio se pasa a una segunda línea, **comercio**: tienda de barrio → mercadillo → tienda grande → supermercado. El
 restaurante se pierde; se conserva lo de la persona. Cuanto más se tarda en reiniciar, más prestigio. En el comercio hay
 **cajas y reponedores**. Todo lo demás son decisiones de este documento.
 
-**De dónde salen los números.** No se ha ejecutado el juego. Los valores marcados como *(calc.)* salen de un modelo de papel
-hecho aparte: un solo local, las fórmulas de la sección 3, un comprador automático sencillo y el espacio contado como área,
-sin plano, sin eventos, sin misiones diarias ni mejoras de prestigio. Tampoco incluye góndolas, cajas rápidas ni de autoservicio,
-ni las misiones de puestos y autocajas. Sirven para arrancar con el orden de magnitud
-correcto; **los valores definitivos se fijan en C2 con las herramientas de equilibrio**.
+**De dónde salen los números.** Los que se midieron con la simulación están en la sección 11. Los valores marcados como
+*(calc.)* salen de un modelo de papel hecho aparte: un solo local, las fórmulas de la sección 3, un comprador automático
+sencillo y el espacio contado como área, sin plano, sin eventos, sin misiones diarias ni mejoras de prestigio. Tampoco incluye
+góndolas, cajas rápidas ni de autoservicio, ni las misiones de puestos y autocajas. Sirven para arrancar con el orden de
+magnitud correcto; **los definitivos se fijaron en C2 con `herramientas/equilibrar-comercio.mjs`**.
 
 ---
 
@@ -225,10 +227,10 @@ la mañana y se hundía cada tarde sin género *(calc.)*.
 | Perfil (nombre visible) | presupuesto | cesta (u) | tolerancia | abandono | pesos precio/calidad/rapidez/ambiente/fama/**surtido** | gustos bás/beb/fre/con/hog/baz |
 |---|---:|---:|---:|---:|---|---|
 | `estudiante` Estudiante | 1 400 | 3 | 100 % | 0,25 | 5/1/2/1/1/2 | 3/5/1/4/1/2 |
-| `oficinista` Vecino con prisa | 2 200 | 3,5 | 115 % | 0,40 | 2/2/5/1/1/2 | 4/4/3/3/2/1 |
+| `oficinista` Vecino con prisa | 2 200 | 3,5 | 110 % | 0,40 | 2/2/5/1/1/2 | 4/4/3/3/2/1 |
 | `familia` Familia con carro | 4 000 | 7 | 105 % | 0,20 | 3/2/2/1/2/4 | 5/3/4/4/4/2 |
-| `turista` Turista | 3 200 | 3 | 140 % | 0,15 | 1/2/1/3/2/1 | 1/5/3/1/1/5 |
-| `gourmet` Sibarita del barrio | 4 500 | 4,5 | 150 % | 0,10 | 0,5/5/0,5/2/3/2 | 3/4/5/2/2/1 |
+| `turista` Turista | 3 200 | 3 | 120 % | 0,15 | 1/2/1/3/2/1 | 1/5/3/1/1/5 |
+| `gourmet` Sibarita del barrio | 4 500 | 4,5 | 125 % | 0,10 | 0,5/5/0,5/2/3/2 | 3/4/5/2/2/1 |
 
 Mezcla por franja (estudiante/oficinista/familia/turista/gourmet): noche 40/30/5/20/5 · desayuno 20/40/25/10/5 · entrehoras
 15/20/40/17/8 · comida 25/35/20/15/5 · merienda 25/20/35/15/5 · cena 20/35/30/8/7. Las claves de franja no cambian; los nombres
@@ -243,13 +245,14 @@ variedad_s  = 1,25 × n_s / (n_s + 1)                      // 0,63 · 0,83 · 0,
 parte_s     = gusto_ps / Σ gustos_p × variedad_s
 cobertura   = Σ parte_s                                    // 0..1: cuánto de lo que busca existe aquí
 r_i         = min(1, tolerancia_p × ref_i / precio_i)      // un producto caro se compra menos
-pago_s      = media de r_i² de los productos activos
+pago_s      = media de r_i³ de los productos activos
 unidades    = cesta_p × (0,4 + 0,6 × cobertura) × (1 + 0,05 × carritos)      // unidades base
 q_ps        = unidades × parte_s / cobertura × pago_s
 lleno_s     = min(1, (existencias_s / capacidad_s) / 0,3)  // hasta el 30 % de balda no se nota
 ```
 
-Dentro de la sección, precio, coste, calidad y valor se ponderan por `r_i²`. Con `f = cat.cesta / 100`:
+Dentro de la sección, precio, coste, calidad y valor se ponderan por `r_i³` (el diseño decía `r_i²`: con el cuadrado convenía cobrar
+un 40 % de más; 11.1). Con `f = cat.cesta / 100`:
 
 ```
 precio      = f × Σ q_ps × lleno_s × precio_s              // ticket esperado
@@ -260,7 +263,8 @@ preparacion = 3 + 0,4 × Σ q_ps × √f                        // minutos de ca
 ```
 
 `√f` y no `f`: un carro lleno tarda más, pero no el triple. Si `cobertura = 0`, devuelve `null` (se van). El objeto tiene
-**la misma forma que hoy**, más `{ cobertura, llenado, porSeccion: q_ps, precioSeccion, costeSeccion }`.
+**la misma forma que hoy**, más `{ cobertura, llenado, quiere: q_ps, lleno: lleno_s, secciones }` (`secciones` lleva precio, coste y
+reparto por producto de cada una).
 
 Tickets a precio de referencia y categoría 0 *(calc.)*: recién abierta, 1,9–5,2 monedas según el perfil; con básicos,
 bebidas y frescos completos, 7,4–18,1; con las 24 referencias, 16,4–36,5.
@@ -302,7 +306,7 @@ tocaba. `reparto: null` al crear el local provoca la primera entrega sin necesit
 ```
 ritmoReposicion = (0,5 + reponedor) × 10 × (1 + 0,1 × jefe_tienda) × factorDistancia(distanciaMedia)   // u/intervalo
 capacidad_s     = Σ (unidades del mueble × factorNivel) de los muebles usables de la sección
-capacidadTrastienda = Σ 500 × factorNivel de cada estantería de almacén
+capacidadTrastienda = Σ 700 × factorNivel de cada estantería de almacén
 ```
 
 El dueño cobra en una caja y repone a media jornada (el 0,5), igual que hoy cocina y atiende.
@@ -348,7 +352,7 @@ calidad  = (1 + 0,06 × min(camaras, 5) × factorCamaras) × (1 + 0,05 × jefe_t
 ambiente = (20 + ambienteObjetos + 3 × climatizacion) × agobio
 agobio   = ocupacion ≤ 0,5 ? 1 : max(0,4, 1 − 1,5 × (ocupacion − 0,5))        // casillas ocupadas / casillas de la tienda
 surtidoVisto = min(1,2, cobertura × (1 − faltante) × 100 / cat.surtidoEsperado)
-v = 1,5 + 0,9 × min(calidad, 2,5) + 0,6 × surtidoVisto + 0,35 × min(ambiente, 2,5)
+v = 1,6 + 0,9 × min(calidad, 2,5) + 0,7 × surtidoVisto + 0,35 × min(ambiente, 2,5)
     − 0,35 × factorEspera × min(espera, 3) − 1,2 × faltante + extra           // acotada a 1–5
 ```
 
@@ -384,14 +388,14 @@ acera»), `rotulo`, `toldo`, `escaparate`, `luces` y `turno_noche`. Los lee cód
 | precios % | 100 | 115 | 150 | 200 |
 | cesta % | 100 | 140 | 200 | 300 |
 | **multiplicador %** | 100 | 161 | 300 | 600 |
-| costes % | 100 | 165 | 280 | 470 |
+| costes % | 100 | 220 | 430 | 640 |
 | exigencia % | 100 | 106 | 116 | 128 |
 | surtidoEsperado % | 62 | 80 | 100 | 100 |
 | nivelMueble | 2 | 2 | 3 | 3 |
 
 El multiplicador final es 600 y no 800 porque el comercio ingresa más por moneda ganada (margen del 45 %). Los
-costes siguen de cerca al multiplicador hasta la tienda grande y quedan por debajo en el súper, que no tiene límites y hay que
-comprar entero: el mismo patrón que el lujo.
+costes van **por encima** del multiplicador desde el mercadillo (en el diseño, parecidos o por debajo): con la simulación de
+verdad cada categoría se terminaba demasiado pronto.
 
 **Límites de mejoras** (el súper, ninguno):
 
@@ -405,10 +409,10 @@ comprar entero: el mismo patrón que el lujo.
 
 | Categoría | Misiones |
 |---|---|
-| `tienda` | `tienda_clientes_dia` 450 · `tienda_surtido` 80 % · `tienda_productos` (`recetas`) 10 · `tienda_secciones` 3 |
-| `mercadillo` | `merc_ingresos_dia` 700 000 · `merc_fama` 3,2 · `merc_productos` 14 · `merc_secciones` 5 · `merc_puestos` (`objetos`, `puesto_fruta`) 2 |
-| `tienda_grande` | `grande_ingresos_dia` 2 500 000 · `grande_fama` 3,4 · `grande_productos` 19 · `grande_secciones` 6 · `grande_surtido` 88 % |
-| `supermercado` | `super_ingresos_dia` 7 000 000 · `super_fama` 3,6 · `super_productos` 24 · `super_surtido` 95 % · `super_autocajas` (`objetos`, `caja_auto`) 2 |
+| `tienda` | `tienda_clientes_dia` 450 · `tienda_surtido` 80 % · `tienda_productos` (`recetas`) 12 · `tienda_secciones` 3 |
+| `mercadillo` | `merc_ingresos_dia` 1 200 000 · `merc_fama` 3,5 · `merc_productos` 16 · `merc_secciones` 5 · `merc_puestos` (`objetos`, `puesto_fruta`) 2 |
+| `tienda_grande` | `grande_ingresos_dia` 4 000 000 · `grande_fama` 3,8 · `grande_productos` 21 · `grande_secciones` 6 · `grande_surtido` 88 % |
+| `supermercado` | `super_ingresos_dia` 12 000 000 · `super_fama` 4 · `super_productos` 24 · `super_surtido` 95 % · `super_autocajas` (`objetos`, `caja_auto`) 2 · `super_ampliacion` (`mejora`, `ampliacion`) 5 |
 
 Tipos nuevos: `{ tipo: 'secciones', valor }` (con mueble usable y producto activo) y `{ tipo: 'surtidoDia', valor, clientes }`: el mejor
 porcentaje `vendidas / pedidas` de un **día entero** con al menos `clientes` clientes (400 en la tienda, 600 en la grande, 700 en
@@ -424,6 +428,7 @@ pedir 3,05 ya alargaba la tienda a 5–6 días y la atascaba en el barrio más c
 |---|---:|---:|---:|---:|---:|---:|
 | Restaurante (medido, notas de `categorias.js`) | 4,2 | 5,8 | 7,9 | 12,4 | 18,7 | ≈ 49 |
 | **Comercio, objetivo** | **3,5–4** | **9–10** | **14–15** | — | **17–19** | **≈ 44–47** |
+| **Comercio, medido en C2** (media de 3 barrios × 8 semillas) | **3,6** | **8,8** | **13,5** | — | **18,5** | **44,4** |
 | Comercio, modelo de papel *(calc.)* | 3,4–4,0 | 8,7–10,0 | 14,1–14,9 | — | 16,3–19,0 | 44–47 |
 
 Con cuatro categorías en lugar de cinco, cada escalón central es algo más largo. La tienda se resuelve en unas dos horas
@@ -440,10 +445,12 @@ crecida**: la tienda nace con mucha más gente en la acera que el primer bar. Do
 
 ### 4.2 Cómo se mide
 
+Los resultados, criterio por criterio, están en la sección 11.1.
+
 1. `herramientas/politicas.mjs`: `AYUDA`, `CALIDAD`, `pendientes` y `cuello` pasan a depender del negocio. En comercio el cuello
    es `cajas`, `pasillos`, `reposicion`, `trastienda` o la **sección** con más faltante.
-2. `herramientas/equilibrar-categorias.mjs`: opción `LINEA=comercio` y `BARRIO=1.4|2.2|3`, que arranca con vecinos ya crecidos.
-   Sin opciones, su salida debe ser idéntica a la de hoy.
+2. `herramientas/equilibrar-comercio.mjs` (aparte, para no tocar la salida de `equilibrar-categorias.mjs`), con `BARRIO=1.4|2.2|3`:
+   arranca con vecinos ya crecidos.
 3. Aceptación con semillas 1–8 y los tres barrios: cada categoría a ±15 % del objetivo; ninguna semilla atascada; ninguna
    categoría más corta que la anterior; el último requisito no siempre el mismo.
 4. Los cuatro límites deben turnarse: en cada categoría, cajas y pasillos frenan al menos un 15 % de los intervalos con cola.
@@ -467,28 +474,28 @@ crecida**: la tienda nace con mucha más gente en la acera que el primer bar. Do
 Los cinco primeros niveles son iguales a los del restaurante; el súper acaba en 144 casillas de tienda (112 en el lujo).
 
 Plano inicial: `caja` (2, 3), `estanteria` (2, 1) y `nevera` (5, 1) en la tienda; dos `estanteria_almacen` en (1, 0) y (3, 0) de la
-trastienda. Existencias: `basicos` 90, `bebidas` 60. Productos: pan, leche y agua.
+trastienda. Existencias: `basicos` 120, `bebidas` 80. Productos: pan, leche y agua.
 
 ### 5.2 Objetos
 
 | id | Nombre | Zona | Tam. | costeBase | crec. | Efecto | Desde |
 |---|---|---|---|---:|---:|---|---|
-| `estanteria` | Estantería | sala | 2×1 | 3 000 | 130 | básicos 90 u | tienda |
-| `nevera` | Nevera de bebidas | sala | 1×1 | 5 000 | 135 | bebidas 60 u | tienda |
-| `expositor_fresco` | Expositor de frescos | sala | 2×1 | 9 000 | 135 | frescos 75 u | tienda |
-| `estanteria_hogar` | Estantería de hogar | sala | 2×1 | 7 000 | 135 | hogar 75 u | mercadillo |
-| `mesa_bazar` | Mesa de bazar | sala | 2×1 | 12 000 | 140 | bazar 45 u | mercadillo |
-| `congelador` | Arcón congelador | sala | 2×1 | 14 000 | 140 | congelados 75 u | tienda grande |
-| `gondola` | Góndola central | sala | 3×1 | 16 000 | 135 | básicos 150 u | tienda grande |
+| `estanteria` | Estantería | sala | 2×1 | 3 000 | 130 | básicos 120 u | tienda |
+| `nevera` | Nevera de bebidas | sala | 1×1 | 5 000 | 135 | bebidas 80 u | tienda |
+| `expositor_fresco` | Expositor de frescos | sala | 2×1 | 9 000 | 135 | frescos 100 u | tienda |
+| `estanteria_hogar` | Estantería de hogar | sala | 2×1 | 7 000 | 135 | hogar 100 u | mercadillo |
+| `mesa_bazar` | Mesa de bazar | sala | 2×1 | 12 000 | 140 | bazar 60 u | mercadillo |
+| `congelador` | Arcón congelador | sala | 2×1 | 14 000 | 140 | congelados 100 u | tienda grande |
+| `gondola` | Góndola central | sala | 3×1 | 16 000 | 135 | básicos 200 u | tienda grande |
 | `caja` | Caja | sala | 1×1 | 6 000 | 150 | una caja (necesita cajero) | tienda |
 | `caja_rapida` | Caja rápida | sala | 1×1 | 20 000 | 170 | vale 1,3; una por cada tres atendidas | tienda grande |
 | `caja_auto` | Autoservicio | sala | 1×1 | 35 000 | 180 | vale 0,6 sin cajero; dos por caja atendida | supermercado |
 | `cartel_ofertas` | Cartel de ofertas | sala | 1×1 | 2 500 | 130 | ambiente 4 | tienda |
 | `degustacion` | Puesto de degustación | sala | 2×1 | 9 000 | 140 | ambiente 8 | mercadillo |
-| `estanteria_almacen` | Estantería de almacén | cocina | 2×1 | 4 000 | 140 | reservas 500 u | tienda |
+| `estanteria_almacen` | Estantería de almacén | cocina | 2×1 | 4 000 | 140 | reservas 700 u | tienda |
 | `camara_fria` | Cámara fría | cocina | 1×2 | 15 000 | 190 | +6 % calidad (hasta 5); requisito | tienda |
-| `puesto_fruta` | Puesto de fruta | terraza | 2×1 | 7 000 | 135 | frescos 60 u, ambiente 1 | tienda |
-| `puesto_ropa` | Puesto de ropa | terraza | 2×1 | 11 000 | 140 | bazar 40 u | mercadillo |
+| `puesto_fruta` | Puesto de fruta | terraza | 2×1 | 7 000 | 135 | frescos 80 u, ambiente 1 | tienda |
+| `puesto_ropa` | Puesto de ropa | terraza | 2×1 | 11 000 | 140 | bazar 55 u | mercadillo |
 
 Compartidos sin cambios: `planta`, `lampara`, `maceta` y los cinco exclusivos de prestigio. `desdeCategoria` es un campo nuevo del
 catálogo que valida `comprarObjeto`; ninguna definición del restaurante lo lleva. La tarjeta bloqueada se ve con «Desde la
@@ -509,12 +516,13 @@ las atendidas); la cámara, de frescura. No hay propina por muebles.
 El análisis devuelve `puestos: [{ uid, tipo, seccion | caja, usable, distancia }]`, `capacidadSeccion`, `capacidadTrastienda`,
 `cajas`, `cajasRapidas`, `cajasAuto`, `distanciaMedia`, `distanciaCajas`, `libresAccesibles`, `ocupacion`, `agobio`, `camaras`,
 `muebleFrio`, `ambienteObjetos`, `colocados`, `sinAcceso`, y `mesas: []` y `plazas: 0` para el código común.
-`costeSitio = distanciaMedia + 0,5 × distanciaCajas`; a igualdad, más casillas libres. En el restaurante es
+`costeSitio = distanciaMedia + 0,5 × distanciaCajas − 0,25 × libresAccesibles`. En el restaurante es
 `analisis.distanciaMedia`, sin tocar.
 
 **Rendimiento.** `autocolocar` analiza el plano en cada casilla y giro. En 144 casillas cuesta más del doble que en 112. Los bots
 ya recuerdan lo que no cabe; aun así, C2 debe medir la función del servidor con 6 comercios al máximo (objetivo: los 6 000
-intervalos de `PRESUPUESTO_INTERVALOS` por debajo de 0,6 s) y, si no llega, probar solo casillas junto a un pasillo.
+intervalos de `PRESUPUESTO_INTERVALOS` por debajo de 0,6 s) y, si no llega, probar solo casillas junto a un pasillo. Medido: 0,9 s
+(11.1).
 
 ---
 
@@ -538,6 +546,8 @@ simular un local que no entiende. **Orden de despliegue: función de Supabase pr
 
 ### 6.2 Bots
 
+*(En C2 solo están los datos, el criterio de compra y los ganchos; que dos vecinos se pasen al comercio es de C6.)*
+
 - Tres estrategias: `descuento` (precio 88; cajas, reponedores y estanterías), `ultramarinos` (precio 125; frescos, cámaras y
   ambiente) y `de_todo` (precio 100; secciones y ampliaciones). Nombres propios: «Ultramarinos Remedios», «El Colmado de Rosa»…
 - **Dos vecinos te siguen.** Si hay alguna persona en comercio y menos de `min(2, nº de bots)` bots comerciantes, en el turno del bot
@@ -559,7 +569,7 @@ en los locales de esa línea. La caché de perfiles pasa a la clave `linea:id`.
 | `futbol` | merienda ×1,25 (compran antes del partido); bebidas +1 y congelados +1 de gusto |
 | `lluvia` | demanda ×0,85; atracción 1,03 − 0,25 × parte de la capacidad en la acera |
 | `fiesta` | demanda ×1,25, con más prisa (igual) |
-| `sanidad` | la holgura es `3 × camaras / muebleFrio` (nevera, expositor y congelador); mismos umbrales |
+| `sanidad` | la holgura es `(1,1 + 3 × camaras) / muebleFrio` (nevera, expositor y congelador); mismos umbrales |
 | `calor` | mediodía ×0,85; bebidas +1 y congelados +1; sin cámara fría ×0,92 |
 | `turistas` | turista ×1,4 (igual) |
 | `mercado` | género un 10 % más barato (igual) |
@@ -585,13 +595,14 @@ falta, si no existe). No gasta números del generador. Permite «No quedaba ni u
   imposible en la tienda. `reabrir` convierte cada `platosDia` sin hacer de la otra línea en
   `{ tipo: 'clientesDia', objetivo: floor(PISO_CLIENTES × proporción / 100) }`, sin `plato`, y vacía `stats.hoy.platos` y `cuenta.platos`.
 - **Minijuegos:** `cobrarMinijuego` valida que el juego está en `negocio.idsMinijuegos`. El cupo diario es común y de la persona.
+  En C2 solo está `suelo`; los cuatro propios, en C6.
 - **Ausencia:** sin cambios. Con el local cerrado no se venden ni reponen existencias.
 - **Prestigio** (leyendo el código del PR #25):
 
 | Pieza | Qué hay que hacer |
 |---|---|
 | `motivoNoPrestigiar` | usar `ultimaCategoria` y el nombre del negocio, no `ULTIMA_CATEGORIA` |
-| `estrellasPorPrestigio` | **sin cambios**: el súper cumple misiones con ≈ 0,9–1,0 M de monedas ingresadas y da 8 estrellas; 10 / 12 / 14 esperando 4 / 8 / 16 días *(calc.)*, casi lo del lujo (9 / 11 / 12 / 14) |
+| `estrellasPorPrestigio` | escala de ingresos por línea (`escalaPrestigio`): 9 M de céntimos en el comercio y 3 M en el restaurante. Con la misma, el súper daba 13–20 estrellas; con la suya, 10 / 11 / 13 / 15 esperando 0 / 4 / 8 / 16 días (el lujo, 9 / 11 / 12 / 14) |
 | `ahorros`, `dineroInicial` | pasar `{ linea, categoria }` a `multiplicadorCostes`: hoy solo recibe `categoria` |
 | `recetario` | «Agenda de contactos» en el comercio: rebaja los proveedores y regala `pasta_arroz` en vez del guiso |
 | `propinas` | multiplica igual los ingresos; en el comercio se llama «Clientes generosos» |
@@ -721,16 +732,15 @@ tests se escriben, y las comprobaciones manuales van en la lista de cada PR para
 
 | Fase | Contenido | Tamaño | Riesgo | Depende de |
 |---|---|---|---|---|
-| **C1** Motor por negocio | secciones 2.2–2.4; solo restaurante registrado | mediano (≈ 12 ficheros) | **alto**: toca todo el motor | #25 mergeado (recomendado) |
-| **C2** Simulación del comercio | datos, `negocios/comercio.js`, acciones, misiones, eventos, reseñas, estado v14, equilibrio | **grande** | alto: equilibrio | C1 y #25 |
+| **C1** Motor por negocio (**hecha**, 0.26.0) | secciones 2.2–2.4; solo restaurante registrado | mediano (≈ 12 ficheros) | **alto**: toca todo el motor | #25 mergeado (recomendado) |
+| **C2** Simulación del comercio (**hecha**, 0.30.0) | datos, `negocios/comercio.js`, acciones, misiones, eventos, reseñas, estado v14, equilibrio | **grande** | alto: equilibrio | C1 y #25 |
 | **C3** Interfaz | textos, pestañas, Surtido, Local, tutorial, reseñas | mediano | medio | C2 |
 | **C4** 3D y sonido | modelos, `servicioTienda`, personajes, fachadas | **grande** | medio: rendimiento móvil | C2 (mejor tras C3) |
 | **C5** Puerta de entrada | `destinoPrestigio`, elección de línea, pantalla de paso, diarias al cambiar | pequeño | **alto**: afecta a partidas reales | C3 y C4 |
 | **C6** Vida | bots comerciantes, minijuegos | mediano | medio | C5 |
 
-**Hasta C5 ningún jugador puede llegar al comercio.** C2–C4 se mergean con la línea oculta y se prueban con
-`?comercio=1`, que solo funciona en desarrollo y en partidas en solitario: crea una partida en **otra clave de guardado**
-(`la-calle:prueba-comercio`), para no tocar la real.
+**Hasta C5 ningún jugador puede llegar al comercio.** C2–C4 se mergean con la línea oculta y se prueban con el **modo
+desarrollador** (Panel → «Ir a un local» → Comercio), que ya juega en una partida aparte. Sustituye al `?comercio=1` del diseño.
 
 ### Qué se puede hacer ya, en paralelo y sin esperar al #25
 
@@ -755,7 +765,7 @@ cifras; calle mixta donde los restaurantes dan lo mismo que sin el comercio, **a
 *Usuario:* nada visible; revisar la tabla de días.
 
 **C3.** Ningún «plato», «mesa» o «camarero» en un comercio; ningún `NaN` ni `undefined`.
-*Usuario:* con `?comercio=1`: abrir todas las pestañas; dejar una sección sin género y ver el aviso y la reseña; fichar un proveedor;
+*Usuario:* con el modo desarrollador: abrir todas las pestañas; dejar una sección sin género y ver el aviso y la reseña; fichar un proveedor;
 completar el tutorial; repetir en el móvil.
 
 **C4.** ≥ 30 fps en calidad media con el súper lleno; la 2D carga.
@@ -797,3 +807,84 @@ Hay una recomendación para cada una; si no se dice nada, se hace eso.
 4. **El paso al comercio es irreversible** y la primera vez es obligatorio al prestigiar desde el lujo. ¿Bien así, o debe poder
    repetirse el restaurante antes de pasar? *Recomendado: obligatorio, como lo planteaste; el lujo se puede seguir jugando
    todo el tiempo que se quiera antes de dar el paso.*
+
+---
+
+## 11. Decisiones tomadas en C2
+
+Versión 0.30.0, estado v14. Los días son de juego (1 día = 30 minutos reales).
+
+### 11.1 Equilibrio medido
+
+Todo sale de ejecutar la simulación con `herramientas/equilibrar-comercio.mjs`: una persona siempre presente que cumple sus diarias y
+juega como el «jugador razonable» de `politicas.mjs`, sin mejoras de prestigio, y vecinos que solo dan la fama del barrio.
+
+**Días por categoría, jugador razonable, precios al 100 %, semillas 1–8:**
+
+| Barrio | Tienda | Mercadillo | Tienda grande | Supermercado | Total | Entre semillas |
+|---|---:|---:|---:|---:|---:|---:|
+| ×1,4 | 3,7 | 9,3 | 14,5 | 21,8 | 49,2 | 45,5–53,6 |
+| ×2,2 | 3,6 | 9,0 | 13,2 | 16,8 | 42,5 | 40,5–45,5 |
+| ×3 | 3,5 | 8,2 | 12,9 | 16,9 | 41,5 | 39,9–43,8 |
+| **Media** | **3,6** | **8,8** | **13,5** | **18,5** | **44,4** | |
+| Objetivo | 3,5–4 | 9–10 | 14–15 | 17–19 | 44–47 | |
+
+| Criterio de 4.2 | Resultado |
+|---|---|
+| Cada categoría a ±15 % del objetivo | Sí en la media. Por barrio solo se sale el súper en ×1,4 (21,8); con más gente todo va algo más deprisa |
+| Ninguna semilla atascada; cada categoría más larga que la anterior | Sí |
+| El último requisito no siempre es el mismo | **Solo en el mercadillo** (fama, secciones o ingresos). En la tienda siempre son los 12 productos; en la grande y el súper, casi siempre el personal al máximo |
+| Cajas y pasillos frenan cada uno ≥ 15 % de los intervalos con cola | **No en la tienda ni en el mercadillo**: siempre las cajas. Tienda grande, pasillos 1–28 %; súper, 67–73 % |
+| Precio óptimo entre 95 y 120 % | Sí, 110–120 % |
+| Calle mixta 3 + 3 durante 60 días (semillas 1–3) | Nadie en números rojos |
+| 6 supermercados al máximo, 6 000 intervalos por debajo de 0,6 s | **No: 0,9 s** (1,3 s antes de optimizar; el restaurante, 0,43 s). Es el peor caso posible |
+
+**Jugador codicioso** (compra siempre lo más barato; semillas 1–3, 80 días): 7,1 / 10,7 / 12,2 días y no termina el súper. En el
+restaurante tampoco termina el lujo.
+
+**¿Son decisiones de verdad?** Beneficio diario de un comercio a mitad de categoría al cambiar una sola cosa:
+
+| Cambio | Efecto |
+|---|---|
+| Sin cajeros | −50 a −80 % |
+| Sin reponedores | −30 a −85 % |
+| Con la mitad de estanterías de almacén | −2 a −43 % |
+| Un cajero o un reponedor de más | −25 a −100 monedas al día: sobra, pero no arruina |
+
+**Fama media** del último día de cada categoría: tienda 2,5–2,9 · mercadillo 2,2–2,9 · tienda grande 2,2–2,8 · súper 2,6–3,5. Con el
+barrio ×3 queda por debajo del 2,6 que pedía 4.1; no atasca ninguna misión, porque la fama se cumple al tocarla.
+
+### 11.2 Cambios sobre el diseño
+
+1. **Capacidades un tercio más altas** (estantería 120, nevera 80, almacén 700…): con las del diseño, la fama se hundía cada tarde.
+2. **Costes y misiones más exigentes**, y misión nueva `super_ampliacion`: sin ella, el súper se terminaba sin apenas ampliarlo.
+3. **Peso del precio al cubo y tolerancias más bajas** (vecino con prisa 110 %, turista 120 %, sibarita 125 %): si no, el precio óptimo
+   era el 140–160 %.
+4. **Valoración**: base 1,6 y surtido 0,7 (eran 1,5 y 0,6).
+5. **`costeSitio` cuenta los pasillos** (0,25 por casilla accesible): si no, `autocolocar` los tapaba.
+6. **Inspección de sanidad**: holgura `(1,1 + 3 × cámaras) / muebles fríos`. Con la del diseño, una tienda recién abierta con su nevera
+   y sin cámara suspendía siempre.
+7. **Escala de estrellas propia** (9 M de céntimos). No cambia nada del restaurante ni de `destinoPrestigio`.
+8. **Cuello nuevo, `clientela`**, para cuando no frena nada y lo que falta es gente.
+9. **Objetos compartidos**: solo planta, lámpara, maceta y los cinco exclusivos de prestigio.
+10. La caché del plano cuenta el **tipo** de cada mueble, y la del pedido, los precios y productos: `reabrir` reutiliza uids.
+
+### 11.3 Cómo queda el estado
+
+- Ninguna acción nueva: `investigarPlato` ficha al proveedor y `fijarPrecio` y `alternarPlato` valen por producto. Cada acción con un
+  id de la otra línea se rechaza, en el navegador y en el servidor.
+- `historial[].linea` se guarda **solo si no es restaurante**; una entrada sin línea es de restaurante. Así las partidas v13 cargan sin
+  un solo cambio salvo el número de versión (el diseño lo escribía en todas).
+- Al cambiar de línea, las diarias «Sirve N × plato» sin hacer se convierten en «Atiende a N clientes» y se vacían los contadores por plato.
+- **Sabotajes:** los comercios no entran, ni como víctima ni como autor, y no compran defensas; el servidor lo rechaza con su motivo. La
+  mala fama ganada antes sigue contando. Ver `docs/sabotaje.md`, sección 16.
+- El aviso «servidor sin actualizar» de los sabotajes sale solo con un servidor anterior a la v13, que es el que no los conoce.
+
+### 11.4 Lo que queda para después
+
+- **C3:** pestañas, textos, reseñas y tutorial de comercio. Hoy el modo desarrollador los enseña con textos provisionales.
+- **C4:** modelos y clientes en 3D. Hoy los muebles de comercio se ven como piezas genéricas.
+- **C5:** llegar al comercio al prestigiar.
+- **C6:** vecinos que se pasan al comercio (`techoBots` incluido) y los cuatro minijuegos propios.
+- Los pasillos de las dos primeras categorías: su tensión es cajas y género. Si se quiere que el espacio apriete antes, hay que
+  tocar el tamaño de la tienda, no los precios.

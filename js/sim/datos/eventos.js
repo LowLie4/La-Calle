@@ -25,24 +25,30 @@
 //     el resto del local) la valoración sube `bonus`; si va al límite (por debajo de `limite` veces el resto), baja
 //     hasta `castigo` (más cuanto peor).
 //
+// Por línea de negocio: un campo con el id de la línea (`comercio`) sustituye a `efectos` en sus locales. En un comercio,
+// `terraza` de `atraccion` cuenta la parte de la capacidad de venta que está en la acera, y las categorías de `gustos`
+// son sus secciones.
+//
 // Equilibrio: de media, el efecto de los eventos es casi neutro (lo que suben los buenos lo bajan la lluvia, el
 // calor y la inspección); se comprobó con herramientas/equilibrar-categorias.mjs.
 
 export const PROB_EVENTO = 60;
 
-function evento(id, icono, nombre, descripcion, consejo, peso, efectos) {
-  return { id, icono, nombre, descripcion, consejo, peso, efectos };
+function evento(id, icono, nombre, descripcion, consejo, peso, efectos, porLinea = {}) {
+  return { id, icono, nombre, descripcion, consejo, peso, efectos, ...porLinea };
 }
 
 const LISTA = [
   evento('futbol', '⚽', 'Partido de fútbol',
     'Esta noche hay partido: más gente en las cenas y de madrugada, sobre todo en los locales con barra.',
     'Tramos de barra y camareros para la cena.', 14,
-    { franjas: { cena: 1.25, noche: 1.4 }, atraccion: { barra: 0.5 } }),
+    { franjas: { cena: 1.25, noche: 1.4 }, atraccion: { barra: 0.5 } },
+    { comercio: { franjas: { merienda: 1.25 }, gustos: { bebidas: 1, congelados: 1 } } }), // compran antes del partido
   evento('lluvia', '🌧️', 'Lluvia',
     'Llueve: sale menos gente, la terraza casi no se usa (40 % de sus mesas) y se prefiere comer dentro.',
     'Plazas dentro del local; la terraza no te salvará hoy.', 16,
-    { demanda: 0.85, terraza: 0.4, atraccion: { interior: 1.03, terraza: -0.25 } }),
+    { demanda: 0.85, terraza: 0.4, atraccion: { interior: 1.03, terraza: -0.25 } },
+    { comercio: { demanda: 0.85, atraccion: { interior: 1.03, terraza: -0.25 } } }),
   evento('fiesta', '🎉', 'Fiesta del barrio',
     'Fiestas en la calle: un 25 % más de gente, pero con prisa: la espera penaliza más y se marchan antes.',
     'Cocina y sala con holgura: que nadie espere.', 10,
@@ -54,7 +60,8 @@ const LISTA = [
   evento('calor', '🥵', 'Ola de calor',
     'Hace un calor horrible: a mediodía sale menos gente, triunfan los postres y lo fresquito, y sin cámara frigorífica se nota.',
     'Una cámara frigorífica, postres y platos ligeros.', 14,
-    { franjas: { comida: 0.8, merienda: 1.15, noche: 1.2 }, gustos: { postre: 1, ligero: 1 }, atraccion: { sinCamara: 0.92, conCamara: 1.02 } }),
+    { franjas: { comida: 0.8, merienda: 1.15, noche: 1.2 }, gustos: { postre: 1, ligero: 1 }, atraccion: { sinCamara: 0.92, conCamara: 1.02 } },
+    { comercio: { franjas: { comida: 0.85 }, gustos: { bebidas: 1, congelados: 1 }, atraccion: { sinCamara: 0.92 } } }),
   evento('turistas', '📸', 'Llegan turistas',
     'Ha llegado un autobús de turistas: muchos más turistas y algún gourmet, con ganas de gastar.',
     'Buen ambiente, terraza y fama: es lo que miran.', 12,

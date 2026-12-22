@@ -3,6 +3,7 @@
 import { EVENTOS } from '../sim/datos/eventos.js';
 import { holguraFregado, veredictoSanidad } from '../sim/eventos.js';
 import { estadisticasLocal, limitesCapacidad } from '../sim/local.js';
+import { LINEA_COMERCIO } from '../sim/datos/prestigio.js';
 import { diaDeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero } from '../formato.js';
 
@@ -17,6 +18,7 @@ export function nombreEvento(id) {
 /** Cómo le afecta el evento de hoy al local del jugador, en una frase (o null si no hay nada que decir). */
 export function comoTeAfecta(id, local) {
   if (!id || !local) return null;
+  if (local.linea === LINEA_COMERCIO) return null; // sus textos llegan con la fase C3
   const s = estadisticasLocal(local);
   const a = s.analisis;
   switch (id) {

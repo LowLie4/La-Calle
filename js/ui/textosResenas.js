@@ -215,6 +215,16 @@ export const CONSEJOS = {
   limpieza: (pct) => `El ${pct} % se queja de platos y mesas sin recoger: pon otro fregadero y contrata un friegaplatos.`,
 };
 
+/** Los mismos consejos para un comercio (respaldo hasta la fase C3, con sus frases de reseña). */
+export const CONSEJOS_COMERCIO = {
+  precio: (pct, extra) => `El ${pct} % se queja del precio: baja un poco los precios${extra ? ` (empieza por ${extra})` : ''}.`,
+  surtido: (pct) => `El ${pct} % no encuentra lo que busca: más reponedores, más sitio en la trastienda o más productos.`,
+  espera: (pct, extra) => `El ${pct} % se queja de la cola: ${extra}.`,
+  agobio: (pct) => `El ${pct} % dice que no se puede ni pasar: quita algún mueble o amplía el local (Tienda → Obras).`,
+  calidad: (pct) => `El ${pct} % dice que el género es flojito: cámaras frías, un jefe de tienda o productos de más calidad.`,
+};
+export const CONSEJO_ESPERA_COMERCIO = 'pon otra caja y contrata un cajero, o mejora los escáneres';
+
 /** Qué hacer contra la espera según lo que frena el servicio (limitesCapacidad: mesas, cocina, sala, fregado). */
 export const CONSEJO_ESPERA = {
   mesas: 'pon más mesas, que no hay sitio para tanta gente',
@@ -227,10 +237,10 @@ export const CONTENTOS = 'Tus clientes están contentos: ¡sigue así!';
 export const SIN_RESENAS = 'Aún no hay reseñas. Llegarán cuando tus clientes coman y se vayan.';
 
 export const NOMBRES_CAUSA = {
-  precio: 'Precio', espera: 'Espera', agobio: 'Agobio', calidad: 'Calidad', limpieza: 'Limpieza', gracia: 'Graciosa', todoBien: 'Contentos',
+  precio: 'Precio', espera: 'Espera', agobio: 'Agobio', calidad: 'Calidad', limpieza: 'Limpieza', surtido: 'Surtido', gracia: 'Graciosa', todoBien: 'Contentos',
 };
 export const ICONOS_CAUSA = {
-  precio: '💸', espera: '⏳', agobio: '😵', calidad: '🍳', limpieza: '🧽', gracia: '😄', todoBien: '😊',
+  precio: '💸', espera: '⏳', agobio: '😵', calidad: '🍳', limpieza: '🧽', surtido: '🕳️', gracia: '😄', todoBien: '😊',
 };
 export { CAUSAS_QUEJA };
 

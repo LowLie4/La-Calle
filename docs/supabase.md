@@ -63,6 +63,7 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
    sabría leerla y toda sincronización daría error. Si algo falla, se despliega un arreglo. La migración
    `20261222120000_ocultar_estados.sql` quita a los jugadores la lectura directa de `estados` y `acciones`: el juego no la
    usa (la calle le llega por `sync`) y ahí consta quién ha saboteado a quién.
+   **La 0.30.0 (comercio, estado v14) también exige desplegar antes la función**, por lo mismo; no trae migraciones de la base de datos.
 2. **Actions → Publicar en GitHub Pages → Run workflow** (o cualquier push a `main`): el juego publicado ya lleva
    la URL y la clave, y aparece la pestaña **Amigos**.
 3. Comprueba el despliegue (sección siguiente).

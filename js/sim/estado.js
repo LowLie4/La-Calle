@@ -7,7 +7,7 @@ import { intervaloDesdeMs, diaDeIntervalo, minutoDelDia } from './tiempo.js';
 import { asegurarDiaria, resumenDiaria } from './diarias.js';
 import { asegurarOpiniones } from './resenas.js';
 import { estadoEvento } from './eventos.js';
-import { prestigioInicial } from './datos/prestigio.js';
+import { prestigioInicial, LINEA_RESTAURANTE } from './datos/prestigio.js';
 import { estrenarSabotajes, reglaSabotajes } from './sabotajes.js';
 
 // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro. 4: categorías y misiones.
@@ -22,7 +22,9 @@ import { estrenarSabotajes, reglaSabotajes } from './sabotajes.js';
 // 13: sabotajes entre jugadores (estado.barrio.sabotaje = { activo, cambio }; local.sabotajes y local.defensas en los de
 //     personas; sabotajes.js). Las acciones de buen vecino (vecinos.js) añaden estado.barrio.alianzas y local.vecindad sin subir
 //     la versión: son opcionales y, si faltan, nadie ha hecho nada (docs/sabotaje.md, sección 15).
-export const VERSION_ESTADO = 13;
+// 14: línea de comercio (solo en sus locales: local.existencias, local.reservas, local.reparto, stats.hoy.pedidas y
+//     .vendidas y records.mejorSurtido; negocios/comercio.js). Un restaurante no cambia.
+export const VERSION_ESTADO = 14;
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };
@@ -30,11 +32,12 @@ export function statsIniciales(intervalo) {
 
 /**
  * bots: cuántos vecinos lleva la máquina (el juego usa BOTS_POR_CALLE; los tests, a menudo, ninguno). sabotajes: ¿se
- * permiten en la calle? (solo tiene sentido con amigos; lo pide quien la crea).
+ * permiten en la calle? (solo tiene sentido con amigos; lo pide quien la crea). linea: la del local (el juego abre siempre
+ * un restaurante; las herramientas y los tests, también un comercio).
  */
-export function crearEstado({ semilla, nombre, ahoraMs, bots = 0, sabotajes = false }) {
+export function crearEstado({ semilla, nombre, ahoraMs, bots = 0, sabotajes = false, linea = LINEA_RESTAURANTE }) {
   const intervalo = intervaloDesdeMs(ahoraMs);
-  const local = crearLocal(nombre);
+  const local = crearLocal(nombre, 0, linea);
   local.prestigio = prestigioInicial(); // el prestigio es de la persona (los bots no llevan)
   local.stats = statsIniciales(intervalo);
   asegurarDiaria(local, semilla >>> 0, 0, diaDeIntervalo(intervalo));

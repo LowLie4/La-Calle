@@ -1,5 +1,8 @@
 // Restaurantes vecinos que lleva la máquina. Los ids de las estrategias se guardan en la partida:
 // no se renombran nunca. Los nombres de los locales son inventados.
+// ESTRATEGIAS lleva también las de los comercios (datos/comercio/bots.js); IDS_ESTRATEGIAS y NOMBRES_BOTS, solo lo del
+// restaurante.
+import { ESTRATEGIAS_COMERCIO } from './comercio/bots.js';
 
 export const BOTS_POR_CALLE = 5; // con el jugador, una calle de 6 locales
 
@@ -14,7 +17,7 @@ export const NOMBRES_BOTS = [
  * pesos: preferencia por cada compra (id de mejora u objeto, o 'receta'); lo que no aparece vale 1.
  * Un peso 0 significa «nunca lo compra».
  */
-export const ESTRATEGIAS = {
+const LISTA = {
   economico: {
     id: 'economico', nombre: 'Barato y rápido', descripcion: 'Precios bajos y mucha rotación.',
     precio: 80, estilo: 'taberna',
@@ -47,4 +50,5 @@ export const ESTRATEGIAS = {
   },
 };
 
-export const IDS_ESTRATEGIAS = Object.keys(ESTRATEGIAS);
+export const ESTRATEGIAS = { ...LISTA, ...ESTRATEGIAS_COMERCIO };
+export const IDS_ESTRATEGIAS = Object.keys(LISTA);

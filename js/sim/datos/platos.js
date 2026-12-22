@@ -1,7 +1,10 @@
-// Recetas. Los ids no se renombran nunca.
+// Recetas del restaurante. Los ids no se renombran nunca.
+// PLATOS es para buscar por id y lleva también los productos de la línea de comercio (datos/comercio/productos.js);
+// IDS_PLATOS son solo las recetas.
 // Precios y costes en céntimos; preparacion en minutos de juego; calidad de 0 a 100.
 // requiere: lo necesario para investigar el plato: { objeto, cantidad } colocados en el plano,
 // { mejora, nivel }, o null.
+import { PRODUCTOS } from './comercio/productos.js';
 
 function plato(id, nombre, categoria, franjas, precioRef, coste, preparacion, calidad, requiere, investigacion, inicial = false) {
   return { id, nombre, categoria, franjas, precioRef, coste, preparacion, calidad, requiere, investigacion, inicial };
@@ -25,7 +28,7 @@ const LISTA = [
   plato('menu_degustacion', 'Menú degustación del chef', 'alta', ['cena'], 4800, 1500, 60, 90, { mejora: 'jefe', nivel: 3 }, 300000),
 ];
 
-export const PLATOS = Object.fromEntries(LISTA.map((p) => [p.id, p]));
+export const PLATOS = { ...Object.fromEntries(LISTA.map((p) => [p.id, p])), ...PRODUCTOS };
 export const IDS_PLATOS = LISTA.map((p) => p.id);
 
 /** Qué platos se pueden pedir en cada franja. Fuera de las comidas principales se sirven tapas y cosas ligeras. */

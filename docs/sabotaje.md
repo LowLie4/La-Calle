@@ -1,8 +1,8 @@
 # Sabotajes entre vecinos · Diseño
 
 Gamberradas entre los jugadores de una misma calle: pagas unas monedas, le ensucias la fachada a un amigo y él la limpia
-con un minijuego. Documento para implementar por fases. **Las cinco fases están hechas** (S1 a S5: 0.27.0, 0.29.0, 0.30.0, 0.31.0 y 0.32.0, estado v13; secciones 11 a 15). Se escribió sobre
-`main` 0.23.0 (estado v12).
+con un minijuego. Documento para implementar por fases. **Las cinco fases están hechas** (S1 a S5: 0.27.0, 0.29.0, 0.30.1, 0.31.0 y 0.32.0 en esta rama; estado v13; secciones 11 a 15). Los comercios
+no entran (sección 16). Se escribió sobre `main` 0.23.0 (estado v12).
 
 **Decidido por el usuario**
 
@@ -662,7 +662,7 @@ los otros siete sabotajes en el diálogo y las acciones de buen vecino.
 
 ## 13. Decisiones tomadas en S3
 
-Mancha completa (0.30.0). No toca `js/sim` ni el servidor (el motor ya aceptaba `arreglarSabotaje` con `modo: 'minijuego'`). Lo que el diseño dejaba
+Mancha completa (0.30.1). No toca `js/sim` ni el servidor (el motor ya aceptaba `arreglarSabotaje` con `modo: 'minijuego'`). Lo que el diseño dejaba
 abierto, o en lo que S3 se aparta de él:
 
 - **Dónde está.** El minijuego es `js/ui/minijuegos/arreglos/limpieza.js`; su lógica pura (sin DOM, con tests), `limpiezaLogica.js`; el registro
@@ -837,3 +837,15 @@ para que acepte o rechace la tuya. «Somos aliados» vale también para el diál
 
 **Sin comprobar con ejecución:** los tests están escritos y no se han lanzado, y nadie ha visto todavía la interfaz (los agentes no ejecutan el juego). Sí se comparó la huella del
 motor: los 24 escenarios de antes dan el mismo hash.
+
+## 16. Los comercios no entran (C2 del comercio, 0.30.0)
+
+La simulación de la línea de comercio (`docs/comercio.md`) existe desde el estado v14, pero los sabotajes se diseñaron para restaurantes.
+Hasta que se decida otra cosa:
+
+- Un comercio **no puede ser víctima** («Los comercios no entran en las bromas de la calle.») **ni autor** («Desde un comercio no se gastan
+  bromas.»). Lo comprueba `motivoNoSabotear`, así que vale igual en el navegador y en el servidor.
+- Tampoco compra defensas. Las del local anterior se quedan en él, como al traspasar.
+- La **mala fama** ganada antes sigue contando: es de la persona, no del local.
+- El efecto de `proveedor` en el comercio (retrasar el camión de las 6:00) **no está hecho**. Si algún día entran los comercios, hay
+  que decidir a la vez los otros nueve: `apagon`, `moscas` o `inspeccion` miran cosas que una tienda no tiene.

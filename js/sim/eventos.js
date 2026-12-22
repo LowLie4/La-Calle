@@ -121,7 +121,8 @@ export function factorAtraccion(ev, local, analisis) {
   const plazas = analisis.plazas;
   if (a.barra) f *= 1 + (a.barra * (plazas > 0 ? (analisis.plazasBarra ?? 0) / plazas : 0));
   if (a.interior !== undefined || a.terraza !== undefined) {
-    f *= (a.interior ?? 1) + (a.terraza ?? 0) * (plazas > 0 ? (analisis.plazasTerraza ?? 0) / plazas : 0);
+    // Parte del local que está fuera: las plazas de terraza o, en un comercio (sin plazas), los puestos de la acera.
+    f *= (a.interior ?? 1) + (a.terraza ?? 0) * (plazas > 0 ? (analisis.plazasTerraza ?? 0) / plazas : analisis.parteAcera ?? 0);
   }
   if (a.sinCamara !== undefined || a.conCamara !== undefined) f *= analisis.camaras > 0 ? a.conCamara ?? 1 : a.sinCamara ?? 1;
   if (a.famaDesde !== undefined && local.fama >= a.famaDesde) f *= a.fama ?? 1;

@@ -14,10 +14,12 @@ import {
   catalogoLineas, irALocal, construirTodo, desbloquearTodo, desbloquearMejoras, desbloquearRecetas, sumarDinero, fijarDinero,
   reponerDinero, monedas, DINERO_TOPE, DINERO_UMBRAL, fijarPrestigio, quitarMejorasPrestigio, avanzarIntervalos,
   intervalosHastaHora, forzarEvento, llenarClientes, filasEstadisticas, misionesPendientes, reiniciarCupoMinijuegos,
-  UNIDADES_ALMACEN,
+  UNIDADES_ALMACEN, forzarSabotaje,
 } from '../js/dev/herramientas.js';
 import { CLAVE } from '../js/guardado.js';
 import { crearEstado, avanzar, VERSION_ESTADO } from '../js/sim/estado.js';
+import { DATOS_NEGOCIOS } from '../js/sim/datos/negocios.js';
+import { analizarPlano } from '../js/sim/plano.js';
 import { CATEGORIAS } from '../js/sim/datos/categorias.js';
 import { IDS_MEJORAS } from '../js/sim/datos/mejoras.js';
 import { IDS_PLATOS } from '../js/sim/datos/platos.js';
@@ -277,8 +279,10 @@ test('exportar e importar la partida de pruebas como texto', () => {
 
 // ---------- Herramientas ----------
 
-test('el catálogo de líneas sale de los datos: el restaurante con todas sus categorías', () => {
+test('el catálogo de líneas sale de los datos: el restaurante y el comercio con todas sus categorías', () => {
   const lineas = catalogoLineas();
+  assert.deepEqual(lineas.map((l) => l.id), ['restaurante', 'comercio']);
+  assert.deepEqual(lineas[1].categorias.map((c) => c.id), ['tienda', 'mercadillo', 'tienda_grande', 'supermercado']);
   const r = lineas.find((l) => l.id === 'restaurante');
   assert.ok(r);
   assert.equal(r.categorias.length, CATEGORIAS.length);
@@ -325,6 +329,49 @@ test('«con todo ya construido» deja mejoras, recetas y muebles listos y la sim
     const despues = avanzar(e, e.intervalo + 100).estado;
     assert.ok(Number.isFinite(local(despues).dinero));
   }
+});
+
+test('ir a un comercio de cualquier categoría: vacío o con todo construido, sigue jugando y las estadísticas se leen bien', () => {
+  for (let categoria = 0; categoria < DATOS_NEGOCIOS.comercio.categorias.length; categoria++) {
+    for (const todoConstruido of [false, true]) {
+      const e0 = base();
+      const copia = structuredClone(e0);
+      const e = irALocal(e0, { linea: 'comercio', categoria, todoConstruido });
+      assert.deepEqual(e0, copia, 'no muta la entrada');
+      const l = local(e);
+      assert.equal(l.linea, 'comercio');
+      assert.equal(l.categoria, categoria);
+      assert.equal(l.nombre, local(e0).nombre);
+      for (const m of l.diaria?.misiones ?? []) assert.ok(m.tipo !== 'platosDia' || m.hecha || l.platos[m.plato], 'ninguna diaria pide un plato que aquí no existe');
+      const despues = avanzarIntervalos(e, INTERVALOS_POR_DIA + 20).estado;
+      assert.ok(local(despues).stats.clientesTotales > 0);
+      for (const x of [e, despues]) {
+        const filas = filasEstadisticas(x);
+        assert.equal(new Set(filas.map((f) => f.id)).size, filas.length);
+        for (const f of filas) {
+          assert.equal(typeof f.etiqueta, 'string', f.id);
+          assert.ok(!/NaN|undefined|Infinity/.test(f.valor), `${f.id}: ${f.valor}`);
+        }
+        for (const id of ['cajas', 'existencias', 'reservas', 'camion', 'surtidoHoy']) assert.ok(filas.some((f) => f.id === id), id);
+        assert.ok(!filas.some((f) => f.id === 'plazas' || f.id === 'mesas'));
+      }
+      if (!todoConstruido) continue;
+      for (const id of DATOS_NEGOCIOS.comercio.idsMejoras) assert.ok(l.niveles[id] >= maxMejora(id, l), id);
+      const a = analizarPlano(l);
+      assert.equal(a.sinAcceso, 0);
+      assert.ok(a.cajas.length > l.niveles.cajero, 'una caja por cajero y la del dueño');
+      assert.deepEqual(l.existencias, a.capacidadSeccion);
+      assert.equal(l.reservas, a.capacidadTrastienda);
+      assert.equal(misionesPendientes(local(desbloquearTodo(irALocal(e0, { linea: 'comercio', categoria })))), 0);
+    }
+  }
+  // Y de vuelta a un restaurante no queda nada del comercio.
+  const vuelta = local(irALocal(irALocal(base(), { linea: 'comercio', categoria: 1 }), { categoria: 1 }));
+  for (const k of ['existencias', 'reservas', 'reparto']) assert.equal(k in vuelta, false, k);
+});
+
+test('en un comercio no se pueden forzar sabotajes: se dice por qué', () => {
+  assert.throws(() => forzarSabotaje(irALocal(base(), { linea: 'comercio', categoria: 0 }), 'mancha'), /no entran en las bromas/);
 });
 
 test('construirTodo, desbloquearMejoras y desbloquearRecetas mutan solo el local que se les pasa', () => {
