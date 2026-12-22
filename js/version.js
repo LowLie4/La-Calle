@@ -1,7 +1,14 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.25.0';
+export const VERSION = '0.26.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.26.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Sin cambios visibles: el motor queda preparado para el comercio (la futura línea de tiendas). Cada local usa las reglas de su línea de negocio, y hoy la única es la del restaurante, que da exactamente los mismos resultados que antes. Las partidas no cambian.',
+    ],
+  },
   {
     version: '0.25.0',
     fecha: '2026-12-22',

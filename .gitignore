@@ -6,3 +6,5 @@ dist/
 supabase/functions/_shared/
 supabase/.temp/
 .env.local
+
+node_modules

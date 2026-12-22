@@ -20,13 +20,20 @@
 //     causas: { precio, espera, agobio, calidad, limpieza, gracia, todoBien },  // reseñas acumuladas de cada causa
 //     total, sumaEstrellas,  // acumulados (enteros)
 //   }
-// Las claves de las causas no se renombran nunca: se guardan.
+// Las claves de las causas no se renombran nunca: se guardan. Las de queja (y cuánto pesan) son las de la línea de
+// negocio del local (causasQueja y motivosQueja en negocios/); CAUSAS y CAUSAS_QUEJA son las del restaurante.
 import { crearPrng, mezclarSemilla } from './prng.js';
-import { limitesCapacidad } from './local.js';
+import { DATOS_NEGOCIOS, datosNegocio } from './datos/negocios.js';
+import { NEGOCIOS } from './negocios/index.js';
 
-/** Causas de una reseña. Las cinco primeras son quejas; 'gracia' es una reseña graciosa y 'todoBien', contenta. */
-export const CAUSAS = ['precio', 'espera', 'agobio', 'calidad', 'limpieza', 'gracia', 'todoBien'];
-export const CAUSAS_QUEJA = ['precio', 'espera', 'agobio', 'calidad', 'limpieza'];
+export { motivosQueja, faltaLimpieza } from './negocios/restaurante.js';
+
+/** Todas las causas de una reseña: las quejas, 'gracia' (una reseña graciosa) y 'todoBien' (contenta). */
+const conQuejas = (causasQueja) => [...causasQueja, 'gracia', 'todoBien'];
+
+/** Causas de un restaurante: ['precio', 'espera', 'agobio', 'calidad', 'limpieza', 'gracia', 'todoBien']. */
+export const CAUSAS_QUEJA = DATOS_NEGOCIOS.restaurante.causasQueja;
+export const CAUSAS = conQuejas(CAUSAS_QUEJA);
 
 export const MAX_RESENAS = 30; // historial que se guarda
 export const MAX_POR_INTERVALO = 3;
@@ -44,14 +51,15 @@ export function llevaResenas(local) {
   return !local.bot;
 }
 
-export function opinionesVacias() {
-  return { resenas: [], causas: Object.fromEntries(CAUSAS.map((c) => [c, 0])), total: 0, sumaEstrellas: 0 };
+/** Opiniones de un local que aún no tiene ninguna (sin local, las de un restaurante). */
+export function opinionesVacias(local) {
+  return { resenas: [], causas: Object.fromEntries(conQuejas(datosNegocio(local).causasQueja).map((c) => [c, 0])), total: 0, sumaEstrellas: 0 };
 }
 
 /** Si el local es de una persona y aún no tiene opiniones, se las crea vacías. */
 export function asegurarOpiniones(local) {
   if (!llevaResenas(local)) return;
-  if (!local.opiniones) local.opiniones = opinionesVacias();
+  if (!local.opiniones) local.opiniones = opinionesVacias(local);
 }
 
 /** Semilla de las reseñas de un local en un intervalo (distinta de la de las misiones diarias). */
@@ -59,71 +67,41 @@ export function semillaResenas(semilla, indice, intervalo) {
   return mezclarSemilla(mezclarSemilla((semilla ^ 0x5e5a5e5a) >>> 0, indice + 1), intervalo >>> 0);
 }
 
-const sensibilidad = (peso) => 0.5 + peso / 4; // un peso de 2 → ×1; el estudiante (precio 5) → ×1,75
-
-/**
- * Qué motivos de queja tiene un cliente de un perfil y cuánto pesa cada uno (0 = ninguno).
- * muestra: { perfil, pedido (pedidoMedio de clientes.js), relacionPrecio }; ctx: { espera, agobio, limpieza }.
- */
-export function motivosQueja(muestra, ctx) {
-  const { perfil, pedido } = muestra;
-  const w = perfil.pesos;
-  const x = muestra.relacionPrecio; // precio pagado / presupuesto del perfil en este local
-  // Calidad del plato sin contar el precio (la relación calidad-precio cuenta como queja de precio).
-  const calidad = pedido.calidad / 50;
-  return {
-    precio: (Math.max(0, x - 1) * 2.5 + Math.max(0, 1 / pedido.valor - 1.15) * 2) * sensibilidad(w.precio),
-    espera: Math.max(0, Math.min(ctx.espera, 3) - 0.25) * sensibilidad(w.rapidez)
-      + Math.max(0, pedido.preparacion - 25) / 40,
-    agobio: (1 - ctx.agobio) * 3 * sensibilidad(w.ambiente),
-    calidad: Math.max(0, 1.05 - calidad) * 2 * sensibilidad(w.calidad),
-    limpieza: ctx.limpieza * 2,
-  };
-}
-
 /**
  * Estrellas (sin redondear) de un cliente: la valoración de la simulación (calidad, ambiente y espera) menos lo
- * que no entra en ella: lo caro que le ha parecido y la falta de platos limpios.
+ * que no entra en ella: lo caro que le ha parecido y la falta de platos limpios (en los negocios que tienen esa causa).
  */
 export function estrellasBase(valoracion, motivos) {
-  return valoracion - Math.min(2, motivos.precio * 0.6) - Math.min(1, motivos.limpieza * 0.5);
+  const v = valoracion - Math.min(2, motivos.precio * 0.6);
+  return motivos.limpieza === undefined ? v : v - Math.min(1, motivos.limpieza * 0.5);
 }
 
 /** Elige la causa de una reseña de `estrellas` con estos motivos; `azar` es un número de [0, 1). */
-export function elegirCausa(estrellas, motivos, azar) {
+export function elegirCausa(estrellas, motivos, azar, causasQueja = CAUSAS_QUEJA) {
   if (estrellas >= 4) return 'todoBien';
   let total = 0;
-  for (const c of CAUSAS_QUEJA) if (motivos[c] >= UMBRAL_QUEJA) total += motivos[c];
+  for (const c of causasQueja) if (motivos[c] >= UMBRAL_QUEJA) total += motivos[c];
   if (total <= 0) return estrellas >= 3 ? 'todoBien' : 'calidad'; // sin motivo claro: «normalito» o «no me gustó»
   let r = azar * total;
-  for (const c of CAUSAS_QUEJA) {
+  for (const c of causasQueja) {
     if (motivos[c] < UMBRAL_QUEJA) continue;
     r -= motivos[c];
     if (r < 0) return c;
   }
-  return CAUSAS_QUEJA.filter((c) => motivos[c] >= UMBRAL_QUEJA).pop();
-}
-
-/**
- * Falta de platos limpios (0–1): cuánto se queda el fregado por debajo del resto del local cuando hay más gente
- * de la que se puede atender. 0 si el fregado no es el cuello de botella.
- */
-export function faltaLimpieza(local, preparacionMedia, analisis, saturacion) {
-  const l = limitesCapacidad(local, preparacionMedia, analisis);
-  const otros = Math.min(l.mesas, l.cocina, l.sala);
-  if (otros <= 0 || l.fregado >= otros) return 0;
-  return (1 - l.fregado / otros) * Math.min(1, saturacion);
+  return causasQueja.filter((c) => motivos[c] >= UMBRAL_QUEJA).pop();
 }
 
 /**
  * Reseñas de un local en un intervalo (lo llama simularIntervalo con lo servido). No muta nada; devuelve la lista.
  * muestras: [{ perfil, s (clientes servidos), pedido, f, relacionPrecio, valoracion }].
- * ctx: { semilla, indice, intervalo, espera, agobio, limpieza, evento? (id del evento de calle del día) }.
+ * ctx: { semilla, indice, intervalo, espera, agobio, limpieza, evento? (id del evento de calle del día),
+ *        negocio? (el del local, negocios/index.js; sin él, el restaurante) }.
  */
 export function generarResenas(muestras, ctx) {
   let clientes = 0;
   for (const m of muestras) clientes += m.s;
   if (clientes <= 0) return [];
+  const negocio = ctx.negocio ?? NEGOCIOS.restaurante;
   const prng = crearPrng(semillaResenas(ctx.semilla, ctx.indice, ctx.intervalo));
   const n = Math.min(MAX_POR_INTERVALO, Math.floor(TASA * Math.sqrt(clientes) + prng()));
   const resenas = [];
@@ -132,7 +110,7 @@ export function generarResenas(muestras, ctx) {
     let r = prng() * clientes;
     let m = muestras[muestras.length - 1];
     for (const x of muestras) { r -= x.s; if (r < 0) { m = x; break; } }
-    const motivos = motivosQueja(m, ctx);
+    const motivos = negocio.motivosQueja(m, ctx);
     const bruto = estrellasBase(m.valoracion, motivos) + (prng() - 0.5) * 1.2;
     const estrellas = Math.min(5, Math.max(1, Math.round(bruto)));
     const gracia = prng() < PROB_GRACIA;
@@ -140,7 +118,7 @@ export function generarResenas(muestras, ctx) {
     resenas.push({
       intervalo: ctx.intervalo,
       estrellas,
-      causa: gracia ? 'gracia' : elegirCausa(estrellas, motivos, azar),
+      causa: gracia ? 'gracia' : elegirCausa(estrellas, motivos, azar, negocio.causasQueja),
       frase: Math.floor(prng() * VARIANTES),
       autor: Math.floor(prng() * VARIANTES),
       ...(ctx.evento ? { evento: ctx.evento } : {}), // evento de calle de ese día (la interfaz puede mencionarlo)
@@ -171,16 +149,18 @@ export function notaMedia(opiniones) {
 /**
  * Diagnóstico de las reseñas recientes (las del historial): qué parte se queja de cada cosa y cuál es el problema
  * principal. dominante: la queja más repetida si llega al 20 % (y a 2 reseñas); null si los clientes están contentos.
+ * causasQueja: las de la línea de negocio del local (por defecto, las del restaurante).
  */
-export function diagnostico(opiniones) {
+export function diagnostico(opiniones, causasQueja = CAUSAS_QUEJA) {
+  const causas = conQuejas(causasQueja);
   const recientes = opiniones?.resenas ?? [];
   const n = recientes.length;
-  const cuenta = Object.fromEntries(CAUSAS.map((c) => [c, 0]));
+  const cuenta = Object.fromEntries(causas.map((c) => [c, 0]));
   let suma = 0;
   for (const r of recientes) { cuenta[r.causa] = (cuenta[r.causa] ?? 0) + 1; suma += r.estrellas; }
-  const porcentaje = Object.fromEntries(CAUSAS.map((c) => [c, n > 0 ? Math.round((100 * cuenta[c]) / n) : 0]));
+  const porcentaje = Object.fromEntries(causas.map((c) => [c, n > 0 ? Math.round((100 * cuenta[c]) / n) : 0]));
   let dominante = null;
-  for (const c of CAUSAS_QUEJA) {
+  for (const c of causasQueja) {
     if (cuenta[c] >= 2 && porcentaje[c] >= 20 && (!dominante || cuenta[c] > cuenta[dominante])) dominante = c;
   }
   return { recientes: n, mediaReciente: n > 0 ? suma / n : null, cuenta, porcentaje, dominante };

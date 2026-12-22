@@ -9,11 +9,14 @@
 // pero los vecinos no se quedan parados esperándole. Del bot cuenta solo su local actual.
 //
 // Los bots también suben de categoría cuando cumplen sus misiones (dan prioridad a lo que les falta para ellas).
+//
+// Qué pueden comprar y en qué se fijan sale del negocio de su local (negocios/). El orden en que se recorren las
+// listas del restaurante no puede cambiar: cada compra que se mira gasta un número del generador.
 import { BOTS_POR_CALLE, NOMBRES_BOTS, ESTRATEGIAS, IDS_ESTRATEGIAS } from './datos/bots.js';
-import { IDS_MEJORAS } from './datos/mejoras.js';
-import { PLATOS, IDS_PLATOS } from './datos/platos.js';
-import { IDS_OBJETOS, OBJETOS, esDecoracionNueva } from './datos/objetos.js';
-import { CATEGORIAS } from './datos/categorias.js';
+import { PLATOS } from './datos/platos.js';
+import { OBJETOS, esDecoracionNueva } from './datos/objetos.js';
+import { datosNegocio } from './datos/negocios.js';
+import { negocioDe } from './negocios/index.js';
 import {
   crearLocal, cumpleRequisito, limitesCapacidad, estadisticasLocal, precioReferencia, costeInvestigacion, sueldoMejora,
   maxMejora,
@@ -53,7 +56,7 @@ export function precioBot(estrategia, idPlato, local) {
 function prepararLocalBot(local, estrategia) {
   local.bot = { estrategia };
   local.estilo = ESTRATEGIAS[estrategia].estilo;
-  for (const id of IDS_PLATOS) local.platos[id].precio = precioBot(estrategia, id, local);
+  for (const id of datosNegocio(local).idsProductos) local.platos[id].precio = precioBot(estrategia, id, local);
 }
 
 /** Crea los locales de los bots (nombres y estrategias distintos, elegidos con la semilla). */
@@ -74,10 +77,11 @@ export function crearBots(semilla, statsIniciales, n = BOTS_POR_CALLE) {
 
 /** Lo que lleva gastado un local en mejoras, objetos y recetas, a los precios de su categoría (céntimos). */
 export function valorInvertido(local) {
+  const { idsMejoras, idsObjetos, idsProductos } = datosNegocio(local);
   let total = 0;
-  for (const id of IDS_MEJORAS) for (let k = 0; k < local.niveles[id]; k++) total += costeMejora(id, k, local);
-  for (const tipo of IDS_OBJETOS) for (let k = 0; k < (local.poseidos[tipo] ?? 0); k++) total += costeObjeto(tipo, k, local);
-  for (const id of IDS_PLATOS) if (local.platos[id].desbloqueado && !PLATOS[id].inicial) total += costeInvestigacion(id, local);
+  for (const id of idsMejoras) for (let k = 0; k < local.niveles[id]; k++) total += costeMejora(id, k, local);
+  for (const tipo of idsObjetos) for (let k = 0; k < (local.poseidos[tipo] ?? 0); k++) total += costeObjeto(tipo, k, local);
+  for (const id of idsProductos) if (local.platos[id].desbloqueado && !PLATOS[id].inicial) total += costeInvestigacion(id, local);
   return total + invertidoEnMuebles(local, local);
 }
 
@@ -95,63 +99,54 @@ export function techoBots(estado) {
 function pendientesMisiones(local, analisis) {
   const ids = new Set();
   let recetas = false;
-  const cat = CATEGORIAS[local.categoria ?? 0];
+  const negocio = negocioDe(local);
+  const cat = negocio.categorias[local.categoria ?? 0];
   for (const m of cat.misiones) {
     if (m.tipo === 'mejora' && local.niveles[m.mejora] < m.nivel) ids.add(m.mejora);
     else if (m.tipo === 'objetos' && (analisis.colocados[m.objeto] ?? 0) < m.valor) ids.add(m.objeto);
     else if (m.tipo === 'recetas' && Object.values(local.platos).filter((p) => p.desbloqueado).length < m.valor) recetas = true;
-    else if (m.tipo === 'plazas' && analisis.plazas < m.valor) for (const id of ['mesa_2', 'mesa_4', 'barra']) ids.add(id);
+    else if (m.tipo === 'plazas' && analisis.plazas < m.valor) for (const id of negocio.bots.objetosPlazas) ids.add(id);
     else if (m.tipo === 'grupoMax') {
-      for (const id of mejorasDelGrupo(m.grupo)) if (local.niveles[id] < maxMejora(id, local)) ids.add(id);
+      for (const id of mejorasDelGrupo(m.grupo, local)) if (local.niveles[id] < maxMejora(id, local)) ids.add(id);
     }
   }
-  // El personal que piden las misiones necesita con qué trabajar: fogones y fregaderos.
-  if (ids.has('cocinero') && 2 * (2 + local.niveles.cocinero) > analisis.fogones) ids.add('fogon');
-  if (ids.has('friegaplatos') && local.niveles.friegaplatos >= analisis.fregaderos) ids.add('fregadero');
+  negocio.bots.equipoDelPersonal(local, ids, analisis); // el personal que piden necesita con qué trabajar
   return { ids, recetas };
 }
 
-/** Qué parte del local frena el servicio: 'mesas', 'cocina', 'sala' o 'fregado'. */
+/** Qué parte del local frena el servicio (en un restaurante, 'mesas', 'cocina', 'sala' o 'fregado'). */
 function cuelloDeBotella(local, analisis) {
   const lim = limitesCapacidad(local, 8, analisis);
-  let cuello = 'mesas';
-  for (const k of ['cocina', 'sala', 'fregado']) if (lim[k] < lim[cuello]) cuello = k;
+  let [cuello] = negocioDe(local).partesCapacidad;
+  for (const k of negocioDe(local).partesCapacidad) if (lim[k] < lim[cuello]) cuello = k;
   return cuello;
 }
 
-const AYUDA = {
-  mesas: new Set(['mesa_2', 'mesa_4', 'mesa_6', 'barra', 'mesa_terraza', 'ampliacion', 'terraza']),
-  cocina: new Set(['fogon', 'cocinero', 'utensilios', 'paellera', 'horno', 'freidora', 'jefe']),
-  sala: new Set(['camarero']),
-  fregado: new Set(['fregadero', 'friegaplatos']),
-};
-
 /** Compras posibles con su puntuación (más alta = más apetecible). */
 function candidatos(local, analisis, r) {
+  const { idsMejoras, idsObjetos, idsProductos, bots } = negocioDe(local);
   const est = ESTRATEGIAS[local.bot.estrategia];
   const peso = (id) => est.pesos[id] ?? 1;
-  const cuello = cuelloDeBotella(local, analisis);
+  const ayuda = bots.ayuda[cuelloDeBotella(local, analisis)];
   const n = local.niveles;
   const lista = [];
   const pend = pendientesMisiones(local, analisis);
   const mision = (id) => (pend.ids.has(id) || (id === 'receta' && pend.recetas) ? 3 : 1);
-  const puntuar = (id, coste) => (peso(id) * mision(id) * (AYUDA[cuello].has(id) ? 3 : 1) * (0.75 + 0.5 * r())) / Math.max(1, coste);
+  const puntuar = (id, coste) => (peso(id) * mision(id) * (ayuda.has(id) ? 3 : 1) * (0.75 + 0.5 * r())) / Math.max(1, coste);
 
-  for (const id of IDS_MEJORAS) {
+  for (const id of idsMejoras) {
     if (n[id] >= maxMejora(id, local) || peso(id) === 0) continue; // al máximo de su categoría
-    // Personal que no tendría con qué trabajar.
-    if (id === 'cocinero' && 2 * (1 + n.cocinero) > analisis.fogones) continue;
-    if (id === 'friegaplatos' && n.friegaplatos >= analisis.fregaderos) continue;
+    if (bots.sinTrabajo(local, id, analisis)) continue; // personal que no tendría con qué trabajar
     const coste = costeMejora(id, n[id], local);
     lista.push({ coste, puntos: puntuar(id, coste), accion: { tipo: 'comprarMejora', id } });
   }
-  for (const id of IDS_PLATOS) {
+  for (const id of idsProductos) {
     const p = PLATOS[id];
     if (local.platos[id].desbloqueado || peso('receta') === 0 || !cumpleRequisito(local, p.requiere, analisis)) continue;
     const coste = costeInvestigacion(id, local);
     lista.push({ coste, puntos: puntuar('receta', coste), accion: { tipo: 'investigarPlato', id } });
   }
-  for (const tipo of IDS_OBJETOS) {
+  for (const tipo of idsObjetos) {
     // Los exclusivos del prestigio y la decoración nueva (0.22.0) no son para los bots (y no se miran: así no
     // gastan números del generador y su secuencia de compras es la de siempre).
     if (peso(tipo) === 0 || OBJETOS[tipo].requierePrestigio || esDecoracionNueva(tipo)) continue;
@@ -164,7 +159,7 @@ function candidatos(local, analisis, r) {
 /** Apunta en el registro de la calle las compras que se notan (mejoras, recetas y objetos notables). */
 export function anotar(estado, indice, accion, local) {
   let entrada = null;
-  if (accion.tipo === 'subirCategoria') entrada = { tipo: 'categoria', id: CATEGORIAS[local.categoria].id };
+  if (accion.tipo === 'subirCategoria') entrada = { tipo: 'categoria', id: datosNegocio(local).categorias[local.categoria].id };
   else if (accion.tipo === 'prestigiar') entrada = { tipo: 'prestigio', id: local.linea ?? 'restaurante', nivel: local.prestigio?.vueltas ?? 1 };
   else if (accion.tipo === 'comprarMejora') entrada = { tipo: 'mejora', id: accion.id, nivel: local.niveles[accion.id] };
   else if (accion.tipo === 'investigarPlato') entrada = { tipo: 'receta', id: accion.id };
@@ -203,7 +198,7 @@ export function decidirBot(estado, indice, techo = techoBots(estado)) {
   }
   const r = crearPrng(mezclarSemilla(estado.semilla ^ Math.imul(indice + 1, 0x51ed27), estado.intervalo));
   let invertido = inversionBase(local);
-  const factor = CATEGORIAS[local.categoria ?? 0].costes; // el techo va a precios del bar
+  const factor = datosNegocio(local).categorias[local.categoria ?? 0].costes; // el techo va a precios del bar
   for (let compras = 0; compras < MAX_COMPRAS; compras++) {
     const analisis = analizarPlano(local);
     const reserva = estadisticasLocal(local, analisis).sueldoDia; // siempre guarda para un día de sueldos

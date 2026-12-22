@@ -1,11 +1,12 @@
 // Acciones del jugador como funciones puras: (estado, acción) → { ok, estado } o { ok: false, error }.
 // El servidor podrá reaplicarlas para validar la partida.
-import { MEJORAS, IDS_MEJORAS, ESTILOS } from './datos/mejoras.js';
-import { PLATOS, IDS_PLATOS } from './datos/platos.js';
+import { MEJORAS, ESTILOS } from './datos/mejoras.js';
+import { PLATOS } from './datos/platos.js';
+import { datosNegocio } from './datos/negocios.js';
 import {
   opcionDe, aparienciaInicial, CAMPOS_APARIENCIA, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO, COSTE_ICONO_LOGO, COSTE_COLOR_LOGO,
 } from './datos/apariencia.js';
-import { OBJETOS, IDS_OBJETOS, COSTE_NIVEL_OBJETO, NIVEL_MAX_OBJETO, nivelObjeto, esDecoracionNueva } from './datos/objetos.js';
+import { OBJETOS, COSTE_NIVEL_OBJETO, NIVEL_MAX_OBJETO, nivelObjeto, esDecoracionNueva } from './datos/objetos.js';
 import { comprobarColocacion, insertarObjeto } from './plano.js';
 import {
   cumpleRequisito, crearLocal, escalar, multiplicadorCostes, precioReferencia, costeInvestigacion, maxMejora,
@@ -21,6 +22,12 @@ import {
 
 // Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
 // opcional: sin él se dan las cifras del bar de barrio.
+//
+// Cada línea de negocio (datos/negocios.js) tiene sus mejoras, objetos y productos: una acción con un id de otra
+// línea se rechaza igual que si no existiera. Los catálogos se consultan por id; las listas, por negocio.
+const tieneMejora = (local, id) => datosNegocio(local).idsMejoras.includes(id);
+const tieneObjeto = (local, tipo) => datosNegocio(local).idsObjetos.includes(tipo);
+const tieneProducto = (local, id) => datosNegocio(local).idsProductos.includes(id);
 
 /** Coste de subir la mejora `id` desde `nivel` hasta nivel + 1. */
 export function costeMejora(id, nivel, local) {
@@ -110,11 +117,14 @@ export function costeLogo(actual, icono, color, local) {
 }
 
 /**
- * ¿Se puede comprar este objeto? Los exclusivos (`requierePrestigio` en datos/objetos.js) piden haber ganado en
- * total al menos esas estrellas de prestigio. null si se puede; si no, el motivo.
+ * ¿Se puede comprar este objeto? Los que tienen `desdeCategoria` (índice de categoría de su línea de negocio; hoy,
+ * ninguno) piden que el local haya llegado a ella. Los exclusivos (`requierePrestigio` en datos/objetos.js) piden
+ * haber ganado en total al menos esas estrellas de prestigio. null si se puede; si no, el motivo.
  */
 export function motivoObjetoBloqueado(local, tipo) {
   if (local.bot && esDecoracionNueva(tipo)) return 'Los vecinos automáticos no compran decoración.';
+  const desde = OBJETOS[tipo]?.desdeCategoria;
+  if (desde && (local.categoria ?? 0) < desde) return `Disponible a partir de: ${datosNegocio(local).categorias[desde].nombre.toLowerCase()}.`;
   const req = OBJETOS[tipo]?.requierePrestigio;
   if (!req) return null;
   if (local.bot) return 'Los vecinos automáticos no compran objetos de prestigio.';
@@ -143,10 +153,11 @@ export function precioMaximo(idPlato, local) {
  * Así se comparan locales de categorías distintas. (valorInvertido, en bots.js, lo da a precios del local.)
  */
 export function inversionBase(local) {
+  const { idsMejoras, idsObjetos, idsProductos } = datosNegocio(local);
   let total = 0;
-  for (const id of IDS_MEJORAS) for (let k = 0; k < local.niveles[id]; k++) total += costeMejora(id, k);
-  for (const tipo of IDS_OBJETOS) for (let k = 0; k < (local.poseidos[tipo] ?? 0); k++) total += costeObjeto(tipo, k);
-  for (const id of IDS_PLATOS) if (local.platos[id].desbloqueado && !PLATOS[id].inicial) total += PLATOS[id].investigacion;
+  for (const id of idsMejoras) for (let k = 0; k < local.niveles[id]; k++) total += costeMejora(id, k);
+  for (const tipo of idsObjetos) for (let k = 0; k < (local.poseidos[tipo] ?? 0); k++) total += costeObjeto(tipo, k);
+  for (const id of idsProductos) if (local.platos[id].desbloqueado && !PLATOS[id].inicial) total += PLATOS[id].investigacion;
   return total + invertidoEnMuebles(local);
 }
 
@@ -223,8 +234,8 @@ function reabrir(local, nuevo, estilo, extra = {}) {
 
 const MANEJADORES = {
   comprarMejora(local, { id }) {
+    if (!tieneMejora(local, id)) return 'Esa mejora no existe.';
     const m = MEJORAS[id];
-    if (!m) return 'Esa mejora no existe.';
     const nivel = local.niveles[id];
     if (nivel >= m.max) return 'Ya está al máximo.';
     if (nivel >= maxMejora(id, local)) return 'Ya está al máximo de esta categoría.';
@@ -235,8 +246,8 @@ const MANEJADORES = {
     return null;
   },
   investigarPlato(local, { id }) {
+    if (!tieneProducto(local, id)) return 'Ese plato no existe.';
     const p = PLATOS[id];
-    if (!p) return 'Ese plato no existe.';
     if (local.platos[id].desbloqueado) return 'Ya conoces esa receta.';
     if (!cumpleRequisito(local, p.requiere)) return 'Te falta equipo para esta receta.';
     const coste = costeInvestigacion(id, local);
@@ -247,14 +258,14 @@ const MANEJADORES = {
     return null;
   },
   fijarPrecio(local, { plato, precio }) {
-    if (!PLATOS[plato]) return 'Ese plato no existe.';
+    if (!tieneProducto(local, plato)) return 'Ese plato no existe.';
     if (typeof precio !== 'number' || !Number.isInteger(precio)) return 'El precio no es válido.';
     if (precio < PRECIO_MINIMO || precio > precioMaximo(plato, local)) return 'Ese precio está fuera de lo razonable.';
     local.platos[plato].precio = precio;
     return null;
   },
   alternarPlato(local, { plato, activo }) {
-    if (!PLATOS[plato]) return 'Ese plato no existe.';
+    if (!tieneProducto(local, plato)) return 'Ese plato no existe.';
     if (!local.platos[plato].desbloqueado) return 'Todavía no conoces esa receta.';
     local.platos[plato].activo = Boolean(activo);
     return null;
@@ -264,7 +275,7 @@ const MANEJADORES = {
     return 'El estilo solo se cambia al traspasar el local a la siguiente categoría.';
   },
   comprarObjeto(local, { objeto: tipo, posicion }) {
-    if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
+    if (!tieneObjeto(local, tipo)) return 'Ese objeto no existe.';
     const fallo = motivoObjetoBloqueado(local, tipo);
     if (fallo) return fallo;
     if (posicion) {
@@ -281,7 +292,7 @@ const MANEJADORES = {
     return null;
   },
   colocarObjeto(local, { objeto: tipo, zona, x, y, rot }) {
-    if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
+    if (!tieneObjeto(local, tipo)) return 'Ese objeto no existe.';
     if (!(local.almacen[tipo] > 0)) return 'No tienes ninguno guardado.';
     const fallo = comprobarColocacion(local, tipo, zona, x, y, rot);
     if (fallo) return fallo;
@@ -326,7 +337,7 @@ const MANEJADORES = {
     return null;
   },
   venderObjeto(local, { objeto: tipo }) {
-    if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
+    if (!tieneObjeto(local, tipo)) return 'Ese objeto no existe.';
     if (!(local.almacen[tipo] > 0)) return 'Solo se puede vender lo que está en el almacén.';
     const nivel = sacarNivelGuardado(local, tipo, false);
     local.dinero += valorVenta(tipo, local.poseidos[tipo], local, nivel);

@@ -1,8 +1,14 @@
 // Plano del local: cuadrícula por zonas, colocación de objetos y las tres reglas de la distribución
 // (acceso desde la puerta y el pase, distancia del pase a las mesas y agobio).
+//
+// La cuadrícula, la colocación y la caché son comunes a todas las líneas de negocio; el tamaño del local y los
+// muebles de salida salen de los datos de cada una (datos/negocios.js) y el análisis lo pone cada negocio con
+// registrarAnalizador. El del restaurante está aquí y viene ya registrado.
 import {
   OBJETOS, TAMANOS, nivelObjeto, factorNivel, PROPINA_POR_NIVEL, BONO_ESTILO, coincideEstilo, factorRepeticion,
 } from './datos/objetos.js';
+import { datosNegocio, idNegocio } from './datos/negocios.js';
+import { LINEA_RESTAURANTE } from './datos/prestigio.js';
 
 export const MAX_CAMARAS_UTILES = 5; // cámaras que suman calidad (las demás solo cuentan para las recetas)
 export const DENSIDAD_COMODA = 0.5; // plazas por casilla de sala a partir de las cuales la gente come agobiada
@@ -11,7 +17,8 @@ export const DENSIDAD_COMODA = 0.5; // plazas por casilla de sala a partir de la
 export const COLUMNA_PUERTA = TAMANOS[0].ancho - 2;
 
 export function zonasDelLocal(local) {
-  const t = TAMANOS[Math.min(local.niveles.ampliacion, TAMANOS.length - 1)];
+  const { tamanos } = datosNegocio(local);
+  const t = tamanos[Math.min(local.niveles.ampliacion, tamanos.length - 1)];
   return {
     cocina: { ancho: t.ancho, alto: t.cocina },
     sala: { ancho: t.ancho, alto: t.sala },
@@ -61,10 +68,10 @@ function mapaZona(local, zonas, zona, ignorarUid = null) {
 export function comprobarColocacion(local, tipo, zona, x, y, rot, ignorarUid = null) {
   const o = OBJETOS[tipo];
   if (!o) return 'Ese objeto no existe.';
-  if (o.zona !== zona) return `Eso va en la ${o.zona}.`;
+  if (o.zona !== zona) return `Eso va en la ${datosNegocio(local).nombresZonas[o.zona]}.`;
   const zonas = zonasDelLocal(local);
   const z = zonas[zona];
-  if (!z || z.alto === 0) return zona === 'terraza' ? 'Aún no tienes permiso de terraza.' : 'Esa zona no existe.';
+  if (!z || z.alto === 0) return zona === 'terraza' ? datosNegocio(local).sinTerraza : 'Esa zona no existe.';
   if (![x, y].every(Number.isInteger) || (rot !== 0 && rot !== 1)) return 'Posición no válida.';
   const { w, h } = dimensiones(tipo, rot);
   if (x < 0 || y < 0 || x + w > z.ancho || y + h > z.alto) return 'No cabe ahí.';
@@ -123,6 +130,24 @@ function accesoObjeto(o, ancho, alto, distEntrada, distPase) {
 const cacheAnalisis = new WeakMap();
 const CODIGO_ZONA = { cocina: 1, sala: 2, terraza: 3 };
 
+// Analizador del plano de cada línea: id → { analizar(local), costeSitio(analisis) }.
+const analizadores = new Map();
+
+/**
+ * Registra cómo se analiza el plano de los locales de una línea (lo llama negocios/index.js con cada negocio).
+ * analizar(local): el análisis, sin caché. costeSitio(analisis): lo que autocolocar intenta que sea lo menor posible.
+ */
+export function registrarAnalizador(linea, analizar, costeSitio) {
+  analizadores.set(linea, { analizar, costeSitio });
+}
+
+function analizadorDe(local) {
+  const linea = idNegocio(local);
+  const a = analizadores.get(linea);
+  if (!a) throw new Error(`La línea de negocio «${linea}» no tiene analizador del plano: falta importar js/sim/negocios/index.js.`);
+  return a;
+}
+
 function huellaPlano(local) {
   let h = Math.imul(local.niveles.ampliacion + 1, 0x9e3779b1) ^ Math.imul(local.niveles.terraza + 7, 0x85ebca6b);
   const estilo = local.estilo ?? 'taberna'; // el bono de estilo de la decoración depende de él
@@ -132,12 +157,28 @@ function huellaPlano(local) {
     h = Math.imul(h ^ v, 0x27d4eb2f) ^ (h >>> 15);
     h = Math.imul(h ^ o.tipo.length, 0x165667b1);
   }
-  return `${local.plano.objetos.length}:${h}`;
+  const huella = `${local.plano.objetos.length}:${h}`;
+  // Al cambiar de línea el objeto `local` es el mismo y los uid vuelven a empezar: fuera del restaurante, la huella
+  // lleva la línea para no dar por bueno el análisis del negocio anterior.
+  const linea = idNegocio(local);
+  return linea === LINEA_RESTAURANTE ? huella : `${linea}:${huella}`;
 }
 
 /**
- * Análisis del plano (mesas usables, distancias, agobio, equipo colocado). Devuelve un objeto compartido
- * con la caché: no se debe modificar.
+ * Análisis del plano (en un restaurante, analizarPlanoRestaurante). Devuelve un objeto compartido con la caché: no se
+ * debe modificar.
+ */
+export function analizarPlano(local) {
+  const huella = huellaPlano(local);
+  const guardado = cacheAnalisis.get(local);
+  if (guardado && guardado.huella === huella) return guardado.analisis;
+  const analisis = analizadorDe(local).analizar(local);
+  cacheAnalisis.set(local, { huella, analisis });
+  return analisis;
+}
+
+/**
+ * Análisis del plano de un restaurante, sin caché: mesas usables, distancias, agobio y equipo colocado.
  *
  * Niveles de los muebles (datos/objetos.js): `fogones`, `fregaderos` y `camaras` siguen contando el equipo sin
  * mejorar (de ellos dependen las reglas de personal: cada cocinero necesita fuegos, cada friegaplatos un
@@ -152,16 +193,7 @@ function huellaPlano(local) {
  *    cantidades normales de los objetos de antes, ambas cosas valen 1 y la suma es la de siempre.
  * mejorados: cuántos muebles colocados están por encima del nivel 1.
  */
-export function analizarPlano(local) {
-  const huella = huellaPlano(local);
-  const guardado = cacheAnalisis.get(local);
-  if (guardado && guardado.huella === huella) return guardado.analisis;
-  const analisis = analizarPlanoSinCache(local);
-  cacheAnalisis.set(local, { huella, analisis });
-  return analisis;
-}
-
-function analizarPlanoSinCache(local) {
+export function analizarPlanoRestaurante(local) {
   const zonas = zonasDelLocal(local);
   const res = reservadas(zonas);
   const r = {
@@ -250,16 +282,25 @@ function analizarPlanoSinCache(local) {
   return r;
 }
 
+/** Lo que minimiza autocolocar en un restaurante: la distancia media del pase a las mesas. */
+export function costeSitioRestaurante(analisis) {
+  return analisis.distanciaMedia;
+}
+
+registrarAnalizador(LINEA_RESTAURANTE, analizarPlanoRestaurante, costeSitioRestaurante);
+
 /**
  * Busca el mejor sitio para un objeto: no deja mesas sin acceso y, entre los sitios válidos, elige el que deja
- * la menor distancia media del pase a las mesas (en empate, el primero de arriba abajo y de izquierda a derecha).
+ * el menor costeSitio de su negocio (en un restaurante, la menor distancia media del pase a las mesas; en empate, el
+ * primero de arriba abajo y de izquierda a derecha).
  */
 export function autocolocar(local, tipo) {
   const zona = OBJETOS[tipo].zona;
   const z = zonasDelLocal(local)[zona];
   if (!z || z.alto === 0) return null;
+  const { costeSitio } = analizadorDe(local);
   const sinAccesoAntes = analizarPlano(local).sinAcceso;
-  let mejor = null, mejorDist = Infinity;
+  let mejor = null, mejorCoste = Infinity;
   for (let y = 0; y < z.alto; y++) {
     for (let x = 0; x < z.ancho; x++) {
       for (const rot of [0, 1]) {
@@ -269,7 +310,8 @@ export function autocolocar(local, tipo) {
         local.plano.objetos.pop();
         const nueva = a.mesas.find((m) => m.uid === -1);
         if (a.sinAcceso !== sinAccesoAntes || (nueva && !nueva.usable)) continue;
-        if (a.distanciaMedia < mejorDist) { mejor = { zona, x, y, rot }; mejorDist = a.distanciaMedia; }
+        const coste = costeSitio(a);
+        if (coste < mejorCoste) { mejor = { zona, x, y, rot }; mejorCoste = coste; }
       }
     }
   }
@@ -283,15 +325,7 @@ export function insertarObjeto(local, tipo, zona, x, y, rot) {
   return uid;
 }
 
-/** Plano inicial: dos mesas para dos, un fogón y un fregadero. */
-export function planoInicial() {
-  return {
-    siguienteUid: 5,
-    objetos: [
-      { uid: 1, tipo: 'mesa_2', zona: 'sala', x: 2, y: 1, rot: 0 },
-      { uid: 2, tipo: 'mesa_2', zona: 'sala', x: 4, y: 1, rot: 0 },
-      { uid: 3, tipo: 'fogon', zona: 'cocina', x: 1, y: 0, rot: 0 },
-      { uid: 4, tipo: 'fregadero', zona: 'cocina', x: 4, y: 0, rot: 0 },
-    ],
-  };
+/** Plano con el que abre un local (sin local, el de un restaurante): dos mesas para dos, un fogón y un fregadero. */
+export function planoInicial(local) {
+  return datosNegocio(local).planoInicial();
 }

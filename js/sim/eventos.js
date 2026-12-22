@@ -10,7 +10,9 @@
 // Solo operaciones exactas (+ − × ÷).
 import { crearPrng, mezclarSemilla } from './prng.js';
 import { EVENTOS, IDS_EVENTOS, PROB_EVENTO } from './datos/eventos.js';
-import { PERFILES, IDS_PERFILES } from './datos/perfiles.js';
+import { IDS_PERFILES } from './datos/perfiles.js';
+import { DATOS_NEGOCIOS } from './datos/negocios.js';
+import { LINEA_RESTAURANTE } from './datos/prestigio.js';
 
 const SAL_EVENTOS = 0xe7e470; // distingue esta semilla de la de las misiones, las reseñas y la variación del día
 
@@ -48,19 +50,28 @@ export function eventoActual(estado) {
 }
 
 // ---------- Efectos ----------
-// Sin evento se devuelven siempre los mismos objetos neutros, así que un día normal no cambia nada de la simulación.
-const NEUTRO = { id: null, efectos: {}, perfiles: PERFILES };
-const cachePerfiles = new Map();
+// El evento es de toda la calle, pero cada línea de negocio puede notarlo a su manera: si la entrada del catálogo
+// tiene un campo con el id de la línea, esos efectos sustituyen a `efectos` en sus locales.
+// Sin evento, cada línea recibe siempre el mismo objeto neutro, así que un día normal no cambia nada de la simulación.
+const neutros = new Map();
+const cachePerfiles = new Map(); // `linea:id` → perfiles
+
+function neutro(linea) {
+  if (!neutros.has(linea)) neutros.set(linea, { id: null, efectos: {}, perfiles: DATOS_NEGOCIOS[linea].perfiles });
+  return neutros.get(linea);
+}
 
 /** Perfiles de cliente del día: los de siempre con lo que cambia el evento (presupuesto, gustos, prisa, abandono). */
-function perfilesConEvento(id, ef) {
-  if (cachePerfiles.has(id)) return cachePerfiles.get(id);
+function perfilesConEvento(id, ef, linea) {
+  const clave = `${linea}:${id}`;
+  if (cachePerfiles.has(clave)) return cachePerfiles.get(clave);
+  const base = DATOS_NEGOCIOS[linea].perfiles;
   const cambia = ef.presupuesto || ef.gustos || ef.rapidez || ef.abandono;
-  let perfiles = PERFILES;
+  let perfiles = base;
   if (cambia) {
     perfiles = {};
     for (const pid of IDS_PERFILES) {
-      const p = PERFILES[pid];
+      const p = base[pid];
       const gustos = { ...p.gustos };
       for (const [cat, suma] of Object.entries(ef.gustos ?? {})) gustos[cat] = (gustos[cat] ?? 0) + suma;
       perfiles[pid] = {
@@ -72,15 +83,16 @@ function perfilesConEvento(id, ef) {
       };
     }
   }
-  cachePerfiles.set(id, perfiles);
+  cachePerfiles.set(clave, perfiles);
   return perfiles;
 }
 
-/** Lo que necesita la simulación del evento de hoy: { id, efectos, perfiles }. */
-export function efectosDelDia(id) {
+/** Lo que necesita la simulación del evento de hoy en los locales de una línea: { id, efectos, perfiles }. */
+export function efectosDelDia(id, linea = LINEA_RESTAURANTE) {
   const e = id ? EVENTOS[id] : null;
-  if (!e) return NEUTRO;
-  return { id, efectos: e.efectos, perfiles: perfilesConEvento(id, e.efectos) };
+  if (!e) return neutro(linea);
+  const efectos = e[linea] ?? e.efectos;
+  return { id, efectos, perfiles: perfilesConEvento(id, efectos, linea) };
 }
 
 /** Multiplicador de los paseantes de un perfil en una franja. */

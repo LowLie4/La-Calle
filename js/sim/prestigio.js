@@ -9,7 +9,7 @@
 //
 // Todo es determinista: sumas, restas, multiplicaciones, divisiones y Math.sqrt (correctamente redondeada en
 // cualquier motor), la misma cuenta en el navegador y en el servidor.
-import { ULTIMA_CATEGORIA, CATEGORIAS } from './datos/categorias.js';
+import { datosNegocio } from './datos/negocios.js';
 import {
   ESTRELLAS_BASE, ESCALA_INGRESOS, TOPE_VUELTA, FAMA_BONUS_DESDE, FAMA_BONUS_MAX, RESENAS_MINIMAS, LINEA_RESTAURANTE,
   MEJORAS_PRESTIGIO, prestigioInicial, prestigioDe, nivelPrestigio, valorPrestigio,
@@ -21,8 +21,9 @@ import { escalar, multiplicadorCostes, FAMA_INICIAL } from './local.js';
 /** ¿Puede este local abrir un nuevo negocio? null si sí; si no, el motivo. */
 export function motivoNoPrestigiar(local, analisis = analizarPlano(local)) {
   if (local.bot) return 'Los vecinos automáticos no abren negocios nuevos.';
-  if ((local.categoria ?? 0) < ULTIMA_CATEGORIA) {
-    return `Podrás abrir un nuevo negocio cuando cumplas las misiones del ${CATEGORIAS[ULTIMA_CATEGORIA].nombre.toLowerCase()}.`;
+  const { categorias, ultimaCategoria } = datosNegocio(local);
+  if ((local.categoria ?? 0) < ultimaCategoria) {
+    return `Podrás abrir un nuevo negocio cuando cumplas las misiones del ${categorias[ultimaCategoria].nombre.toLowerCase()}.`;
   }
   if (!progresoMisiones(local, analisis).every((m) => m.hecha)) return 'Te faltan misiones por cumplir.';
   return null;
@@ -103,7 +104,7 @@ export function asegurarPrestigio(local) {
 export function aplicarApertura(nuevo) {
   if (!nuevo.prestigio) return;
   const ahorros = valorPrestigio(nuevo, 'ahorros');
-  if (ahorros > 0) nuevo.dinero += escalar(ahorros, multiplicadorCostes({ categoria: nuevo.categoria }));
+  if (ahorros > 0) nuevo.dinero += escalar(ahorros, multiplicadorCostes({ linea: nuevo.linea, categoria: nuevo.categoria }));
   const fama = valorPrestigio(nuevo, 'fama_inicial');
   if (fama > 0) nuevo.fama = FAMA_INICIAL + fama / 100;
   if (nivelPrestigio(nuevo, 'recetario') >= 1 && nuevo.platos.guiso_lentejas) {
