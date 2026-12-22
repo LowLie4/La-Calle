@@ -1,7 +1,17 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.29.0';
+export const VERSION = '0.30.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.30.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Sin cambios visibles en tu partida: el motor y el servidor ya saben simular la línea de comercio (tienda de barrio, mercadillo, tienda grande y supermercado). Todavía no se puede llegar a ella jugando: faltan sus pantallas, su 3D y la puerta de entrada al prestigiar. Los restaurantes dan exactamente los mismos resultados que antes.',
+      'Por dentro: camión, trastienda, reponedores, estanterías que se vacían y cajas; 24 productos en 6 secciones, 16 muebles, 7 mejoras propias y sus misiones. Comercios y restaurantes no se quitan clientes: solo comparten la fama del barrio. Los comercios no entran en los sabotajes.',
+      'Modo desarrollador: «Ir a un local» ya ofrece los cuatro comercios, vacíos o con todo construido, y las estadísticas enseñan existencias, trastienda, camión, cajas y lo que frena. Los textos y los muebles de comercio son provisionales.',
+      'Partidas guardadas: estado v14; las anteriores se convierten solas sin cambiar nada. Hay que volver a desplegar la función de Supabase antes de publicar esta versión.',
+    ],
+  },
   {
     version: '0.29.0',
     fecha: '2026-12-22',

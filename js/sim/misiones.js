@@ -17,8 +17,10 @@ export function mejorasDelGrupo(grupo, local) {
   return datosNegocio(local).idsMejoras.filter((id) => MEJORAS[id].categoria === grupo);
 }
 
-/** Texto corto de una misión (para la interfaz). */
-export function textoMision(m) {
+/** Texto corto de una misión (para la interfaz). Con el local, el de su línea de negocio si lo tiene propio. */
+export function textoMision(m, local) {
+  const propio = local ? negocioDe(local).textoMision?.(m) : null;
+  if (propio) return propio;
   switch (m.tipo) {
     case 'clientesDia': return `Atiende a ${m.valor} clientes en un día`;
     case 'ingresosDia': return `Cobra ${Math.round(m.valor / 100)} monedas en un día`;
@@ -68,7 +70,7 @@ export function progresoMisiones(local, analisis = analizarPlano(local)) {
   const cat = datosNegocio(local).categorias[local.categoria ?? 0];
   return cat.misiones.map((m) => {
     const actual = valorActual(local, m, analisis);
-    return { id: m.id, tipo: m.tipo, texto: textoMision(m), actual, objetivo: objetivo(m, local), hecha: actual >= objetivo(m, local) };
+    return { id: m.id, tipo: m.tipo, texto: textoMision(m, local), actual, objetivo: objetivo(m, local), hecha: actual >= objetivo(m, local) };
   });
 }
 

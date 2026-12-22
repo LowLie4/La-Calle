@@ -6,14 +6,17 @@ import { avanzar, statsIniciales } from '../sim/estado.js';
 import {
   crearLocal, estadisticasLocal, limitesCapacidad, maxMejora, maxNivelObjeto,
 } from '../sim/local.js';
-import { CATEGORIAS } from '../sim/datos/categorias.js';
-import { IDS_MEJORAS } from '../sim/datos/mejoras.js';
-import { IDS_PLATOS } from '../sim/datos/platos.js';
-import { IDS_OBJETOS } from '../sim/datos/objetos.js';
+import { DATOS_NEGOCIOS, datosNegocio } from '../sim/datos/negocios.js';
+import { OBJETOS } from '../sim/datos/objetos.js';
+import { SECCIONES, IDS_SECCIONES } from '../sim/datos/comercio/productos.js';
 import { IDS_PERFILES } from '../sim/datos/perfiles.js';
 import { EVENTOS, IDS_EVENTOS } from '../sim/datos/eventos.js';
-import { LINEAS, LINEA_RESTAURANTE } from '../sim/datos/prestigio.js';
+import { LINEAS, LINEA_RESTAURANTE, LINEA_COMERCIO } from '../sim/datos/prestigio.js';
 import { analizarPlano, autocolocar, insertarObjeto, DENSIDAD_COMODA } from '../sim/plano.js';
+import {
+  cuelloComercio, preparacionTipica, proximoReparto, seccionesAbiertas, surtidoDelDia, DENSIDAD_COMODA_TIENDA,
+} from '../sim/negocios/comercio.js';
+import { convertirDiaria } from '../sim/diarias.js';
 import { asegurarPrestigio } from '../sim/prestigio.js';
 import { asegurarOpiniones } from '../sim/resenas.js';
 import { asegurarEvento } from '../sim/eventos.js';
@@ -22,7 +25,7 @@ import { minijuegosVacios } from '../sim/minijuegos.js';
 import { SABOTAJES } from '../sim/datos/sabotajes.js';
 import { DEFENSAS } from '../sim/datos/defensas.js';
 import {
-  asegurarSabotajes, ponerSabotaje, sabotajeActivo, defensaLista, malaFama, reglaSabotajes, sabotajesVacios,
+  admiteSabotajes, asegurarSabotajes, ponerSabotaje, sabotajeActivo, defensaLista, malaFama, reglaSabotajes, sabotajesVacios,
 } from '../sim/sabotajes.js';
 import {
   INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, MS_POR_INTERVALO, diaDeIntervalo, textoHora,
@@ -32,18 +35,19 @@ import { T } from '../textos.js';
 
 const local = (estado) => estado.locales[estado.jugador];
 const clon = (estado) => structuredClone(estado);
+const esComercio = (l) => l.linea === LINEA_COMERCIO;
+const categoriaDe = (l) => datosNegocio(l).categorias[l.categoria ?? 0];
 
 // ---------- Líneas y categorías ----------
 
 /**
- * Líneas de negocio con sus categorías, a partir de los datos del juego (hoy solo el restaurante, con las cinco de
- * datos/categorias.js). Una línea nueva aparece sola si trae su lista `categorias` en LINEAS; una línea sin
- * categorías conocidas no se ofrece. [{ id, nombre, icono, categorias: [{ indice, id, nombre, icono }] }]
+ * Líneas de negocio con sus categorías: las de LINEAS que tienen sus datos registrados (datos/negocios.js). Una línea
+ * nueva aparece sola al registrarla; mientras no tenga categorías, no se ofrece. [{ id, nombre, icono, categorias: [{ indice, id, nombre, icono }] }]
  */
 export function catalogoLineas() {
   const lineas = [];
   for (const l of Object.values(LINEAS)) {
-    const lista = l.categorias ?? (l.id === LINEA_RESTAURANTE ? CATEGORIAS : []);
+    const lista = Object.hasOwn(DATOS_NEGOCIOS, l.id) ? DATOS_NEGOCIOS[l.id].categorias : [];
     const categorias = lista.map((c, indice) => ({ indice, id: c.id, nombre: c.nombre, icono: c.icono }));
     if (categorias.length > 0) lineas.push({ id: l.id, nombre: l.nombre, icono: l.icono, categorias });
   }
@@ -57,11 +61,16 @@ const PLAN_COCINA = [['horno', 1], ['freidora', 1], ['paellera', 1], ['camara', 
 const PLAN_DECORACION = [['rincon_musica', 1], ['vitrina', 1], ['lampara', 2], ['planta', 2]];
 const PLAN_TERRAZA = [['mesa_terraza', 99], ['maceta', 2]];
 const PLAN_MESAS = [['mesa_6', 99], ['mesa_4', 99], ['mesa_2', 99]];
+// En un comercio: primero un mueble de cada sección, luego las cajas y la trastienda, y al final estanterías hasta que agobie.
+const PLAN_SECCIONES = [['estanteria', 1], ['nevera', 1], ['expositor_fresco', 1], ['estanteria_hogar', 1], ['mesa_bazar', 1], ['congelador', 1]];
+const PLAN_TRASTIENDA = [['camara_fria', 3], ['estanteria_almacen', 99]];
+const PLAN_ACERA = [['puesto_fruta', 2], ['puesto_ropa', 1], ['maceta', 2]];
+const PLAN_RELLENO = ['estanteria', 'nevera', 'expositor_fresco', 'estanteria_hogar', 'congelador', 'mesa_bazar'];
 export const UNIDADES_ALMACEN = 2; // de cada objeto, para colocar a mano
 
-/** Todas las recetas conocidas y en la carta. Muta el local. */
+/** Todas las recetas conocidas y en la carta (o todos los proveedores y sus productos a la venta). Muta el local. */
 export function desbloquearRecetas(l) {
-  for (const id of IDS_PLATOS) {
+  for (const id of datosNegocio(l).idsProductos) {
     l.platos[id].desbloqueado = true;
     l.platos[id].activo = true;
   }
@@ -69,23 +78,33 @@ export function desbloquearRecetas(l) {
 
 /** Todas las mejoras al máximo de la categoría del local (las que ya estaban por encima, se quedan). Muta el local. */
 export function desbloquearMejoras(l) {
-  for (const id of IDS_MEJORAS) l.niveles[id] = Math.max(l.niveles[id], maxMejora(id, l));
+  for (const id of datosNegocio(l).idsMejoras) l.niveles[id] = Math.max(l.niveles[id], maxMejora(id, l));
+}
+
+/** Estanterías y trastienda llenas (solo en un comercio). Muta el local. */
+export function llenarExistencias(l) {
+  if (!esComercio(l)) return;
+  const a = analizarPlano(l);
+  l.existencias = { ...a.capacidadSeccion };
+  l.reservas = a.capacidadTrastienda;
 }
 
 /** Plazas que piden las misiones de la categoría (0 si ninguna). */
 function plazasQuePiden(l) {
-  const misiones = CATEGORIAS[l.categoria ?? 0]?.misiones ?? [];
+  const misiones = categoriaDe(l)?.misiones ?? [];
   return Math.max(0, ...misiones.filter((m) => m.tipo === 'plazas').map((m) => m.valor));
 }
 
 /**
- * Compra y coloca los muebles lo mejor posible (cocina equipada, algo de decoración, terraza y mesas hasta que la
+ * Compra y coloca los muebles lo mejor posible (en un comercio, todas las secciones que se pueden abrir, una caja por
+ * cajero y género de sobra; en un restaurante, cocina equipada, algo de decoración, terraza y mesas hasta que la
  * sala no esté agobiada o se llegue a las plazas que piden las misiones), sube cada uno al nivel máximo de la
  * categoría y deja UNIDADES_ALMACEN de cada objeto (también los exclusivos del prestigio) en el almacén para colocar
  * a mano. No gasta dinero. Muta el local.
  */
 export function construirMuebles(l) {
   const colocar = (tipo) => {
+    if ((OBJETOS[tipo].desdeCategoria ?? 0) > (l.categoria ?? 0)) return false;
     const sitio = autocolocar(l, tipo);
     if (!sitio) return false;
     insertarObjeto(l, tipo, sitio.zona, sitio.x, sitio.y, sitio.rot);
@@ -102,13 +121,27 @@ export function construirMuebles(l) {
     const a = analizarPlano(l);
     return a.densidad < DENSIDAD_COMODA || a.plazas < objetivoPlazas;
   };
-  rellenar(PLAN_COCINA);
-  rellenar(PLAN_DECORACION);
-  rellenar(PLAN_TERRAZA);
-  rellenar(PLAN_MESAS, sigueHuecoDeMesas);
+  if (esComercio(l)) {
+    const holgada = () => analizarPlano(l).ocupacion < DENSIDAD_COMODA_TIENDA;
+    rellenar(PLAN_SECCIONES);
+    rellenar([['caja', Math.max(0, 1 + l.niveles.cajero - (analizarPlano(l).colocados.caja ?? 0))], ['caja_auto', 2]]);
+    rellenar(PLAN_TRASTIENDA);
+    rellenar(PLAN_ACERA);
+    let puesto = true;
+    while (puesto && holgada()) {
+      puesto = false;
+      for (const tipo of PLAN_RELLENO) if (holgada() && colocar(tipo)) puesto = true;
+    }
+  } else {
+    rellenar(PLAN_COCINA);
+    rellenar(PLAN_DECORACION);
+    rellenar(PLAN_TERRAZA);
+    rellenar(PLAN_MESAS, sigueHuecoDeMesas);
+  }
   const nivel = maxNivelObjeto(l);
   if (nivel > 1) for (const o of l.plano.objetos) o.nivel = nivel;
-  for (const tipo of IDS_OBJETOS) {
+  if (esComercio(l)) llenarExistencias(l);
+  for (const tipo of datosNegocio(l).idsObjetos) {
     l.almacen[tipo] = (l.almacen[tipo] ?? 0) + UNIDADES_ALMACEN;
     l.poseidos[tipo] = (l.poseidos[tipo] ?? 0) + UNIDADES_ALMACEN;
   }
@@ -138,9 +171,10 @@ export function resenasBuenas(l) {
 /** Cumple las misiones de la categoría: marca los récords y construye lo que piden. Muta el local. */
 export function cumplirMisiones(l) {
   const r = l.records ??= { mejorDiaClientes: 0, mejorDiaIngresos: 0, mejorFama: 0 };
-  for (const m of CATEGORIAS[l.categoria ?? 0].misiones) {
+  for (const m of categoriaDe(l).misiones) {
     if (m.tipo === 'clientesDia') r.mejorDiaClientes = Math.max(r.mejorDiaClientes, m.valor);
     else if (m.tipo === 'ingresosDia') r.mejorDiaIngresos = Math.max(r.mejorDiaIngresos, m.valor);
+    else if (m.tipo === 'surtidoDia') r.mejorSurtido = Math.max(r.mejorSurtido ?? 0, m.valor);
     else if (m.tipo === 'clientesTotales') l.stats.clientesTotales = Math.max(l.stats.clientesTotales, m.valor);
     else if (m.tipo === 'fama') { r.mejorFama = Math.max(r.mejorFama, m.valor); l.fama = Math.max(l.fama, m.valor); }
   }
@@ -186,6 +220,7 @@ export function irALocal(estado, { linea = LINEA_RESTAURANTE, categoria = 0, tod
   nuevo.estilo = viejo.estilo;
   if (viejo.apariencia !== undefined) nuevo.apariencia = viejo.apariencia;
   for (const k of ['prestigio', 'diaria', 'racha', 'historial', 'sabotajes']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
+  if (nuevo.diaria) convertirDiaria(nuevo.diaria, nuevo); // las que piden un plato que en la línea nueva no existe
   asegurarSabotajes(nuevo).activos = []; // las defensas y el sabotaje activo eran del local anterior
   nuevo.stats = statsIniciales(e.intervalo);
   asegurarOpiniones(nuevo);
@@ -363,6 +398,7 @@ function conSabotajes(estado, cambio) {
 /** Recibe ya el sabotaje `id` (sustituye al que hubiera). conCamara: consta el autor, que es el primer vecino. */
 export function forzarSabotaje(estado, id, { conCamara = false } = {}) {
   if (!Object.hasOwn(SABOTAJES, id)) throw new Error('Ese sabotaje no existe.');
+  if (!admiteSabotajes(local(estado))) throw new Error('Los comercios no entran en las bromas de la calle.');
   return conSabotajes(estado, (l, e) => {
     const vecino = e.locales.findIndex((_, k) => k !== e.jugador);
     ponerSabotaje(e, e.jugador, id, e.intervalo, conCamara && vecino >= 0 ? vecino : undefined);
@@ -428,17 +464,40 @@ export function textoSabotaje(estado) {
 
 const decimales = (x, d = 1) => x.toFixed(d).replace('.', ',');
 
+/** Lo propio de un comercio en las estadísticas, en lugar de las plazas y las mesas. */
+function filasComercio(estado, l, s) {
+  const t = T.desarrollador.estadisticas;
+  const a = s.analisis;
+  const { hoy, ayer } = l.stats;
+  const encontrado = (dia) => { const x = surtidoDelDia(dia); return x === null ? '—' : `${decimales(x)} %`; };
+  const existencias = IDS_SECCIONES.filter((k) => a.capacidadSeccion[k] > 0)
+    .map((k) => `${SECCIONES[k].icono} ${formatearNumero(Math.floor(l.existencias[k]))}/${formatearNumero(Math.floor(a.capacidadSeccion[k]))}`);
+  return [
+    { id: 'cajas', etiqueta: t.cajas, valor: `${s.cajasAtendidas} con cajero · ${s.cajasAuto} automáticas (valen ${decimales(s.cajasEquivalentes)})` },
+    { id: 'reposicion', etiqueta: t.reposicion, valor: `${decimales(s.reposicion)} unidades por intervalo` },
+    { id: 'secciones', etiqueta: t.secciones, valor: `${seccionesAbiertas(l, a).length} de ${IDS_SECCIONES.length}` },
+    { id: 'existencias', etiqueta: t.existencias, valor: existencias.join(' · ') || '—' },
+    { id: 'reservas', etiqueta: t.reservas, valor: `${formatearNumero(Math.floor(l.reservas))}/${formatearNumero(Math.floor(a.capacidadTrastienda))}` },
+    { id: 'camion', etiqueta: t.camion, valor: textoHora(proximoReparto(l, estado.intervalo - 1)) },
+    { id: 'surtidoHoy', etiqueta: t.surtidoHoy, valor: encontrado(hoy) },
+    { id: 'surtidoAyer', etiqueta: t.surtidoAyer, valor: encontrado(ayer) },
+    { id: 'perdidosHoy', etiqueta: t.perdidosHoy, valor: formatearNumero(Math.floor(hoy.perdidos)) },
+    { id: 'muebles', etiqueta: t.muebles, valor: `${a.puestos.filter((p) => p.usable).length} (sin paso: ${a.sinAcceso})` },
+  ];
+}
+
 /** Filas de solo lectura con lo que sabe el juego del local del jugador: [{ id, etiqueta, valor }]. */
 export function filasEstadisticas(estado) {
   const l = local(estado);
   const t = T.desarrollador.estadisticas;
   const s = estadisticasLocal(l);
-  const lim = limitesCapacidad(l, 8, s.analisis);
-  const cuello = Object.entries(lim).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+  const comercio = esComercio(l);
+  const lim = limitesCapacidad(l, comercio ? preparacionTipica(l) : 8, s.analisis);
+  const cuello = comercio ? cuelloComercio(l, s.analisis) : Object.entries(lim).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
   const cola = IDS_PERFILES.reduce((n, id) => n + l.cola[id], 0);
   const ev = estado.barrio?.evento;
   const dia = diaDeIntervalo(estado.intervalo) - diaDeIntervalo(estado.inicio) + 1;
-  const cat = CATEGORIAS[l.categoria ?? 0];
+  const cat = categoriaDe(l);
   return [
     { id: 'dia', etiqueta: t.dia, valor: `Día ${dia} · ${textoHora(estado.intervalo)}` },
     { id: 'categoria', etiqueta: t.categoria, valor: `${cat.icono} ${cat.nombre}` },
@@ -447,11 +506,13 @@ export function filasEstadisticas(estado) {
     { id: 'famaBarrio', etiqueta: t.famaBarrio, valor: decimales(estado.barrio?.fama ?? 0, 2) },
     { id: 'ambiente', etiqueta: t.ambiente, valor: decimales(s.ambiente) },
     { id: 'capacidad', etiqueta: t.capacidad, valor: decimales(s.capacidad, 2) },
-    { id: 'cuello', etiqueta: t.cuello, valor: T.limites[cuello] ?? cuello },
+    { id: 'cuello', etiqueta: t.cuello, valor: T.limites[cuello] ?? SECCIONES[cuello]?.nombre ?? cuello },
     { id: 'calidad', etiqueta: t.calidad, valor: decimales(s.calidad, 2) },
     { id: 'visibilidad', etiqueta: t.visibilidad, valor: decimales(s.visibilidad, 2) },
-    { id: 'plazas', etiqueta: t.plazas, valor: decimales(s.asientos, 0) },
-    { id: 'mesas', etiqueta: t.mesas, valor: String(s.mesas) },
+    ...(comercio ? filasComercio(estado, l, s) : [
+      { id: 'plazas', etiqueta: t.plazas, valor: decimales(s.asientos, 0) },
+      { id: 'mesas', etiqueta: t.mesas, valor: String(s.mesas) },
+    ]),
     { id: 'cola', etiqueta: t.cola, valor: decimales(cola) },
     { id: 'espera', etiqueta: t.espera, valor: decimales(l.espera ?? 0, 2) },
     { id: 'clientesHoy', etiqueta: t.clientesHoy, valor: formatearNumero(Math.floor(l.stats.hoy.clientes)) },

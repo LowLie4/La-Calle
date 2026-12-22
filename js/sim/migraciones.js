@@ -4,6 +4,7 @@ import { autocolocar, insertarObjeto } from './plano.js';
 import { IDS_MEJORAS } from './datos/mejoras.js';
 import { BOTS_POR_CALLE } from './datos/bots.js';
 import { crearBots } from './bots.js';
+import { negocioDe } from './negocios/index.js';
 import { statsVacias } from './intervalo.js';
 import { diaDeIntervalo } from './tiempo.js';
 import { asegurarDiaria } from './diarias.js';
@@ -204,5 +205,21 @@ export function migrarEstado(version, estado) {
     };
     v = 13;
   }
-  return v === 13 ? e : null;
+  if (v === 13) {
+    // v13 → v14: línea de comercio. Ninguna partida tiene todavía un local así: los restaurantes quedan como estaban. Si
+    // alguno trae la línea sin sus campos (una web antigua que lo haya guardado a medias), se le ponen los de un local
+    // recién abierto. No cambia ninguna cifra, y repetirla no hace nada.
+    e = {
+      ...e,
+      version: 14,
+      locales: e.locales.map((l) => {
+        const { estadoInicial } = negocioDe(l);
+        if (!estadoInicial) return l.linea === undefined ? { ...l, linea: LINEA_RESTAURANTE } : l;
+        const inicial = estadoInicial(l);
+        return { ...inicial, ...l, records: { ...inicial.records, ...l.records } };
+      }),
+    };
+    v = 14;
+  }
+  return v === 14 ? e : null;
 }

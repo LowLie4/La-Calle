@@ -507,7 +507,7 @@ test('subir de categoría con la acción de verdad: las defensas se quedan en el
 // ---------- Migración ----------
 
 test('migración v12 → v13: sabotajes vacíos y apagados, nada más cambia, y repetirla no hace nada', () => {
-  assert.equal(VERSION_ESTADO, 13);
+  assert.ok(VERSION_ESTADO >= 13); // las migraciones siguientes (v14: comercio) no tocan los sabotajes
   const e = crearEstado({ semilla: 5, nombre: 'Casa Ana', ahoraMs: T0, bots: 3 });
   const v12 = avanzar(e, e.intervalo + 400).estado;
   v12.version = 12;
@@ -516,7 +516,7 @@ test('migración v12 → v13: sabotajes vacíos y apagados, nada más cambia, y 
   const antes = copia(v12);
   const m = migrarEstado(12, v12);
   assert.deepEqual(v12, antes, 'no muta la entrada');
-  assert.equal(m.version, 13);
+  assert.equal(m.version, VERSION_ESTADO);
   assert.deepEqual(m.barrio.sabotaje, { activo: false, cambio: null });
   assert.deepEqual(m.locales[0].sabotajes, sabotajesVacios());
   assert.deepEqual(m.locales[0].defensas, {});
@@ -529,7 +529,7 @@ test('migración v12 → v13: sabotajes vacíos y apagados, nada más cambia, y 
   // Una web antigua guarda como v12 una calle que ya era v13: no se pierde lo que traiga.
   const viva = bien(sabotear(calle(), ANA, BETO));
   assert.deepEqual(migrarEstado(12, { ...copia(viva), version: 12 }), viva);
-  assert.equal(migrarEstado(14, copia(m)), null);
+  assert.equal(migrarEstado(VERSION_ESTADO + 1, copia(m)), null);
 });
 
 // ---------- Determinismo ----------

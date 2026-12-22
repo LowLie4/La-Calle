@@ -1,7 +1,7 @@
 // Momentos destacados de «Mientras no estabas»: se calculan comparando el estado de antes de la ausencia con
 // el de después y con el resumen de la simulación sin conexión (sinConexion.js → avanzar). Sin DOM: devuelve
 // textos, y app.js los pinta en el diálogo #ausencia.
-import { CATEGORIAS } from '../sim/datos/categorias.js';
+import { datosNegocio } from '../sim/datos/negocios.js';
 import { PLATOS } from '../sim/datos/platos.js';
 import { progresoMisiones } from '../sim/misiones.js';
 import { rachaVigente, diariaPorReclamar } from '../sim/diarias.js';
@@ -47,7 +47,7 @@ export function momentosDestacados(antes, despues, resumen) {
     const nuevas = ahora.filter((m) => m.hecha && !hechasAntes.has(m.id));
     if (nuevas.length) {
       const todas = ahora.every((m) => m.hecha);
-      const siguiente = CATEGORIAS[(ld.categoria ?? 0) + 1];
+      const siguiente = datosNegocio(ld).categorias[(ld.categoria ?? 0) + 1];
       textos.push(`🎯 ${plural(nuevas.length, 'Misión cumplida', `${nuevas.length} misiones cumplidas`)}: ${nuevas.map((m) => m.texto.toLowerCase()).join('; ')}.`
         + (todas && siguiente ? ` ¡Ya puedes pasar a ${siguiente.nombre.toLowerCase()} ${siguiente.icono}!` : ''));
     }

@@ -18,7 +18,8 @@
 // minijuegos, aspecto y todas las acciones, también con datos que no valen (sus mensajes de error entran en el hash);
 // ausencias en solitario; una calle con amigos a través del servidor; partidas v1 migradas; locales con la línea sin
 // poner o desconocida, y las funciones del motor llamadas una a una sobre esos estados. Los escenarios `sabotajes-*` solo
-// existen si el código que se mide tiene js/sim/sabotajes.js: con uno anterior, salen como «no aplicable».
+// existen si el código que se mide tiene js/sim/sabotajes.js, y los `comercio-*` (tiendas solas, una calle mixta y otra a
+// través del servidor), si tiene js/sim/negocios/comercio.js: con uno anterior, salen como «no aplicable».
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -80,6 +81,9 @@ export async function cargarCodigo(raiz) {
   };
   if (existsSync(join(raiz, 'js/sim/sabotajes.js'))) { // desde la 0.27.0
     Object.assign(modulos, { sabotajes: 'js/sim/sabotajes.js', dSabotajes: 'js/sim/datos/sabotajes.js', dDefensas: 'js/sim/datos/defensas.js' });
+  }
+  if (existsSync(join(raiz, 'js/sim/negocios/comercio.js'))) { // desde la 0.30.0
+    Object.assign(modulos, { comercio: 'js/sim/negocios/comercio.js', dNegocios: 'js/sim/datos/negocios.js' });
   }
   for (const [clave, ruta] of Object.entries(modulos)) m[clave] = await import(pathToFileURL(join(raiz, ruta)).href);
   return m;
@@ -360,6 +364,119 @@ ESCENARIOS['sabotajes-servidor'] = async (m, observar) => {
   observar('final', almacen.calles.get(calle).estado);
 };
 
+// Comercio (docs/comercio.md): tiendas solas, todas las acciones, una calle mixta y otra a través del servidor.
+function nuevaTienda(m, semilla, bots) {
+  return m.estado.crearEstado({ semilla, nombre: 'Tienda', ahoraMs: m.tiempo.EPOCA_MS, bots, linea: 'comercio' });
+}
+/** Reconvierte el local `indice` en un comercio recién abierto de esa categoría. */
+function ponerTienda(m, e, indice, categoria = 0) {
+  const viejo = e.locales[indice];
+  const l = m.local.crearLocal(viejo.nombre, categoria, 'comercio');
+  for (const k of ['bot', 'prestigio', 'racha', 'historial', 'sabotajes', 'defensas', 'presenteHasta']) if (viejo[k] !== undefined) l[k] = viejo[k];
+  l.stats = m.estado.statsIniciales(e.intervalo);
+  e.locales[indice] = l;
+}
+for (const [semilla, bots] of [[1, 0], [7, 5]]) {
+  ESCENARIOS[`comercio-razonable-s${semilla}-b${bots}`] = (m, observar) => {
+    const e = jugarDias(m, nuevaTienda(m, semilla, bots), 45, m.politicas.razonable, observar);
+    observar('funciones', [m.plano.analizarPlano(e.locales[0]), m.local.estadisticasLocal(e.locales[0]), m.comercio.cuelloComercio(e.locales[0])]);
+    observar('final', e);
+  };
+}
+ESCENARIOS['comercio-quieto-s3-b5'] = (m, observar) => { jugarDias(m, nuevaTienda(m, 3, 5), 10, m.politicas.quieto, observar); };
+ESCENARIOS['comercio-codicioso-s3-b5'] = (m, observar) => { jugarDias(m, nuevaTienda(m, 3, 5), 15, m.politicas.codicioso, observar); };
+ESCENARIOS['comercio-ausencia-s5'] = (m, observar) => {
+  let e = nuevaTienda(m, 5, 5);
+  for (let k = 0; k < 10; k++) {
+    e = jugarDias(m, e, 1, m.politicas.razonable, observar);
+    const r = m.sinConexion.ponerseAlDia(e, m.tiempo.msDesdeIntervalo(e.intervalo) + [0.5, 3, 12, 30, 60][k % 5] * 3600000);
+    observar(`ausencia ${k}`, r);
+    e = r.estado;
+  }
+};
+// Una calle mixta: tres restaurantes y tres comercios de distinta categoría, cada uno con su política.
+ESCENARIOS['comercio-mixta-s4'] = (m, observar) => {
+  let e = nueva(m, 4, 0);
+  for (let k = 1; k < 6; k++) e.locales.push({ ...m.local.crearLocal(`Local ${k}`, 0), sabotajes: structuredClone(e.locales[0].sabotajes), defensas: {}, stats: m.estado.statsIniciales(e.intervalo) });
+  for (const [indice, categoria] of [[1, 0], [3, 1], [5, 3]]) ponerTienda(m, e, indice, categoria);
+  e = jugarDias(m, e, 25, (x) => { for (let k = 0; k < 6; k++) x = m.politicas.razonable(x, k); return x; }, observar);
+  observar('final', e);
+};
+// Las acciones de siempre sobre una tienda, con ids de las dos líneas y datos que no valen.
+ESCENARIOS['comercio-acciones'] = (m, observar) => {
+  const azar = azarDe(30);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  const n = m.dNegocios.DATOS_NEGOCIOS.comercio;
+  const mejoras = Object.keys(m.dMejoras.MEJORAS), productos = Object.keys(m.dPlatos.PLATOS), objetos = Object.keys(m.dObjetos.OBJETOS);
+  let e = nuevaTienda(m, 30, 2);
+  const uid = () => elegir(e.locales[0].plano.objetos.map((o) => o.uid).concat(999));
+  const casilla = () => ({ x: Math.floor(azar() * 10), y: Math.floor(azar() * 6), rot: elegir([0, 1]) });
+  const fabricas = [
+    () => ({ tipo: 'comprarMejora', id: elegir(azar() < 0.8 ? n.idsMejoras : mejoras) }),
+    () => ({ tipo: 'investigarPlato', id: elegir(azar() < 0.8 ? n.idsProductos : productos) }),
+    () => ({ tipo: 'fijarPrecio', plato: elegir(azar() < 0.8 ? n.idsProductos : productos), precio: elegir([100, 250, 600, 5000, 0.5, 'x']) }),
+    () => ({ tipo: 'alternarPlato', plato: elegir(azar() < 0.8 ? n.idsProductos : productos), activo: azar() < 0.8 }),
+    () => { const objeto = elegir(azar() < 0.8 ? n.idsObjetos : objetos); const p = m.plano.autocolocar(e.locales[0], objeto); return { tipo: 'comprarObjeto', objeto, ...(p ? { posicion: p } : {}) }; },
+    () => ({ tipo: 'comprarObjeto', objeto: elegir(objetos), posicion: { zona: elegir(m.dObjetos.ZONAS), ...casilla() } }),
+    () => ({ tipo: 'moverObjeto', uid: uid(), ...casilla() }),
+    () => ({ tipo: 'guardarObjeto', uid: uid() }),
+    () => ({ tipo: 'mejorarObjeto', uid: uid() }),
+    () => ({ tipo: 'venderObjeto', objeto: elegir(objetos) }),
+    () => ({ tipo: 'cobrarMinijuego', juego: elegir(m.minijuegos.IDS_MINIJUEGOS), resultado: 'bien' }),
+    () => ({ tipo: 'reclamarDiaria', id: elegir(['d0', 'd1', 'd2', 'bonus']) }),
+    () => ({ tipo: elegir(['subirCategoria', 'prestigiar']) }),
+    () => ({ tipo: 'comprarDefensa', id: elegir(m.dDefensas.IDS_DEFENSAS) }),
+    () => ({ tipo: 'sabotear', objetivo: elegir([0, 1]), sabotaje: elegir(m.dSabotajes.IDS_SABOTAJES) }),
+  ];
+  for (let k = 0; k < 4000; k++) {
+    if (k % 1000 === 0) {
+      ponerTienda(m, e, 0, k / 1000);
+      e.locales[0].dinero = 1e8;
+      e.barrio.sabotaje.activo = k >= 2000;
+    }
+    const accion = elegir(fabricas)();
+    const r = m.acciones.aplicarAccion(e, accion);
+    observar(`${k} ${accion.tipo}`, r.ok ? 'bien' : r.error);
+    if (r.ok) { e = r.estado; observar(`${k} estado`, e); }
+    if (k % 20 === 19) { e = m.estado.avanzar(e, e.intervalo + 7).estado; observar(`${k} avanza`, e); }
+  }
+};
+// Con amigos: uno tiene un restaurante y los otros dos, un comercio (puesto a mano: la puerta de entrada llega en C5).
+ESCENARIOS['comercio-servidor'] = async (m, observar) => {
+  const almacen = m.servidor.crearAlmacenMemoria();
+  const azar = azarDe(555);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  let t = m.tiempo.EPOCA_MS + 350 * 24 * 3600000;
+  const crear = await m.servidor.atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa Ana', bots: 2, sabotajes: true }, t, 2026);
+  const calle = crear.calle.id;
+  const quienes = ['ana', 'beto', 'cris'];
+  for (const u of ['beto', 'cris']) await m.servidor.atender(almacen, u, { op: 'unirse', codigo: crear.calle.codigo, nombreLocal: `Tienda ${u}` }, t);
+  for (const u of ['beto', 'cris']) ponerTienda(m, almacen.calles.get(calle).estado, (await almacen.miembro(calle, u)).indice, u === 'beto' ? 0 : 2);
+  for (let k = 0; k < 400; k++) {
+    t += [300000, 900000, 1800000, 200000, 5 * 3600000][Math.floor(azar() * 5)];
+    const u = elegir(quienes);
+    const indice = (await almacen.miembro(calle, u)).indice;
+    const estado = almacen.calles.get(calle).estado;
+    const l = estado.locales[indice];
+    const datos = m.dNegocios.datosNegocio(azar() < 0.9 ? l : estado.locales[(indice + 1) % estado.locales.length]);
+    const ahora = m.tiempo.intervaloDesdeMs(t);
+    const acciones = [];
+    for (let n = 0; n < 5; n++) {
+      const objeto = elegir(datos.idsObjetos);
+      const posicion = m.plano.autocolocar(l, objeto);
+      acciones.push({ tipo: 'comprarMejora', id: elegir(datos.idsMejoras) }, { tipo: 'investigarPlato', id: elegir(datos.idsProductos) });
+      if (posicion) acciones.push({ tipo: 'comprarObjeto', objeto, posicion });
+    }
+    acciones.push({ tipo: 'fijarPrecio', plato: elegir(datos.idsProductos), precio: 300 }, { tipo: 'cobrarMinijuego', juego: elegir(['suelo', 'cocina']), resultado: 'bien' }, { tipo: 'subirCategoria' });
+    if (k % 7 === 0) acciones.push({ tipo: 'sabotear', objetivo: elegir([0, 1, 2, 3, 4]), sabotaje: elegir(m.dSabotajes.IDS_SABOTAJES) });
+    const { codigo, ...r } = await m.servidor.atender(almacen, u, {
+      op: 'sincronizar', calle, presente: azar() < 0.7, acciones: acciones.map((accion, n) => ({ intervalo: ahora - 40 + n, accion })),
+    }, t);
+    observar(`sincronizar ${k} ${u}`, r);
+  }
+  observar('final', almacen.calles.get(calle).estado);
+};
+
 /** Llama una a una a las funciones del motor sobre los locales de un estado (también a las que solo usa la interfaz). */
 function observarFunciones(m, e, observar) {
   const { IDS_PERFILES, PERFILES } = m.dPerfiles;
@@ -439,6 +556,7 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
   for (const nombre of pedidos) {
     if (!ESCENARIOS[nombre]) throw new Error(`Escenario desconocido: ${nombre} (hay ${Object.keys(ESCENARIOS).join(', ')})`);
     if (nombre.startsWith('sabotajes-') && !m.sabotajes) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene sabotajes)`); continue; }
+    if (nombre.startsWith('comercio-') && !m.comercio) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene comercios)`); continue; }
     const r = await huellaEscenario(m, nombre, process.env.DETALLE === '1' ? console.log : null);
     console.log(`${nombre.padEnd(20)} ${r.hash}  (${r.observaciones} observaciones)`);
   }

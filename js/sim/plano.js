@@ -48,7 +48,7 @@ function esReservada(lista, x, y) {
 }
 
 /** Mapa de ocupación de una zona: 0 libre, uid del objeto si está ocupada. */
-function mapaZona(local, zonas, zona, ignorarUid = null) {
+export function mapaZona(local, zonas, zona, ignorarUid = null) {
   const { ancho, alto } = zonas[zona];
   const mapa = new Array(ancho * alto).fill(0);
   for (const o of local.plano.objetos) {
@@ -87,7 +87,7 @@ export function comprobarColocacion(local, tipo, zona, x, y, rot, ignorarUid = n
 }
 
 /** Recorrido en anchura por las casillas libres: distancia desde el origen (−1 si no se llega). */
-function distancias(mapa, ancho, alto, ox, oy) {
+export function distancias(mapa, ancho, alto, ox, oy) {
   const dist = new Array(ancho * alto).fill(-1);
   if (mapa[oy * ancho + ox] !== 0) return dist;
   const cola = [oy * ancho + ox];
@@ -108,7 +108,7 @@ function distancias(mapa, ancho, alto, ox, oy) {
 }
 
 /** Mejor casilla libre junto al objeto: la más cercana al pase entre las que se alcanzan también desde la entrada. */
-function accesoObjeto(o, ancho, alto, distEntrada, distPase) {
+export function accesoObjeto(o, ancho, alto, distEntrada, distPase) {
   const { w, h } = dimensiones(o.tipo, o.rot);
   let mejor = -1;
   for (let dy = -1; dy <= h; dy++) {
@@ -129,6 +129,7 @@ function accesoObjeto(o, ancho, alto, distEntrada, distPase) {
 // analizarlo (recorridos en anchura) es lo más caro de la simulación. La huella resume todo lo que influye.
 const cacheAnalisis = new WeakMap();
 const CODIGO_ZONA = { cocina: 1, sala: 2, terraza: 3 };
+const CODIGO_TIPO = Object.fromEntries(Object.keys(OBJETOS).map((id, k) => [id, k + 1])); // solo para la caché: no se guarda
 
 // Analizador del plano de cada línea: id → { analizar(local), costeSitio(analisis) }.
 const analizadores = new Map();
@@ -152,16 +153,19 @@ function huellaPlano(local) {
   let h = Math.imul(local.niveles.ampliacion + 1, 0x9e3779b1) ^ Math.imul(local.niveles.terraza + 7, 0x85ebca6b);
   const estilo = local.estilo ?? 'taberna'; // el bono de estilo de la decoración depende de él
   for (let i = 0; i < estilo.length; i++) h = Math.imul(h ^ estilo.charCodeAt(i), 0x2545f491);
+  const linea = idNegocio(local);
+  const otraLinea = linea !== LINEA_RESTAURANTE;
   for (const o of local.plano.objetos) {
     const v = ((((o.uid * 64 + o.x) * 64 + o.y) * 2 + o.rot) * 4 + CODIGO_ZONA[o.zona]) * 4 + nivelObjeto(o);
     h = Math.imul(h ^ v, 0x27d4eb2f) ^ (h >>> 15);
     h = Math.imul(h ^ o.tipo.length, 0x165667b1);
+    if (otraLinea) h = Math.imul(h ^ CODIGO_TIPO[o.tipo], 0x9e3779b1);
   }
   const huella = `${local.plano.objetos.length}:${h}`;
   // Al cambiar de línea el objeto `local` es el mismo y los uid vuelven a empezar: fuera del restaurante, la huella
-  // lleva la línea para no dar por bueno el análisis del negocio anterior.
-  const linea = idNegocio(local);
-  return linea === LINEA_RESTAURANTE ? huella : `${linea}:${huella}`;
+  // lleva la línea para no dar por bueno el análisis del negocio anterior. Cuenta también el tipo de cada mueble, no solo lo
+  // largo que es su nombre: autocolocar los prueba todos con el mismo uid y en un comercio hay varios igual de largos.
+  return otraLinea ? `${linea}:${huella}` : huella;
 }
 
 /**

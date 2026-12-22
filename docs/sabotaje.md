@@ -1,8 +1,8 @@
 # Sabotajes entre vecinos · Diseño
 
 Gamberradas entre los jugadores de una misma calle: pagas unas monedas, le ensucias la fachada a un amigo y él la limpia
-con un minijuego. Documento para implementar por fases. **S1 y S2 están hechas** (0.27.0 y 0.29.0, estado v13; secciones 11 y 12); faltan S3–S5. Se escribió sobre
-`main` 0.23.0 (estado v12).
+con un minijuego. Documento para implementar por fases. **S1 y S2 están hechas** (0.27.0 y 0.29.0, estado v13; secciones 11 y 12); faltan S3–S5. Los comercios
+no entran (sección 13). Se escribió sobre `main` 0.23.0 (estado v12).
 
 **Decidido por el usuario**
 
@@ -657,3 +657,15 @@ Interfaz (0.29.0). No toca `js/sim` ni el servidor. Lo que el diseño dejaba abi
 
 **Lo que NO está en S2** (para no adelantarse): minijuego de limpieza y los demás, manchas, basura y defensas en 3D, sonidos nuevos,
 los otros siete sabotajes en el diálogo y las acciones de buen vecino.
+
+## 13. Los comercios no entran (C2 del comercio, 0.30.0)
+
+La simulación de la línea de comercio (`docs/comercio.md`) existe desde el estado v14, pero los sabotajes se diseñaron para restaurantes.
+Hasta que se decida otra cosa:
+
+- Un comercio **no puede ser víctima** («Los comercios no entran en las bromas de la calle.») **ni autor** («Desde un comercio no se gastan
+  bromas.»). Lo comprueba `motivoNoSabotear`, así que vale igual en el navegador y en el servidor.
+- Tampoco compra defensas. Las del local anterior se quedan en él, como al traspasar.
+- La **mala fama** ganada antes sigue contando: es de la persona, no del local.
+- El efecto de `proveedor` en el comercio (retrasar el camión de las 6:00) **no está hecho**. Si algún día entran los comercios, hay
+  que decidir a la vez los otros nueve: `apagon`, `moscas` o `inspeccion` miran cosas que una tienda no tiene.

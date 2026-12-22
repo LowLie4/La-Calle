@@ -4,7 +4,7 @@ import { crearLocal, estadisticasLocal, exigenciaLocal } from '../js/sim/local.j
 import { pedidoMedio, puntuacion, cuotas, factores } from '../js/sim/clientes.js';
 import { CATEGORIAS } from '../js/sim/datos/categorias.js';
 import { PERFILES } from '../js/sim/datos/perfiles.js';
-import { PLATOS } from '../js/sim/datos/platos.js';
+import { PLATOS, IDS_PLATOS } from '../js/sim/datos/platos.js';
 
 const estudiante = PERFILES.estudiante;
 const gourmet = PERFILES.gourmet;
@@ -20,7 +20,7 @@ test('todos los platos tienen datos válidos', () => {
   for (const [id, p] of Object.entries(PLATOS)) {
     assert.equal(p.id, id);
     assert.ok(p.precioRef > p.coste && p.coste > 0, id);
-    assert.ok(p.franjas.length > 0, id);
+    if (IDS_PLATOS.includes(id)) assert.ok(p.franjas.length > 0, id); // un producto de comercio se vende todo el día
   }
 });
 

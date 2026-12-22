@@ -116,6 +116,8 @@ function pendientesMisiones(local, analisis) {
 
 /** Qué parte del local frena el servicio (en un restaurante, 'mesas', 'cocina', 'sala' o 'fregado'). */
 function cuelloDeBotella(local, analisis) {
+  const { cuello: propio } = negocioDe(local).bots;
+  if (propio) return propio(local, analisis);
   const lim = limitesCapacidad(local, 8, analisis);
   let [cuello] = negocioDe(local).partesCapacidad;
   for (const k of negocioDe(local).partesCapacidad) if (lim[k] < lim[cuello]) cuello = k;
@@ -150,6 +152,7 @@ function candidatos(local, analisis, r) {
     // Los exclusivos del prestigio y la decoración nueva (0.22.0) no son para los bots (y no se miran: así no
     // gastan números del generador y su secuencia de compras es la de siempre).
     if (peso(tipo) === 0 || OBJETOS[tipo].requierePrestigio || esDecoracionNueva(tipo)) continue;
+    if (OBJETOS[tipo].desdeCategoria > (local.categoria ?? 0)) continue; // aún no se vende (ninguno de un restaurante)
     const coste = costeObjeto(tipo, local.poseidos[tipo] ?? 0, local);
     lista.push({ coste, puntos: puntuar(tipo, coste), accion: { tipo: 'comprarObjeto', objeto: tipo } });
   }

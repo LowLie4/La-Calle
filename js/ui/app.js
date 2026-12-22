@@ -4,7 +4,7 @@ import { crearEstado, avanzar } from '../sim/estado.js';
 import { aplicarAccion, valorVenta } from '../sim/acciones.js';
 import { ponerseAlDia, factorAusencia, GRACIA_INTERVALOS } from '../sim/sinConexion.js';
 import { estadisticasLocal } from '../sim/local.js';
-import { CATEGORIAS } from '../sim/datos/categorias.js';
+import { datosNegocio } from '../sim/datos/negocios.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
 import { motivoNoPrestigiar, estrellasPorPrestigio, destinoPrestigio } from '../sim/prestigio.js';
 import { MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio } from '../sim/datos/prestigio.js';
@@ -241,7 +241,7 @@ function revisarMisiones(avisos = true) {
   const nuevas = progreso.filter((m) => m.hecha && !misionesAvisadas.has(m.id));
   for (const m of nuevas) misionesAvisadas.add(m.id);
   // En la última categoría no se sube: con todas las misiones se puede abrir un nuevo negocio (prestigio).
-  const ultima = cat >= CATEGORIAS.length - 1;
+  const ultima = cat >= datosNegocio(l).ultimaCategoria;
   const todas = ultima ? motivoNoPrestigiar(l) === null : motivoNoSubir(l) === null;
   const anunciarTodas = todas && !avisadoTodas;
   if (todas) avisadoTodas = true;
@@ -455,7 +455,7 @@ function actualizarBarra(ahora) {
     $('prestigio-hud').title = T.prestigio.hud(p.estrellas);
     $('prestigio-hud').setAttribute('aria-label', T.prestigio.hud(p.estrellas));
   }
-  const cat = CATEGORIAS[l.categoria ?? 0];
+  const cat = datosNegocio(l).categorias[l.categoria ?? 0];
   $('categoria-local').textContent = `${cat.icono} ${cat.nombre}`;
   $('categoria-local').title = `Categoría del local: ${cat.nombre}. Pulsa para ver las misiones.`;
   $('dinero').textContent = formatearMonedas(l.dinero);
@@ -471,10 +471,13 @@ function actualizarBarra(ahora) {
   actualizarEvento();
 }
 
+/** ¿El servidor de la calle es de antes de los sabotajes (estado v13)? Uno al que solo le falte el comercio (v14) sí los conoce. */
+const servidorSinSabotajes = (info) => Number.isInteger(info?.versionServidor) && info.versionServidor < 13;
+
 /** Lo que la pestaña Calle y Local necesitan saber de la red para los sabotajes (js/ui/paneles.js). */
 function opcionesSabotaje() {
   const info = enLinea?.info();
-  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: Boolean(info?.servidorAntiguo) };
+  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info) };
 }
 
 function renderPanel(forzar = false) {
@@ -609,12 +612,12 @@ function mensajeExito(accion, nuevo) {
     }
     case 'investigarPlato': return `Nueva receta en la carta: ${PLATOS[accion.id].nombre}.`;
     case 'subirCategoria': {
-      const c = CATEGORIAS[l.categoria ?? 0];
+      const c = datosNegocio(l).categorias[l.categoria ?? 0];
       return `🎉 ¡Enhorabuena! Has traspasado el local y abres como ${c.nombre.toLowerCase()} ${c.icono}: empiezas de cero, pero ahora ganas más.`;
     }
     case 'prestigiar': {
       const ganadas = l.historial?.at(-1)?.estrellas ?? 0;
-      return T.prestigio.exito(ganadas, CATEGORIAS[l.categoria ?? 0].nombre.toLowerCase());
+      return T.prestigio.exito(ganadas, datosNegocio(l).categorias[l.categoria ?? 0].nombre.toLowerCase());
     }
     case 'mejorarPrestigio': {
       const m = MEJORAS_PRESTIGIO[accion.id];
@@ -762,8 +765,8 @@ function pedirTraspaso() {
   const l = local();
   const motivo = motivoNoSubir(l);
   if (motivo) { avisar(motivo); return; }
-  const actual = CATEGORIAS[l.categoria ?? 0];
-  const siguiente = CATEGORIAS[(l.categoria ?? 0) + 1];
+  const actual = datosNegocio(l).categorias[l.categoria ?? 0];
+  const siguiente = datosNegocio(l).categorias[(l.categoria ?? 0) + 1];
   $('traspaso-texto').textContent = `Vas a traspasar «${l.nombre}» (${actual.nombre.toLowerCase()}) y a abrir una nueva categoría: ${siguiente.nombre.toLowerCase()} ${siguiente.icono}.`;
   $('traspaso-detalle').innerHTML = `
     <li><b>Empiezas de cero:</b> pierdes el dinero, los muebles y las mejoras de ahora.</li>
@@ -793,9 +796,10 @@ function pedirPrestigio() {
   const motivo = motivoNoPrestigiar(l);
   if (motivo) { avisar(motivo); sonido.efecto('error'); return; }
   const e = estrellasPorPrestigio(l);
-  const destino = CATEGORIAS[destinoPrestigio(l).categoria];
+  const d = destinoPrestigio(l);
+  const destino = datosNegocio(d).categorias[d.categoria];
   const p = prestigioDe(l);
-  $('prestigio-texto').textContent = `Vas a cerrar «${l.nombre}» (${CATEGORIAS[l.categoria ?? 0].nombre.toLowerCase()}) y a empezar de nuevo en un ${destino.nombre.toLowerCase()} ${destino.icono}.`;
+  $('prestigio-texto').textContent = `Vas a cerrar «${l.nombre}» (${datosNegocio(l).categorias[l.categoria ?? 0].nombre.toLowerCase()}) y a empezar de nuevo en un ${destino.nombre.toLowerCase()} ${destino.icono}.`;
   $('prestigio-estrellas').innerHTML = `Ganas <b>🌟 ${e.total}</b> ${e.total === 1 ? 'estrella' : 'estrellas'} de prestigio (tendrás 🌟 ${p.estrellas + e.total} para gastar).`;
   $('prestigio-detalle').innerHTML = `
     <li><b>Pierdes todo lo del local:</b> el dinero, los muebles y lo guardado, las mejoras, las recetas, la categoría, las misiones y las estadísticas de este local.</li>
@@ -1558,7 +1562,8 @@ function fotograma() {
       analisis: sv.analisis,
       ocupacion: ocupacionVista,
       manteles: visto.niveles.manteles > 0,
-      cocineros: sv.cocineros,
+      // Un comercio no tiene cocina ni mesas: hasta la fase C4 se ve la tienda montada, sin gente dentro.
+      cocineros: sv.cocineros ?? 0,
       camareros: Math.min(6, sv.analisis.mesas.some((m) => m.usable) ? 1 + visto.niveles.camarero : 0),
       modo: editable ? modo : null,
       raton: editable ? raton : null,
@@ -1627,7 +1632,7 @@ sabotajes = crearPanelSabotajes({
   ultimoError: () => ultimoErrorAccion,
   red: () => {
     const info = enLinea?.info();
-    return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: Boolean(info?.servidorAntiguo), sinRed: Boolean(info?.ultimoError) };
+    return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinRed: Boolean(info?.ultimoError) };
   },
   clave: () => (sesionDev.activa() ? 'desarrollo' : enLinea ? calleGuardada.id : 'solo'),
   avisar,
