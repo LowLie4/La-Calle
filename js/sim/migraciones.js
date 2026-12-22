@@ -13,6 +13,7 @@ import { estadoEvento } from './eventos.js';
 import { limiteIntervalos } from './sinConexion.js';
 import { GRACIA_INTERVALOS } from './ausencia.js';
 import { aparienciaInicial } from './datos/apariencia.js';
+import { prestigioInicial, LINEA_RESTAURANTE } from './datos/prestigio.js';
 
 /** v1 → v2: las mejoras por niveles de mesas y cocina pasan a ser objetos colocados en el plano. */
 function migrarLocalV1(viejo) {
@@ -170,5 +171,20 @@ export function migrarEstado(version, estado) {
     };
     v = 11;
   }
-  return v === 11 ? e : null;
+  if (v === 11) {
+    // v11 → v12: prestigio (datos/prestigio.js). Todos los locales son de la línea del restaurante; los de personas
+    // empiezan sin estrellas, sin vueltas y sin mejoras permanentes (los bots no llevan prestigio). El que ya lo
+    // traiga no cambia.
+    e = {
+      ...e,
+      version: 12,
+      locales: e.locales.map((l) => {
+        const nuevo = { ...l, linea: l.linea ?? LINEA_RESTAURANTE };
+        if (!l.bot && l.prestigio === undefined) nuevo.prestigio = prestigioInicial();
+        return nuevo;
+      }),
+    };
+    v = 12;
+  }
+  return v === 12 ? e : null;
 }

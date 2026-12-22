@@ -20,7 +20,8 @@ const personalizar = (e, accion) => aplicarAccion(e, { tipo: 'personalizar', ...
 const conDinero = (e, dinero) => { const c = structuredClone(e); c.locales[0].dinero = dinero; return c; };
 
 test('el catálogo no repite ids, empieza por la opción básica gratis y tiene el tamaño previsto', () => {
-  const tamanos = { paredes: 8, suelo: 6, toldo: 8, rotulo: 4, uniformeSala: 8, uniformeCocina: 6 };
+  // (Con las exclusivas del prestigio: el toldo «oro y marfil» y el rótulo «marco dorado».)
+  const tamanos = { paredes: 8, suelo: 6, toldo: 9, rotulo: 5, uniformeSala: 8, uniformeCocina: 6 };
   assert.deepEqual([...CAMPOS_APARIENCIA].sort(), Object.keys(tamanos).sort());
   for (const campo of CAMPOS_APARIENCIA) {
     const lista = CATALOGO_APARIENCIA[campo];
@@ -66,10 +67,12 @@ test('personalizar con una opción válida cobra su coste y cambia solo ese camp
   assert.equal(l.dinero, antes - costeAspecto('paredes', 'salvia', e.locales[0]));
   assert.deepEqual({ ...l.apariencia, paredes: 'base' }, aparienciaInicial());
   assert.equal(e.locales[0].apariencia.paredes, 'base', 'no muta el estado original');
-  // Cada campo acepta cada una de sus opciones.
+  // Cada campo acepta cada una de sus opciones (las exclusivas del prestigio, con las vueltas que piden).
   for (const campo of CAMPOS_APARIENCIA) {
     for (const o of CATALOGO_APARIENCIA[campo]) {
-      const rr = personalizar(conDinero(e, 10 ** 6), { campo, valor: o.id });
+      const c = conDinero(e, 10 ** 6);
+      if (o.requiereVueltas) c.locales[0].prestigio = { estrellas: 0, total: 0, vueltas: o.requiereVueltas, mejoras: {} };
+      const rr = personalizar(c, { campo, valor: o.id });
       assert.equal(rr.ok, true, `${campo}.${o.id}: ${rr.error}`);
       assert.equal(rr.estado.locales[0].apariencia[campo], o.id);
     }
@@ -178,6 +181,7 @@ test('es cosmético: no cambia la economía ni el ambiente', async () => {
   const { estadisticasLocal } = await import('../js/sim/local.js');
   const e = conDinero(nuevo(), 10 ** 6);
   let r = e;
+  r.locales[0].prestigio = { estrellas: 0, total: 0, vueltas: 5, mejoras: {} }; // para poder elegir también las exclusivas
   for (const campo of CAMPOS_APARIENCIA) r = personalizar(r, { campo, valor: CATALOGO_APARIENCIA[campo].at(-1).id }).estado;
   r = personalizar(r, { campo: 'logo', icono: 'corona', color: 'negro' }).estado;
   const antes = estadisticasLocal(e.locales[0]);

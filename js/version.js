@@ -1,7 +1,20 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.20.0';
+export const VERSION = '0.21.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.21.0',
+    fecha: '2026-12-21',
+    cambios: [
+      'Prestigio: al cumplir las misiones del restaurante de lujo aparece «Abrir un nuevo negocio» (pestaña Misiones, sección Prestigio). Cierras el local y vuelves a empezar en un bar de barrio, pero te llevas estrellas de prestigio 🌟 para siempre. Se pierde todo lo del local (dinero, mejoras, muebles, recetas, fama, récords) y se conserva lo tuyo: el nombre, el aspecto, las misiones diarias y la racha, los minijuegos de hoy y el prestigio. Al confirmar eliges el estilo del local nuevo.',
+      'Cuanto más tardes en reabrir, más estrellas: 3 de base, más la raíz cuadrada de lo que ha ingresado el restaurante de lujo, más un extra por el récord de fama (por encima de 4 ⭐) y por buenas reseñas, con un tope de 20 por vuelta. La sección dice siempre «Si reabres ahora ganas N 🌟» y cuántas monedas más hacen falta para la siguiente. Con un juego normal, unas 9 sin esperar, 12 esperando 8 días y 14 esperando 16.',
+      'Las estrellas se gastan en 8 mejoras permanentes: Ahorros (más dinero al abrir cada local), Buena fama (fama inicial), Propinas (hasta +20 %), Encargado de confianza (hasta el 30 % de lo ganado sin conexión, en vez del 20 %), Proveedores de confianza (todo hasta un 16 % más barato), Clientela fiel (más premio en las diarias), Recetario de la familia (recetas más baratas y el guiso de lentejas desde el principio) y Nombre conocido (la fachada atrae más). Cada vuelta encarece algo los costes (un 4 % por vuelta, hasta el 12 %), para que las vueltas no se vuelvan triviales: con mejoras normales la segunda vuelta dura un 80–90 % de la primera, y con el árbol entero alrededor del 60 %.',
+      'Exclusivos del prestigio: cinco objetos de sala que se desbloquean con las estrellas ganadas (estatua del fundador con 3, vitrina de trofeos con 6, lámpara de cristal con 10, fuente con 15 y piano de cola con 25), con mucho ambiente y su modelo 3D. En la Tienda se ven con candado hasta entonces. En el aspecto, el marco dorado del rótulo (1 vuelta) y el toldo oro y marfil (2 vueltas).',
+      'Las estrellas que tienes salen junto al nombre del local (pulsa para ir al prestigio) y las de tus vecinos, en la pestaña Calle. Abrir un negocio nuevo sale en las novedades de la calle.',
+      'Acciones nuevas prestigiar { estilo? } y mejorarPrestigio { id }, que el servidor valida y rehace como las demás (hay que volver a desplegar la función de Supabase). Los vecinos automáticos no prestigian ni compran exclusivos.',
+      'Partidas v11 → v12: cada local guarda su línea de negocio (local.linea, hoy siempre «restaurante», preparado para la futura línea de comercio) y los de personas, su prestigio (local.prestigio = { estrellas, total, vueltas, mejoras }), vacío al migrar. Las partidas existentes no cambian.',
+    ],
+  },
   {
     version: '0.20.0',
     fecha: '2026-12-21',

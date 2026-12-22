@@ -16,7 +16,7 @@ import { IDS_PERFILES } from './datos/perfiles.js';
 import { intervaloDesdeMs, msDesdeIntervalo, INTERVALOS_POR_HORA_REAL } from './tiempo.js';
 import { GRACIA_INTERVALOS } from './ausencia.js';
 
-export { FACTOR_AUSENCIA, GRACIA_INTERVALOS, gananciaAusente, presente, netoConAusencia } from './ausencia.js';
+export { FACTOR_AUSENCIA, GRACIA_INTERVALOS, gananciaAusente, presente, netoConAusencia, factorAusencia } from './ausencia.js';
 
 export function limiteIntervalos(local) {
   return estadisticasLocal(local).limiteHoras * INTERVALOS_POR_HORA_REAL;
