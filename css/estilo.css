@@ -555,6 +555,7 @@ dialog::backdrop { background: rgba(20, 12, 8, 0.55); backdrop-filter: blur(2px)
 dialog h2 { margin-top: 0; font-weight: 600; }
 dialog h3 { margin: 1rem 0 0.3rem; font-size: 1rem; font-weight: 600; }
 .campo { display: grid; gap: 0.3rem; margin-bottom: 0.7rem; font-size: 0.92rem; }
+.campo[hidden] { display: none; }
 .campo input[type="range"] { width: 100%; accent-color: var(--terracota); }
 .campo select { width: 100%; min-width: 0; text-overflow: ellipsis; font: inherit; padding: 0.4rem 0.5rem; border-radius: 10px; border: 2px solid var(--borde); background: #fff; }
 .ayuda { margin: 0 0 0.8rem; padding-left: 1.1rem; font-size: 0.88rem; line-height: 1.7; }
@@ -789,6 +790,7 @@ body.tactil .chip.filtro { min-height: 2.75rem; padding: 0 1rem; display: inline
 body.tactil .interruptor { min-height: 2.75rem; }
 body.tactil .dock button { min-height: 3.3rem; }
 body.tactil .dock kbd, body.tactil .boton kbd, body.tactil .boton-vista kbd, body.tactil .estado-edicion kbd, body.tactil .ayuda-tactil kbd { display: none; }
+body.tactil .campo select { min-height: 44px; }
 body.tactil input, body.tactil select, body.tactil textarea { font-size: 16px; } /* iOS no hace zoom de página al enfocar */
 body.tactil .precio input { min-height: 2.5rem; }
 body.tactil .tutorial .tut-cerrar { min-width: 2.75rem; min-height: 2.75rem; font-size: 1.2rem; margin: -0.5rem -0.4rem -0.5rem 0; }

@@ -1,7 +1,15 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.21.0';
+export const VERSION = '0.25.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.25.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Nieve de Navidad: del 1 de diciembre al 6 de enero, la calle en 3D nieva de forma intermitente (despejado, empieza suave, nieva y amaina, con duraciones y fuerza distintas en cada nevada). Los copos caen despacio con vaivén y algo de viento; hay menos en calidad baja y más en alta, y no nieva los días de lluvia.',
+      'Ajustes: «Nieve de Navidad» (Sí/No, por defecto Sí; solo aparece en temporada). Se guarda en este navegador y se aplica al momento. Es solo decoración: no cambia la economía ni las partidas.',
+    ],
+  },
   {
     version: '0.21.0',
     fecha: '2026-12-21',

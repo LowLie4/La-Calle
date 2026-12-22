@@ -119,6 +119,13 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   anuncia al empezar el día, la calle en 3D se moja (lluvia), se llena de banderines (fiesta y fútbol) o se calienta,
   algunas reseñas lo mencionan y «Mientras no estabas» cuenta los eventos de cada día y cómo te fue. El evento sale
   de la semilla de la calle y el día: navegador y servidor sacan el mismo. De media su efecto es casi neutro.
+- **Nieve de Navidad**: del 1 de diciembre al 6 de enero (fecha local del navegador) la calle en 3D nieva de forma
+  intermitente: unos 1–3 min despejado, ~10–15 s en empezar (cada vez más copos), 45–120 s nevando y ~10–15 s en amainar;
+  la duración y la fuerza (nevada fina o fuerte) varían en cada ciclo, y al abrir el juego empieza ya en un punto cualquiera.
+  Los copos son partículas reutilizadas (150 / 400 / 900 como tope en calidad baja / media / alta, según la intensidad).
+  No nieva en los días de lluvia. En Ajustes aparece «Nieve de Navidad: Sí/No» (solo en temporada; por defecto Sí; se guarda
+  en `la-calle:nieve` y se aplica al momento). Es solo visual: no toca la simulación, lo guardado ni la economía. Para
+  verla sin esperar: abrir con `?nieve` en la URL (fuerza temporada y nevada) o, en la consola, `laCalle.nieve.forzar(true)`.
 - **Dentro se ve el servicio**: en la barra cada taburete va por libre (gente sola, cada uno a su ritmo); los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
   limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
