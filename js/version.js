@@ -13,6 +13,16 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.22.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Más decoración para tu restaurante: 24 objetos nuevos en la Tienda (filtro Decoración, y en Terraza los de fuera). Baratos (de 🪙 15 a 45): jarrón con flores, cuadro, farolillos, reloj de pared, jardinera, espejo, cortinas y guirnalda de luces. Medios (de 🪙 85 a 300): banco con cojines, biombo, tocadiscos, lámpara colgante, mural, estufa de terraza, estantería de vinos, barra de neón, chimenea y acuario. Caros (de 🪙 400 a 1.200): bonsái, fuente pequeña, parasol de lujo, jardín zen, pérgola con vides y escultura moderna. Todos dan ambiente y se pueden mejorar como el resto de muebles; tienen modelo 3D hecho por código y los que dan luz (farolillos, guirnalda, estufa, neón, chimenea, lámpara colgante, parasol y pérgola) brillan, y con luz suave si tu calidad gráfica la permite.',
+      'Estilos: cada objeto nuevo lleva su etiqueta (Taberna, Moderno, Rústico, Japonés o Neutro) y, si el estilo de tu local coincide, rinde un 25 % más de ambiente («+25 % con tu estilo», en la Tienda y al elegir el mueble). Los objetos de antes no tienen etiqueta y valen lo mismo que siempre.',
+      'Repetir lo mismo rinde menos: de los objetos nuevos, las 3 primeras unidades del mismo tipo dan todo su ambiente, de la 4.ª a la 6.ª la mitad y de la 7.ª en adelante una cuarta parte, para que mezcles. También lo cumplen las plantas, lámparas de pie, vitrinas, rincones de música, macetas y barras, pero con límites muy altos (plantas 30 y 45, macetas 50 y 75, lámparas 24 y 36, vitrinas 15 y 22, rincones y barras 8 y 12): con las cantidades que compran los vecinos y un jugador normal, su ambiente es exactamente el de antes. En la Tienda sale «↘ rinde menos» cuando ya tienes varias iguales.',
+      'Los vecinos automáticos no compran la decoración nueva (su forma de jugar no cambia). Las partidas existentes no cambian: no hay estado nuevo (sigue la v12) y los ids son nuevos. En la Tienda, los objetos nuevos enseñan su icono en lugar de foto hasta que se generen las miniaturas (node herramientas/miniaturas.mjs).',
+    ],
+  },
+  {
     version: '0.21.0',
     fecha: '2026-12-21',
     cambios: [
