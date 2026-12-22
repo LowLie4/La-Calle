@@ -14,6 +14,10 @@ import {
 import { motivoNoSubir } from './misiones.js';
 import { reclamarDiaria } from './diarias.js';
 import { cobrarMinijuego } from './minijuegos.js';
+import { prestigioDe } from './datos/prestigio.js';
+import {
+  motivoNoPrestigiar, estrellasPorPrestigio, destinoPrestigio, aplicarApertura, asegurarPrestigio, mejorarPrestigio,
+} from './prestigio.js';
 
 // Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
 // opcional: sin él se dan las cifras del bar de barrio.
@@ -105,6 +109,28 @@ export function costeLogo(actual, icono, color, local) {
   return escalar(base, multiplicadorCostes(local));
 }
 
+/**
+ * ¿Se puede comprar este objeto? Los exclusivos (`requierePrestigio` en datos/objetos.js) piden haber ganado en
+ * total al menos esas estrellas de prestigio. null si se puede; si no, el motivo.
+ */
+export function motivoObjetoBloqueado(local, tipo) {
+  const req = OBJETOS[tipo]?.requierePrestigio;
+  if (!req) return null;
+  if (local.bot) return 'Los vecinos automáticos no compran objetos de prestigio.';
+  if (prestigioDe(local).total < req) return `Se desbloquea con ${req} estrellas de prestigio ganadas.`;
+  return null;
+}
+
+/**
+ * ¿Se puede elegir esta opción del aspecto? Las exclusivas (`requiereVueltas` en datos/apariencia.js) piden haber
+ * abierto al menos esas veces un negocio nuevo. null si se puede; si no, el motivo.
+ */
+export function motivoOpcionBloqueada(local, opcion) {
+  const req = opcion?.requiereVueltas;
+  if (!req || prestigioDe(local).vueltas >= req) return null;
+  return req === 1 ? 'Se desbloquea al abrir tu primer negocio nuevo (prestigio).' : `Se desbloquea al abrir ${req} negocios nuevos (prestigio).`;
+}
+
 export const PRECIO_MINIMO = 10;
 /** Precio más alto que se puede poner a un plato en este local: 4 veces su precio de referencia. */
 export function precioMaximo(idPlato, local) {
@@ -137,15 +163,61 @@ export function invertidoEnMuebles(local, precios = undefined) {
   return total;
 }
 
-/** Inversión de toda la carrera del local (los anteriores del historial y el actual), a precios del bar. */
+/**
+ * Inversión de la carrera del local en la vuelta actual (los locales anteriores del historial y el actual), a precios
+ * del bar. Tras abrir un negocio nuevo (prestigio) se empieza a contar otra vez: los locales del historial hasta el
+ * último que cerró con estrellas (campo `estrellas`) son de vueltas anteriores. Sin prestigio es toda la carrera.
+ */
 export function inversionCarrera(local) {
-  let total = inversionBase(local);
-  for (const h of local.historial ?? []) total += h.invertido ?? 0;
+  const actual = inversionBase(local);
+  let total = actual;
+  for (const h of local.historial ?? []) total = h.estrellas !== undefined ? actual : total + (h.invertido ?? 0);
   return total;
 }
 
 function error(texto) {
   return { ok: false, error: texto };
+}
+
+/**
+ * Cambia el local por `nuevo` (recién creado con crearLocal) al traspasar o al prestigiar. El local nuevo lleva el
+ * estilo elegido (por defecto, el de ahora), el historial con el local que se deja (más `extra`, p. ej. las estrellas
+ * ganadas al prestigiar), el día en curso de las estadísticas y lo que no es del local en sí: si es un bot, hasta
+ * cuándo abre y cuenta su dueño como presente, y lo de la persona (diarias, racha, minijuegos, aspecto y prestigio,
+ * que además da sus ventajas de apertura). Muta `local`.
+ */
+function reabrir(local, nuevo, estilo, extra = {}) {
+  const anterior = {
+    categoria: local.categoria,
+    clientes: Math.floor(local.stats?.clientesTotales ?? 0),
+    ingresos: Math.floor(local.stats?.ingresosTotales ?? 0),
+    invertido: inversionBase(local),
+    ...extra,
+  };
+  nuevo.estilo = estilo ?? local.estilo; // el estilo del nuevo local se elige al traspasar (por defecto, el de ahora)
+  nuevo.historial = [...(local.historial ?? []), anterior];
+  nuevo.stats = local.stats
+    ? { clientesTotales: 0, ingresosTotales: 0, hoy: { ...local.stats.hoy, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 }, ayer: null }
+    : undefined;
+  if (local.bot) nuevo.bot = local.bot;
+  if (local.abiertoHasta !== undefined) nuevo.abiertoHasta = local.abiertoHasta;
+  // Hasta cuándo cuenta el dueño como presente y la cuenta de su ausencia (ausencia.js) son de la persona.
+  if (local.presenteHasta !== undefined) nuevo.presenteHasta = local.presenteHasta;
+  if (local.netoAusente !== undefined) nuevo.netoAusente = local.netoAusente;
+  // Las misiones diarias y la racha son del jugador, no del local: siguen igual en el nuevo.
+  if (local.diaria !== undefined) nuevo.diaria = local.diaria;
+  if (local.racha !== undefined) nuevo.racha = local.racha;
+  // Los límites de los minijuegos también son de la persona: traspasar no reinicia el cupo del día.
+  if (local.minijuegos !== undefined) nuevo.minijuegos = local.minijuegos;
+  // El aspecto (paredes, logo, uniformes…) también es de la persona: se conserva al traspasar.
+  if (local.apariencia !== undefined) nuevo.apariencia = local.apariencia;
+  // El prestigio (estrellas, vueltas y mejoras permanentes) es de la persona; da sus ventajas al abrir.
+  if (local.prestigio !== undefined) {
+    nuevo.prestigio = local.prestigio;
+    aplicarApertura(nuevo);
+  }
+  for (const k of Object.keys(local)) delete local[k];
+  Object.assign(local, nuevo);
 }
 
 const MANEJADORES = {
@@ -192,9 +264,11 @@ const MANEJADORES = {
   },
   comprarObjeto(local, { objeto: tipo, posicion }) {
     if (!Object.hasOwn(OBJETOS, tipo)) return 'Ese objeto no existe.';
+    const fallo = motivoObjetoBloqueado(local, tipo);
+    if (fallo) return fallo;
     if (posicion) {
-      const fallo = comprobarColocacion(local, tipo, posicion.zona, posicion.x, posicion.y, posicion.rot);
-      if (fallo) return fallo;
+      const malColocado = comprobarColocacion(local, tipo, posicion.zona, posicion.x, posicion.y, posicion.rot);
+      if (malColocado) return malColocado;
     }
     const tiene = local.poseidos[tipo] ?? 0;
     const coste = costeObjeto(tipo, tiene, local);
@@ -264,39 +338,39 @@ const MANEJADORES = {
    * Con todas las misiones cumplidas, se traspasa el local y se vuelve a empezar en uno de la categoría
    * siguiente (que da más dinero). Se conservan el nombre, el historial, el día en curso de las estadísticas
    * y lo que no es del local en sí (si es un bot, y hasta cuándo abre y cuenta su dueño como presente en una calle
-   * con amigos).
+   * con amigos; lo de la persona: diarias, racha, minijuegos, aspecto y prestigio).
    */
   subirCategoria(local, { estilo } = {}) {
     const motivo = motivoNoSubir(local);
     if (motivo) return motivo;
-    if (estilo !== undefined && !ESTILOS[estilo]) return 'Ese estilo no existe.';
-    const anterior = {
-      categoria: local.categoria,
-      clientes: Math.floor(local.stats?.clientesTotales ?? 0),
-      ingresos: Math.floor(local.stats?.ingresosTotales ?? 0),
-      invertido: inversionBase(local),
-    };
-    const nuevo = crearLocal(local.nombre, local.categoria + 1);
-    nuevo.estilo = estilo ?? local.estilo; // el estilo del nuevo local se elige al traspasar (por defecto, el de ahora)
-    nuevo.historial = [...(local.historial ?? []), anterior];
-    nuevo.stats = local.stats
-      ? { clientesTotales: 0, ingresosTotales: 0, hoy: { ...local.stats.hoy, clientes: 0, ingresos: 0, gastos: 0, perdidos: 0, sumaValoraciones: 0 }, ayer: null }
-      : undefined;
-    if (local.bot) nuevo.bot = local.bot;
-    if (local.abiertoHasta !== undefined) nuevo.abiertoHasta = local.abiertoHasta;
-    // Hasta cuándo cuenta el dueño como presente y la cuenta de su ausencia (ausencia.js) son de la persona.
-    if (local.presenteHasta !== undefined) nuevo.presenteHasta = local.presenteHasta;
-    if (local.netoAusente !== undefined) nuevo.netoAusente = local.netoAusente;
-    // Las misiones diarias y la racha son del jugador, no del local: siguen igual en el nuevo.
-    if (local.diaria !== undefined) nuevo.diaria = local.diaria;
-    if (local.racha !== undefined) nuevo.racha = local.racha;
-    // Los límites de los minijuegos también son de la persona: traspasar no reinicia el cupo del día.
-    if (local.minijuegos !== undefined) nuevo.minijuegos = local.minijuegos;
-    // El aspecto (paredes, logo, uniformes…) también es de la persona: se conserva al traspasar.
-    if (local.apariencia !== undefined) nuevo.apariencia = local.apariencia;
-    for (const k of Object.keys(local)) delete local[k];
-    Object.assign(local, nuevo);
+    if (estilo !== undefined && (typeof estilo !== 'string' || !Object.hasOwn(ESTILOS, estilo))) return 'Ese estilo no existe.';
+    const nuevo = crearLocal(local.nombre, local.categoria + 1, local.linea);
+    reabrir(local, nuevo, estilo);
     return null;
+  },
+  /**
+   * Prestigio («Abrir un nuevo negocio», prestigio.js): con todas las misiones de la última categoría cumplidas, se
+   * cierra el local y se vuelve a empezar en el destino del prestigio (hoy, el bar de barrio otra vez), con las
+   * estrellas que da el local final (más cuanto más ha ingresado). Se pierde todo lo del local, igual que al
+   * traspasar, y se conserva lo de la persona y su prestigio. { estilo? }: el del nuevo local, como al traspasar.
+   */
+  prestigiar(local, { estilo } = {}) {
+    const motivo = motivoNoPrestigiar(local);
+    if (motivo) return motivo;
+    if (estilo !== undefined && (typeof estilo !== 'string' || !Object.hasOwn(ESTILOS, estilo))) return 'Ese estilo no existe.';
+    const ganadas = estrellasPorPrestigio(local).total;
+    const destino = destinoPrestigio(local);
+    const p = asegurarPrestigio(local);
+    local.prestigio = {
+      ...p, estrellas: p.estrellas + ganadas, total: p.total + ganadas, vueltas: p.vueltas + 1, mejoras: { ...p.mejoras },
+    };
+    const nuevo = crearLocal(local.nombre, destino.categoria, destino.linea);
+    reabrir(local, nuevo, estilo, { estrellas: ganadas });
+    return null;
+  },
+  /** Compra un nivel de una mejora permanente del prestigio ({ id }, datos/prestigio.js) con estrellas. */
+  mejorarPrestigio(local, { id } = {}) {
+    return mejorarPrestigio(local, id);
   },
   /** Cobra el premio de una misión diaria cumplida ({ id: 'd0' | 'd1' | 'd2' | 'bonus' }). Solo una vez. */
   reclamarDiaria(local, { id }) {
@@ -338,8 +412,11 @@ const MANEJADORES = {
       return null;
     }
     if (!CAMPOS_APARIENCIA.includes(campo)) return 'Ese elemento del aspecto no existe.';
-    if (!opcionDe(campo, valor)) return 'Esa opción de aspecto no existe.';
+    const opcion = opcionDe(campo, valor);
+    if (!opcion) return 'Esa opción de aspecto no existe.';
     if (ap[campo] === valor) return null; // ya es el actual: no cuesta ni cambia nada
+    const bloqueo = motivoOpcionBloqueada(local, opcion);
+    if (bloqueo) return bloqueo;
     const coste = costeAspecto(campo, valor, local);
     if (local.dinero < coste) return 'No tienes dinero suficiente.';
     local.dinero -= coste;

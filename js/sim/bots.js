@@ -12,7 +12,7 @@
 import { BOTS_POR_CALLE, NOMBRES_BOTS, ESTRATEGIAS, IDS_ESTRATEGIAS } from './datos/bots.js';
 import { IDS_MEJORAS } from './datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from './datos/platos.js';
-import { IDS_OBJETOS } from './datos/objetos.js';
+import { IDS_OBJETOS, OBJETOS } from './datos/objetos.js';
 import { CATEGORIAS } from './datos/categorias.js';
 import {
   crearLocal, cumpleRequisito, limitesCapacidad, estadisticasLocal, precioReferencia, costeInvestigacion, sueldoMejora,
@@ -31,7 +31,8 @@ const MAX_COMPRAS = 3; // compras como mucho en cada decisión
 export const TECHO_PORCENTAJE = 100;
 export const TECHO_MARGEN = 5000; // céntimos: margen para que los bots arranquen aunque el jugador no compre nada
 export const MAX_REGISTRO = 40;
-const OBJETOS_NOTABLES = new Set(['mesa_6', 'vitrina', 'rincon_musica', 'horno', 'camara', 'paellera']);
+const OBJETOS_NOTABLES = new Set(['mesa_6', 'vitrina', 'rincon_musica', 'horno', 'camara', 'paellera',
+  'estatua', 'trofeos', 'lampara_cristal', 'fuente', 'piano_cola']); // los últimos, exclusivos del prestigio
 
 function barajar(lista, r) {
   const a = [...lista];
@@ -151,7 +152,8 @@ function candidatos(local, analisis, r) {
     lista.push({ coste, puntos: puntuar('receta', coste), accion: { tipo: 'investigarPlato', id } });
   }
   for (const tipo of IDS_OBJETOS) {
-    if (peso(tipo) === 0) continue;
+    // Los exclusivos del prestigio no son para los bots (y no se miran: así no gastan números del generador).
+    if (peso(tipo) === 0 || OBJETOS[tipo].requierePrestigio) continue;
     const coste = costeObjeto(tipo, local.poseidos[tipo] ?? 0, local);
     lista.push({ coste, puntos: puntuar(tipo, coste), accion: { tipo: 'comprarObjeto', objeto: tipo } });
   }
@@ -162,6 +164,7 @@ function candidatos(local, analisis, r) {
 export function anotar(estado, indice, accion, local) {
   let entrada = null;
   if (accion.tipo === 'subirCategoria') entrada = { tipo: 'categoria', id: CATEGORIAS[local.categoria].id };
+  else if (accion.tipo === 'prestigiar') entrada = { tipo: 'prestigio', id: local.linea ?? 'restaurante', nivel: local.prestigio?.vueltas ?? 1 };
   else if (accion.tipo === 'comprarMejora') entrada = { tipo: 'mejora', id: accion.id, nivel: local.niveles[accion.id] };
   else if (accion.tipo === 'investigarPlato') entrada = { tipo: 'receta', id: accion.id };
   else if (accion.tipo === 'comprarObjeto' && OBJETOS_NOTABLES.has(accion.objeto)) entrada = { tipo: 'objeto', id: accion.objeto };

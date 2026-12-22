@@ -2,10 +2,12 @@
 import '@fontsource-variable/fredoka'; // tipografía del juego (OFL), servida con el juego
 import { crearEstado, avanzar } from '../sim/estado.js';
 import { aplicarAccion, valorVenta } from '../sim/acciones.js';
-import { ponerseAlDia, FACTOR_AUSENCIA, GRACIA_INTERVALOS } from '../sim/sinConexion.js';
+import { ponerseAlDia, factorAusencia, GRACIA_INTERVALOS } from '../sim/sinConexion.js';
 import { estadisticasLocal } from '../sim/local.js';
 import { CATEGORIAS } from '../sim/datos/categorias.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
+import { motivoNoPrestigiar, estrellasPorPrestigio, destinoPrestigio } from '../sim/prestigio.js';
+import { MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio } from '../sim/datos/prestigio.js';
 import { diariaPorReclamar, textoDiaria, premioDiaria } from '../sim/diarias.js';
 import { momentosDestacados, cambiosClasificacion } from './resumenAusencia.js';
 import { tarjetaEvento, textoInicioDia } from './textosEventos.js';
@@ -219,13 +221,18 @@ function revisarMisiones(avisos = true) {
   const progreso = progresoMisiones(l);
   const nuevas = progreso.filter((m) => m.hecha && !misionesAvisadas.has(m.id));
   for (const m of nuevas) misionesAvisadas.add(m.id);
-  const todas = motivoNoSubir(l) === null;
+  // En la última categoría no se sube: con todas las misiones se puede abrir un nuevo negocio (prestigio).
+  const ultima = cat >= CATEGORIAS.length - 1;
+  const todas = ultima ? motivoNoPrestigiar(l) === null : motivoNoSubir(l) === null;
   const anunciarTodas = todas && !avisadoTodas;
   if (todas) avisadoTodas = true;
   if (!avisos) return;
   if (nuevas.length || anunciarTodas) { sonido.efecto('mision'); vista3d?.celebrar(); }
   for (const m of nuevas) registrar(`🎯 Misión cumplida: ${m.texto}.`);
-  if (anunciarTodas) {
+  if (anunciarTodas && ultima) {
+    registrar(T.prestigio.avisoListo);
+    avisar(T.prestigio.avisoListoCorto, 4000);
+  } else if (anunciarTodas) {
     registrar(`🎉 ¡Has cumplido todas las misiones! Ya puedes subir de categoría (pestaña Misiones).`);
     avisar('🎉 ¡Misiones completas! Ya puedes subir de categoría', 4000);
   } else if (nuevas.length === 1) avisar(`🎯 Misión cumplida: ${nuevas[0].texto}`, 3200);
@@ -299,7 +306,7 @@ function mostrarAusencia(resumen, ausenciaMs, antes = null) {
   const recorte = resumen.recorte ?? 0;
   $('ausencia-monedas').textContent = formatearMonedas(sinRecorte - recorte);
   $('ausencia-recorte').textContent = recorte >= 1
-    ? T.ausenciaRecorte(formatearMonedas(sinRecorte - recorte), formatearMonedas(sinRecorte), FACTOR_AUSENCIA,
+    ? T.ausenciaRecorte(formatearMonedas(sinRecorte - recorte), formatearMonedas(sinRecorte), factorAusencia(local()),
       textoDuracion(GRACIA_INTERVALOS * MS_POR_INTERVALO))
     : '';
   $('ausencia-estrellas').textContent = resumen.clientes > 0 ? formatearEstrellas(resumen.valoracionMedia) : '—';
@@ -416,6 +423,15 @@ function minutoActual(ahora) {
 function actualizarBarra(ahora) {
   const l = local();
   $('nombre-local').textContent = l.nombre;
+  // Estrellas de prestigio junto al nombre (🌟 N para gastar), solo si ya has ganado alguna.
+  const p = prestigioDe(l);
+  const conPrestigio = !l.bot && (p.total > 0 || p.vueltas > 0);
+  $('prestigio-hud').hidden = !conPrestigio;
+  if (conPrestigio) {
+    $('prestigio-hud').textContent = `🌟 ${formatearNumero(p.estrellas)}`;
+    $('prestigio-hud').title = T.prestigio.hud(p.estrellas);
+    $('prestigio-hud').setAttribute('aria-label', T.prestigio.hud(p.estrellas));
+  }
   const cat = CATEGORIAS[l.categoria ?? 0];
   $('categoria-local').textContent = `${cat.icono} ${cat.nombre}`;
   $('categoria-local').title = `Categoría del local: ${cat.nombre}. Pulsa para ver las misiones.`;
@@ -566,6 +582,14 @@ function mensajeExito(accion, nuevo) {
       const c = CATEGORIAS[l.categoria ?? 0];
       return `🎉 ¡Enhorabuena! Has traspasado el local y abres como ${c.nombre.toLowerCase()} ${c.icono}: empiezas de cero, pero ahora ganas más.`;
     }
+    case 'prestigiar': {
+      const ganadas = l.historial?.at(-1)?.estrellas ?? 0;
+      return T.prestigio.exito(ganadas, CATEGORIAS[l.categoria ?? 0].nombre.toLowerCase());
+    }
+    case 'mejorarPrestigio': {
+      const m = MEJORAS_PRESTIGIO[accion.id];
+      return m ? T.prestigio.exitoMejora(m.nombre, nivelPrestigio(l, accion.id)) : null;
+    }
     case 'renombrar': return `Tu restaurante ahora se llama «${l.nombre}».`;
     case 'reclamarDiaria': return accion.id === 'bonus' ? '🎁 Has cobrado el premio extra de las tres misiones diarias.' : '📅 Has cobrado el premio de una misión diaria.';
     case 'cobrarMinijuego': {
@@ -596,7 +620,8 @@ function mensajeExito(accion, nuevo) {
 const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto']);
 const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'personalizar']);
 function sonidoDeAccion(tipo) {
-  if (tipo === 'subirCategoria') { sonido.efecto('categoria'); vista3d?.celebrar(); }
+  if (tipo === 'subirCategoria' || tipo === 'prestigiar') { sonido.efecto('categoria'); vista3d?.celebrar(); }
+  else if (tipo === 'mejorarPrestigio') sonido.efecto('mision');
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
   else if (ACCIONES_GASTO.has(tipo)) sonido.efecto('cobro');
@@ -622,7 +647,7 @@ function ejecutar(accion) {
   const texto = mensajeExito(accion, estado);
   if (texto) registrar(texto);
   sonidoDeAccion(accion.tipo);
-  if (accion.tipo === 'subirCategoria') {
+  if (accion.tipo === 'subirCategoria' || accion.tipo === 'prestigiar') {
     modo = null;
     seleccion = null;
     actualizarEdicion();
@@ -674,6 +699,8 @@ $('contenido').addEventListener('click', (ev) => {
     renderPanel(true); // el foco del chip se conserva en renderPanel
   } else if (accion === 'cancelarModo') terminarModo();
   else if (accion === 'traspasar') pedirTraspaso();
+  else if (accion === 'prestigiar') pedirPrestigio();
+  else if (accion === 'mejorarPrestigio') ejecutar({ tipo: 'mejorarPrestigio', id });
   else if (accion === 'reclamarDiaria') ejecutar({ tipo: 'reclamarDiaria', id });
 });
 
@@ -691,15 +718,46 @@ function pedirTraspaso() {
     <li><b>A cambio</b>, un local de ${siguiente.nombre.toLowerCase()} gana más dinero (×${String(siguiente.multiplicador / 100).replace('.', ',')}).</li>
     <li><b>Pero es más difícil:</b> todo cuesta más (×${String(siguiente.costes / 100).replace('.', ',')}) y la clientela es más exigente (+${siguiente.exigencia - 100} %): espera más calidad, ambiente y fama.</li>`;
   $('traspaso-confirmar').textContent = `Traspasar y abrir ${siguiente.nombre.toLowerCase()}`;
-  const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
-  $('traspaso-estilos').innerHTML = `<legend>🎨 Estilo del nuevo local (después ya no se cambia)</legend>`
-    + Object.values(ESTILOS).map((e) => `<label><input type="radio" name="estilo" value="${e.id}"${e.id === l.estilo ? ' checked' : ''}> <b>${e.nombre}</b> <small>gusta más a: ${gustan(e)}</small></label>`).join('');
+  $('traspaso-estilos').innerHTML = opcionesEstilo(l);
   $('traspaso').showModal();
 }
 $('traspaso').addEventListener('close', () => {
   if ($('traspaso').returnValue === 'confirmar') ejecutar({ tipo: 'subirCategoria', estilo: $('traspaso').querySelector('input[name="estilo"]:checked')?.value });
   $('traspaso').returnValue = '';
 });
+
+/** Opciones de estilo para el local nuevo (traspaso y prestigio), con el de ahora marcado. */
+function opcionesEstilo(l) {
+  const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
+  return `<legend>🎨 Estilo del nuevo local (después ya no se cambia)</legend>`
+    + Object.values(ESTILOS).map((e) => `<label><input type="radio" name="estilo" value="${e.id}"${e.id === l.estilo ? ' checked' : ''}> <b>${e.nombre}</b> <small>gusta más a: ${gustan(e)}</small></label>`).join('');
+}
+
+// Prestigio («Abrir un nuevo negocio»): se pide confirmación con un diálogo que dice qué se pierde, qué se conserva y
+// cuántas estrellas ganas, y deja elegir el estilo del nuevo local (como al traspasar).
+function pedirPrestigio() {
+  const l = local();
+  const motivo = motivoNoPrestigiar(l);
+  if (motivo) { avisar(motivo); sonido.efecto('error'); return; }
+  const e = estrellasPorPrestigio(l);
+  const destino = CATEGORIAS[destinoPrestigio(l).categoria];
+  const p = prestigioDe(l);
+  $('prestigio-texto').textContent = `Vas a cerrar «${l.nombre}» (${CATEGORIAS[l.categoria ?? 0].nombre.toLowerCase()}) y a empezar de nuevo en un ${destino.nombre.toLowerCase()} ${destino.icono}.`;
+  $('prestigio-estrellas').innerHTML = `Ganas <b>🌟 ${e.total}</b> ${e.total === 1 ? 'estrella' : 'estrellas'} de prestigio (tendrás 🌟 ${p.estrellas + e.total} para gastar).`;
+  $('prestigio-detalle').innerHTML = `
+    <li><b>Pierdes todo lo del local:</b> el dinero, los muebles y lo guardado, las mejoras, las recetas, la categoría, las misiones y las estadísticas de este local.</li>
+    <li><b>Conservas lo tuyo:</b> el nombre, el aspecto (paredes, logo, uniformes…), las misiones diarias y la racha, los minijuegos de hoy, tu historial de locales y tus vecinos de la calle.</li>
+    <li><b>Y el prestigio:</b> las estrellas, las mejoras permanentes que ya tienes y lo que desbloquean (decoración exclusiva y opciones del aspecto).</li>
+    <li>Cada negocio nuevo es algo más difícil (todo cuesta un poco más), pero tus mejoras permanentes te ayudan desde el primer día.</li>`;
+  $('prestigio-confirmar').textContent = `Abrir el nuevo negocio (+🌟 ${e.total})`;
+  $('prestigio-estilos').innerHTML = opcionesEstilo(l);
+  $('prestigio').showModal();
+}
+$('prestigio').addEventListener('close', () => {
+  if ($('prestigio').returnValue === 'confirmar') ejecutar({ tipo: 'prestigiar', estilo: $('prestigio').querySelector('input[name="estilo"]:checked')?.value });
+  $('prestigio').returnValue = '';
+});
+$('prestigio-hud').addEventListener('click', () => cambiarPestana('misiones'));
 $('categoria-local').addEventListener('click', () => cambiarPestana('misiones'));
 $('evento-calle').addEventListener('click', () => cambiarPestana('calle'));
 

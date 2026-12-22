@@ -1,6 +1,6 @@
-# Fase 6 · Qué hacer después (plan, sin empezar)
+# Fase 6 · Qué hacer después (plan, en marcha)
 
-Plan ordenado de lo que queda por hacer. Nada de esto está implementado. Se pensó a partir de lo que dicen los jugadores de
+Plan ordenado de lo que queda por hacer. Hecho: 0.1 (aspecto del local, 0.20.0) y A2 (prestigio, 0.21.0). Se pensó a partir de lo que dicen los jugadores de
 juegos idle y de restaurantes (prestigio, logros, personalización, que el progreso no se rompa, nada de anuncios) y de lo
 que el usuario ha ido proponiendo. Cada bloque se hace en su rama y su PR, sin apilar PRs.
 
@@ -44,15 +44,28 @@ Hoy, al cumplir las misiones del último restaurante, no hay nada más que hacer
    - Toca el plano (`js/sim/plano.js`: zonas por planta), el estado (migración), el editor y la vista 3D del interior
      (selector de planta, cámara, recorte de pisos) y el equilibrio (tope de ingresos del lujo).
    - Riesgo: es lo más grande de toda la fase. Hacerlo antes de prestigio da dónde gastar el dinero del lujo.
-2. **Prestigio: «Abrir un nuevo negocio».**
-   - Al cumplir las misiones del lujo, opción de volver al bar con estrellas permanentes (≈3–5 la primera vuelta; fórmula
-     con raíz cuadrada del dinero ganado, fama máxima, reseñas y vueltas hechas).
-   - Árbol de 8–10 mejoras permanentes: más dinero inicial, fama inicial, propinas, recetas de entrada, mejor porcentaje de
-     ganancia sin conexión, y toques cosméticos (marco dorado, título visible para los amigos).
-   - Cada vuelta con una dificultad algo mayor; la vuelta 2 debería durar un 60–70 % de la primera. Se mide con
-     `herramientas/equilibrar-categorias.mjs`.
-   - Se conserva lo de la persona (diarias, racha, límite de minijuegos, estrellas, vueltas). Acción nueva validada por el
-     servidor y migración de estado. Pendiente de decidir: cómo se llama la moneda (estrellas, sellos de la guía…).
+2. **Prestigio: «Abrir un nuevo negocio».** ✅ Hecho en 0.21.0 (detalles y tabla de equilibrio en el README, sección
+   «Prestigio»).
+   - Al cumplir las misiones del lujo, «Abrir un nuevo negocio» cierra el local y vuelve a empezar en el bar de barrio con
+     estrellas de prestigio 🌟: 3 de base + √(ingresos del local final / 30 000 monedas) + extra por el récord de fama y
+     por buenas reseñas, con tope de 20 por vuelta. **Cuanto más tardes en reabrir, más estrellas** (el doble de ingresos da
+     ≈ ×1,4 en la parte de la raíz); la pestaña Misiones dice siempre «Si reabres ahora ganas N» y cuánto falta para la
+     siguiente.
+   - Árbol de 8 mejoras permanentes que se compran con estrellas (acción `mejorarPrestigio`): ahorros iniciales, fama
+     inicial, propinas, encargado de confianza (más ganancia sin conexión), proveedores (costes), clientela fiel (diarias),
+     recetario de la familia (recetas) y nombre conocido (atractivo). Cada vuelta encarece algo los costes (con tope).
+   - 5 objetos exclusivos (estatua, vitrina de trofeos, lámpara de cristal, fuente y piano de cola) que se desbloquean con
+     las estrellas ganadas, y 2 opciones de aspecto (marco dorado del rótulo y toldo oro y marfil) con las vueltas.
+   - Se conserva lo de la persona (aspecto, diarias, racha, límite de minijuegos, prestigio); se pierde todo lo del local.
+     El local guarda ya su línea de negocio (`local.linea`, hoy siempre `'restaurante'`) y `destinoPrestigio` decide a
+     dónde se va al prestigiar: hoy, al bar de barrio; con la línea de comercio, a la tienda (ver abajo).
+
+   **Siguiente paso acordado: la línea de comercio** (sin diseñar todavía). Después del restaurante no se vuelve al bar: se
+   pasa al siguiente comercio, con su propia escalera de categorías: **tienda de barrio → mercadillo → tienda grande →
+   supermercado**. El restaurante se pierde al pasar (como al prestigiar hoy) y, al llegar al final de cada local, cuanto
+   más tardes en reiniciarlo, más prestigio ganas. Antes de hacerlo hay que diseñar qué cambia en la simulación (clientes,
+   productos en vez de platos, estanterías en vez de mesas), sus misiones y modelos, y cómo convive con los amigos.
+   Las mejoras del árbol y los exclusivos de prestigio deberían valer en cualquier línea.
 3. **Ampliar el tamaño del local** (aparcado por ahora). Dos opciones: local inicial más grande, o ampliaciones con más
    espacio. Cualquiera necesita migrar las partidas guardadas (que ningún mueble acabe sobre la puerta) y reequilibrar.
 
@@ -66,7 +79,8 @@ reponedores). Diseño completo, con valores, fases y preguntas abiertas, en [com
 5. **Temporadas semanales** con una modificación de la calle y premios cosméticos (rótulo, mantel).
 6. **Logros** (más de 30: «100 clientes en un día», «reseña de 5 estrellas», «sobrevive a la inspección»…), en el perfil y
    visibles a los amigos. Hay que añadir las claves nuevas sin renombrar nada.
-7. **Estrellas y títulos junto al nombre** en la calle y en el chat (necesita el bloque A2).
+7. **Estrellas y títulos junto al nombre** en la calle y en el chat. Las estrellas de prestigio ya salen en la lista de
+   la Calle (🌟 N); falta el chat y los títulos.
 
 ## Bloque C · Variedad dentro de la partida
 
@@ -96,6 +110,7 @@ reponedores). Diseño completo, con valores, fases y preguntas abiertas, en [com
 - Cadena de locales (varios locales a la vez): cambia la simulación y la interfaz enteras.
 
 ## Orden propuesto
-Primero el bloque 0 (0.1 → 0.2), antes que nada de lo demás de la fase. Después A1 (ampliar el restaurante de lujo) →
-A2 prestigio → B6 logros (con 0.3 trofeos y mascota) → B7 estrellas y títulos → B4/B5 ranking y temporadas → C8 clientes
+Primero el bloque 0 (0.1 ✅ → 0.2), antes que nada de lo demás de la fase. A2 prestigio ✅ se adelantó por petición del
+usuario. Después: diseñar la línea de comercio (tienda de barrio → mercadillo → tienda grande → supermercado) → A1
+(ampliar el restaurante de lujo, si sigue haciendo falta) → B6 logros (con 0.3 trofeos y mascota) → B7 estrellas y títulos → B4/B5 ranking y temporadas → C8 clientes
 especiales → resto. El bloque D se va colando entre medias, empezando por D13 y D14, que evitan fallos al desplegar.

@@ -7,6 +7,7 @@ import { intervaloDesdeMs, diaDeIntervalo, minutoDelDia } from './tiempo.js';
 import { asegurarDiaria, resumenDiaria } from './diarias.js';
 import { asegurarOpiniones } from './resenas.js';
 import { estadoEvento } from './eventos.js';
+import { prestigioInicial } from './datos/prestigio.js';
 
 // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro. 4: categorías y misiones.
 // 5: misiones diarias y racha. 6: reseñas de los clientes (local.opiniones). 7: niveles de los muebles
@@ -15,7 +16,9 @@ import { estadoEvento } from './eventos.js';
 // 9: minijuegos de ayuda (local.minijuegos = { dia, hechos, ultimo }, minijuegos.js).
 // 10: sin ti el servicio rinde menos (local.presenteHasta y local.netoAusente, ausencia.js; solo en calles con amigos).
 // 11: aspecto del local (local.apariencia = { paredes, suelo, toldo, rotulo, logo, uniformeSala, uniformeCocina }, datos/apariencia.js).
-export const VERSION_ESTADO = 11;
+// 12: prestigio (local.prestigio = { estrellas, total, vueltas, mejoras } en los locales de personas, y local.linea,
+//     la línea de negocio, en todos; datos/prestigio.js y prestigio.js).
+export const VERSION_ESTADO = 12;
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };
@@ -25,6 +28,7 @@ export function statsIniciales(intervalo) {
 export function crearEstado({ semilla, nombre, ahoraMs, bots = 0 }) {
   const intervalo = intervaloDesdeMs(ahoraMs);
   const local = crearLocal(nombre);
+  local.prestigio = prestigioInicial(); // el prestigio es de la persona (los bots no llevan)
   local.stats = statsIniciales(intervalo);
   asegurarDiaria(local, semilla >>> 0, 0, diaDeIntervalo(intervalo));
   asegurarOpiniones(local);

@@ -1,5 +1,7 @@
 // Formas de jugar automáticas para las herramientas de equilibrio (no forman parte del juego).
-import { aplicarAccion, aplicarEnLocal, costeMejora, costeObjeto, costeMejoraObjeto } from '../js/sim/acciones.js';
+import {
+  aplicarAccion, aplicarEnLocal, costeMejora, costeObjeto, costeMejoraObjeto, motivoObjetoBloqueado,
+} from '../js/sim/acciones.js';
 import { IDS_OBJETOS, nivelObjeto, BONUS_POR_NIVEL } from '../js/sim/datos/objetos.js';
 import { autocolocar, analizarPlano } from '../js/sim/plano.js';
 import {
@@ -26,6 +28,7 @@ export function codicioso(e, indice = e.jugador) {
       if (!l.platos[id].desbloqueado && cumpleRequisito(l, p.requiere)) ops.push({ c: costeInvestigacion(id, l), a: { tipo: 'investigarPlato', id } });
     }
     for (const tipo of IDS_OBJETOS) {
+      if (motivoObjetoBloqueado(l, tipo)) continue;
       const c = costeObjeto(tipo, l.poseidos[tipo] ?? 0, l);
       if (c > l.dinero) continue;
       const posicion = autocolocar(l, tipo);
@@ -57,7 +60,8 @@ const AYUDA = {
 };
 // Lo que mejora la valoración, la fama y la visibilidad: también le interesa aunque no sea el cuello de botella.
 const CALIDAD = new Set(['camara', 'jefe', 'manteles', 'planta', 'lampara', 'vitrina', 'rincon_musica', 'maceta',
-  'rotulo', 'toldo', 'escaparate', 'luces', 'utensilios']);
+  'rotulo', 'toldo', 'escaparate', 'luces', 'utensilios',
+  'estatua', 'trofeos', 'lampara_cristal', 'fuente', 'piano_cola']); // los últimos, exclusivos del prestigio
 
 function pendientes(l, analisis) {
   const ids = new Map();
@@ -124,6 +128,7 @@ export function razonable(e, indice = e.jugador) {
       ops.push({ c, s: 0, p: (pend.recetas ? 6 : 1.5) / Math.max(1, c), a: { tipo: 'investigarPlato', id } });
     }
     for (const tipo of IDS_OBJETOS) {
+      if (motivoObjetoBloqueado(l, tipo)) continue; // exclusivo del prestigio aún sin desbloquear
       const posicion = autocolocar(l, tipo);
       if (!posicion) continue; // no cabe
       const c = costeObjeto(tipo, l.poseidos[tipo] ?? 0, l);

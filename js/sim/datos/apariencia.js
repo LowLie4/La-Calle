@@ -7,6 +7,9 @@
 // siempre (el que da el estilo del local). Los demás campos (colores, materiales…) solo los lee la vista (js/ui).
 //
 // Estado: local.apariencia = { paredes, suelo, toldo, rotulo, logo: { icono, color }, uniformeSala, uniformeCocina }.
+//
+// requiereVueltas (solo las exclusivas, al final de cada lista): veces que hay que haber abierto un negocio nuevo
+// (prestigio, local.prestigio.vueltas en datos/prestigio.js) para poder elegirla. Los vecinos automáticos no las lucen.
 
 function op(id, nombre, coste, extra = {}) {
   return { id, nombre, coste, ...extra };
@@ -44,6 +47,7 @@ const TOLDOS = [
   op('granate', 'Granate', 1000, { colores: ['#8a2f5a', '#f6e6ee'] }),
   op('negro', 'Negro y oro', 1200, { colores: ['#1f1f1f', '#d9b25a'] }),
   op('turquesa', 'Turquesa', 1000, { colores: ['#2f9aa0', '#f3ead8'] }),
+  op('oro', 'Oro y marfil', 3000, { colores: ['#c9a03a', '#fbf3dc'], requiereVueltas: 2 }),
 ];
 
 // fondo, texto y marco: colores del cartel; vetas: dibuja las vetas del tablón; brillo: cuánto luce de noche (0 a 1).
@@ -52,6 +56,7 @@ const ROTULOS = [
   op('pizarra', 'Pizarra', 2500, { fondo: '#26302b', texto: '#f4f1e6', marco: '#8a6a44', vetas: false, brillo: 0.2 }),
   op('dorado', 'Letras doradas', 4000, { fondo: '#2b1d16', texto: '#f0cf7a', marco: '#d9b25a', vetas: false, brillo: 0.45 }),
   op('neon', 'Neón', 5000, { fondo: '#14121f', texto: '#ff6ec7', marco: '#46e6ff', vetas: false, brillo: 0.95, neon: true }),
+  op('marco_oro', 'Marco dorado', 6000, { fondo: '#1f1712', texto: '#f6dc8a', marco: '#ffd24a', vetas: false, brillo: 0.6, requiereVueltas: 1 }),
 ];
 
 // El icono del logo es un emoji de este conjunto cerrado; 'ninguno' (el de siempre) no pone logo.

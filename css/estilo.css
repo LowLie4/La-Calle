@@ -69,6 +69,15 @@ input, select, textarea { user-select: text; }
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #6b4f10, var(--sombra-fuerte);
 }
 .insignia-categoria:hover, .insignia-categoria:focus-visible { filter: brightness(1.07); }
+/* Estrellas de prestigio para gastar (🌟 N), junto a la placa: solo si ya has ganado alguna. */
+.insignia-prestigio {
+  border: 2px solid #6a4a9a; border-radius: 999px; cursor: pointer; padding: 0.25rem 0.75rem; font-weight: 700; font-size: 0.95rem;
+  color: #fff7e0; background: linear-gradient(#8f6bc8, #5c3f91); white-space: nowrap; min-height: 2.2rem;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #3b2760, var(--sombra-fuerte);
+}
+.insignia-prestigio[hidden] { display: none; }
+.insignia-prestigio:hover, .insignia-prestigio:focus-visible { filter: brightness(1.1); }
+body.tactil .insignia-prestigio { min-height: 2.75rem; }
 .recursos { display: flex; gap: 0.5rem; }
 .recurso, .reloj, .en-linea {
   display: inline-flex; align-items: center; gap: 0.45rem; color: #fff; background: var(--hud);
@@ -319,6 +328,11 @@ kbd {
   background: radial-gradient(circle at 50% 38%, #fff8ea, #ecdcc0);
 }
 .articulo-foto img { width: 100%; height: 100%; object-fit: contain; display: block; -webkit-user-drag: none; }
+/* Exclusivos del prestigio: sin miniatura, se enseña su icono grande. */
+.articulo-foto .foto-emoji { display: grid; place-items: center; width: 100%; height: 100%; font-size: 3.6rem; }
+.articulo.exclusivo { border-color: #b69ae0; }
+.articulo.exclusivo .articulo-foto { background: radial-gradient(circle at 50% 38%, #fbf6ff, #e3d6f5); }
+.articulo.bloqueado .articulo-foto .foto-emoji { filter: grayscale(0.8); opacity: 0.6; }
 .articulo.caro .articulo-foto img { filter: saturate(0.55); opacity: 0.85; }
 .articulo-foto .tamano, .articulo-foto .insignia {
   position: absolute; top: 0.3rem; font-size: 0.7rem; font-weight: 600; border-radius: 999px; padding: 0.05rem 0.45rem;
@@ -490,6 +504,27 @@ body.tactil .muestra { min-height: 2.75rem; min-width: 2.75rem; }
 .enhorabuena { display: flex; gap: 0.8rem; align-items: center; background: linear-gradient(#fffdf4, #fff3cf); border: 2px solid #ecd28a; border-radius: 16px; padding: 0.8rem; }
 .enhorabuena > span { font-size: 2.4rem; }
 .enhorabuena p { margin: 0; font-size: 0.95rem; line-height: 1.4; }
+/* ---------- Prestigio (pestaña Misiones) ---------- */
+.prestigio { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.6rem; }
+.prestigio-resumen {
+  display: flex; gap: 0.8rem; align-items: center; padding: 0.6rem 0.8rem; border-radius: 16px;
+  background: linear-gradient(#fbf6ff, #efe4fb); border: 2px solid #c9b3ea;
+}
+.prestigio-resumen p { margin: 0; font-size: 0.9rem; line-height: 1.4; }
+.prestigio-saldo { display: flex; flex-direction: column; align-items: center; min-width: 5.5rem; }
+.prestigio-saldo b { font-size: 1.6rem; line-height: 1.1; color: #5c3f91; white-space: nowrap; }
+.prestigio-saldo small { color: var(--gris); font-size: 0.72rem; text-align: center; }
+.prestigio-reabrir { display: flex; flex-direction: column; gap: 0.3rem; }
+.prestigio-ganas { margin: 0; font-size: 1rem; }
+.prestigio-ganas small { display: block; color: var(--gris); font-size: 0.78rem; }
+.boton.comprar.traspaso.prestigiar:not(:disabled) { background: linear-gradient(#b493e6, #7a55b8); color: #fff; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 #4f3482; }
+.arbol-prestigio { display: flex; flex-direction: column; gap: 0.5rem; }
+.mejora.prestigio-mejora .pip.lleno { background: radial-gradient(circle at 35% 30%, #d9c6f5, #8f6bc8); box-shadow: 0 1px 0 #5c3f91; }
+.desbloqueos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; }
+.desbloqueos li { padding: 0.3rem 0.55rem; border-radius: 10px; background: #faf6ee; border: 2px solid var(--borde); color: var(--gris); }
+.desbloqueos li.listo { background: #f6f0ff; border-color: #c9b3ea; color: var(--tinta); }
+.desbloqueos small { display: block; }
+.etiqueta.etiqueta-prestigio { background: #efe4fb; color: #5c3f91; font-weight: 700; }
 .categoria-fila { font-size: 0.72rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: #fff3cf; border: 1px solid #ecd28a; color: #5a3a06; white-space: nowrap; }
 .botones-dialogo { display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; }
 
@@ -599,6 +634,11 @@ dialog form { margin-top: 0.8rem; }
 .estilos-traspaso { border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 0.6rem; margin: 0.6rem 0; padding: 0.5rem 0.7rem; display: grid; gap: 0.3rem; }
 .estilos-traspaso label { cursor: pointer; }
 .estilos-traspaso small { opacity: 0.75; }
+/* Táctil: cada estilo del traspaso y del prestigio es un objetivo de 44 px. */
+body.tactil .estilos-traspaso label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.2rem 0.4rem; min-height: 44px; }
+body.tactil .estilos-traspaso input[type="radio"] { width: 1.3rem; height: 1.3rem; }
+/* El diálogo del prestigio es largo: que se pueda desplazar en pantallas bajas. */
+#prestigio { max-height: 92dvh; overflow-y: auto; }
 
 /* ---------- Móvil y tableta: hoja inferior, barra de pestañas grande y zoom con el dedo ---------- */
 .solo-tactil, .solo-movil { display: none; }
@@ -624,6 +664,7 @@ body { touch-action: manipulation; overscroll-behavior: none; }
   .recurso i { width: 1.7rem; height: 1.7rem; font-size: 0.95rem; }
   .recurso b { font-size: 1rem; min-width: 2ch; }
   .insignia-categoria { order: 4; font-size: 0.8rem; padding: 0.2rem 0.65rem; }
+  .insignia-prestigio { order: 1; flex: none; font-size: 0.9rem; padding: 0.2rem 0.6rem; }
   .en-linea { order: 4; }
   .reloj { order: 5; margin-left: auto; font-size: 0.8rem; padding: 0.25rem 0.6rem; }
   body.con-ventana .insignia-categoria, body.con-ventana .reloj, body.con-ventana .en-linea { display: none; }

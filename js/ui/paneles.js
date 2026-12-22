@@ -2,15 +2,24 @@
 import { MEJORAS, IDS_MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PLATOS, IDS_PLATOS } from '../sim/datos/platos.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
-import { OBJETOS, IDS_OBJETOS, NIVEL_MAX_OBJETO, BONUS_POR_NIVEL, PROPINA_POR_NIVEL, nivelObjeto } from '../sim/datos/objetos.js';
+import {
+  OBJETOS, IDS_OBJETOS, IDS_OBJETOS_PRESTIGIO, NIVEL_MAX_OBJETO, BONUS_POR_NIVEL, PROPINA_POR_NIVEL, nivelObjeto,
+} from '../sim/datos/objetos.js';
 import {
   costeMejora, costeObjeto, valorVenta, nivelAVender, costeMejoraObjeto, precioMaximo, PRECIO_MINIMO, costeAspecto, costeLogo,
+  motivoObjetoBloqueado, motivoOpcionBloqueada,
 } from '../sim/acciones.js';
+import {
+  MEJORAS_PRESTIGIO, IDS_MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio, valorPrestigio, factorCostesPrestigio, TOPE_VUELTA,
+} from '../sim/datos/prestigio.js';
+import {
+  motivoNoPrestigiar, estrellasPorPrestigio, ingresosParaSiguiente, costeMejoraPrestigio,
+} from '../sim/prestigio.js';
 import { CATALOGO_APARIENCIA, ICONOS_LOGO, COLORES_DE_LOGO, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../sim/datos/apariencia.js';
 import { aparienciaVisible } from './aspecto.js';
 import {
   estadisticasLocal, limitesCapacidad, cumpleRequisito, precioReferencia, costePlato, costeInvestigacion, sueldoMejora,
-  maxMejora, maxNivelObjeto,
+  maxMejora, maxNivelObjeto, FAMA_INICIAL,
 } from '../sim/local.js';
 import { zonasDelLocal } from '../sim/plano.js';
 import { CATEGORIAS, ULTIMA_CATEGORIA } from '../sim/datos/categorias.js';
@@ -21,7 +30,7 @@ import {
 import { INTERVALOS_POR_DIA, MS_POR_INTERVALO, diaDeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T, textoDuracion } from '../textos.js';
-import { FACTOR_AUSENCIA, GRACIA_INTERVALOS } from '../sim/ausencia.js';
+import { GRACIA_INTERVALOS, FACTOR_AUSENCIA, factorAusencia } from '../sim/ausencia.js';
 import { ESTRATEGIAS } from '../sim/datos/bots.js';
 import { redDisponible } from '../red/config.js';
 import { diagnostico, notaMedia, CAUSAS_QUEJA } from '../sim/resenas.js';
@@ -177,8 +186,12 @@ export function edicionNivelMueble(local, o) {
 /** Foto cuadrada del objeto (renderizada de su modelo 3D con herramientas/miniaturas.mjs). */
 function fotoObjeto(id, extra = '') {
   const def = OBJETOS[id];
+  // Los exclusivos del prestigio aún no tienen miniatura (herramientas/miniaturas.mjs): se enseña su icono.
+  const imagen = def.requierePrestigio
+    ? `<span class="foto-emoji" role="img" aria-label="${escapar(def.nombre)}">${def.icono}</span>`
+    : `<img src="${BASE}miniaturas/${id}.png" alt="${escapar(def.nombre)}" width="256" height="256" loading="lazy" draggable="false">`;
   return `<div class="articulo-foto">
-    <img src="${BASE}miniaturas/${id}.png" alt="${escapar(def.nombre)}" width="256" height="256" loading="lazy" draggable="false">
+    ${imagen}
     <span class="tamano" title="Casillas que ocupa">${def.ancho}×${def.alto}</span>${extra}
   </div>`;
 }
@@ -189,13 +202,16 @@ function tarjetaObjeto(local, id, colocados, modo, zonaDisponible) {
   const coste = costeObjeto(id, tiene, local);
   const enPlano = colocados[id] ?? 0;
   const eligiendo = modo && modo.tipo === 'comprar' && modo.objeto === id;
-  const boton = !zonaDisponible
+  const bloqueo = motivoObjetoBloqueado(local, id);
+  const boton = bloqueo
+    ? `<button class="boton comprar" disabled title="${escapar(bloqueo)}"><small>${T.prestigio.exclusivo}</small><b>🔒 🌟 ${def.requierePrestigio}</b></button>`
+    : !zonaDisponible
     ? '<button class="boton comprar" disabled><small>Necesitas</small><b>Terraza</b></button>'
     : eligiendo
       ? '<button class="boton secundario" data-accion="cancelarModo">Cancelar <kbd>Esc</kbd></button>'
       : botonPrecio('Comprar', coste, local.dinero, { accion: 'elegirObjeto', objeto: id });
   const chips = efectosObjeto(def).map((t) => `<span class="chip">${t}</span>`).join('');
-  return `<article class="articulo ${eligiendo ? 'elegida' : ''} ${zonaDisponible && local.dinero < coste ? 'caro' : ''}" data-objeto="${id}" title="${escapar(def.descripcion)}">
+  return `<article class="articulo ${eligiendo ? 'elegida' : ''} ${zonaDisponible && local.dinero < coste ? 'caro' : ''}${bloqueo ? ' bloqueado' : ''}${def.requierePrestigio ? ' exclusivo' : ''}" data-objeto="${id}" title="${escapar(def.descripcion)}">
     ${fotoObjeto(id, enPlano ? `<span class="insignia" title="Colocados en tu local">× ${enPlano}</span>` : '')}
     <h3>${escapar(def.nombre)}</h3>
     <p class="articulo-desc">${escapar(def.descripcion)}</p>
@@ -274,13 +290,15 @@ function estiloMuestra(campo, o, estilo) {
 }
 
 /** Una muestra (botón de ≥ 44 px en táctil) del Aspecto. `datos` son los data-* de la acción; `activa` marca la opción elegida. */
-function muestraAspecto({ nombre, coste, dinero, datos, activa, fondo, texto = null, rotulo = false, contenido = '', bloqueada = false }) {
-  const precio = coste > 0 ? `🪙 ${formatearMonedas(coste)}` : T.aspecto.gratis;
-  const etiqueta = activa ? `${nombre} (${T.aspecto.actual.toLowerCase()})` : `${nombre}, ${coste > 0 ? precio : T.aspecto.gratis}`;
+function muestraAspecto({ nombre, coste, dinero, datos, activa, fondo, texto = null, rotulo = false, contenido = '', bloqueada = false, bloqueo = null }) {
+  // bloqueo: motivo de una opción exclusiva del prestigio que aún no se puede elegir (se enseña con un candado).
+  if (bloqueo && !activa) bloqueada = true;
+  const precio = bloqueo && !activa ? '🔒' : coste > 0 ? `🪙 ${formatearMonedas(coste)}` : T.aspecto.gratis;
+  const etiqueta = activa ? `${nombre} (${T.aspecto.actual.toLowerCase()})` : bloqueo ? `${nombre}: ${bloqueo}` : `${nombre}, ${coste > 0 ? precio : T.aspecto.gratis}`;
   const cuerpo = contenido || (rotulo ? `<span class="muestra-texto" style="color:${texto}">Aa</span>` : '');
   const quePasa = !activa && !bloqueada && coste > 0 ? `data-coste="${coste}" ${dinero < coste ? 'disabled' : ''}` : bloqueada ? 'disabled' : '';
   return `<button type="button" class="muestra${activa ? ' activa' : ''}" data-accion="aspecto" ${atributos(datos)} ${quePasa}
-    aria-pressed="${activa}" aria-label="${escapar(etiqueta)}" title="${escapar(`${nombre} · ${activa ? T.aspecto.actual : precio}`)}">
+    aria-pressed="${activa}" aria-label="${escapar(etiqueta)}" title="${escapar(`${nombre} · ${activa ? T.aspecto.actual : bloqueo ?? precio}`)}">
     <span class="muestra-color${rotulo ? ' rotulo' : ''}" style="background:${fondo}" aria-hidden="true">${cuerpo}</span>
     <span class="muestra-precio" aria-hidden="true">${activa ? '✔' : precio}</span>
   </button>`;
@@ -302,7 +320,7 @@ function filaCampo(local, ap, campo, icono, nota) {
     const { fondo, texto, rotulo } = estiloMuestra(campo, o, local.estilo);
     return muestraAspecto({
       nombre: o.nombre, coste: costeAspecto(campo, o.id, local), dinero: local.dinero, activa: o.id === elegida.id,
-      datos: { campo, valor: o.id }, fondo, texto, rotulo,
+      datos: { campo, valor: o.id }, fondo, texto, rotulo, bloqueo: motivoOpcionBloqueada(local, o),
     });
   }).join('');
   return filaAspecto(icono, T.aspecto.campos[campo], elegida.nombre, nota, muestras);
@@ -476,7 +494,7 @@ function panelLocal(estado, local, stats) {
       <dt>Atractivo de la fachada</dt><dd>×${stats.visibilidad.toFixed(2)}</dd>
       <dt>Sueldos al día</dt><dd>🪙 ${formatearMonedas(stats.sueldoDia)}</dd>
       <dt>Abierto sin ti hasta</dt><dd>${stats.limiteHoras} h</dd>
-      <dt>Sin ti ganas</dt><dd title="Sin ti el servicio rinde menos: de lo que gana el local mientras no estás, te quedas con esta parte. Las pérdidas no se reducen.">${T.sinTiGanas(FACTOR_AUSENCIA, textoDuracion(GRACIA_INTERVALOS * MS_POR_INTERVALO))}</dd>
+      <dt>Sin ti ganas</dt><dd title="Sin ti el servicio rinde menos: de lo que gana el local mientras no estás, te quedas con esta parte. Las pérdidas no se reducen.">${T.sinTiGanas(factorAusencia(local), textoDuracion(GRACIA_INTERVALOS * MS_POR_INTERVALO))}</dd>
       <dt>Fama del barrio</dt><dd>×${estado.barrio.fama.toFixed(2)}</dd>
       <dt>Clientes en total</dt><dd>${formatearNumero(Math.floor(local.stats.clientesTotales))}</dd>
       <dt>Ingresos en total</dt><dd>🪙 ${formatearMonedas(local.stats.ingresosTotales)}</dd>
@@ -505,6 +523,7 @@ export function textoNovedad(estado, r) {
     return c ? `${nombre} se ha traspasado y abre como ${c.nombre.toLowerCase()} ${c.icono}.` : `${nombre} sube de categoría.`;
   }
   if (r.tipo === 'objeto') return `${nombre} ha comprado: ${OBJETOS[r.id].nombre.toLowerCase()}.`;
+  if (r.tipo === 'prestigio') return T.prestigio.novedad(nombre, r.nivel);
   return `${nombre} ha hecho cambios.`;
 }
 
@@ -535,6 +554,13 @@ function indicadorConexion(miembro, ahora) {
   return edad < CONECTADO_MS
     ? `<span class="conexion conectado" title="${quien}conectado ahora"><span class="punto-conexion" aria-hidden="true"></span>conectado</span>`
     : `<span class="conexion" title="${quien}última conexión ${haceTiempo(edad)}">${haceTiempo(edad)}</span>`;
+}
+
+/** Estrellas de prestigio ganadas por un local (🌟 N junto a su nombre en la Calle); vacío si no tiene. */
+export function etiquetaPrestigio(local) {
+  const p = local?.prestigio;
+  if (!p || !(p.total > 0 || p.vueltas > 0)) return '';
+  return `<span class="etiqueta etiqueta-prestigio" title="${escapar(T.prestigio.etiquetaCalle(p.total, p.vueltas))}">🌟 ${formatearNumero(p.total)}</span>`;
 }
 
 /** Ingresos de toda la carrera de un local: los de sus locales anteriores (traspasados) más los del actual. */
@@ -581,7 +607,7 @@ function panelCalle(estado, elegido, { miembros = [], ahora = Date.now(), visita
     return `<li class="fila-local${tuyo ? ' tuyo' : ''}${elegido === f.k ? ' elegida' : ''}" data-local="${f.k}">
       <span class="puesto">${puesto + 1}</span>
       <div>
-        <b>${escapar(f.l.nombre)}</b> ${etiqueta} ${conexion}
+        <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta} ${conexion}
         <span class="categoria-fila" title="${escapar(CATEGORIAS[f.cat].nombre)}">${CATEGORIAS[f.cat].icono} ${escapar(CATEGORIAS[f.cat].nombre)}</span>
         <div class="barra-cuota" title="${cuota} % de los clientes de la calle hoy"><span style="width:${cuota}%"></span></div>
         <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
@@ -596,7 +622,7 @@ function panelCalle(estado, elegido, { miembros = [], ahora = Date.now(), visita
     .sort((a, b) => b.cat - a.cat || b.total - a.total || a.k - b.k)
     .map((f, puesto) => `<li class="fila-carrera${f.k === estado.jugador ? ' tuyo' : ''}" data-carrera="${f.k}">
       <span class="puesto">${puesto + 1}</span>
-      <span class="nombre-carrera"><b>${escapar(f.l.nombre)}</b>${f.k === estado.jugador ? ' <span class="etiqueta tuya">Tú</span>' : ''}</span>
+      <span class="nombre-carrera"><b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)}${f.k === estado.jugador ? ' <span class="etiqueta tuya">Tú</span>' : ''}</span>
       <span class="categoria-fila" title="${escapar(CATEGORIAS[f.cat].nombre)}">${CATEGORIAS[f.cat].icono}</span>
       <span class="total-carrera" title="Ingresos de toda la carrera">🪙 ${formatearMonedas(Math.round(f.total))}</span>
     </li>`).join('');
@@ -709,12 +735,12 @@ function panelMisiones(local, analisis, intervalo = 0) {
   const siguiente = CATEGORIAS[actual + 1];
   const historial = (local.historial ?? []).length
     ? `<h4 class="seccion">Locales anteriores</h4><ul class="novedades">${local.historial.map((h) =>
-      `<li>${CATEGORIAS[h.categoria]?.icono ?? ''} ${escapar(CATEGORIAS[h.categoria]?.nombre ?? '')}: ${formatearNumero(Math.floor(h.clientes))} clientes · 🪙 ${formatearMonedas(h.ingresos)}</li>`).join('')}</ul>`
+      `<li>${CATEGORIAS[h.categoria]?.icono ?? ''} ${escapar(CATEGORIAS[h.categoria]?.nombre ?? '')}: ${formatearNumero(Math.floor(h.clientes))} clientes · 🪙 ${formatearMonedas(h.ingresos)}${h.estrellas !== undefined ? ` · <b>${T.prestigio.cerroCon(h.estrellas)}</b>` : ''}</li>`).join('')}</ul>`
     : '';
   let cierre;
   if (actual >= ULTIMA_CATEGORIA) {
     cierre = `<div class="enhorabuena"><span aria-hidden="true">🏆</span><p><b>¡Enhorabuena!</b> Tienes el local de más categoría de la calle.
-      Ya no hay a dónde subir: ahora toca ser el mejor restaurante del barrio.</p></div>`;
+      ${motivoNoPrestigiar(local, analisis) ? T.prestigio.enhorabuenaFalta : T.prestigio.enhorabuenaListo}</p></div>`;
   } else {
     cierre = `<button class="boton comprar traspaso" data-accion="traspasar" ${motivo ? 'disabled' : ''}>
         <small>${motivo ? 'Cuando cumplas todas las misiones' : '¡Todo listo!'}</small><b>Traspasar y abrir: ${escapar(siguiente.nombre)} ${siguiente.icono}</b></button>
@@ -731,7 +757,107 @@ function panelMisiones(local, analisis, intervalo = 0) {
     <h4 class="seccion">Misiones de la categoría (${hechas}/${misiones.length})</h4>
     <div class="misiones">${misiones.map(filaMision).join('')}</div>
     ${cierre}
+    ${seccionPrestigio(local, analisis)}
     ${historial}`;
+}
+
+// ---------- Prestigio: «Abrir un nuevo negocio» (js/sim/prestigio.js) ----------
+
+/** Texto de lo que da una mejora permanente con un valor (datos/prestigio.js: valores). */
+export function textoValorPrestigio(id, v) {
+  switch (id) {
+    case 'ahorros': return v ? `+🪙 ${formatearMonedas(v)} al abrir (en un bar; más en las categorías altas)` : 'Sin ahorros';
+    case 'fama_inicial': return `abres con ${formatearEstrellas(FAMA_INICIAL + v / 100)} de fama`;
+    case 'propinas': return v ? `+${v} % de lo que cobras` : 'sin propina extra';
+    case 'sin_conexion': return `sin ti ganas el ${FACTOR_AUSENCIA + v} %`;
+    case 'proveedores': return v ? `−${v} % en mejoras, muebles, recetas y sueldos` : 'precios de siempre';
+    case 'diarias': return v ? `+${v} % de premio en las misiones diarias` : 'premios de siempre';
+    case 'recetario': return v ? `recetas −${v} % y abres con el guiso de lentejas` : 'recetas a precio normal';
+    case 'nombre_conocido': return v ? `+${v} % de atractivo de la fachada` : 'atractivo de siempre';
+    default: return String(v);
+  }
+}
+
+function tarjetaMejoraPrestigio(local, id) {
+  const m = MEJORAS_PRESTIGIO[id];
+  const p = prestigioDe(local);
+  const nivel = nivelPrestigio(local, id);
+  const alMaximo = nivel >= m.max;
+  const coste = costeMejoraPrestigio(id, nivel);
+  const puede = !alMaximo && p.estrellas >= coste && !local.bot;
+  const pips = Array.from({ length: m.max }, (_, i) => `<span class="pip${i < nivel ? ' lleno' : ''}"></span>`).join('');
+  const ahora = textoValorPrestigio(id, m.valores[nivel]);
+  const siguiente = alMaximo ? '' : ` · ${T.prestigio.siguiente}: ${textoValorPrestigio(id, m.valores[nivel + 1])}`;
+  // Las estrellas no son dinero: el botón no lleva data-coste (actualizarBotones solo mira las monedas).
+  const boton = alMaximo
+    ? `<button class="boton comprar maximo" disabled><small>Nivel</small><b>${T.maximo}</b></button>`
+    : `<button class="boton comprar" data-accion="mejorarPrestigio" data-id="${escapar(id)}" ${puede ? '' : 'disabled'}
+        aria-label="${escapar(`${m.nombre}: mejorar al nivel ${nivel + 1} por ${coste} estrellas de prestigio`)}"><small>${T.prestigio.mejorar}</small><b>🌟 ${coste}</b></button>`;
+  return `<article class="mejora prestigio-mejora${alMaximo ? ' maxima' : puede ? ' asequible' : ''}" data-prestigio="${escapar(id)}">
+    <div class="mejora-icono" style="--tono:#f4dc96" aria-hidden="true">${m.icono}</div>
+    <h3>${escapar(m.nombre)}</h3>
+    <div class="niveles" title="${T.nivel} ${nivel} de ${m.max}">${pips}<span class="texto-nivel">${nivel}/${m.max}</span></div>
+    <p>${escapar(m.descripcion)}</p>
+    <p class="sueldo">${T.prestigio.ahora}: ${escapar(ahora)}${escapar(siguiente)}</p>
+    <div class="mejora-compra">${boton}</div>
+  </article>`;
+}
+
+/** Lista de lo que desbloquea el prestigio: objetos exclusivos (por estrellas ganadas) y opciones del aspecto (por vueltas). */
+function desbloqueosPrestigio(local) {
+  const p = prestigioDe(local);
+  const objetos = IDS_OBJETOS_PRESTIGIO.map((id) => {
+    const o = OBJETOS[id];
+    const listo = p.total >= o.requierePrestigio;
+    return `<li class="${listo ? 'listo' : ''}"><span aria-hidden="true">${listo ? '✔' : '🔒'}</span> ${o.icono} <b>${escapar(o.nombre)}</b>
+      <small>(${T.prestigio.objetoTienda}, ✨ +${o.efectos.ambiente} ambiente) · ${T.prestigio.conEstrellas(o.requierePrestigio)}</small></li>`;
+  });
+  const opciones = Object.entries(CATALOGO_APARIENCIA).flatMap(([campo, lista]) => lista.filter((o) => o.requiereVueltas).map((o) => {
+    const listo = p.vueltas >= o.requiereVueltas;
+    return `<li class="${listo ? 'listo' : ''}"><span aria-hidden="true">${listo ? '✔' : '🔒'}</span> 🎨 <b>${escapar(T.aspecto.campos[campo])}: ${escapar(o.nombre)}</b>
+      <small>(${T.prestigio.opcionAspecto}) · ${T.prestigio.conVueltas(o.requiereVueltas)}</small></li>`;
+  }));
+  return `<ul class="desbloqueos">${[...objetos, ...opciones].join('')}</ul>`;
+}
+
+/**
+ * Sección «Prestigio» de la pestaña Misiones: estrellas que tienes, qué ganarías al reabrir (en la última categoría),
+ * el botón «Abrir un nuevo negocio», las mejoras permanentes y lo que desbloquea. Visible siempre (los bots no la ven).
+ */
+function seccionPrestigio(local, analisis) {
+  if (local.bot) return '';
+  const p = prestigioDe(local);
+  const ultima = CATEGORIAS[ULTIMA_CATEGORIA];
+  const dificultad = factorCostesPrestigio(local) - 100 + valorPrestigio(local, 'proveedores');
+  let reabrir;
+  if ((local.categoria ?? 0) >= ULTIMA_CATEGORIA) {
+    const motivo = motivoNoPrestigiar(local, analisis);
+    const e = estrellasPorPrestigio(local);
+    const falta = ingresosParaSiguiente(local);
+    const desglose = T.prestigio.desglose(e.base, Math.floor(e.raiz * 10) / 10, e.fama, e.resenas);
+    const comoSube = falta === null ? T.prestigio.enElTope(TOPE_VUELTA) : T.prestigio.comoSube(formatearMonedas(falta), e.total + 1);
+    reabrir = `<div class="prestigio-reabrir">
+      <p class="prestigio-ganas" aria-live="polite">${T.prestigio.siReabres(e.total)} <small>${desglose}</small></p>
+      <p class="nota">${comoSube} ${T.prestigio.explicacion}</p>
+      <button class="boton comprar traspaso prestigiar" data-accion="prestigiar" ${motivo ? 'disabled' : ''}>
+        <small>${motivo ? escapar(motivo) : T.prestigio.listo}</small><b>🏪 ${T.prestigio.boton}</b></button>
+    </div>`;
+  } else {
+    reabrir = `<p class="nota">${T.prestigio.antesDelUltimo(ultima.nombre.toLowerCase())}</p>`;
+  }
+  return `<section class="prestigio" aria-label="${T.prestigio.titulo}">
+    <h4 class="seccion">🌟 ${T.prestigio.titulo}</h4>
+    <div class="prestigio-resumen">
+      <span class="prestigio-saldo"><b>🌟 ${formatearNumero(p.estrellas)}</b><small>${T.prestigio.paraGastar}</small></span>
+      <p>${T.prestigio.resumen(p.total, p.vueltas, dificultad)}</p>
+    </div>
+    ${reabrir}
+    <h4 class="seccion">${T.prestigio.tituloArbol}</h4>
+    <p class="nota">${T.prestigio.notaArbol}</p>
+    <div class="arbol-prestigio">${IDS_MEJORAS_PRESTIGIO.map((id) => tarjetaMejoraPrestigio(local, id)).join('')}</div>
+    <h4 class="seccion">${T.prestigio.tituloDesbloqueos}</h4>
+    ${desbloqueosPrestigio(local)}
+  </section>`;
 }
 
 // ---------- Opiniones: reseñas de los clientes (js/sim/resenas.js) ----------

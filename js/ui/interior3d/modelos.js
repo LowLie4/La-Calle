@@ -358,6 +358,93 @@ export function construirObjeto(tipo, { estilo = 'taberna', manteles = false } =
       g.add(pieza('fridge_A', { x: 0.9, y: 1.15, z: B - 0.15 }) ?? caja(0.9, 1.15, B - 0.15, '#d6dde2'));
       break;
     }
+    // ---- Exclusivos del prestigio (solo piezas hechas por código) ----
+    case 'estatua': {
+      const bronce = { metalness: 0.75, roughness: 0.35 };
+      g.add(caja(0.5, 0.32, 0.5, '#d8d2c6', 0, 0, 0)); // pedestal de piedra
+      g.add(caja(0.56, 0.05, 0.56, '#c8c0b2', 0, 0.32, 0));
+      g.add(cilindro(0.1, 0.42, '#8a5a2b', 0, 0.37, 0, bronce)); // cuerpo
+      g.add(caja(0.34, 0.08, 0.12, '#8a5a2b', 0, 0.7, 0, bronce)); // hombros
+      const cabeza = esfera(0.09, '#8a5a2b', 0, 0.88, 0);
+      cabeza.material = material('#8a5a2b', bronce);
+      g.add(cabeza);
+      g.add(caja(0.05, 0.28, 0.05, '#8a5a2b', 0.2, 0.62, 0.04, bronce)); // brazo con una sartén en alto
+      g.add(cilindro(0.08, 0.02, '#6a4a2b', 0.2, 0.9, 0.04, bronce));
+      break;
+    }
+    case 'trofeos': {
+      const vitrina = caja(A - 0.15, 0.95, 0.42, '#5a3620', 0, 0, -0.1);
+      g.add(vitrina);
+      const vidrio = new THREE.Mesh(geoCaja, material('#cfe9f0', {
+        transparent: true, opacity: 0.3, roughness: 0.1, metalness: 0.1, depthWrite: false,
+      }));
+      vidrio.scale.set(A - 0.25, 0.8, 0.04);
+      vidrio.position.set(0, 0.5, 0.12);
+      g.add(vidrio);
+      const oro = { metalness: 0.85, roughness: 0.25, emissive: '#5a3a00', emissiveIntensity: 0.25 };
+      for (const [k, y] of [[0, 0.12], [1, 0.52]]) {
+        g.add(caja(A - 0.3, 0.03, 0.34, '#3a2416', 0, y, -0.08)); // baldas
+        for (let i = 0; i < 3; i++) {
+          const x = -0.55 + i * 0.55 + k * 0.1;
+          g.add(cilindro(0.04, 0.05, '#d9b25a', x, y + 0.03, -0.08, oro));
+          g.add(cilindro(0.015, 0.1, '#d9b25a', x, y + 0.08, -0.08, oro));
+          g.add(cilindro(0.07, 0.1, '#e8c25a', x, y + 0.18, -0.08, oro));
+        }
+      }
+      break;
+    }
+    case 'lampara_cristal': {
+      g.add(cilindro(0.16, 0.04, '#c9a03a', 0, 0, 0, { metalness: 0.8, roughness: 0.3 }));
+      g.add(cilindro(0.025, 1.05, '#c9a03a', 0, 0.04, 0, { metalness: 0.8, roughness: 0.3 }));
+      const cristal = { transparent: true, opacity: 0.75, roughness: 0.05, metalness: 0.2, emissive: '#bfe8ff', emissiveIntensity: 0.5 };
+      g.add(cilindro(0.22, 0.03, '#c9a03a', 0, 1.08, 0, { metalness: 0.8, roughness: 0.3 }));
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const lagrima = esfera(0.035, '#e6f6ff', Math.cos(a) * 0.2, 1.0 - (i % 2) * 0.05, Math.sin(a) * 0.2);
+        lagrima.material = material('#e6f6ff', cristal);
+        g.add(lagrima);
+      }
+      const centro = esfera(0.08, '#fff4d6', 0, 1.16, 0);
+      centro.material = material('#fff4d6', { emissive: '#ffd890', emissiveIntensity: 1.2 });
+      g.add(centro);
+      res.luz = { x: 0, y: 1.1, z: 0 };
+      break;
+    }
+    case 'fuente': {
+      const piedra = '#cfc6b6';
+      g.add(cilindro(0.85, 0.28, piedra, 0, 0, 0)); // pilón
+      const agua = cilindro(0.76, 0.02, '#5aa8d0', 0, 0.26, 0, { transparent: true, opacity: 0.8, roughness: 0.05, metalness: 0.1 });
+      g.add(agua);
+      g.add(cilindro(0.12, 0.55, piedra, 0, 0.28, 0)); // columna
+      g.add(cilindro(0.38, 0.06, piedra, 0, 0.8, 0)); // taza
+      g.add(cilindro(0.32, 0.02, '#6ab8de', 0, 0.86, 0, { transparent: true, opacity: 0.8 }));
+      g.add(esfera(0.08, piedra, 0, 0.95, 0));
+      for (let i = 0; i < 6; i++) { // chorros
+        const a = (i / 6) * Math.PI * 2;
+        g.add(cilindro(0.015, 0.5, '#9fd8f0', Math.cos(a) * 0.36, 0.3, Math.sin(a) * 0.36, { transparent: true, opacity: 0.6 }));
+      }
+      break;
+    }
+    case 'piano_cola': {
+      const negro = { roughness: 0.2, metalness: 0.2 };
+      const cuerpo = new THREE.Group();
+      cuerpo.add(caja(1.3, 0.22, 0.8, '#151212', 0, 0.55, -0.2, negro));
+      cuerpo.add(caja(0.8, 0.22, 0.55, '#151212', 0.25, 0.55, 0.35, negro)); // la curva de la cola, por tramos
+      cuerpo.add(caja(1.3, 0.05, 0.16, '#151212', 0, 0.62, 0.28, negro)); // atril y teclado
+      cuerpo.add(caja(1.1, 0.03, 0.12, '#f4f2ea', 0, 0.58, 0.32));
+      for (let i = 0; i < 7; i++) cuerpo.add(caja(0.04, 0.03, 0.07, '#111111', -0.45 + i * 0.15, 0.6, 0.3));
+      for (const [x, z] of [[-0.55, -0.5], [0.55, -0.5], [0.4, 0.5]]) cuerpo.add(cilindro(0.05, 0.55, '#151212', x, 0, z, negro));
+      const tapa = caja(1.2, 0.03, 0.75, '#1c1717', 0, 0, 0, negro); // tapa abierta
+      tapa.position.set(0, 0.95, -0.35);
+      tapa.rotation.x = -0.55;
+      cuerpo.add(tapa);
+      cuerpo.position.z = -0.1;
+      g.add(cuerpo);
+      const banqueta = caja(0.6, 0.06, 0.3, '#2a1d17', 0, 0.36, 0.75);
+      g.add(banqueta);
+      g.add(caja(0.5, 0.36, 0.22, '#1a1412', 0, 0, 0.75));
+      break;
+    }
     default:
       g.add(caja(A - 0.2, 0.4, B - 0.2, '#999999'));
   }

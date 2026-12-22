@@ -29,6 +29,7 @@ import { BOTS_POR_CALLE } from '../js/sim/datos/bots.js';
 import { anotar, crearBots, MAX_REGISTRO } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
 import { limpiarMensaje } from './textoMensaje.js';
+import { prestigioInicial } from '../js/sim/datos/prestigio.js';
 
 export const MAX_ACCIONES = 60; // por llamada
 export const PRESUPUESTO_INTERVALOS = 6000; // intervalos simulados como mucho por llamada (≈0,3 s de CPU con la calle llena)
@@ -220,6 +221,7 @@ function abrirLocalSiHaceFalta(estado, indice, nombre) {
     estado.locales.push(provisional);
   }
   const local = crearLocal(nombre ?? 'Nuevo local');
+  local.prestigio = prestigioInicial(); // el prestigio es de la persona (los bots no llevan)
   local.stats = statsIniciales(estado.intervalo);
   marcarPresencia(local, estado.intervalo);
   estado.locales[indice] = local;
