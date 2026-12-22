@@ -4,10 +4,10 @@
 // necesitan los datos; intervalo.js, clientes.js, bots.js, misiones.js y resenas.js, también la lógica.
 //
 // El negocio de un local sale de su campo `local.linea` (datos/prestigio.js). Un local sin línea, o con una que no
-// está en este registro, cuenta como restaurante. Hoy el restaurante es el único negocio.
+// está en este registro, cuenta como restaurante.
 //
 // Reglas para que convivan varias líneas (docs/comercio.md):
-//  - Búsqueda por id: los catálogos (PLATOS, MEJORAS, OBJETOS, ESTRATEGIAS, MINIJUEGOS) serán la unión de todas las
+//  - Búsqueda por id: los catálogos (PLATOS, MEJORAS, OBJETOS, ESTRATEGIAS, MINIJUEGOS) son la unión de todas las
 //    líneas. Recorridos: siempre la lista del negocio del local (idsMejoras, idsObjetos, idsProductos…). IDS_MEJORAS,
 //    IDS_OBJETOS e IDS_PLATOS son las listas del restaurante y su orden no se toca: los vecinos automáticos gastan
 //    un número del generador por cada id que recorren.
@@ -20,7 +20,15 @@ import { IDS_OBJETOS, TAMANOS } from './objetos.js';
 import { IDS_PLATOS } from './platos.js';
 import { PERFILES, MEZCLA_POR_FRANJA, CURVA_HORARIA, PASEANTES_BASE, PUNTUACION_FUERA } from './perfiles.js';
 import { IDS_ESTRATEGIAS, NOMBRES_BOTS } from './bots.js';
-import { LINEA_RESTAURANTE, lineaDe } from './prestigio.js';
+import { LINEA_RESTAURANTE, LINEA_COMERCIO, ESCALA_INGRESOS, ESCALA_INGRESOS_COMERCIO, lineaDe } from './prestigio.js';
+import { CATEGORIAS_COMERCIO, ULTIMA_CATEGORIA_COMERCIO } from './comercio/categorias.js';
+import { IDS_PRODUCTOS } from './comercio/productos.js';
+import { IDS_MEJORAS_COMERCIO } from './comercio/mejoras.js';
+import { IDS_OBJETOS_COMERCIO, TAMANOS_COMERCIO } from './comercio/objetos.js';
+import {
+  PERFILES_COMERCIO, MEZCLA_COMERCIO, CURVA_COMERCIO, PASEANTES_COMERCIO, PUNTUACION_FUERA_COMERCIO,
+} from './comercio/perfiles.js';
+import { IDS_ESTRATEGIAS_COMERCIO, NOMBRES_BOTS_COMERCIO } from './comercio/bots.js';
 
 /**
  * Datos de cada negocio (id de línea → catálogos):
@@ -28,10 +36,12 @@ import { LINEA_RESTAURANTE, lineaDe } from './prestigio.js';
  *  idsMejoras, idsObjetos, idsProductos  lo que se puede comprar y vender en esta línea, en orden de recorrido
  *  perfiles, mezclaPorFranja, curvaHoraria, paseantesBase, puntuacionFuera   su mercado (cada línea tiene el suyo)
  *  pesoFama                              cuántos clientes hacen falta para mover la fama a la mitad del camino
+ *  escalaPrestigio                       ingresos (céntimos) que dan una estrella; el cuádruple da dos (datos/prestigio.js)
  *  tamanos, planoInicial(), nombresZonas, sinTerraza   su plano (sinTerraza: el aviso de que falta el permiso)
  *  causasQueja                           causas de queja de sus reseñas (claves estables)
  *  idsMinijuegos                         minijuegos que se pueden cobrar en ella
  *  estrategias, nombresBots              sus vecinos automáticos
+ *  sabotajes                             ¿se puede sabotear a (y desde) un local de esta línea? (sabotajes.js)
  */
 export const DATOS_NEGOCIOS = {
   [LINEA_RESTAURANTE]: {
@@ -47,6 +57,7 @@ export const DATOS_NEGOCIOS = {
     paseantesBase: PASEANTES_BASE,
     puntuacionFuera: PUNTUACION_FUERA,
     pesoFama: 40,
+    escalaPrestigio: ESCALA_INGRESOS,
     tamanos: TAMANOS,
     /** Dos mesas para dos, un fogón y un fregadero. */
     planoInicial: () => ({
@@ -64,6 +75,41 @@ export const DATOS_NEGOCIOS = {
     idsMinijuegos: ['lavaplatos', 'cocina', 'camarero', 'cliente', 'suelo', 'sarten'],
     estrategias: IDS_ESTRATEGIAS,
     nombresBots: NOMBRES_BOTS,
+    sabotajes: true,
+  },
+  [LINEA_COMERCIO]: {
+    id: LINEA_COMERCIO,
+    categorias: CATEGORIAS_COMERCIO,
+    ultimaCategoria: ULTIMA_CATEGORIA_COMERCIO,
+    idsMejoras: IDS_MEJORAS_COMERCIO,
+    idsObjetos: IDS_OBJETOS_COMERCIO,
+    idsProductos: IDS_PRODUCTOS,
+    perfiles: PERFILES_COMERCIO,
+    mezclaPorFranja: MEZCLA_COMERCIO,
+    curvaHoraria: CURVA_COMERCIO,
+    paseantesBase: PASEANTES_COMERCIO,
+    puntuacionFuera: PUNTUACION_FUERA_COMERCIO,
+    pesoFama: 120, // con 40, la fama subía por la mañana y se hundía cada tarde
+    escalaPrestigio: ESCALA_INGRESOS_COMERCIO,
+    tamanos: TAMANOS_COMERCIO,
+    /** Una caja, una estantería y una nevera; en la trastienda, dos estanterías de almacén. */
+    planoInicial: () => ({
+      siguienteUid: 6,
+      objetos: [
+        { uid: 1, tipo: 'caja', zona: 'sala', x: 2, y: 3, rot: 0 },
+        { uid: 2, tipo: 'estanteria', zona: 'sala', x: 2, y: 1, rot: 0 },
+        { uid: 3, tipo: 'nevera', zona: 'sala', x: 5, y: 1, rot: 0 },
+        { uid: 4, tipo: 'estanteria_almacen', zona: 'cocina', x: 1, y: 0, rot: 0 },
+        { uid: 5, tipo: 'estanteria_almacen', zona: 'cocina', x: 3, y: 0, rot: 0 },
+      ],
+    }),
+    nombresZonas: { cocina: 'trastienda', sala: 'tienda', terraza: 'acera' },
+    sinTerraza: 'Aún no tienes permiso para poner puestos en la acera.',
+    causasQueja: ['precio', 'surtido', 'espera', 'agobio', 'calidad'],
+    idsMinijuegos: ['suelo'], // los propios (reponer, escáner…) llegan con la fase C6
+    estrategias: IDS_ESTRATEGIAS_COMERCIO,
+    nombresBots: NOMBRES_BOTS_COMERCIO,
+    sabotajes: false, // las bromas están pensadas para un restaurante (docs/sabotaje.md)
   },
 };
 

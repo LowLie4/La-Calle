@@ -1,5 +1,5 @@
-// Líneas de negocio (js/sim/datos/negocios.js y js/sim/negocios/): el motor despacha por local.linea y, con el
-// restaurante como único negocio, da exactamente lo mismo que antes de existir el registro.
+// Líneas de negocio (js/sim/datos/negocios.js y js/sim/negocios/): el motor despacha por local.linea y, en una calle de
+// restaurantes, da exactamente lo mismo que antes de existir el registro. Lo propio del comercio, en comercio.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -67,9 +67,9 @@ function localesVariados() {
   });
 }
 
-test('registro: solo el restaurante, con los catálogos de siempre', () => {
-  assert.deepEqual(Object.keys(NEGOCIOS), ['restaurante']);
-  assert.deepEqual(Object.keys(DATOS_NEGOCIOS), ['restaurante']);
+test('registro: el restaurante, con los catálogos de siempre, y el comercio', () => {
+  assert.deepEqual(Object.keys(NEGOCIOS), ['restaurante', 'comercio']); // el orden es el de recorrido de los mercados
+  assert.deepEqual(Object.keys(DATOS_NEGOCIOS), ['restaurante', 'comercio']);
   const d = DATOS_NEGOCIOS.restaurante;
   assert.equal(d.categorias, CATEGORIAS);
   assert.equal(d.ultimaCategoria, ULTIMA_CATEGORIA);
@@ -84,17 +84,19 @@ test('registro: solo el restaurante, con los catálogos de siempre', () => {
   for (const [k, v] of Object.entries(d)) assert.equal(restaurante[k], v, `el negocio lleva también sus datos: ${k}`);
 });
 
+const OPCIONALES = ['estadoInicial', 'alCerrarDia', 'alEmpezarIntervalo', 'factoresExtra', 'vender', 'valorMision', 'textoMision', 'detalleResena'];
+
 test('contrato: cada gancho es una función o null, y el restaurante no usa los opcionales', () => {
   for (const n of Object.values(NEGOCIOS)) {
     for (const k of ['analizar', 'costeSitio', 'limites', 'estadisticas', 'pedidoMedio', 'valoracion', 'motivosQueja', 'falta', 'holguraSanidad']) {
       assert.equal(typeof n[k], 'function', k);
     }
-    for (const k of ['estadoInicial', 'alEmpezarIntervalo', 'factoresExtra', 'vender', 'valorMision']) {
+    for (const k of OPCIONALES) {
       assert.ok(n[k] === null || typeof n[k] === 'function', k);
     }
     for (const parte of n.partesCapacidad) assert.ok(n.bots.ayuda[parte] instanceof Set, parte);
   }
-  for (const k of ['estadoInicial', 'alEmpezarIntervalo', 'factoresExtra', 'vender', 'valorMision']) assert.equal(restaurante[k], null, k);
+  for (const k of OPCIONALES) assert.equal(restaurante[k], null, k);
 });
 
 test('sin línea, o con una que no está registrada, un local es un restaurante', () => {

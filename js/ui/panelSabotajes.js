@@ -15,7 +15,7 @@ import {
   motivoNoSabotear, costeSabotaje, costeArreglo, sabotajeActivo, defensaLista, sabotajesPermitidos, malaFama,
 } from '../sim/sabotajes.js';
 import { SABOTAJES, MAX_ENVIADOS, VENTANA, ESPERA_TIPO, PROTECCION, MALA_FAMA_SUMA, MALA_FAMA_VETO } from '../sim/datos/sabotajes.js';
-import { CATEGORIAS } from '../sim/datos/categorias.js';
+import { datosNegocio } from '../sim/datos/negocios.js';
 import { msDesdeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas } from '../formato.js';
 import { vecinoDePrueba } from '../dev/herramientas.js';
@@ -128,7 +128,7 @@ export function crearPanelSabotajes(ctx) {
   function htmlLista(e, k) {
     const victima = e.locales[k];
     const yo = yoDe(e);
-    const cat = CATEGORIAS[victima.categoria ?? 0];
+    const cat = datosNegocio(victima).categorias[victima.categoria ?? 0];
     const enviadas = (yo.sabotajes?.enviados ?? []).filter((x) => x.intervalo > e.intervalo - VENTANA).length;
     const mf = malaFama(yo, e.intervalo);
     return `${sesion.prueba ? `<p class="sab-prueba" role="note">${tx.dialogo.prueba}</p>` : ''}

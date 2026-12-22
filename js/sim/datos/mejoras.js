@@ -7,6 +7,10 @@
 // bajos (`limites` en datos/categorias.js, `maxMejora` en local.js). Cocineros, camareros y friegaplatos
 // llegaban a 15, 20 y 10, pero con «todo al máximo» como misión del restaurante de lujo eso costaba más de dos
 // millones de monedas; ahora llegan a 6, 10 y 8 (una partida con más nivel lo conserva).
+//
+// MEJORAS es para buscar por id y lleva también las propias del comercio (datos/comercio/mejoras.js); IDS_MEJORAS es la
+// lista del restaurante, en su orden.
+import { MEJORAS_COMERCIO } from './comercio/mejoras.js';
 
 function mejora(id, categoria, nombre, descripcion, costeBase, crecimiento, max, sueldo = 0) {
   return { id, categoria, nombre, descripcion, costeBase, crecimiento, max, sueldo };
@@ -33,7 +37,7 @@ const LISTA = [
   mejora('turno_noche', 'general', 'Encargado de noche', '+2 horas de progreso sin conexión (máximo 24).', 10000, 200, 10),
 ];
 
-export const MEJORAS = Object.fromEntries(LISTA.map((m) => [m.id, m]));
+export const MEJORAS = { ...Object.fromEntries(LISTA.map((m) => [m.id, m])), ...MEJORAS_COMERCIO };
 export const IDS_MEJORAS = LISTA.map((m) => m.id);
 export const CATEGORIAS_MEJORA = ['obras', 'equipo', 'personal', 'fachada', 'general'];
 

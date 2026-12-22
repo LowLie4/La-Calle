@@ -108,8 +108,8 @@ export function dineroInicial(categoria = 0, linea = LINEA_RESTAURANTE) {
 }
 
 /**
- * categoria: índice en las categorías de su línea (0 = bar de barrio). linea: línea de negocio (datos/negocios.js; hoy
- * solo 'restaurante'). El prestigio no va aquí: es de la persona (crearEstado, el servidor y prestigiar lo ponen).
+ * categoria: índice en las categorías de su línea (0 = bar de barrio). linea: línea de negocio
+ * (datos/negocios.js). El prestigio no va aquí: es de la persona (crearEstado, el servidor y prestigiar lo ponen).
  */
 export function crearLocal(nombre, categoria = 0, linea = LINEA_RESTAURANTE) {
   const cat = { linea, categoria };
@@ -139,7 +139,7 @@ export function crearLocal(nombre, categoria = 0, linea = LINEA_RESTAURANTE) {
     linea, // línea de negocio (datos/prestigio.js); el prestigio decide la del local siguiente
     categoria, // índice en las categorías de su línea; sube con la acción subirCategoria
     records: { mejorDiaClientes: 0, mejorDiaIngresos: 0, mejorFama: 0 }, // de este local (para las misiones)
-    historial: [], // locales anteriores: { categoria, clientes, ingresos, invertido }
+    historial: [], // locales anteriores: { linea? (sin ella, un restaurante), categoria, clientes, ingresos, invertido }
     minijuegos: { dia: -1, hechos: 0, ultimo: null }, // límites de los minijuegos de ayuda (minijuegos.js)
   };
   const { estadoInicial } = calculosDe(local);
@@ -147,9 +147,16 @@ export function crearLocal(nombre, categoria = 0, linea = LINEA_RESTAURANTE) {
   return local;
 }
 
-/** ¿Se cumple el requisito de una receta? */
+/**
+ * ¿Se cumple el requisito de una receta (o de un proveedor)? Además de { objeto, cantidad } o { mejora, nivel }, un
+ * producto de comercio pide un mueble de su sección que sirva ({ seccion }).
+ */
 export function cumpleRequisito(local, requiere, analisis = analizarPlano(local)) {
   if (!requiere) return true;
+  if (requiere.seccion) {
+    if (!(analisis.capacidadSeccion?.[requiere.seccion] > 0)) return false;
+    if (!requiere.objeto && !requiere.mejora) return true;
+  }
   if (requiere.objeto) return (analisis.colocados[requiere.objeto] ?? 0) >= requiere.cantidad;
   return local.niveles[requiere.mejora] >= requiere.nivel;
 }

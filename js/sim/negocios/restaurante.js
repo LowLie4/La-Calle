@@ -119,6 +119,7 @@ export const restaurante = {
   limites: limitesRestaurante,
   partesCapacidad: PARTES_RESTAURANTE,
   estadisticas: estadisticasRestaurante,
+  alCerrarDia: null,
   alEmpezarIntervalo: null,
   pedidoMedio,
   factoresExtra: null,
@@ -128,5 +129,7 @@ export const restaurante = {
   falta: faltaLimpieza,
   holguraSanidad: holguraFregado,
   valorMision: null,
+  textoMision: null,
+  detalleResena: null,
   bots: { ayuda: AYUDA, objetosPlazas: ['mesa_2', 'mesa_4', 'barra'], sinTrabajo, equipoDelPersonal },
 };
