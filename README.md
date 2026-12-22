@@ -78,6 +78,28 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   por nivel a quien se sienta en ellas. En 3D el mueble crece un poco y lleva sus estrellas encima (también de
   visita). Guardado conserva el nivel y, al venderlo, devuelve además la mitad de lo invertido en mejorarlo. Es
   opcional: ninguna misión lo pide.
+- **Decoración con sentido** (0.22.0): 24 objetos decorativos de sala y terraza (`IDS_DECORACION` en
+  `js/sim/datos/objetos.js`), de 1×1 o 2×1 casillas y solo con ambiente: baratos (🪙 15–45: jarrón con flores, cuadro,
+  farolillos, reloj de pared, jardinera, espejo, cortinas, guirnalda), medios (🪙 85–300: banco con cojines, biombo,
+  tocadiscos, lámpara colgante, mural, estufa de terraza, estantería de vinos, barra de neón, chimenea, acuario) y caros
+  (🪙 400–1.200: bonsái, fuente pequeña, parasol de lujo, jardín zen, pérgola, escultura moderna). Se ven en los filtros
+  Decoración y Terraza de la Tienda, con su etiqueta de estilo y, mientras no haya miniaturas
+  (`node herramientas/miniaturas.mjs`), con su icono en vez de foto.
+  - **Estilo**: cada objeto nuevo lleva `estilos` (1–2 de `taberna`, `moderno`, `rustico` y `japones`, o `[]` si es neutro).
+    Si el estilo del local es uno de ellos, su ambiente sube un 25 % (`BONO_ESTILO`; se suma en `analizarPlano`, y la
+    huella de su caché incluye el estilo). Los objetos de antes no tienen el campo y no reciben bono.
+  - **Rendimiento decreciente** (`factorRepeticion`): de las unidades colocadas del mismo tipo, la 1.ª–3.ª cuentan entera,
+    la 4.ª–6.ª a la mitad y de la 7.ª en adelante a una cuarta parte (nuevos: umbrales 3 y 6). Aplica también a las
+    plantas, lámparas de pie, vitrinas, rincones de música, macetas y barras, con umbrales mucho más altos (plantas 30/45,
+    macetas 50/75, lámparas 24/36, vitrinas 15/22, rincones y barras 8/12; los máximos que llegaron a tener los bots y el
+    jugador razonable en 3 semillas × 80 días fueron 22 plantas, 33 macetas, 16 lámparas, 9 vitrinas, 3 rincones y 4
+    barras; las unidades compradas, colocadas o no), así que su ambiente no cambia con lo que se compra de verdad. Cuenta la decoración colocada, en el orden del plano.
+  - **Bots y herramientas**: los vecinos no compran la decoración nueva (`esDecoracionNueva` en `candidatos` de `bots.js`
+    y `motivoObjetoBloqueado`), y las políticas de `herramientas/politicas.mjs` tampoco, para que `equilibrio.mjs` y
+    `equilibrar-categorias.mjs` den las mismas cifras que antes; `CON_DECORACION=1` las deja comprarla.
+  - Modelos 3D por código en `js/ui/interior3d/modelos.js` (`construirDecoracion`). No hay objetos de pared, así que
+    cuadro, espejo, reloj y mural son piezas altas y delgadas sobre caballete o pies. Los que dan luz declaran `res.luz`
+    (la vista reparte las pocas luces de punto que permite la calidad) y además usan materiales emisivos.
 - **Categorías y misiones**: empiezas con un bar de barrio. En **Misiones** (tecla 7) ves seis retos de cifras
   y de montaje, entre ellos tener la **fachada y el personal al máximo de la categoría** (cada categoría tiene
   su tope de mejoras; en el lujo, el máximo real). Al cumplirlos todos traspasas el local y vuelves a empezar en la categoría siguiente (casa de

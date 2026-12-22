@@ -31,7 +31,7 @@ import { VERSION } from '../version.js';
 import { sonido } from './sonido.js';
 import {
   PESTANAS, TECLAS_PESTANAS, pestanaDeTecla, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
-  edicionNivelMueble,
+  edicionNivelMueble, textoBonoEstilo,
 } from './paneles.js';
 import { notaMedia } from '../sim/resenas.js';
 import { textoResena, autorResena, estrellasTexto, resenaBreve } from './textosResenas.js';
@@ -958,7 +958,8 @@ function actualizarEdicion() {
         ? '<button class="boton peligro" data-edicion="vender">¿Seguro? Vender</button>'
         : `<button class="boton secundario" data-edicion="vender">Vender · 🪙 ${formatearMonedas(venta)}</button>`
       : '';
-    el.innerHTML = `<b>${OBJETOS[o.tipo].nombre}</b>
+    const bonoEstilo = textoBonoEstilo(o.tipo, local().estilo);
+    el.innerHTML = `<b>${OBJETOS[o.tipo].nombre}</b>${bonoEstilo ? ` <small class="efecto-nivel">✨ ${bonoEstilo}</small>` : ''}
       <button class="boton secundario" data-edicion="mover">Mover <kbd>M</kbd></button>
       <button class="boton secundario" data-edicion="girar">Girar <kbd>R</kbd></button>
       <button class="boton secundario" data-edicion="guardar">Guardar <kbd>Supr</kbd></button>
