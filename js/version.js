@@ -1,7 +1,17 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.26.0';
+export const VERSION = '0.27.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.27.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Sin cambios visibles: el motor y el servidor quedan preparados para los sabotajes entre amigos (gamberradas suaves entre jugadores de una misma calle). Todavía no hay botones para hacerlos: llegarán en la próxima fase. Las calles que ya existen los tienen apagados, y sin sabotajes todo da exactamente los mismos resultados que antes.',
+      'Por dentro: diez sabotajes, cuatro defensas, topes, esperas, mala fama y revancha, todo comprobado por el servidor. Son anónimos de verdad: el nombre de quien lo hace solo se guarda para quien tiene cámara de seguridad, y los jugadores ya no pueden leer la partida de la calle directamente de la base de datos.',
+      'Modo desarrollador: sección nueva «Sabotajes» para recibir cualquiera al momento, poner y quitar defensas y mala fama.',
+      'Partidas guardadas: estado v13; las anteriores se convierten solas sin cambiar nada. Hay que desplegar Supabase antes de publicar esta versión; mientras el servidor sea el anterior, las calles con amigos funcionan igual y se avisa en el registro.',
+    ],
+  },
   {
     version: '0.26.0',
     fecha: '2026-12-22',

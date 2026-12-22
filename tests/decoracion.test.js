@@ -111,8 +111,8 @@ test('los objetos de antes no cambian: mismos datos y sin etiqueta de estilo', (
   }
 });
 
-test('el estado guardado no cambia: la versión sigue siendo la 12 y los ids nuevos no hacen falta en partidas viejas', () => {
-  assert.equal(VERSION_ESTADO, 12);
+test('el estado guardado no cambia: los ids nuevos no hacen falta en partidas viejas', () => {
+  assert.ok(VERSION_ESTADO >= 12); // las migraciones siguientes (v13: sabotajes) no tocan la decoración
   const l = crearLocal('Vieja');
   for (const id of IDS_DECORACION) assert.equal(l.poseidos[id], undefined, id);
 });

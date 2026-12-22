@@ -164,6 +164,11 @@ export function anotar(estado, indice, accion, local) {
   else if (accion.tipo === 'comprarMejora') entrada = { tipo: 'mejora', id: accion.id, nivel: local.niveles[accion.id] };
   else if (accion.tipo === 'investigarPlato') entrada = { tipo: 'receta', id: accion.id };
   else if (accion.tipo === 'comprarObjeto' && OBJETOS_NOTABLES.has(accion.objeto)) entrada = { tipo: 'objeto', id: accion.objeto };
+  // Sabotajes: la noticia es de quien lo recibe (`local` pasa a ser el suyo) y nunca dice quién ha sido.
+  else if (accion.tipo === 'sabotear') {
+    const frustrado = local.sabotajes?.enviados?.at(-1)?.resultado === 'frustrado';
+    entrada = { local: accion.objetivo, tipo: frustrado ? 'sabotaje_frustrado' : 'sabotaje', id: accion.sabotaje };
+  } else if (accion.tipo === 'configurarCalle') entrada = { tipo: 'regla_sabotajes', id: accion.sabotajes ? 'si' : 'no' };
   if (!entrada) return;
   estado.registro.push({ intervalo: estado.intervalo, local: indice, ...entrada });
   if (estado.registro.length > MAX_REGISTRO) estado.registro.splice(0, estado.registro.length - MAX_REGISTRO);

@@ -10,13 +10,15 @@
 //   diff /tmp/antes.txt /tmp/despues.txt      # sin salida: idénticos
 // Tarda unos minutos. DETALLE=1 escribe también el hash de cada observación, para ver dónde empieza una diferencia.
 // Cada escenario encadena los hashes de todo lo que observa, así que basta comparar una línea por escenario. La
-// versión del estado (`version`) no entra: subirla sin cambiar las cifras no debe cambiar la huella.
+// versión del estado (`version`) no entra: subirla sin cambiar las cifras no debe cambiar la huella. Por lo mismo tampoco
+// entran los campos de los sabotajes (v13) mientras estén sin estrenar (sinEstrenar); en cuanto hay algo en ellos, sí.
 //
 // Qué cubre: calles con y sin vecinos; un jugador que no hace nada, el razonable y el codicioso (politicas.mjs); la
 // carrera entera del bar al lujo con prestigio y otra vuelta; misiones diarias, reseñas y todos los eventos de calle;
 // minijuegos, aspecto y todas las acciones, también con datos que no valen (sus mensajes de error entran en el hash);
 // ausencias en solitario; una calle con amigos a través del servidor; partidas v1 migradas; locales con la línea sin
-// poner o desconocida, y las funciones del motor llamadas una a una sobre esos estados.
+// poner o desconocida, y las funciones del motor llamadas una a una sobre esos estados. Los escenarios `sabotajes-*` solo
+// existen si el código que se mide tiene js/sim/sabotajes.js: con uno anterior, salen como «no aplicable».
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -24,7 +26,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** JSON que no pierde nada: distingue −0, NaN, ±Infinity y undefined, y respeta el orden de las claves. */
 function serializar(x) {
-  return JSON.stringify(x, (k, v) => {
+  return JSON.stringify(x, (k, valor) => {
+    const v = sinEstrenar(valor);
     if (typeof v === 'number' && (!Number.isFinite(v) || Object.is(v, -0))) return `#num:${Object.is(v, -0) ? '-0' : v}`;
     if (v === undefined) return '#undefined';
     if (v instanceof Set) return ['#set', ...v];
@@ -32,10 +35,34 @@ function serializar(x) {
   });
 }
 
-/** Hash de cualquier dato del juego. De un estado de partida no cuenta su `version`. */
+/**
+ * De un estado de partida (también dentro de otra cosa, como una respuesta del servidor), lo que cuenta para la huella: sin
+ * su `version` y sin los campos de los sabotajes que estén sin estrenar. La protección de quien llega o traspasa
+ * (protegidoHasta) no cuenta por sí sola: no cambia nada si nadie sabotea.
+ */
+function sinEstrenar(v) {
+  if (!v || typeof v !== 'object' || !Array.isArray(v.locales)) return v;
+  const e = { ...v, version: 0 };
+  if (e.barrio?.sabotaje && !e.barrio.sabotaje.activo && e.barrio.sabotaje.cambio === null) {
+    const { sabotaje, ...barrio } = e.barrio;
+    e.barrio = barrio;
+  }
+  e.locales = v.locales.map((l) => {
+    if (!l || typeof l !== 'object') return l;
+    const local = { ...l };
+    const s = l.sabotajes;
+    if (s && s.siguiente === 1 && !s.activos.length && !s.recibidos.length && !s.enviados.length && !s.revanchas.length && !s.malaFama.valor) {
+      delete local.sabotajes;
+    }
+    if (l.defensas && Object.keys(l.defensas).length === 0) delete local.defensas;
+    return local;
+  });
+  return e;
+}
+
+/** Hash de cualquier dato del juego. De un estado de partida no cuentan su `version` ni los sabotajes sin estrenar. */
 export function huella(x) {
-  const dato = x && typeof x === 'object' && Array.isArray(x.locales) ? { ...x, version: 0 } : x;
-  return createHash('sha256').update(serializar(dato) ?? '#undefined').digest('hex');
+  return createHash('sha256').update(serializar(x) ?? '#undefined').digest('hex');
 }
 
 /** Carga el código del juego que hay en la carpeta `raiz`. */
@@ -51,6 +78,9 @@ export async function cargarCodigo(raiz) {
     dBots: 'js/sim/datos/bots.js', dPrestigio: 'js/sim/datos/prestigio.js', servidor: 'servidor/sync.js',
     politicas: 'herramientas/politicas.mjs',
   };
+  if (existsSync(join(raiz, 'js/sim/sabotajes.js'))) { // desde la 0.27.0
+    Object.assign(modulos, { sabotajes: 'js/sim/sabotajes.js', dSabotajes: 'js/sim/datos/sabotajes.js', dDefensas: 'js/sim/datos/defensas.js' });
+  }
   for (const [clave, ruta] of Object.entries(modulos)) m[clave] = await import(pathToFileURL(join(raiz, ruta)).href);
   return m;
 }
@@ -282,6 +312,54 @@ ESCENARIOS['lineas-raras'] = (m, observar) => {
   jugarDias(m, e, 6, m.politicas.razonable, observar);
 };
 
+// Sabotajes: cada uno puesto a mano en una calle con vecinos, sin arreglar, mientras el jugador sigue comprando.
+ESCENARIOS['sabotajes-motor'] = (m, observar) => {
+  let e = nueva(m, 13, 3);
+  e.barrio.sabotaje.activo = true;
+  e = jugarDias(m, e, 8, m.politicas.razonable, observar);
+  e.locales[0].sabotajes.malaFama = { valor: 60, desde: e.intervalo };
+  for (const id of m.dSabotajes.IDS_SABOTAJES) {
+    m.sabotajes.ponerSabotaje(e, 0, id, e.intervalo, 1);
+    observar(`pone ${id}`, e);
+    e = jugarDias(m, e, 0.75, m.politicas.razonable, observar);
+  }
+};
+
+// Sabotajes entre amigos a través del servidor: con y sin defensas, buenos y malos, y ausencias que los congelan.
+ESCENARIOS['sabotajes-servidor'] = async (m, observar) => {
+  const almacen = m.servidor.crearAlmacenMemoria();
+  const azar = azarDe(4242);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  let t = m.tiempo.EPOCA_MS + 300 * 24 * 3600000;
+  const crear = await m.servidor.atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa Ana', bots: 1, sabotajes: true }, t, 99);
+  const calle = crear.calle.id;
+  const quienes = ['ana', 'beto', 'cris'];
+  for (const u of ['beto', 'cris']) await m.servidor.atender(almacen, u, { op: 'unirse', codigo: crear.calle.codigo, nombreLocal: `Bar ${u}` }, t);
+  for (const l of almacen.calles.get(calle).estado.locales) if (!l.bot) l.dinero = 5e6;
+  t += 3700000;
+  for (let k = 0; k < 700; k++) {
+    t += k % 100 === 99 ? 7200000 : [20000, 60000, 120000][Math.floor(azar() * 3)];
+    const ahora = m.tiempo.intervaloDesdeMs(t);
+    for (const u of quienes) {
+      if (azar() < 0.15) continue;
+      const indice = (await almacen.miembro(calle, u)).indice;
+      const uid = almacen.calles.get(calle).estado.locales[indice].sabotajes.activos[0]?.uid ?? 1;
+      const accion = azar() < 0.01 ? { tipo: 'configurarCalle', sabotajes: azar() < 0.5 } : elegir([
+        { tipo: 'sabotear', objetivo: elegir([0, 1, 2, 3, 9, '0']), sabotaje: elegir([...m.dSabotajes.IDS_SABOTAJES, 'no_existe']) },
+        { tipo: 'sabotear', objetivo: elegir([0, 2, 3]), sabotaje: elegir(m.dSabotajes.IDS_SABOTAJES) },
+        { tipo: 'arreglarSabotaje', uid, modo: 'minijuego', resultado: elegir(['bien', 'perfecto', 'fatal']) },
+        { tipo: 'arreglarSabotaje', uid, modo: 'pagar' },
+        azar() < 0.1 ? { tipo: 'comprarDefensa', id: elegir([...m.dDefensas.IDS_DEFENSAS, 'foso']) } : { tipo: 'comprarMejora', id: 'rotulo' },
+      ]);
+      const { codigo, ...r } = await m.servidor.atender(almacen, u, {
+        op: 'sincronizar', calle, presente: azar() < 0.9, acciones: [{ intervalo: ahora - elegir([0, 0, 1, 30]), accion }],
+      }, t);
+      observar(`${k} ${u} ${accion.tipo}`, r);
+    }
+  }
+  observar('final', almacen.calles.get(calle).estado);
+};
+
 /** Llama una a una a las funciones del motor sobre los locales de un estado (también a las que solo usa la interfaz). */
 function observarFunciones(m, e, observar) {
   const { IDS_PERFILES, PERFILES } = m.dPerfiles;
@@ -360,6 +438,7 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
   const m = await cargarCodigo(raiz);
   for (const nombre of pedidos) {
     if (!ESCENARIOS[nombre]) throw new Error(`Escenario desconocido: ${nombre} (hay ${Object.keys(ESCENARIOS).join(', ')})`);
+    if (nombre.startsWith('sabotajes-') && !m.sabotajes) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene sabotajes)`); continue; }
     const r = await huellaEscenario(m, nombre, process.env.DETALLE === '1' ? console.log : null);
     console.log(`${nombre.padEnd(20)} ${r.hash}  (${r.observaciones} observaciones)`);
   }

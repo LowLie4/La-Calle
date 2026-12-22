@@ -1,7 +1,8 @@
 # Sabotajes entre vecinos · Diseño
 
 Gamberradas entre los jugadores de una misma calle: pagas unas monedas, le ensucias la fachada a un amigo y él la limpia
-con un minijuego. Documento para implementar por fases; no hay código todavía. Parte de `main` 0.23.0 (estado v12).
+con un minijuego. Documento para implementar por fases. **S1 está hecha** (0.27.0, estado v13; sección 11); faltan S2–S5. Se escribió sobre
+`main` 0.23.0 (estado v12).
 
 **Decidido por el usuario**
 
@@ -516,7 +517,7 @@ manuales las hace el usuario. Las herramientas de equilibrio sí se usan. En cad
 
 ### Hecho y pruebas
 
-**S1.** Tests nuevos en `tests/sabotajes.test.js`:
+**S1.** Tests nuevos en `tests/sabotaje.test.js`:
 - las referencias de `determinismo.test.js` y la salida de `equilibrar-categorias.mjs` no cambian ni un valor;
 - dos tramos dan lo mismo que uno, con el corte en mitad de un sabotaje y de una ausencia;
 - cada motivo de rechazo de 2.1; no se cobra si se rechaza; ventanas de 288 int. a los dos lados de la medianoche;
@@ -566,3 +567,48 @@ Autoría, activación y fuerza ya están decididas. Quedan tres; si no se dice n
    cualquier caso. *Recomendado: marcada; el anfitrión la ve antes de crear la calle.*
 3. **Acciones de buen vecino.** ¿Al final, como fase S5, o adelantamos «Echar una mano» a S3, junto al minijuego de limpieza? *Recomendado:
    al final, para probar antes los sabotajes solos.*
+
+---
+
+## 11. Decisiones tomadas en S1
+
+Lo que el diseño dejaba abierto, o en lo que el código se aparta de él:
+
+- **Calles nuevas.** La casilla marcada (2.5) es del formulario, que se toca en S2. Hasta entonces el servidor crea las calles con los
+  sabotajes apagados (5.8), y el anfitrión tendrá que encenderlos a mano en las creadas entre S1 y S2.
+- **Novedades.** `anotar()` ya apunta `sabotaje`, `sabotaje_frustrado` y `regla_sabotajes`: corre en el servidor y S2 no lo
+  despliega. Los textos son de S2; mientras, `textoNovedad` dice «ha hecho cambios».
+- **La cámara graba también los intentos que frustra la alarma**: hay mala fama y revancha. En `enviados`, `resultado` es `'frustrado'`
+  y se añade `pillado: true` (también con `resultado: 'pillado'`), para que S2 pueda decir las dos cosas.
+- **Reseña falsa.** Solo se guarda `semilla`; S2 sacará de ella la frase y el autor. No hay campos `frase` y `autor`.
+- **Sin sabotajes no hay defensas ni mala fama.** `comprarDefensa` se rechaza si la calle no los permite, y la mala fama no afecta a
+  los clientes mientras estén apagados. No se puede comprar dos veces una defensa ni un vigilante que aún está.
+- **Regla de la calle.** Pedir lo que ya está devuelve un motivo, para no llenar las novedades.
+- **Final `'retirado'`**: el activo que quita el anfitrión al apagar, o que se queda en el local traspasado. No da `PROTECCION` (el traspaso
+  da la suya) y cuenta como recibido.
+- **Revancha.** Se salta el recargo y el límite de tamaño; respeta todo lo demás, incluidas las esperas y la mala fama de quien se venga.
+- **Alarma ajena.** A los demás se les manda `{ lista: 0 }` si está lista, y nada si se está rearmando: ni siquiera se ve cuándo se compró.
+- **Firmas.** `factorMalaFama` y `pasarSabotajes` reciben también `estado`, por la regla de la calle. No hay `asegurarDefensas`: lo hace
+  `asegurarSabotajes`. Los rechazos por tamaño del diálogo de S2 salen de `motivoNoSabotear`, que no muta nada.
+- **`laCalle.sabotaje`** en la consola, solo en desarrollo con `?red-prueba`: es la forma de probar entre dos ventanas antes de S2.
+
+**Medición** (`node herramientas/medir-sabotaje.mjs`: 8 semillas, cinco vecinos, lanzado a la peor hora y sin arreglar; tantos por cien de las
+ventas de un día, y entre paréntesis la peor semilla). Ninguno pasa del 1 %, así que **no se ha bajado ningún valor** del catálogo:
+
+| | Bar | Casa | Marisq. | Autor | Lujo |
+|---|---|---|---|---|---|
+| `mancha` | 0,17 (0,20) | 0,19 (0,35) | 0,24 (0,44) | 0,14 (0,22) | 0,07 (0,08) |
+| `resena_falsa` | 0,13 (0,15) | 0,15 (0,27) | 0,19 (0,35) | 0,11 (0,17) | 0,06 (0,07) |
+| `moscas` | 0,18 (0,20) | 0,16 (0,21) | 0,15 (0,21) | 0,17 (0,19) | 0,10 (0,12) |
+| `basura` | 0,25 (0,28) | 0,26 (0,33) | 0,30 (0,37) | 0,21 (0,29) | 0,09 (0,11) |
+| `palomas` | 0,00 (0,00) | 0,00 (0,00) | 0,42 (0,45) | 0,70 (0,79) | 0,27 (0,28) |
+| `reserva_fantasma` | 0,72 (0,75) | 0,80 (0,86) | 0,82 (0,86) | 0,73 (0,81) | 0,65 (0,66) |
+| `proveedor` (gastos) | 0,34 (0,34) | 0,38 (0,40) | 0,40 (0,42) | 0,32 (0,39) | 0,30 (0,31) |
+| `apagon` | 0,14 (0,15) | 0,17 (0,22) | 0,21 (0,27) | 0,17 (0,20) | 0,11 (0,13) |
+| `ruido` | 0,17 (0,19) | 0,26 (0,32) | 0,19 (0,25) | 0,26 (0,33) | 0,22 (0,25) |
+| `inspeccion` | 0,25 (0,25) | 0,27 (0,29) | 0,28 (0,29) | 0,25 (0,27) | 0,22 (0,22) |
+
+Para `palomas` se añade una terraza de prueba al local del jugador, que por su cuenta no la pone; en los dos primeros locales da 0
+porque las mesas no son su cuello de botella. Se mide contra vecinos automáticos y en locales a media categoría: con varios amigos muy
+igualados puede salir algo distinto. Varios se notan bastante menos que su «máximo» teórico; subirlos o no es una decisión de juego para
+después de probar S3.

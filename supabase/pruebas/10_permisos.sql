@@ -46,14 +46,24 @@ do $$ begin
   if (select nombre from public.perfiles where id = '00000000-0000-0000-0000-00000000000b') <> 'beto' then raise exception 'perfil de Beto'; end if;
 end $$;
 
--- Beto (miembro) ve la calle, el estado y el perfil de Ana; no puede escribir.
+-- Beto (miembro) ve la calle, a sus miembros y el perfil de Ana; no puede escribir.
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 do $$ begin
   if (select count(*) from public.calles) <> 1 then raise exception 'Beto debía ver su calle'; end if;
-  if (select count(*) from public.estados) <> 1 then raise exception 'Beto debía ver el estado'; end if;
   if (select count(*) from public.miembros) <> 2 then raise exception 'Beto debía ver a los dos miembros'; end if;
   if (select count(*) from public.perfiles) <> 2 then raise exception 'Beto debía ver su perfil y el de Ana'; end if;
+end $$;
+-- Ni el estado ni las acciones se leen directamente (sabotajes, S1): ahí consta quién ha saboteado a quién.
+do $$ begin
+  perform count(*) from public.estados;
+  raise exception 'Beto no debía poder leer el estado de su calle directamente';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  perform count(*) from public.acciones;
+  raise exception 'Beto no debía poder leer las acciones de su calle';
+exception when insufficient_privilege then null;
 end $$;
 do $$ begin
   if (select ultima_conexion from public.miembros where usuario_id = '00000000-0000-0000-0000-00000000000a') is null
@@ -112,11 +122,21 @@ end $$;
 -- Cris (no es miembro) no ve nada.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 do $$ begin
-  if (select count(*) from public.calles) + (select count(*) from public.estados) + (select count(*) from public.miembros)
-     + (select count(*) from public.acciones) + (select count(*) from public.mensajes) <> 0 then raise exception 'Cris no debía ver nada'; end if;
+  if (select count(*) from public.calles) + (select count(*) from public.miembros)
+     + (select count(*) from public.mensajes) <> 0 then raise exception 'Cris no debía ver nada'; end if;
   if (select count(*) from public.perfiles) <> 1 then raise exception 'Cris solo debía ver su perfil'; end if;
 end $$;
 
+do $$ begin
+  perform count(*) from public.estados;
+  raise exception 'Cris no debía poder leer ningún estado';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  perform count(*) from public.acciones;
+  raise exception 'Cris no debía poder leer ninguna acción';
+exception when insufficient_privilege then null;
+end $$;
 do $$ begin
   insert into public.mensajes (calle_id, usuario_id, texto) values ((select id from public.calles), '00000000-0000-0000-0000-00000000000c', 'me cuelo');
   raise exception 'Cris no debía poder escribir en una calle ajena';

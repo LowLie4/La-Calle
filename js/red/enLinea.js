@@ -13,6 +13,8 @@ import { avanzarCalle, marcarPresencia } from '../sim/sinConexion.js';
 
 export const PREFIJO_CACHE = 'la-calle:calle:'; // + id de la calle (claves nuevas: no tocar la partida en solitario)
 export const MAX_POR_ENVIO = 60; // igual que MAX_ACCIONES del servidor
+/** Con la web nueva y el servidor viejo (docs/sabotaje.md, 5.6): se puede jugar, pero sin lo que él aún no conoce. */
+export const AVISO_SERVIDOR_ANTIGUO = 'El servidor aún no se ha actualizado: esto todavía no funciona en las calles con amigos.';
 const MAX_COLA = 500;
 const MAX_VUELTAS = 30; // peticiones seguidas como mucho mientras el servidor pone la calle al día
 
@@ -37,6 +39,7 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
   let ultimaSync = null; // ms de la última respuesta buena
   let ultimoError = null;
   let miembros = []; // [{ indice, nombre, ultimaConexion }] de la última respuesta (quién está conectado)
+  let versionServidor = null; // versión del estado que habla el servidor (null hasta la primera respuesta)
   let desfaseReloj = 0; // ms que va adelantado este navegador respecto al servidor
 
   function guardar(estado) {
@@ -77,18 +80,28 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     return e;
   }
 
+  /** Un servidor sin actualizar manda estados de una versión anterior: aquí se ponen al día para poder jugar con ellos. */
+  function recibir(estado) {
+    versionServidor = Number.isInteger(estado?.version) ? estado.version : versionServidor;
+    return estado?.version < VERSION_ESTADO ? migrarEstado(estado.version, estado) ?? estado : estado;
+  }
+  const servidorAntiguo = () => versionServidor !== null && versionServidor < VERSION_ESTADO;
+
   async function unaVuelta() {
     const enviadas = cola.slice(0, MAX_POR_ENVIO);
     const r = await llamar({ op: 'sincronizar', calle: calle.id, acciones: enviadas, presente: presente() !== false });
     if (!r?.ok) return { ok: false, error: r?.error ?? 'Error del servidor.', estadoHttp: r?.estadoHttp, sinRed: r?.sinRed };
     const siguen = new Set(r.noProcesadas ?? []);
-    const rechazadas = (r.rechazadas ?? []).map(({ n, motivo }) => ({ accion: enviadas[n]?.accion, motivo }));
+    const estadoServidor = recibir(r.estado);
+    const rechazadas = (r.rechazadas ?? []).map(({ n, motivo }) => ({
+      accion: enviadas[n]?.accion, motivo: servidorAntiguo() && motivo === 'Acción desconocida.' ? AVISO_SERVIDOR_ANTIGUO : motivo,
+    }));
     if (Array.isArray(r.miembros)) miembros = r.miembros;
     if (Number.isFinite(r.horaServidor)) desfaseReloj = Date.now() - r.horaServidor;
     const aceptadas = enviadas.length - siguen.size - rechazadas.length;
     // Quedan en la cola las que el servidor no llegó a procesar y las hechas mientras tanto.
     cola = [...enviadas.filter((_, n) => siguen.has(n)), ...cola.slice(enviadas.length)];
-    return { ok: true, estadoServidor: r.estado, rechazadas, aceptadas, pendiente: Boolean(r.pendiente) || (enviadas.length === MAX_POR_ENVIO && cola.length > 0) };
+    return { ok: true, estadoServidor, rechazadas, aceptadas, pendiente: Boolean(r.pendiente) || (enviadas.length === MAX_POR_ENVIO && cola.length > 0) };
   }
 
   /**
@@ -135,6 +148,6 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     sincronizar,
     /** Miembros de la calle con su última conexión, ya pasada al reloj de este navegador. */
     miembros: () => miembros.map((m) => ({ ...m, ultimaConexion: m.ultimaConexion === null ? null : m.ultimaConexion + desfaseReloj })),
-    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando) }),
+    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo() }),
   };
 }

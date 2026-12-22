@@ -400,7 +400,7 @@ test('migración v11 → v12: prestigio vacío para las personas, línea del res
   v11.version = 11;
   for (const l of v11.locales) { delete l.prestigio; delete l.linea; }
   const m = migrarEstado(11, structuredClone(v11));
-  assert.equal(VERSION_ESTADO, 12);
+  assert.ok(VERSION_ESTADO >= 12); // las migraciones siguientes (v13: sabotajes) no tocan el prestigio
   assert.equal(m.version, VERSION_ESTADO);
   assert.deepEqual(m.locales[0].prestigio, prestigioInicial());
   for (const b of m.locales.slice(1)) assert.equal(b.prestigio, undefined);

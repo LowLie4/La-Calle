@@ -8,6 +8,7 @@ import { asegurarDiaria, resumenDiaria } from './diarias.js';
 import { asegurarOpiniones } from './resenas.js';
 import { estadoEvento } from './eventos.js';
 import { prestigioInicial } from './datos/prestigio.js';
+import { estrenarSabotajes, reglaSabotajes } from './sabotajes.js';
 
 // 2: interior montado a mano (plano, almacén, objetos). 3: calle con bots y registro. 4: categorías y misiones.
 // 5: misiones diarias y racha. 6: reseñas de los clientes (local.opiniones). 7: niveles de los muebles
@@ -18,20 +19,26 @@ import { prestigioInicial } from './datos/prestigio.js';
 // 11: aspecto del local (local.apariencia = { paredes, suelo, toldo, rotulo, logo, uniformeSala, uniformeCocina }, datos/apariencia.js).
 // 12: prestigio (local.prestigio = { estrellas, total, vueltas, mejoras } en los locales de personas, y local.linea,
 //     la línea de negocio, en todos; datos/prestigio.js y prestigio.js).
-export const VERSION_ESTADO = 12;
+// 13: sabotajes entre jugadores (estado.barrio.sabotaje = { activo, cambio }; local.sabotajes y local.defensas en los de
+//     personas; sabotajes.js).
+export const VERSION_ESTADO = 13;
 
 export function statsIniciales(intervalo) {
   return { clientesTotales: 0, ingresosTotales: 0, hoy: statsVacias(diaDeIntervalo(intervalo)), ayer: null };
 }
 
-/** bots: cuántos vecinos lleva la máquina (el juego usa BOTS_POR_CALLE; los tests, a menudo, ninguno). */
-export function crearEstado({ semilla, nombre, ahoraMs, bots = 0 }) {
+/**
+ * bots: cuántos vecinos lleva la máquina (el juego usa BOTS_POR_CALLE; los tests, a menudo, ninguno). sabotajes: ¿se
+ * permiten en la calle? (solo tiene sentido con amigos; lo pide quien la crea).
+ */
+export function crearEstado({ semilla, nombre, ahoraMs, bots = 0, sabotajes = false }) {
   const intervalo = intervaloDesdeMs(ahoraMs);
   const local = crearLocal(nombre);
   local.prestigio = prestigioInicial(); // el prestigio es de la persona (los bots no llevan)
   local.stats = statsIniciales(intervalo);
   asegurarDiaria(local, semilla >>> 0, 0, diaDeIntervalo(intervalo));
   asegurarOpiniones(local);
+  estrenarSabotajes(local, intervalo);
   return {
     version: VERSION_ESTADO,
     semilla: semilla >>> 0,
@@ -39,7 +46,7 @@ export function crearEstado({ semilla, nombre, ahoraMs, bots = 0 }) {
     inicio: intervalo, // intervalo en que se abrió el local (para contar los días)
     jugador: 0,
     locales: [local, ...crearBots(semilla >>> 0, statsIniciales(intervalo), bots)],
-    barrio: { fama: 1, evento: estadoEvento(semilla >>> 0, diaDeIntervalo(intervalo)) },
+    barrio: { fama: 1, evento: estadoEvento(semilla >>> 0, diaDeIntervalo(intervalo)), sabotaje: reglaSabotajes(sabotajes) },
     registro: [], // novedades de la calle: { intervalo, local, tipo, id, nivel? }
   };
 }

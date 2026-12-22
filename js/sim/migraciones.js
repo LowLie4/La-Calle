@@ -14,6 +14,7 @@ import { limiteIntervalos } from './sinConexion.js';
 import { GRACIA_INTERVALOS } from './ausencia.js';
 import { aparienciaInicial } from './datos/apariencia.js';
 import { prestigioInicial, LINEA_RESTAURANTE } from './datos/prestigio.js';
+import { asegurarSabotajes, reglaSabotajes } from './sabotajes.js';
 
 /** v1 → v2: las mejoras por niveles de mesas y cocina pasan a ser objetos colocados en el plano. */
 function migrarLocalV1(viejo) {
@@ -186,5 +187,22 @@ export function migrarEstado(version, estado) {
     };
     v = 12;
   }
-  return v === 12 ? e : null;
+  if (v === 12) {
+    // v12 → v13: sabotajes entre jugadores (sabotajes.js). Apagados en las calles que ya existían, y cada persona, sin
+    // ninguno hecho ni recibido y sin defensas; los bots no llevan nada. No cambia ninguna cifra. Repetirla no cambia nada:
+    // una web antigua puede guardar como v12 un estado que ya era v13, y no se pierde lo que traiga.
+    e = {
+      ...e,
+      version: 13,
+      barrio: { ...(e.barrio ?? { fama: 1 }), sabotaje: e.barrio?.sabotaje ?? reglaSabotajes() },
+      locales: e.locales.map((l) => {
+        if (l.bot) return l;
+        const nuevo = { ...l };
+        asegurarSabotajes(nuevo);
+        return nuevo;
+      }),
+    };
+    v = 13;
+  }
+  return v === 13 ? e : null;
 }

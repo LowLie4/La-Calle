@@ -1,0 +1,11 @@
+-- La Calle · sabotajes, fase S1 (docs/sabotaje.md, 4.2): que el anonimato sea de verdad.
+-- Reglas: las tablas y columnas no se renombran nunca; cualquier cambio va en una migración nueva.
+-- Hasta ahora cualquier miembro podía leer por la API de Supabase el estado entero de su calle y las acciones de los demás,
+-- y ahí consta quién ha saboteado a quién. El juego nunca lee estas dos tablas directamente: la calle le llega por la
+-- función Edge `sync`, que quita a cada jugador lo que no debe ver. Por eso se retira solo ese permiso.
+--
+-- No cambia nada más: la función Edge usa la conexión directa a la base de datos (dueña de las tablas); los avisos en tiempo
+-- real van por el canal broadcast `calle:<id>` y no leen tablas; el chat (`mensajes`), `miembros`, `calles` y `perfiles` siguen
+-- igual; y `latido()` es security definer. Las políticas de RLS se quedan (sin el privilegio no dan acceso) y
+-- `es_miembro` la usan las demás tablas.
+revoke select on public.estados, public.acciones from authenticated;
