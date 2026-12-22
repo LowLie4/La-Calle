@@ -69,6 +69,9 @@ Hoy, al cumplir las misiones del último restaurante, no hay nada más que hacer
 3. **Ampliar el tamaño del local** (aparcado por ahora). Dos opciones: local inicial más grande, o ampliaciones con más
    espacio. Cualquiera necesita migrar las partidas guardadas (que ningún mueble acabe sobre la puerta) y reequilibrar.
 
+**Después del prestigio: la línea de comercio** (tienda de barrio → mercadillo → tienda grande → supermercado, con cajas y
+reponedores). Diseño completo, con valores, fases y preguntas abiertas, en [comercio.md](comercio.md).
+
 ## Bloque B · Engancharse con amigos
 
 4. **Ranking semanal y retos entre amigos** («quién ingresa más esta semana»), con título visible en la calle para el
