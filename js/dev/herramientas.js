@@ -21,7 +21,9 @@ import { progresoMisiones } from '../sim/misiones.js';
 import { minijuegosVacios } from '../sim/minijuegos.js';
 import { SABOTAJES } from '../sim/datos/sabotajes.js';
 import { DEFENSAS } from '../sim/datos/defensas.js';
-import { asegurarSabotajes, ponerSabotaje, sabotajeActivo, defensaLista, malaFama, reglaSabotajes } from '../sim/sabotajes.js';
+import {
+  asegurarSabotajes, ponerSabotaje, sabotajeActivo, defensaLista, malaFama, reglaSabotajes, sabotajesVacios,
+} from '../sim/sabotajes.js';
 import {
   INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, MS_POR_INTERVALO, diaDeIntervalo, textoHora,
 } from '../sim/tiempo.js';
@@ -387,6 +389,32 @@ export function fijarMalaFama(estado, valor) {
 
 export function borrarProteccion(estado) {
   return conSabotajes(estado, (l) => { l.sabotajes.protegidoHasta = 0; });
+}
+
+export const NOMBRE_VECINO_PRUEBA = 'Vecina de prueba';
+
+/**
+ * Para ver y probar el diálogo de sabotear sin un segundo jugador (js/ui/panelSabotajes.js): una COPIA de la partida con
+ * un vecino humano ficticio al final de la calle y los sabotajes permitidos. El vecino es un duplicado del local del
+ * jugador (así los tamaños son iguales y no salta «es mucho más pequeño»), sin sabotajes ni defensas, y con cámara o
+ * alarma si se piden. No toca la partida: devuelve { estado (la copia), indice (del vecino ficticio) }.
+ */
+export function vecinoDePrueba(estado, { conCamara = false, conAlarma = false } = {}) {
+  const copia = structuredClone(estado);
+  copia.barrio.sabotaje = { activo: true, cambio: null };
+  const mio = copia.locales[copia.jugador];
+  asegurarSabotajes(mio);
+  const vecino = structuredClone(mio);
+  vecino.nombre = NOMBRE_VECINO_PRUEBA;
+  delete vecino.bot;
+  delete vecino.presenteHasta;
+  vecino.dinero = Math.max(vecino.dinero, 0);
+  vecino.sabotajes = sabotajesVacios();
+  vecino.defensas = {};
+  if (conCamara) vecino.defensas.videocamara = true;
+  if (conAlarma) vecino.defensas.alarma = { lista: copia.intervalo };
+  copia.locales.push(vecino);
+  return { estado: copia, indice: copia.locales.length - 1 };
 }
 
 /** Sabotaje activo del local del jugador en una línea, con lo que le queda en minutos reales. */

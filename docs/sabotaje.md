@@ -1,7 +1,7 @@
 # Sabotajes entre vecinos · Diseño
 
 Gamberradas entre los jugadores de una misma calle: pagas unas monedas, le ensucias la fachada a un amigo y él la limpia
-con un minijuego. Documento para implementar por fases. **S1 está hecha** (0.27.0, estado v13; sección 11); faltan S2–S5. Se escribió sobre
+con un minijuego. Documento para implementar por fases. **S1 y S2 están hechas** (0.27.0 y 0.29.0, estado v13; secciones 11 y 12); faltan S3–S5. Se escribió sobre
 `main` 0.23.0 (estado v12).
 
 **Decidido por el usuario**
@@ -612,3 +612,48 @@ Para `palomas` se añade una terraza de prueba al local del jugador, que por su 
 porque las mesas no son su cuello de botella. Se mide contra vecinos automáticos y en locales a media categoría: con varios amigos muy
 igualados puede salir algo distinto. Varios se notan bastante menos que su «máximo» teórico; subirlos o no es una decisión de juego para
 después de probar S3.
+
+---
+
+## 12. Decisiones tomadas en S2
+
+Interfaz (0.29.0). No toca `js/sim` ni el servidor. Lo que el diseño dejaba abierto, o en lo que la interfaz se aparta de él:
+
+- **Dónde está.** `js/ui/panelSabotajes.js` (DOM: diálogo de sabotear, aviso y arreglo de la víctima) y `js/ui/textosSabotajes.js` (puro,
+  con tests: catálogo de interfaz, motivos, regla, resultados y novedades). La reseña falsa sale de la semilla en `js/ui/textosResenas.js`.
+- **Catálogo de interfaz.** `listo: true` solo en `mancha`, `basura` y `resena_falsa` (`IDS_SABOTAJES_LISTOS`). S4 pone `true` a los demás cuando
+  tengan minijuego y efecto 3D.
+- **De visita se puede sabotear y arreglar.** `ejecutar` rechazaba toda acción estando de visita; ahora `ACCIONES_DE_VISITA` deja pasar
+  `sabotear` (para eso se visita) y `arreglarSabotaje`. Ninguna toca el plano ni el local visitado.
+- **El diálogo no esconde lo imposible.** Sale cada sabotaje listo con su motivo de rechazo (`motivoNoSabotear`, que no muta) en vez de
+  ocultarlo. Los textos de los motivos son los del motor; la ayuda larga la pone `explicarMotivo`. Sin red no se puede sabotear (sí arreglar).
+  Con el servidor antiguo no se ofrece el botón.
+- **No se revela la pintura antigrafiti.** Al decidir una broma se ven la cámara, la alarma lista y el vigilante (lo que ve cualquiera
+  en la fachada); la duración que se enseña es la base del catálogo.
+- **Confirmación.** Una segunda pantalla del mismo diálogo: dice el precio y avisa de la cámara (mala fama y revancha), de la alarma
+  (se paga igual) y de que, con solo dos jugadores, se nota quién ha sido. El resultado sale de lo último de `enviados`, que en línea
+  es una predicción: el servidor tiene la última palabra y los rechazos se enseñan dentro del diálogo.
+- **Cuenta atrás de la víctima.** Se calcula como `msDesdeIntervalo(intervalo + queda) - ahora` (no hay un campo de fin). No se avisa de
+  «en pausa»: la presencia de la propia víctima no se conoce bien en el cliente.
+- **Aviso.** `revisar()` anuncia (registro, aviso flotante y la campanilla, que ya existía) lo que tenga `uid` mayor que el último
+  anunciado, que se guarda en el navegador por calle (`la-calle:sabotaje-avisado:<calle>`); también la alarma que ha frustrado una broma
+  en el último día. S3 puede cambiar el sonido.
+- **Arreglo solo pagando.** `opcionesDeArreglo` (en `panelSabotajes.js`) es el hueco para S3 y S4: ahí se antepone
+  `{ modo: 'minijuego', juego }` y se enseña el botón «Arreglarlo tú, gratis». Hoy el diálogo lo muestra como «llegará en una próxima versión».
+  La reseña falsa se desmiente desde Opiniones con el mismo `arreglarSabotaje` en modo `'pagar'` (el minijuego `desmentir` es de S4).
+- **Reseña dudosa.** Una tarjeta aparte arriba en Opiniones, marcada «Dudosa» y de una estrella; no entra en `local.opiniones`, así que
+  no cuenta para la nota ni para el prestigio. La frase y el autor son una función pura de `semilla` (sin azar), y todos ven la misma.
+- **Seguridad.** Está en Local, antes de «Gestión», si el local tiene sabotajes (calle con amigos o regla encendida). Con la regla apagada
+  se explica y los botones de compra salen deshabilitados («Sin sabotajes»). «Devolver» abre el diálogo de sabotear con el autor de la
+  revancha.
+- **Mala fama.** La etiqueta junto al nombre sale con 20 puntos o más (una cámara grabó a esa persona al menos una vez) y mientras haya sabotajes.
+- **Casilla al crear la calle.** `peticionCrearCalle` (en `js/red/panelAmigos.js`) manda siempre un booleano `sabotajes`.
+- **Novedades.** Los textos de `sabotaje`, `sabotaje_frustrado` y `regla_sabotajes` (`textoNovedadSabotaje`) son de la víctima o del
+  anfitrión y nunca dicen quién ha sido.
+- **Modo desarrollador.** «Ver el diálogo de sabotear» abre el diálogo contra una copia de la partida con un vecino humano ficticio
+  (`vecinoDePrueba` en `js/dev/herramientas.js`, clon del local del jugador, sin sabotajes ni defensas; con cámara o alarma si se pide). Lo que se
+  hace ahí se aplica a la copia y se tira: ni va al servidor ni cambia el dinero ni la partida.
+- **`laCalle.sabotaje`** sigue como estaba.
+
+**Lo que NO está en S2** (para no adelantarse): minijuego de limpieza y los demás, manchas, basura y defensas en 3D, sonidos nuevos,
+los otros siete sabotajes en el diálogo y las acciones de buen vecino.

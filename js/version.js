@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.28.0';
+export const VERSION = '0.29.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.29.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Sabotajes entre amigos, ya con botones: en una calle con amigos, desde la pestaña Calle (o al visitar a un vecino) puedes «😈 Gastar una broma» a otro jugador. Hoy hay tres: una pintada en la fachada, basura en la puerta y una reseña falsa. Cuestan dinero, el diálogo te dice qué cuesta, cuánto dura y por qué no se puede si algo lo impide, y te pide confirmar antes de gastar. Los vecinos automáticos no las hacen ni las reciben.',
+      'Regla de la calle: al crear una calle hay una casilla «Permitir sabotajes» (marcada por defecto). En las calles que ya existen, el anfitrión la enciende o la apaga desde la pestaña Calle y todos ven si está activada; cambiarla se anota en las novedades. Las calles antiguas siguen con los sabotajes apagados.',
+      'Si te gastan una broma: un aviso fijo arriba te dice qué ha pasado y cuánto queda para que caduque sola, y desde él puedes arreglarla pagando. Es anónimo: solo sabrás quién fue si tienes cámara de seguridad. La reseña falsa sale arriba en Opiniones como «Dudosa», no cuenta para tu nota y se retira pagando (derecho de réplica).',
+      'Local → Seguridad: compra cámara, pintura antigrafiti, alarma o vigilante, mira tu mala fama y, si una cámara grabó a quien te la gastó, devuélvesela a mitad de precio. Quien gasta bromas y lo graba una cámara gana «😈 Mala fama» (se ve junto a su nombre en la pestaña Calle).',
+      'Las novedades de la calle cuentan lo que ha pasado sin decir quién ha sido. Modo desarrollador: botón para ver el diálogo de sabotear con un vecino de prueba que no existe (no envía nada ni cambia tu partida). Todavía no hay minijuegos para arreglar ni manchas en 3D: llegan en la próxima fase.',
+    ],
+  },
   {
     version: '0.28.0',
     fecha: '2026-12-22',

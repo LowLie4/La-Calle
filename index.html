@@ -56,6 +56,8 @@
 
   <div id="estado-edicion" class="estado-edicion" aria-live="polite"></div>
   <!-- Minijuegos de ayuda: aviso alternativo a la bolita 3D (js/ui/minijuegos/controlador.js). -->
+  <!-- Sabotajes (js/ui/panelSabotajes.js): aviso fijo de quien tiene una broma activa. Va ANTES del de ayuda: el CSS lo desplaza si salen los dos. -->
+  <button id="aviso-sabotaje" class="aviso-sabotaje" type="button" hidden></button>
   <button id="aviso-ayuda" class="aviso-ayuda" hidden title="Alguien necesita ayuda: pulsa para ayudar (B)">
     <span aria-hidden="true">🫧</span> <span class="aviso-texto">Alguien necesita ayuda</span> <kbd>B</kbd>
   </button>
@@ -216,6 +218,23 @@
     <p id="ausencia-cerrado" class="aviso"></p>
     <p id="ausencia-calle" class="nota"></p>
     <form method="dialog"><button class="boton principal" autofocus>¡A trabajar!</button></form>
+  </dialog>
+
+  <!-- Sabotajes (js/ui/panelSabotajes.js): gastar una broma a un vecino y arreglar la que te hayan gastado. -->
+  <dialog id="sabotear" class="dialogo dialogo-sabotaje" aria-labelledby="sabotear-titulo">
+    <header class="sab-cabecera">
+      <h2 id="sabotear-titulo"></h2>
+      <button type="button" class="cerrar sab-cerrar" id="sabotear-cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
+    </header>
+    <div id="sabotear-cuerpo"></div>
+  </dialog>
+
+  <dialog id="arreglo-sabotaje" class="dialogo dialogo-sabotaje" aria-labelledby="arreglo-titulo">
+    <header class="sab-cabecera">
+      <h2 id="arreglo-titulo">😈 Te han gastado una broma</h2>
+      <button type="button" class="cerrar sab-cerrar" id="arreglo-cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
+    </header>
+    <div id="arreglo-cuerpo"></div>
   </dialog>
 
   <!-- Minijuego de ayuda: el controlador rellena el título y el área de juego. -->

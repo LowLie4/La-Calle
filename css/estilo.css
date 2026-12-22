@@ -407,8 +407,11 @@ body.tactil .muestra { min-height: 2.75rem; min-width: 2.75rem; }
 .etiqueta.tuya { background: var(--terracota); color: #fff; }
 .barra-cuota { height: 7px; background: #efe6d4; border-radius: 4px; margin-top: 0.3rem; overflow: hidden; }
 .barra-cuota span { display: block; height: 100%; background: linear-gradient(90deg, var(--oliva-claro), var(--oliva)); }
-.fila-local > div { flex: 1; min-width: 0; }
-.fila-local > .ver-dentro { padding: 0.2rem 0.55rem; font-size: 0.75rem; flex-shrink: 0; align-self: center; }
+.fila-local > div:not(.fila-botones) { flex: 1; min-width: 0; }
+.fila-local .ver-dentro, .fila-local .broma { padding: 0.2rem 0.55rem; font-size: 0.75rem; flex-shrink: 0; }
+/* Botones de la fila (ver por dentro, gastar una broma): en columna a la derecha; en el móvil, a todo el ancho. */
+.fila-local > .fila-botones { flex: 0 0 auto; align-self: center; display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; }
+.fila-local .broma:disabled { opacity: 0.6; }
 .fila-local > .etiqueta { flex-shrink: 0; align-self: center; }
 /* Quién está conectado (calles con amigos) */
 .conexion { font-size: 0.72rem; color: var(--gris); white-space: nowrap; }
@@ -1012,3 +1015,101 @@ dialog .error { margin: 0 0 0.6rem; font-size: 0.9rem; }
 .dev-tabla th { font-weight: 500; color: var(--gris); width: 55%; }
 .dev-tabla td { font-variant-numeric: tabular-nums; }
 body.modo-dev #tutorial { display: none !important; } /* la partida de pruebas no enseña ni toca el tutorial */
+
+/* ---------- Sabotajes entre jugadores (js/ui/panelSabotajes.js, js/ui/paneles.js; docs/sabotaje.md) ---------- */
+.etiqueta.mala-fama { background: #4a2a35; color: #ffe4ea; }
+.etiqueta.revancha { background: #fbe3d8; color: var(--terracota-oscuro); }
+.etiqueta.etiqueta-dudosa { background: #fff1c2; color: #6d4c00; font-weight: 600; }
+
+/* Pestaña Calle → Reglas de la calle */
+.regla-calle { display: flex; flex-direction: column; gap: 0.4rem; background: #fff; border: 2px solid var(--borde); border-radius: 14px; padding: 0.6rem 0.7rem; }
+.regla-calle[data-activo="true"] { border-color: #b9c78a; }
+.regla-estado { margin: 0; }
+.regla-interruptor { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; align-self: flex-start; white-space: normal; text-align: left; }
+.interruptor-pista { flex: none; width: 2.6rem; height: 1.4rem; border-radius: 999px; background: #cfc4b2; position: relative; transition: background 0.15s; }
+.interruptor-pista span { position: absolute; top: 0.15rem; left: 0.15rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); transition: left 0.15s; }
+.regla-interruptor[aria-checked="true"] .interruptor-pista { background: var(--oliva); }
+.regla-interruptor[aria-checked="true"] .interruptor-pista span { left: 1.35rem; }
+.regla-interruptor:disabled { opacity: 0.7; }
+.casilla-regla { display: grid; gap: 0.2rem; font-size: 0.92rem; }
+.casilla-regla input[type="checkbox"] { padding: 0; border: 0; width: 1.3rem; height: 1.3rem; accent-color: var(--terracota); vertical-align: middle; margin-right: 0.4rem; }
+.casilla-regla small { color: var(--gris); line-height: 1.4; }
+body.tactil .casilla-regla > span { display: flex; align-items: center; min-height: 2.75rem; }
+
+/* Local → Seguridad */
+.seguridad { display: flex; flex-direction: column; gap: 0.5rem; }
+.seguridad .subseccion { margin: 0.4rem 0 0; font-size: 0.9rem; font-weight: 600; }
+.seguridad .mala-fama-propia { background: #f3e4ea; color: #4a2a35; padding: 0.45rem 0.7rem; border-radius: 10px; }
+.lista-revanchas { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.lista-revanchas li { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; font-size: 0.88rem; }
+.lista-revanchas .boton { flex: none; min-height: 2.2rem; }
+body.tactil .lista-revanchas .boton, body.tactil .fila-local .broma, body.tactil .fila-local .ver-dentro { min-height: 2.75rem; }
+
+/* Opiniones: reseña dudosa */
+.resena-dudosa { display: flex; flex-direction: column; gap: 0.5rem; }
+.resena.dudosa { border: 2px dashed #d9b25a; background: #fffbe9; border-radius: 12px; padding: 0.55rem 0.7rem; list-style: none; }
+.resena.dudosa p { margin: 0.25rem 0; font-style: italic; }
+
+/* Aviso fijo de quien tiene una broma (arriba a la izquierda, bajo la barra; igual que el de ayuda) */
+.aviso-sabotaje {
+  position: fixed; top: 4.6rem; left: 0.9rem; z-index: 16; display: inline-flex; align-items: center; gap: 0.45rem; max-width: min(26rem, calc(100vw - 1.8rem));
+  cursor: pointer; font: inherit; font-weight: 600; font-size: 0.92rem; text-align: left; color: #fff; padding: 0.4rem 0.9rem 0.4rem 0.7rem;
+  border: 3px solid #3a2a1e; border-radius: 16px; background: linear-gradient(#7a4a63, #4a2a35); box-shadow: 0 4px 0 #2b1d14, var(--sombra-fuerte);
+}
+.aviso-sabotaje[hidden] { display: none; }
+.aviso-sabotaje:hover, .aviso-sabotaje:focus-visible { filter: brightness(1.12); }
+.aviso-sabotaje .aviso-cuenta { font-variant-numeric: tabular-nums; opacity: 0.85; white-space: nowrap; }
+.aviso-sabotaje:not([hidden]) ~ .aviso-ayuda { top: 8rem; }
+body.tactil .aviso-sabotaje { min-height: 2.75rem; }
+body.editando-plano .aviso-sabotaje { display: none; }
+@media (max-width: 899px), (max-height: 520px) and (orientation: landscape) {
+  .aviso-sabotaje { top: calc(var(--alto-hud) + 0.3rem); left: 0.5rem; font-size: 0.85rem; }
+  .aviso-sabotaje:not([hidden]) ~ .aviso-ayuda { top: calc(var(--alto-hud) + 3.6rem); }
+}
+
+/* Diálogos de sabotear y de arreglar */
+dialog.dialogo-sabotaje { max-width: 34rem; padding: 0; overflow: hidden; display: none; flex-direction: column; }
+dialog.dialogo-sabotaje[open] { display: flex; }
+.sab-cabecera { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.8rem 0.7rem 1rem; color: #fff; background: linear-gradient(#7a4a63, #4a2a35); border-bottom: 3px solid var(--madera); flex: none; }
+.sab-cabecera h2 { margin: 0; flex: 1; font-size: 1.15rem; line-height: 1.25; }
+body.tactil .sab-cerrar { width: 2.75rem; height: 2.75rem; flex: none; }
+#sabotear-cuerpo, #arreglo-cuerpo { padding: 0.8rem 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.sab-prueba { margin: 0; background: #e8f1ff; color: #1d3a63; border: 2px dashed #7aa2d8; border-radius: 10px; padding: 0.45rem 0.7rem; font-size: 0.86rem; }
+.sab-objetivo p { margin: 0; }
+.sab-defensas { list-style: none; padding: 0; margin: 0.3rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.sab-defensa { font-size: 0.82rem; background: #efe6d4; border-radius: 999px; padding: 0.15rem 0.6rem; }
+.sab-lista { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.sab-item { display: grid; grid-template-columns: auto 1fr auto; gap: 0.7rem; align-items: center; background: #fff; border: 2px solid var(--borde); border-radius: 14px; padding: 0.6rem 0.7rem; box-shadow: 0 3px 0 var(--borde); }
+.sab-item.bloqueado { background: #f7f2e8; }
+.sab-icono { font-size: 1.8rem; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; border-radius: 12px; background: #efe6d4; }
+.sab-texto h3 { margin: 0; font-size: 1rem; }
+.sab-texto p { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--gris); line-height: 1.35; }
+.sab-texto small { color: var(--gris); font-size: 0.76rem; display: block; margin-top: 0.15rem; }
+.sab-texto .sab-motivo { color: var(--tinta); background: #f1e7d6; border-radius: 8px; padding: 0.3rem 0.5rem; margin-top: 0.35rem; }
+.sab-item .boton { min-height: 2.75rem; min-width: 5.2rem; }
+.sab-pie { margin: 0; }
+.sab-confirma { margin: 0; font-size: 1rem; line-height: 1.5; }
+.sab-alerta { margin: 0; background: #fbe3d8; color: var(--terracota-oscuro); border: 2px solid #e9b49e; border-radius: 10px; padding: 0.5rem 0.7rem; font-size: 0.9rem; font-weight: 600; }
+.sab-alerta.suave { background: #fff3d6; border-color: #e8cf8a; color: #6d4c00; }
+.sab-reglas { margin: 0; }
+.sab-resultado { text-align: center; padding: 0.6rem 0.4rem; border-radius: 14px; background: #fff; border: 2px solid var(--borde); }
+.sab-resultado h3 { margin: 0.2rem 0; font-size: 1.1rem; }
+.sab-resultado p { margin: 0.2rem 0; }
+.sab-resultado-icono { font-size: 2.6rem; line-height: 1; margin: 0; }
+.sab-resultado.hecho { border-color: #b9c78a; }
+.sab-resultado.frustrado, .sab-resultado.frustrado_pillado { border-color: #e8cf8a; background: #fffbe9; }
+.sab-resultado.pillado { border-color: #e9b49e; background: #fff4ef; }
+.sab-opciones { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.sab-opciones li { background: #fff; border: 2px solid var(--borde); border-radius: 12px; padding: 0.5rem 0.7rem; font-size: 0.9rem; }
+.sab-opciones .sab-minijuego { opacity: 0.65; border-style: dashed; }
+.arreglo-quien { margin: 0; font-size: 1.05rem; }
+.dialogo-sabotaje .botones-dialogo .boton { min-height: 2.75rem; }
+@media (max-width: 520px) {
+  .sab-item { grid-template-columns: auto 1fr; }
+  .sab-item .boton { grid-column: 1 / -1; width: 100%; flex-direction: row; justify-content: space-between; gap: 0.6rem; }
+  dialog.dialogo-sabotaje .botones-dialogo { flex-direction: column-reverse; }
+  dialog.dialogo-sabotaje .botones-dialogo .boton { width: 100%; }
+  .fila-local { flex-wrap: wrap; }
+  .fila-local > .fila-botones { flex-direction: row; flex: 1 1 100%; }
+  .fila-local > .fila-botones .boton { flex: 1 1 0; }
+}

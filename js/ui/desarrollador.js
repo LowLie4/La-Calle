@@ -38,7 +38,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
   const cuerpo = $('dev-panel-contenido');
   const dialogoClaveEl = $('dev-clave');
   const abiertas = new Set(['local']); // secciones desplegadas (se recuerdan entre aperturas)
-  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false };
+  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false };
   let temporizador = 0;
   let ocupado = false;
 
@@ -274,7 +274,12 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <h4>${sa.defensas}</h4>
         <div class="dev-filas">${IDS_DEFENSAS.map((id) => boton(`${DEFENSAS[id].icono} ${esc(DEFENSAS[id].nombre)}`, 'defensa', id)).join('')}</div>
         <h4>${sa.malaFama}</h4>
-        <div class="dev-filas">${boton('0', 'malaFama', '0')}${boton('20', 'malaFama', '20')}${boton('60', 'malaFama', '60')}</div>`),
+        <div class="dev-filas">${boton('0', 'malaFama', '0')}${boton('20', 'malaFama', '20')}${boton('60', 'malaFama', '60')}</div>
+        <h4>${sa.probarTitulo}</h4>
+        <p class="nota">${sa.probarNota}</p>
+        <label class="dev-check"><input type="checkbox" data-campo="vecinoCamara"${vals.vecinoCamara ? ' checked' : ''}> ${sa.vecinoCamara}</label>
+        <label class="dev-check"><input type="checkbox" data-campo="vecinoAlarma"${vals.vecinoAlarma ? ' checked' : ''}> ${sa.vecinoAlarma}</label>
+        <div class="dev-filas">${boton(sa.probar, 'probarSabotear', '', 'principal')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
         <h4>${tx.clientes.estadisticas}</h4>
@@ -494,6 +499,13 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       const nuevo = alternarDefensa(estado(), id);
       ganchos.aplicar(nuevo);
       decir(tx.sabotajes.hechoDefensa(DEFENSAS[id].nombre, defensaLista(localDe(nuevo), id, nuevo.intervalo)));
+    },
+    probarSabotear() {
+      cerrarPanel(); // con un diálogo abierto no se puede abrir otro
+      if (!ganchos.probarSabotear({ conCamara: Boolean(vals.vecinoCamara), conAlarma: Boolean(vals.vecinoAlarma) })) {
+        abrirPanel();
+        decir(tx.errorGeneral, true);
+      }
     },
     malaFama(arg) {
       ganchos.aplicar(fijarMalaFama(estado(), Number(arg)));

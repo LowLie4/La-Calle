@@ -2,8 +2,24 @@
 // app.js atiende los clics y los formularios (data-amigos).
 import { escapar } from '../ui/paneles.js';
 import { BOTS_POR_CALLE } from '../sim/datos/bots.js';
+import { T } from '../textos.js';
 
 const MAX_LOCALES = BOTS_POR_CALLE + 1; // igual que servidor/sync.js
+
+/**
+ * Petición al servidor para abrir una calle a partir de los campos del formulario. La casilla «Permitir sabotajes» sale
+ * marcada y manda siempre un booleano (una casilla sin marcar no aparece en el formulario: sería «no indicado» y el
+ * servidor lo tomaría como apagado de todos modos, pero así queda explícito).
+ */
+export function peticionCrearCalle(datos) {
+  return {
+    op: 'crear',
+    nombreCalle: datos.nombreCalle,
+    nombreLocal: datos.nombreLocal,
+    bots: Number(datos.bots ?? BOTS_POR_CALLE),
+    sabotajes: datos.sabotajes === 'si',
+  };
+}
 
 function hace(ms) {
   if (ms === null) return 'todavía no';
@@ -68,6 +84,8 @@ export function renderAmigos(info) {
       <label>Nombre de la calle <input name="nombreCalle" required maxlength="40" placeholder="Calle del Olmo"></label>
       <label>Tu restaurante <input name="nombreLocal" required maxlength="32" value="${nombreLocal}"></label>
       <label>Vecinos automáticos <select name="bots">${opcionesBots}</select></label>
+      <label class="casilla-regla"><span><input type="checkbox" name="sabotajes" value="si" checked> ${T.sabotaje.regla.casilla}</span>
+        <small>${T.sabotaje.regla.casillaAyuda}</small></label>
       <button class="boton" type="submit" ${info.ocupado ? 'disabled' : ''}>Crear la calle</button>
     </form>
     <p class="nota">Una calle tiene sitio para ${MAX_LOCALES} locales. Con menos vecinos automáticos quedan sitios libres:

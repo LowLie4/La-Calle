@@ -425,13 +425,31 @@ y pide contraseña.
 Gamberradas entre los **jugadores de una misma calle**: pagas unas monedas y le fastidias un rato a un amigo, que lo
 arregla con un minijuego o pagando poco. El diseño completo está en [`docs/sabotaje.md`](docs/sabotaje.md).
 
-**Estado: fase S1 (motor y servidor).** Todo está en la simulación y en el servidor, pero **aún no hay interfaz**: ningún jugador
-puede sabotear ni nota nada. Falta S2 (regla de la calle, diálogo, avisos, defensas y arreglo pagando), S3 (minijuego de
-limpieza y manchas, basura y defensas en 3D), S4 (los demás minijuegos y efectos) y S5 (acciones de buen vecino).
+**Estado: fase S2 (interfaz), versión 0.29.0.** El motor y el servidor son los de S1; ahora hay botones, avisos y pantallas. Ya se
+pueden gastar **tres** bromas (pintada, basura y reseña falsa) y arreglarlas **pagando**. Falta S3 (minijuego de limpieza, mancha,
+basura y defensas dibujadas en 3D, sonidos propios), S4 (los otros siete sabotajes y sus minijuegos) y S5 (acciones de buen vecino).
+
+**Lo que hay en S2:**
+
+- **Regla de la calle:** al crear una calle, casilla «Permitir sabotajes» (marcada por defecto). En las calles existentes (que siguen
+  apagadas), el anfitrión tiene un interruptor en la pestaña Calle → «Reglas de la calle»; los demás ven si está activada. Cambiarla
+  se anota en las novedades y apagarla pide confirmación (después hay que esperar 30 min para encenderla).
+- **Gastar una broma:** botón «😈 Gastar una broma» en cada jugador (no en los vecinos automáticos) de la pestaña Calle y en la barra de
+  visita. Abre un diálogo con las bromas (qué hacen, cuánto cuestan y duran, cada cuánto se repiten), explica con claridad por qué una
+  no se puede, avisa de lo que se ve en su fachada (cámara, alarma, vigilante) y pide confirmar antes de gastar. Se puede usar con
+  teclado, ratón y táctil, y se cierra con Esc. Dice cómo ha ido: hecho, frustrado por la alarma o pillado por la cámara.
+- **Si te la gastan:** aviso fijo arriba a la izquierda con lo que ha pasado y la cuenta atrás; al pulsarlo se ve cómo arreglarlo y se
+  puede pagar. También sale un aviso al llegar. Es anónimo salvo que tengas cámara. La reseña falsa sale arriba en
+  Opiniones como «Dudosa», no cuenta para la nota y se desmiente pagando.
+- **Local → Seguridad:** las cuatro defensas (cámara, pintura antigrafiti, alarma, vigilante) con su estado y compra, tu mala fama,
+  las últimas bromas recibidas y las revanchas para devolverlas a mitad de precio. «😈 Mala fama» se ve junto al nombre en la pestaña Calle.
+- **Novedades:** cuentan lo ocurrido sin decir quién ha sido.
+- **Modo desarrollador → Sabotajes:** «Ver el diálogo de sabotear» abre el diálogo con una vecina ficticia (con cámara y alarma si se
+  marca); todo lo que se hace ahí es de prueba y no sale de la página.
 
 - **Quién:** solo entre personas y solo en calles con amigos. Los vecinos automáticos ni sabotean ni son saboteados.
-- **Se activa por calle:** lo enciende y apaga el anfitrión (quien creó la calle). Las calles existentes y las que se creen hasta S2
-  empiezan apagadas. Apagar es inmediato y quita los activos; para volver a encender hay que esperar 30 min.
+- **Se activa por calle:** lo enciende y apaga el anfitrión (quien creó la calle). Las calles nuevas lo traen marcado en el formulario
+  (se puede quitar); las que ya existían empiezan apagadas. Apagar es inmediato y quita los activos; para volver a encender hay que esperar 30 min.
 - **Diez sabotajes suaves:** pintada, reseña falsa, moscas, basura, palomas, reserva fantasma, proveedor, apagón, ruido e
   inspección. Duran de medio minuto a 5 min reales y ninguno, aunque se ignore, quita de media más de un 1 % de las ventas de un día
   (`node herramientas/medir-sabotaje.mjs`). No tocan el dinero, los muebles ni las mejoras, y no cierran el local.
@@ -447,8 +465,9 @@ limpieza y manchas, basura y defensas en 3D), S4 (los demás minijuegos y efecto
   y tarda 1 h en rearmarse) y vigilante por un día (ni te sabotean ni saboteas).
 - **Trampas:** la acción solo dice a quién y cuál; el servidor calcula precio, efecto y reglas con su propio estado. Lo que un
   jugador no debe ver de los demás se le quita antes de enviárselo.
-- **Para probarlo sin interfaz:** modo desarrollador → «Sabotajes», o en desarrollo (`npm run dev` con `?red-prueba`)
-  `laCalle.sabotaje` en la consola: `permitir()`, `motivo(local, id)`, `lanzar(local, id)`, `arreglar('pagar')` y `defensa(id)`.
+- **Para probarlo:** con dos ventanas en `npm run dev` con `?red-prueba` (una crea la calle y la otra entra con el código), o con un solo
+  jugador en el modo desarrollador → «Sabotajes» (recibir cualquiera, o ver el diálogo con la vecina ficticia). Además, en la consola de
+  desarrollo `laCalle.sabotaje`: `permitir()`, `motivo(local, id)`, `lanzar(local, id)`, `arreglar('pagar')` y `defensa(id)`.
 - **Despliegue:** hay que lanzar «Desplegar Supabase» antes de publicar la web y no se puede volver a la función anterior.
 
 ## Instalar el juego
@@ -535,6 +554,9 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   - `sabotajes.js`, `datos/sabotajes.js` y `datos/defensas.js`: sabotajes entre jugadores (estado `barrio.sabotaje`,
     `local.sabotajes` y `local.defensas`, v13): reglas, efectos, precios y lo que se oculta a los demás (`vistaParaVecino`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
+- `js/ui/panelSabotajes.js` y `js/ui/textosSabotajes.js`: interfaz de los sabotajes (diálogo de sabotear, aviso y arreglo de la víctima;
+  los textos puros, motivos de rechazo y novedades, comprobados en `tests/sabotajeUi.test.js`). La reseña falsa sale de la semilla
+  en `js/ui/textosResenas.js` (`resenaFalsa`).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/dev/` y `js/ui/desarrollador.js`: modo desarrollador (partida de pruebas aparte con contraseña; ver su sección).
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
