@@ -185,7 +185,7 @@ export function irALocal(estado, { linea = LINEA_RESTAURANTE, categoria = 0, tod
   const nuevo = crearLocal(viejo.nombre, categoria, linea);
   nuevo.estilo = viejo.estilo;
   if (viejo.apariencia !== undefined) nuevo.apariencia = viejo.apariencia;
-  for (const k of ['prestigio', 'diaria', 'racha', 'historial', 'sabotajes']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
+  for (const k of ['prestigio', 'diaria', 'racha', 'historial', 'sabotajes', 'vecindad']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
   asegurarSabotajes(nuevo).activos = []; // las defensas y el sabotaje activo eran del local anterior
   nuevo.stats = statsIniciales(e.intervalo);
   asegurarOpiniones(nuevo);
@@ -398,8 +398,10 @@ export const NOMBRE_VECINO_PRUEBA = 'Vecina de prueba';
  * un vecino humano ficticio al final de la calle y los sabotajes permitidos. El vecino es un duplicado del local del
  * jugador (así los tamaños son iguales y no salta «es mucho más pequeño»), sin sabotajes ni defensas, y con cámara o
  * alarma si se piden. No toca la partida: devuelve { estado (la copia), indice (del vecino ficticio) }.
+ * Para «Buen vecino» (js/ui/panelVecinos.js): conBroma (tiene una pintada que limpiar), propone (te ha propuesto una alianza)
+ * y aliado (ya lo sois; manda sobre `propone`).
  */
-export function vecinoDePrueba(estado, { conCamara = false, conAlarma = false } = {}) {
+export function vecinoDePrueba(estado, { conCamara = false, conAlarma = false, conBroma = false, propone = false, aliado = false } = {}) {
   const copia = structuredClone(estado);
   copia.barrio.sabotaje = { activo: true, cambio: null };
   const mio = copia.locales[copia.jugador];
@@ -414,7 +416,14 @@ export function vecinoDePrueba(estado, { conCamara = false, conAlarma = false } 
   if (conCamara) vecino.defensas.videocamara = true;
   if (conAlarma) vecino.defensas.alarma = { lista: copia.intervalo };
   copia.locales.push(vecino);
-  return { estado: copia, indice: copia.locales.length - 1 };
+  const indice = copia.locales.length - 1;
+  const i = copia.intervalo;
+  delete vecino.vecindad;
+  delete copia.barrio.alianzas;
+  if (conBroma) ponerSabotaje(copia, indice, 'mancha', i - SABOTAJES.mancha.minimo); // ya se puede limpiar
+  if (aliado) copia.barrio.alianzas = [{ a: indice, b: copia.jugador, desde: i, fin: null }];
+  else if (propone) vecino.vecindad = { propuesta: { a: copia.jugador, intervalo: i }, propuso: i };
+  return { estado: copia, indice };
 }
 
 /** Sabotaje activo del local del jugador en una línea, con lo que le queda en minutos reales. */

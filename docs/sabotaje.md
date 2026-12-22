@@ -1,7 +1,7 @@
 # Sabotajes entre vecinos · Diseño
 
 Gamberradas entre los jugadores de una misma calle: pagas unas monedas, le ensucias la fachada a un amigo y él la limpia
-con un minijuego. Documento para implementar por fases. **S1, S2, S3 y S4 están hechas** (0.27.0, 0.29.0, 0.30.0 y 0.31.0, estado v13; secciones 11 a 14); falta S5. Se escribió sobre
+con un minijuego. Documento para implementar por fases. **Las cinco fases están hechas** (S1 a S5: 0.27.0, 0.29.0, 0.30.0, 0.31.0 y 0.32.0, estado v13; secciones 11 a 15). Se escribió sobre
 `main` 0.23.0 (estado v12).
 
 **Decidido por el usuario**
@@ -476,6 +476,8 @@ Para probar entre dos: `?red-prueba` en **dos ventanas a la vista, lado a lado**
 
 ### 7.1 Acciones positivas (fase S5)
 
+*(Hechas en la 0.32.0. Lo que cambió respecto a esta tabla está en la sección 15.)*
+
 | Idea | Cómo funciona | Reutiliza | Interés | Coste |
 |---|---|---|---|---|
 | **Echar una mano** | limpiarle a un amigo su sabotaje con el mismo minijuego; él gana la protección y tú −10 de mala fama | `arreglarSabotaje` + `objetivo` | **alto** | **bajo** |
@@ -509,7 +511,7 @@ manuales las hace el usuario. Las herramientas de equilibrio sí se usan. En cad
 | **S2** Interfaz | regla de la calle, diálogo, avisos, novedades, Seguridad con las 4 defensas, reseña dudosa; arreglo solo pagando | mediano | medio | no |
 | **S3** Mancha completa | minijuego `limpieza` con la variante `basura`, `abrirArreglo`, capa 3D con mancha, basura y defensas, sonidos | mediano | medio: táctil | no |
 | **S4** Resto del catálogo | los otros cuatro minijuegos y ocho efectos 3D | grande | bajo | no |
-| **S5** Buen vecino | echar una mano, recomendar, alianza, espiar la carta | mediano | medio | sí (la alianza sube la versión del estado) |
+| **S5** Buen vecino | echar una mano, recomendar, alianza, espiar la carta | mediano | medio | sí (al final sin subir la versión del estado: sección 15) |
 
 - En S1 no hay interfaz: ningún jugador nota nada. Todo el estado y las cuatro defensas entran ya, para que S2–S4 no migren.
 - En S2 solo se ofrecen los sabotajes con campo `listo: true` del catálogo de interfaz: `mancha`, `basura` y `resena_falsa`. S4 activó el resto (hoy los diez).
@@ -779,3 +781,59 @@ Resto del catálogo (0.31.0): los cuatro minijuegos que faltaban, los ocho efect
   con la semilla y la variante del sabotaje del vecino, y un `alTerminar` que lance la acción nueva (el motor no cambia: el minijuego no sabe de dinero).
 - `visualDeLocal` sigue exponiendo `sabotaje` y `defensas`; las acciones de buen vecino pueden añadir ahí sus campos y un constructor en `CONSTRUCTORES_DE_SABOTAJE`
   (la calle los colocará con el contexto de mesas y terraza que ya recibe).
+
+## 15. Decisiones tomadas en S5
+
+Buen vecino (0.32.0): echar una mano, recomendar, alianza y espiar la carta. Reglas en `js/sim/vecinos.js` y `echarMano` en `js/sim/sabotajes.js`; cifras en
+`js/sim/datos/vecinos.js`; interfaz en `js/ui/panelVecinos.js` y `js/ui/textosVecinos.js`; pruebas en `tests/buenVecino.test.js`.
+
+**Desviaciones de este documento**
+
+- **La alianza no sube la versión del estado** (la tabla de la sección 8 decía que sí). La v14 está reservada para la fase C2 del comercio, que va en otra rama, y dos
+  ramas no pueden repartirse el mismo número. Todo lo nuevo son campos opcionales que solo existen si alguien los usa, siempre leídos con `?.`: `barrio.alianzas` y
+  `local.vecindad`. Una partida v13 sin ellos vale tal cual, `migrarEstado` los conserva y una web sin actualizar los ignora (predice sin el pequeño extra y el
+  servidor la corrige).
+- **Echar una mano es una acción nueva, `echarMano`**, y no `arreglarSabotaje` con `objetivo`: un servidor sin actualizar no haría caso del `objetivo` y le
+  arreglaría la broma *a quien ayuda*. Una acción desconocida, en cambio, se rechaza.
+
+**Estado**
+
+- `estado.barrio.alianzas = [{ a, b, desde, fin, rompe? }]`: `a` la propuso y `b` la aceptó; `fin` es `null` hasta que alguien la rompe. Las que acabaron se borran al
+  formarse otra.
+- `local.vecindad = { recomienda?, recomendado?, propuesta?, propuso?, rechazo?, esperaAlianza?, mano? }`. Es de la persona: se conserva al traspasar y al prestigiar. No
+  va dentro de `local.sabotajes` porque `asegurarSabotajes` solo conserva las claves que conoce.
+- `recibidos[].ayuda`: índice de quien arregló el sabotaje, si no fue el dueño.
+- **Lo que ven los demás** (`vistaVecindad`): una propuesta solo la ve quien la recibe, y un «no», solo quien lo recibe. La predicción del navegador no necesita nada de lo oculto.
+
+**Reglas que el documento no concretaba**
+
+- **Quién:** `admiteVecindad(local)` es el único sitio que lo decide: personas con restaurante. Cuando haya comercios, se cambia ahí.
+- **Regla de la calle:** echar una mano pide los sabotajes activados (sin ellos no hay nada que arreglar). Recomendar, aliarse y espiar la carta funcionan siempre: no molestan a nadie.
+- **Echar una mano:** mismo minijuego, mismo tiempo mínimo y misma protección que si lo arregla el dueño (el doble si sale perfecto). Se puede aunque el dueño no
+  esté. El mérito (−10 de mala fama y la cuenta que se ve en la Calle) vale **una vez cada 288 int**; arreglar se puede siempre. **Quien gastó la broma no puede
+  limpiarla**: se mira en sus propios `enviados`, que solo ve él, así que el rechazo no revela nada a los demás. El minijuego no aplica la ventaja de la pintura
+  antigrafiti del dueño (desde fuera no se sabe que la tiene) y, si se cierra a medias, se empieza de nuevo.
+- **Recomendar:** ×1,004 a los dos durante 24 int, una vez cada 288 int por persona. Varias a la vez **no se acumulan**. Un mismo local recibe como mucho una cada 144 int, y
+  no se puede recomendar un local cerrado.
+- **Alianza:** la propuesta caduca a las 24 h reales, solo hay una pendiente por persona y hay 48 int entre dos propuestas; tras un «no», 288 int para insistirle a
+  la misma persona. Romperla la mantiene en pie 288 int más (con el extra y sin bromas) y quien la rompe espera otros 288 desde que acaba. Al otro no le cuesta nada.
+- **Gastarle una broma a un tercero no rompe la alianza:** este documento no lo pedía.
+- **Espiar la carta:** solo interfaz, sin acción de servidor, coste ni espera, como decía la tabla.
+- **Novedades** (`anotar`): `mano` (con el `id` del sabotaje), `recomendacion`, `alianza` y `alianza_rota`, con `con` = el otro local. Proponer, retirar y rechazar son cosa de dos: no se cuentan.
+
+**Cuánto se nota.** Muy poco, a propósito. Medido con dos locales iguales en una calle con cuatro vecinos automáticos (8 semillas, 3 momentos de la carrera, un día sin comprar nada):
+la alianza da de media un 0,07 % más de ventas al día (entre 0,01 % y 0,23 %) y una recomendación no llega a la centésima. Es un gesto, no una ventaja.
+
+**Servidor sin actualizar.** Como la versión del estado no cambia, no sirve para saber si el servidor conoce estas acciones. Si rechaza una con «Acción desconocida.», la web
+lo explica y apaga los botones hasta recargar (`info().faltanAcciones` en `js/red/enLinea.js`). No se añade ningún campo a la respuesta de `sync`.
+
+**Interfaz.** Botón «🤝 Buen vecino» junto a «😈 Gastar una broma» (pestaña Calle y barra de visita); cambia a «🧽 Echar una mano» o «🤝 Te propone una alianza» cuando toca. Etiquetas
+de alianza, recomendación y ayudas junto al nombre, y punto de aviso en la pestaña Calle con una propuesta pendiente. Lo que hacen los demás se anuncia una vez por
+navegador (`la-calle:vecinos-avisado:<calle>`). Sin efectos 3D nuevos: el documento no los pedía y al arreglar ya se ve cómo desaparece el sabotaje.
+
+**Modo desarrollador.** Sabotajes → «Ver «Buen vecino»»: el diálogo con la vecina ficticia, con una broma que limpiar, con una alianza propuesta por ella o ya aliados, y botones
+para que acepte o rechace la tuya. «Somos aliados» vale también para el diálogo de sabotear, donde todas las bromas salen apagadas. En la consola con `?red-prueba`:
+`laCalle.sabotaje.ayudar(local)`, `.recomendar(local)` y `.alianza(paso, local)`.
+
+**Sin comprobar con ejecución:** los tests están escritos y no se han lanzado, y nadie ha visto todavía la interfaz (los agentes no ejecutan el juego). Sí se comparó la huella del
+motor: los 24 escenarios de antes dan el mismo hash.

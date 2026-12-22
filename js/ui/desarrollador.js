@@ -45,7 +45,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
   const cuerpo = $('dev-panel-contenido');
   const dialogoClaveEl = $('dev-clave');
   const abiertas = new Set(['local']); // secciones desplegadas (se recuerdan entre aperturas)
-  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, sinFrotar: false };
+  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false };
   let temporizador = 0;
   let ocupado = false;
 
@@ -290,7 +290,13 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <p class="nota">${sa.probarNota}</p>
         <label class="dev-check"><input type="checkbox" data-campo="vecinoCamara"${vals.vecinoCamara ? ' checked' : ''}> ${sa.vecinoCamara}</label>
         <label class="dev-check"><input type="checkbox" data-campo="vecinoAlarma"${vals.vecinoAlarma ? ' checked' : ''}> ${sa.vecinoAlarma}</label>
-        <div class="dev-filas">${boton(sa.probar, 'probarSabotear', '', 'principal')}</div>`),
+        <label class="dev-check"><input type="checkbox" data-campo="vecinoAliado"${vals.vecinoAliado ? ' checked' : ''}> ${sa.vecinoAliado}</label>
+        <div class="dev-filas">${boton(sa.probar, 'probarSabotear', '', 'principal')}</div>
+        <h4>${sa.vecinosTitulo}</h4>
+        <p class="nota">${sa.vecinosNota}</p>
+        <label class="dev-check"><input type="checkbox" data-campo="vecinoBroma"${vals.vecinoBroma ? ' checked' : ''}> ${sa.vecinoBroma}</label>
+        <label class="dev-check"><input type="checkbox" data-campo="vecinoPropone"${vals.vecinoPropone ? ' checked' : ''}> ${sa.vecinoPropone}</label>
+        <div class="dev-filas">${boton(sa.probarVecinos, 'probarVecinos', '', 'principal')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
         <h4>${tx.clientes.estadisticas}</h4>
@@ -536,7 +542,14 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     },
     probarSabotear() {
       cerrarPanel(); // con un diálogo abierto no se puede abrir otro
-      if (!ganchos.probarSabotear({ conCamara: Boolean(vals.vecinoCamara), conAlarma: Boolean(vals.vecinoAlarma) })) {
+      if (!ganchos.probarSabotear({ conCamara: Boolean(vals.vecinoCamara), conAlarma: Boolean(vals.vecinoAlarma), aliado: Boolean(vals.vecinoAliado) })) {
+        abrirPanel();
+        decir(tx.errorGeneral, true);
+      }
+    },
+    probarVecinos() {
+      cerrarPanel();
+      if (!ganchos.probarVecinos({ conBroma: Boolean(vals.vecinoBroma), propone: Boolean(vals.vecinoPropone), aliado: Boolean(vals.vecinoAliado) })) {
         abrirPanel();
         decir(tx.errorGeneral, true);
       }

@@ -321,7 +321,8 @@ export function crearPanelSabotajes(ctx) {
   /** Si hay un minijuego de arreglo abierto de un sabotaje que ya no es `uid` (o no hay ninguno), lo cierra y lo dice. */
   function cerrarMinijuegoDe(uid) {
     const abierto = minijuegos?.arregloAbierto?.();
-    if (!abierto || abierto.prueba || abierto.terminado || abierto.uid === uid) return; // (con el resultado a la vista, no se cierra)
+    // (con el resultado a la vista no se cierra, y el de un vecino es cosa de panelVecinos.js)
+    if (!abierto || abierto.prueba || abierto.ajeno || abierto.terminado || abierto.uid === uid) return;
     minijuegos.cerrarArreglo();
     avisar(tx.arreglo.yaNoEstaAviso, 3500);
   }

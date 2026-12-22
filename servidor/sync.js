@@ -140,11 +140,12 @@ function actualizar(estado) {
 
 /**
  * Respuesta con el estado tal como lo ve el jugador `indice`: de los demás no se cuenta quién ha saboteado a quién
- * (vistaParaVecino, js/sim/sabotajes.js). Es una copia para el navegador: nunca se guarda.
+ * ni a quién ha propuesto alguien una alianza, salvo a él (vistaParaVecino, js/sim/sabotajes.js). Es una copia para el
+ * navegador: nunca se guarda.
  */
 export function vistaPara(estado, indice) {
   return {
-    ...estado, jugador: indice, locales: estado.locales.map((l, k) => (k === indice ? l : vistaParaVecino(l, estado.intervalo))),
+    ...estado, jugador: indice, locales: estado.locales.map((l, k) => (k === indice ? l : vistaParaVecino(l, estado.intervalo, indice))),
   };
 }
 

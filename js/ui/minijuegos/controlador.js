@@ -127,8 +127,8 @@ export function crearControlador({
     const actual = sesion;
     actual.terminado = false;
     // De las opciones de un arreglo, el juego solo recibe lo suyo (variante, semilla, progreso…): los ganchos son de este controlador.
-    const { alTerminar, alGuardar, alCerrar, uid, prueba, ...delJuego } = actual.opciones ?? {};
-    void alTerminar; void alGuardar; void alCerrar; void uid; void prueba;
+    const { alTerminar, alGuardar, alCerrar, uid, prueba, ajeno, ...delJuego } = actual.opciones ?? {};
+    void alTerminar; void alGuardar; void alCerrar; void uid; void prueba; void ajeno;
     const extra = actual.arreglo ? { sonido, ...delJuego } : {};
     actual.instancia = actual.juego.iniciar(area, { terminar: (r) => terminar(actual, r), tactil: tactil(), ...extra });
     if (actual.terminado) { actual.instancia?.destruir?.(); actual.instancia = null; }
@@ -232,7 +232,7 @@ export function crearControlador({
   /**
    * Abre un minijuego de arreglo (./arreglos/) en este mismo diálogo. Devuelve false si no existe o ya hay otro abierto.
    *   juego: su id ('limpieza') · opciones: { variante, semilla, antigrafiti, progreso (lo guardado), pared, toldo, nombre,
-   *   uid (del sabotaje, para que quien lo abrió sepa cuál es),
+   *   uid (del sabotaje, para que quien lo abrió sepa cuál es), ajeno (true: es el de un vecino al que se le echa una mano),
    *   alTerminar(resultado) → { ok, icono?, titulo?, detalle?, motivo?, reintentar? }: aplica el arreglo y dice qué enseñar,
    *   alGuardar(avance): al cerrar a medias · alCerrar(terminado): al cerrarse el diálogo }
    */
@@ -240,7 +240,7 @@ export function crearControlador({
     if (typeof id !== 'string' || !Object.hasOwn(ARREGLOS_UI, id) || sesion || dialogo.open) return false;
     const juego = ARREGLOS_UI[id];
     const v = juego.variantes?.[opciones.variante] ?? juego;
-    sesion = { juego, arreglo: true, uid: opciones.uid ?? null, prueba: opciones.prueba === true, opciones, bolita: null, instancia: null, terminado: false };
+    sesion = { juego, arreglo: true, uid: opciones.uid ?? null, prueba: opciones.prueba === true, ajeno: opciones.ajeno === true, opciones, bolita: null, instancia: null, terminado: false };
     icono.textContent = v.icono ?? juego.icono;
     titulo.textContent = v.titulo ?? juego.titulo;
     const tactilAhora = tactil();
@@ -329,8 +329,8 @@ export function crearControlador({
     },
     abrirArreglo,
     probarArreglo,
-    /** El arreglo que está abierto ({ uid, prueba, terminado }), o null. `terminado`: ya se aplicó y se está viendo el resultado. */
-    arregloAbierto: () => (sesion?.arreglo ? { uid: sesion.uid, prueba: sesion.prueba, terminado: sesion.terminado } : null),
+    /** El arreglo que está abierto ({ uid, prueba, ajeno, terminado }), o null. `terminado`: ya se aplicó y se está viendo el resultado. */
+    arregloAbierto: () => (sesion?.arreglo ? { uid: sesion.uid, prueba: sesion.prueba, ajeno: sesion.ajeno, terminado: sesion.terminado } : null),
     /** Cierra el arreglo abierto (se guarda su avance, como al pulsar «✕»). */
     cerrarArreglo() { if (sesion?.arreglo && dialogo.open) dialogo.close(); },
     info: () => ({ activado: activado(), bolita: bolita ? { ...bolita } : null, visible, abierto: Boolean(sesion), arreglo: sesion?.arreglo ? { uid: sesion.uid, prueba: sesion.prueba } : null, siguienteEnMs: Math.max(0, siguiente - ahora()) }),

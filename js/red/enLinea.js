@@ -39,6 +39,7 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
   let ultimaSync = null; // ms de la última respuesta buena
   let ultimoError = null;
   let miembros = []; // [{ indice, nombre, ultimaConexion }] de la última respuesta (quién está conectado)
+  let faltanAcciones = false; // ¿ha dicho el servidor que no conoce alguna acción de esta web? (hasta recargar)
   let versionServidor = null; // versión del estado que habla el servidor (null hasta la primera respuesta)
   let desfaseReloj = 0; // ms que va adelantado este navegador respecto al servidor
 
@@ -93,9 +94,13 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     if (!r?.ok) return { ok: false, error: r?.error ?? 'Error del servidor.', estadoHttp: r?.estadoHttp, sinRed: r?.sinRed };
     const siguen = new Set(r.noProcesadas ?? []);
     const estadoServidor = recibir(r.estado);
-    const rechazadas = (r.rechazadas ?? []).map(({ n, motivo }) => ({
-      accion: enviadas[n]?.accion, motivo: servidorAntiguo() && motivo === 'Acción desconocida.' ? AVISO_SERVIDOR_ANTIGUO : motivo,
-    }));
+    // Esta web solo manda acciones que conoce: si el servidor no, es que está sin actualizar, tenga la versión de estado que
+    // tenga (las de buen vecino llegaron sin subirla; docs/sabotaje.md, sección 15).
+    const rechazadas = (r.rechazadas ?? []).map(({ n, motivo }) => {
+      const desconocida = motivo === 'Acción desconocida.';
+      faltanAcciones ||= desconocida;
+      return { accion: enviadas[n]?.accion, motivo: desconocida ? AVISO_SERVIDOR_ANTIGUO : motivo };
+    });
     if (Array.isArray(r.miembros)) miembros = r.miembros;
     if (Number.isFinite(r.horaServidor)) desfaseReloj = Date.now() - r.horaServidor;
     const aceptadas = enviadas.length - siguen.size - rechazadas.length;
@@ -148,6 +153,6 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     sincronizar,
     /** Miembros de la calle con su última conexión, ya pasada al reloj de este navegador. */
     miembros: () => miembros.map((m) => ({ ...m, ultimaConexion: m.ultimaConexion === null ? null : m.ultimaConexion + desfaseReloj })),
-    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo() }),
+    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo(), faltanAcciones }),
   };
 }

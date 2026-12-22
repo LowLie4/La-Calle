@@ -20,8 +20,9 @@ import {
   motivoNoPrestigiar, estrellasPorPrestigio, destinoPrestigio, aplicarApertura, asegurarPrestigio, mejorarPrestigio,
 } from './prestigio.js';
 import {
-  sabotajesAlReabrir, sabotear, arreglarSabotaje, comprarDefensa, configurarCalle,
+  sabotajesAlReabrir, sabotear, arreglarSabotaje, echarMano, comprarDefensa, configurarCalle,
 } from './sabotajes.js';
+import { recomendar, alianza } from './vecinos.js';
 
 // Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
 // opcional: sin él se dan las cifras del bar de barrio.
@@ -236,6 +237,8 @@ function reabrir(local, nuevo, estilo, intervalo, extra = {}) {
   if (!local.bot) {
     nuevo.sabotajes = sabotajesAlReabrir(local, intervalo);
     nuevo.defensas = {};
+    // Las recomendaciones, propuestas y esperas de buen vecino, también de la persona (las alianzas están en el barrio).
+    if (local.vecindad !== undefined) nuevo.vecindad = local.vecindad;
   }
   for (const k of Object.keys(local)) delete local[k];
   Object.assign(local, nuevo);
@@ -459,6 +462,13 @@ const MANEJADORES = {
   comprarDefensa,
   /** Reglas de la calle: { sabotajes: true | false }. Solo el anfitrión. */
   configurarCalle,
+  // Buen vecino (docs/sabotaje.md, sección 15). También necesitan la calle entera, y ninguna mueve dinero.
+  /** Arregla jugando el sabotaje de otro: { objetivo (índice de su local), uid, resultado: 'bien' | 'perfecto' }. */
+  echarMano,
+  /** Recomienda a otro jugador: { objetivo }. Los dos atraen algo más de gente un rato. */
+  recomendar,
+  /** Alianza con otro jugador: { paso: 'proponer' | 'retirar' | 'aceptar' | 'rechazar' | 'romper', objetivo }. */
+  alianza,
 };
 
 /**

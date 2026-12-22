@@ -21,6 +21,7 @@ import {
 import {
   NEUTRO, efectosSabotaje, analisisConSabotaje, factorMalaFama, pasarSabotajes,
 } from './sabotajes.js';
+import { factorVecindad } from './vecinos.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
 /** Afluencia relativa (0–1) interpolada entre horas (curva: 24 valores, 0–100; por defecto, la del restaurante). */
@@ -101,6 +102,7 @@ export function simularIntervalo(estado) {
     // Sabotaje activo y mala fama del dueño (sabotajes.js). Sin ellos, ni una operación de más: el resultado es el de siempre.
     const sab = efectosSabotaje(estado, local, i, franja);
     const reputacion = factorMalaFama(estado, local, i);
+    const vecindad = factorVecindad(estado, local, k, i); // recomendaciones y alianzas (vecinos.js): 1 si no hay
     let stats = estadisticasLocal(local);
     if (sab !== NEUTRO) stats = { ...stats, ambiente: stats.ambiente * sab.ambiente };
     if (negocio.alEmpezarIntervalo) negocio.alEmpezarIntervalo(local, i, stats);
@@ -111,6 +113,7 @@ export function simularIntervalo(estado) {
     let atraccion = factorAtraccion(ev, local, stats.analisis);
     if (sab !== NEUTRO) { analisis = analisisConSabotaje(sab, analisis); atraccion *= sab.atraccion; }
     if (reputacion !== 1) atraccion *= reputacion;
+    if (vecindad !== 1) atraccion *= vecindad;
     return { local, mercado, stats, pedidos, persona, analisis, atraccion, sab };
   });
 

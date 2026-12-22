@@ -6,7 +6,7 @@
 //   local.sabotajes (solo personas; es de la PERSONA: se conserva al traspasar, sin el activo) = {
 //     siguiente,                                       // uid del próximo que reciba
 //     activos: [{ uid, id, inicio, queda, semilla, de? }],            // 0 o 1; `de` (índice del autor) SOLO con cámara
-//     recibidos: [{ uid, id, intervalo, fin, como, de? }],            // los últimos (FINALES_SABOTAJE)
+//     recibidos: [{ uid, id, intervalo, fin, como, de?, ayuda? }],    // los últimos (FINALES_SABOTAJE); ayuda: quién echó una mano
 //     enviados: [{ id, a, intervalo, coste, resultado, pillado? }],   // los últimos; 'hecho' | 'frustrado' | 'pillado'
 //     protegidoHasta, malaFama: { valor, desde }, revanchas: [{ contra, hasta }],
 //   }
@@ -35,6 +35,8 @@ import { referenciaIngresos } from './diarias.js';
 import { escalar, limitesCapacidad } from './local.js';
 import { analizarPlano } from './plano.js';
 import { negocioDe } from './negocios/index.js';
+import { MANO_MALA_FAMA, ESPERA_MANO } from './datos/vecinos.js';
+import { asegurarVecindad, contextoDeCalle, motivoNoVecino, sonAliados, vistaVecindad } from './vecinos.js';
 import { crearPrng, mezclarSemilla } from './prng.js';
 import { diaDeIntervalo, minutoDelDia, MS_POR_INTERVALO } from './tiempo.js';
 
@@ -144,12 +146,15 @@ function apuntar(lista, entrada) {
   if (lista.length > MAX_HISTORIAL_SABOTAJES) lista.splice(0, lista.length - MAX_HISTORIAL_SABOTAJES);
 }
 
-/** Quita el sabotaje activo, lo apunta en los recibidos y protege el local un rato (si no lo ha retirado el anfitrión). */
-function cerrarSabotaje(local, i, como) {
+/**
+ * Quita el sabotaje activo, lo apunta en los recibidos y protege el local un rato (si no lo ha retirado el anfitrión).
+ * ayuda: índice del vecino que lo ha arreglado, si no ha sido el dueño.
+ */
+function cerrarSabotaje(local, i, como, ayuda = undefined) {
   const s = asegurarSabotajes(local);
   const { uid, id, inicio, de } = s.activos[0];
   s.activos = [];
-  apuntar(s.recibidos, { uid, id, intervalo: inicio, fin: i, como, ...(de === undefined ? {} : { de }) });
+  apuntar(s.recibidos, { uid, id, intervalo: inicio, fin: i, como, ...(de === undefined ? {} : { de }), ...(ayuda === undefined ? {} : { ayuda }) });
   if (como !== 'retirado') s.protegidoHasta = Math.max(s.protegidoHasta, i + (como === 'perfecto' ? PROTECCION_PERFECTO : PROTECCION));
 }
 
@@ -255,6 +260,7 @@ export function motivoNoSabotear(estado, de, a, id, i) {
   if (!victima || !autor) return 'Ese local no existe.';
   if (a === de || autor.bot || victima.bot) return 'Solo se puede gastar una broma a otro jugador.';
   if (!sabotajesPermitidos(estado)) return 'En esta calle no se permiten sabotajes.';
+  if (sonAliados(estado, de, a, i)) return 'Sois aliados: entre vosotros no hay bromas.';
   if (!atento(victima, i)) return 'Ahora no está: sería jugar sucio.';
   if (sabotajeActivo(victima)) return 'Ya tiene bastante con lo que tiene.';
   const recientes = (victima.sabotajes?.recibidos ?? []).filter((r) => r.intervalo > i - VENTANA).length;
@@ -372,6 +378,46 @@ export function arreglarSabotaje(local, { uid, modo, resultado } = {}, { interva
   return null;
 }
 
+/**
+ * ¿Puede el local `de` arreglarle a `a` (índices) el sabotaje que tiene? null si puede; si no, el motivo. No muta nada.
+ * Quien gastó la broma no puede: así nadie la hace para limpiarla. Se mira en sus propios `enviados`, que solo ve él: ese
+ * rechazo no lo delata ante nadie, y los demás nunca reciben nada que dependa del autor.
+ */
+export function motivoNoEcharMano(estado, de, a) {
+  const motivo = motivoNoVecino(estado, de, a);
+  if (motivo) return motivo;
+  if (!sabotajesPermitidos(estado)) return 'En esta calle no se permiten sabotajes.';
+  const activo = sabotajeActivo(estado.locales[a]);
+  if (!activo) return 'Ahora mismo no le hace falta ayuda.';
+  const mia = (estado.locales[de].sabotajes?.enviados ?? []).some((e) => e.a === a && e.id === activo.id && e.intervalo === activo.inicio);
+  return mia ? 'Esa broma es cosa tuya: que la arregle otro.' : null;
+}
+
+/**
+ * Acción `echarMano` { objetivo (índice del local), uid (del sabotaje), resultado: 'bien' | 'perfecto' }: arregla jugando el
+ * sabotaje de otro, que gana la misma protección que si lo hubiera arreglado él. No da dinero. A quien ayuda le quita
+ * MANO_MALA_FAMA puntos de mala fama y le cuenta como mérito, una vez cada ESPERA_MANO. También vale si el otro no está.
+ */
+export function echarMano(local, { objetivo, uid, resultado } = {}, contexto = {}) {
+  if (!contextoDeCalle(local, contexto)) return 'Ahora no se puede echar una mano.';
+  const { estado, indice, intervalo: i } = contexto;
+  const motivo = motivoNoEcharMano(estado, indice, objetivo);
+  if (motivo) return motivo;
+  const victima = estado.locales[objetivo];
+  const activo = sabotajeActivo(victima);
+  if (activo.uid !== uid) return 'Ese sabotaje ya no está.';
+  if (resultado !== 'bien' && resultado !== 'perfecto') return 'El resultado del minijuego no es válido.';
+  if (i - activo.inicio < (SABOTAJES[activo.id]?.minimo ?? 0)) return 'Espera, que aún está fresca.';
+  cerrarSabotaje(victima, i, resultado === 'perfecto' ? 'perfecto' : 'limpio', indice);
+  const v = asegurarVecindad(local);
+  if (!v.mano || i >= v.mano.ultima + ESPERA_MANO) {
+    v.mano = { veces: (v.mano?.veces ?? 0) + 1, ultima: i };
+    const puntos = malaFama(local, i);
+    if (puntos > 0) asegurarSabotajes(local).malaFama = { valor: Math.max(0, puntos - MANO_MALA_FAMA), desde: i };
+  }
+  return null;
+}
+
 /** Acción `comprarDefensa` { id } (datos/defensas.js). */
 export function comprarDefensa(local, { id } = {}, { estado, intervalo: i } = {}) {
   if (local.bot) return 'Los vecinos automáticos no compran defensas.';
@@ -411,8 +457,9 @@ const sinAutor = ({ de, ...resto }) => resto;
 /**
  * Un local tal como lo puede ver OTRO jugador: sin lo que ha enviado, sin a quién ha grabado su cámara, sin sus
  * revanchas y sin la alarma mientras se rearma (en la fachada no se ve). No muta el local; los bots, tal cual.
+ * quien: índice del que mira, para dejarle ver la alianza que le han propuesto a él (y solo esa).
  */
-export function vistaParaVecino(local, i) {
+export function vistaParaVecino(local, i, quien = null) {
   if (local.bot || !local.sabotajes) return local;
   const s = local.sabotajes;
   const vista = {
@@ -423,5 +470,6 @@ export function vistaParaVecino(local, i) {
     const { alarma, ...resto } = local.defensas;
     vista.defensas = defensaLista(local, 'alarma', i) ? { ...resto, alarma: { lista: 0 } } : resto;
   }
+  if (local.vecindad) vista.vecindad = vistaVecindad(local.vecindad, quien);
   return vista;
 }

@@ -408,7 +408,7 @@ body.tactil .muestra { min-height: 2.75rem; min-width: 2.75rem; }
 .barra-cuota { height: 7px; background: #efe6d4; border-radius: 4px; margin-top: 0.3rem; overflow: hidden; }
 .barra-cuota span { display: block; height: 100%; background: linear-gradient(90deg, var(--oliva-claro), var(--oliva)); }
 .fila-local > div:not(.fila-botones) { flex: 1; min-width: 0; }
-.fila-local .ver-dentro, .fila-local .broma { padding: 0.2rem 0.55rem; font-size: 0.75rem; flex-shrink: 0; }
+.fila-local .ver-dentro, .fila-local .broma, .fila-local .vecino { padding: 0.2rem 0.55rem; font-size: 0.75rem; flex-shrink: 0; }
 /* Botones de la fila (ver por dentro, gastar una broma): en columna a la derecha; en el móvil, a todo el ancho. */
 .fila-local > .fila-botones { flex: 0 0 auto; align-self: center; display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; }
 .fila-local .broma:disabled { opacity: 0.6; }
@@ -1104,7 +1104,7 @@ body.tactil .casilla-regla > span { display: flex; align-items: center; min-heig
 .lista-revanchas { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .lista-revanchas li { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; font-size: 0.88rem; }
 .lista-revanchas .boton { flex: none; min-height: 2.2rem; }
-body.tactil .lista-revanchas .boton, body.tactil .fila-local .broma, body.tactil .fila-local .ver-dentro { min-height: 2.75rem; }
+body.tactil .lista-revanchas .boton, body.tactil .fila-local .broma, body.tactil .fila-local .vecino, body.tactil .fila-local .ver-dentro { min-height: 2.75rem; }
 
 /* Opiniones: reseña dudosa */
 .resena-dudosa { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -1135,7 +1135,7 @@ dialog.dialogo-sabotaje[open] { display: flex; }
 .sab-cabecera { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.8rem 0.7rem 1rem; color: #fff; background: linear-gradient(#7a4a63, #4a2a35); border-bottom: 3px solid var(--madera); flex: none; }
 .sab-cabecera h2 { margin: 0; flex: 1; font-size: 1.15rem; line-height: 1.25; }
 body.tactil .sab-cerrar { width: 2.75rem; height: 2.75rem; flex: none; }
-#sabotear-cuerpo, #arreglo-cuerpo { padding: 0.8rem 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+#sabotear-cuerpo, #arreglo-cuerpo, #vecinos-cuerpo { padding: 0.8rem 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .sab-prueba { margin: 0; background: #e8f1ff; color: #1d3a63; border: 2px dashed #7aa2d8; border-radius: 10px; padding: 0.45rem 0.7rem; font-size: 0.86rem; }
 .sab-objetivo p { margin: 0; }
 .sab-defensas { list-style: none; padding: 0; margin: 0.3rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
@@ -1149,6 +1149,7 @@ body.tactil .sab-cerrar { width: 2.75rem; height: 2.75rem; flex: none; }
 .sab-texto small { color: var(--gris); font-size: 0.76rem; display: block; margin-top: 0.15rem; }
 .sab-texto .sab-motivo { color: var(--tinta); background: #f1e7d6; border-radius: 8px; padding: 0.3rem 0.5rem; margin-top: 0.35rem; }
 .sab-item .boton { min-height: 2.75rem; min-width: 5.2rem; }
+.vec-botones { display: flex; flex-direction: column; gap: 0.35rem; }
 .sab-grupo { display: flex; flex-direction: column; gap: 0.4rem; }
 .sab-grupo-titulo { margin: 0.2rem 0 0; font-size: 0.9rem; color: var(--gris); text-transform: uppercase; letter-spacing: 0.03em; position: sticky; top: -1px; z-index: 1; background: var(--crema); padding: 0.2rem 0; }
 .sab-pie { margin: 0; }
@@ -1178,6 +1179,23 @@ body.tactil .sab-cerrar { width: 2.75rem; height: 2.75rem; flex: none; }
   dialog.dialogo-sabotaje .botones-dialogo { flex-direction: column-reverse; }
   dialog.dialogo-sabotaje .botones-dialogo .boton { width: 100%; }
   .fila-local { flex-wrap: wrap; }
-  .fila-local > .fila-botones { flex-direction: row; flex: 1 1 100%; }
-  .fila-local > .fila-botones .boton { flex: 1 1 0; }
+  .fila-local > .fila-botones { flex-flow: row wrap; flex: 1 1 100%; }
+  .fila-local > .fila-botones .boton { flex: 1 1 7.5rem; }
+  .vec-botones { grid-column: 1 / -1; flex-flow: row wrap; }
+  .sab-item .vec-botones .boton { flex: 1 1 7rem; justify-content: center; }
 }
+
+/* Buen vecino (js/ui/panelVecinos.js): el diálogo reutiliza las piezas .sab-* con la cabecera en verde */
+.dialogo-vecinos .sab-cabecera { background: linear-gradient(#6f7f3f, #48552a); }
+.sab-texto .vec-ahora { color: var(--tinta); }
+.vec-hecho { margin: 0; background: #f1f8ec; border: 2px solid #9cc78a; border-radius: 10px; padding: 0.45rem 0.7rem; font-size: 0.92rem; }
+.vec-hecho small { color: var(--gris); }
+.vec-carta { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; font-size: 0.9rem; }
+.vec-carta caption { text-align: left; font-weight: 600; padding: 0 0 0.4rem; }
+.vec-carta th, .vec-carta td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--borde); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vec-carta th:first-child { text-align: left; white-space: normal; font-weight: 500; }
+.vec-carta th small { display: block; color: var(--gris); font-weight: 400; }
+.vec-carta tfoot th, .vec-carta tfoot td { border-bottom: 0; font-weight: 600; }
+.etiqueta.vecino-alianza { background: #e6edd0; color: #3f4b1f; }
+.etiqueta.vecino-recomendado { background: #fff1c2; color: #6d4c00; }
+.etiqueta.vecino-mano { background: #dcecf5; color: #1d4560; }

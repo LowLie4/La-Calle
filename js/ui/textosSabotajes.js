@@ -171,6 +171,10 @@ const MOTIVOS = [
     ayuda: 'El anfitrión de la calle los tiene apagados. Solo él puede permitirlos (pestaña Calle).',
   },
   {
+    tipo: 'aliados', icono: '🤝', coincide: /^Sois aliados: entre vosotros no hay bromas\.$/,
+    ayuda: 'Mientras dure la alianza no podéis gastaros bromas. Se rompe desde «Buen vecino», y tarda un día de juego en acabar.',
+  },
+  {
     tipo: 'ausente', icono: '💤', coincide: /^Ahora no está: sería jugar sucio\.$/,
     ayuda: 'No se le puede gastar una broma a quien no está jugando. Cuando vuelva, podrás.',
   },

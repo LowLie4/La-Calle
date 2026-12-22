@@ -1,7 +1,19 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.31.0';
+export const VERSION = '0.32.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.32.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Buen vecino: en una calle con amigos, junto a «Gastar una broma» (pestaña Calle y al visitar a otro jugador) hay un botón «🤝 Buen vecino» con cuatro cosas que se pueden hacer por él. Todas son gratis y ninguna mueve dinero.',
+      '🧽 Echar una mano: arréglale la broma que le hayan gastado jugando tú su minijuego. Su local queda protegido como si lo hubiera arreglado él, y a ti te quita 10 puntos de mala fama y te cuenta en la Calle (una vez al día de juego). Quien gastó la broma no puede limpiarla.',
+      '📣 Recomendarle: una vez al día de juego, los dos atraéis un 0,4 % más de gente durante 2,5 minutos.',
+      '🤝 Alianza: propónsela a otro jugador y, si acepta, no os podéis gastar bromas y atraéis un 0,3 % más de gente mientras dure. Una por persona. Romperla avisa al otro y tarda media hora real en acabar; después hay que esperar otra media hora para tener otra.',
+      '🔎 Espiar la carta: los platos que sirve y sus precios, al lado de los tuyos.',
+      'Avisos cuando te ayudan, te recomiendan o te proponen, aceptan, rechazan o rompen una alianza (también al volver, si pasó mientras no estabas), y novedades en la calle. Modo desarrollador → Sabotajes → «Ver Buen vecino», con una vecina ficticia que puede aceptar tu alianza.',
+    ],
+  },
   {
     version: '0.31.0',
     fecha: '2026-12-22',

@@ -20,7 +20,8 @@ import { estrenarSabotajes, reglaSabotajes } from './sabotajes.js';
 // 12: prestigio (local.prestigio = { estrellas, total, vueltas, mejoras } en los locales de personas, y local.linea,
 //     la línea de negocio, en todos; datos/prestigio.js y prestigio.js).
 // 13: sabotajes entre jugadores (estado.barrio.sabotaje = { activo, cambio }; local.sabotajes y local.defensas en los de
-//     personas; sabotajes.js).
+//     personas; sabotajes.js). Las acciones de buen vecino (vecinos.js) añaden estado.barrio.alianzas y local.vecindad sin subir
+//     la versión: son opcionales y, si faltan, nadie ha hecho nada (docs/sabotaje.md, sección 15).
 export const VERSION_ESTADO = 13;
 
 export function statsIniciales(intervalo) {
