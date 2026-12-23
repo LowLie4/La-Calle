@@ -547,7 +547,7 @@ en pantallas estrechas (cada prueba suelta pasó por separado).
 La segunda línea de negocio: **tienda de barrio → mercadillo → tienda grande → supermercado**. Diseño, cifras y plan por fases en
 [`docs/comercio.md`](docs/comercio.md).
 
-**Estado: fase C2 (simulación), versión 0.30.0. Todavía no se puede jugar**: prestigiar lleva, como siempre, a otro bar. Solo se
+**Estado: fases C2 a C4 (simulación, interfaz y 3D), versión 0.38.0. Todavía no se puede jugar**: prestigiar lleva, como siempre, a otro bar. Solo se
 llega con el [modo desarrollador](#modo-desarrollador) (Panel → «Ir a un local» → Comercio), en su partida de pruebas.
 
 - **Cómo funciona:** el camión llena la trastienda a las 6:00, los reponedores pasan el género a las estanterías, los clientes se
@@ -576,8 +576,15 @@ cambia (se comprobó que sus pestañas, filtros, reseñas y eventos salen idént
 - Código: `js/ui/negocio.js` (textos por línea), `escena.js` (`escenaDe`), `modeloComercio.js` (datos de las pestañas),
   `pasoALinea.js` y `T.negocio.<línea>` en `js/textos.js`. Decisiones en la [sección 12](docs/comercio.md#12-decisiones-tomadas-en-c3).
 
-**Falta:** los modelos y clientes en 3D (C4), poder llegar al prestigiar (C5)
-y los vecinos comerciantes y minijuegos propios (C6).
+**La tienda en 3D** (fase C4, 0.38.0): los 16 muebles de comercio hechos por código (con el género que se vacía y se llena según las
+existencias y un 📦 cuando queda menos del 15 %), clientes con cesta o carro que miran, hacen cola y pagan, cajeros que escanean y
+reponedores con una caja en brazos, el ambiente de cada categoría (madera y baldosa, lonas y adoquín, carriles de luz, suelo pulido y
+carteles), cuatro fachadas distintas en la calle y cinco sonidos (escáner, caja registradora, carro, camión y reposición). Con la calidad
+baja, un tercio del género y 12 clientes como mucho. La 2D no se amplía. Modo desarrollador → «Vista 3D del comercio» para fijar el llenado
+y ver los cuatro ambientes. Código: `servicioTienda.js`, `caminos.js` (compartido con el restaurante), `interior3d/modelosComercio.js` y
+`ambienteComercio.js`. Decisiones y medidas en la [sección 13](docs/comercio.md#13-decisiones-tomadas-en-c4).
+
+**Falta:** poder llegar al prestigiar (C5) y los vecinos comerciantes y minijuegos propios (C6).
 
 ## Desarrollo
 

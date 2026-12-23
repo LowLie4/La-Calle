@@ -1,7 +1,7 @@
 # Línea de comercio · Diseño técnico y de juego
 
-Estado: **C1 (0.26.0), C2 (0.30.0) y C3 (0.33.0, interfaz) hechas**: la simulación del comercio está completa y equilibrada y sus
-pestañas ya hablan de tienda (sección 12), pero ningún jugador puede llegar a él todavía (solo el modo desarrollador). Faltan el 3D (C4), la puerta de entrada (C5) y los vecinos
+Estado: **C1 (0.26.0), C2 (0.30.0), C3 (0.33.0, interfaz) y C4 (0.38.0, 3D y sonido) hechas**: la simulación del comercio está completa y equilibrada y sus
+pestañas ya hablan de tienda (sección 12) y se ve y suena en 3D (sección 13), pero ningún jugador puede llegar a él todavía (solo el modo desarrollador). Falta la puerta de entrada (C5) y los vecinos
 comerciantes y minijuegos (C6). En lo que C2 se aparta del diseño, las tablas ya llevan el valor definitivo y el porqué está en la
 [sección 11](#11-decisiones-tomadas-en-c2).
 
@@ -546,7 +546,8 @@ simular un local que no entiende. **Orden de despliegue: función de Supabase pr
 
 ### 6.2 Bots
 
-*(En C2 solo están los datos, el criterio de compra y los ganchos; que dos vecinos se pasen al comercio es de C6.)*
+*(Hecho en C6a, 0.36.0. Lo que cambió sobre este diseño, sobre todo el precio de `descuento` y el criterio de compra, está en la
+sección 15.)*
 
 - Tres estrategias: `descuento` (precio 88; cajas, reponedores y estanterías), `ultramarinos` (precio 125; frescos, cámaras y
   ambiente) y `de_todo` (precio 100; secciones y ampliaciones). Nombres propios: «Ultramarinos Remedios», «El Colmado de Rosa»…
@@ -720,7 +721,7 @@ aire libre), tienda grande (techo con carriles de luz), súper (suelo pulido, ca
   (pasa los códigos en la zona verde, sin repetir, 500), `fruta` ⚖️ (ajusta el peso pedido, 450), `carritos` 🛒 (encaja la fila de
   carros, 450) y `suelo`, compartido. El test exige que las listas de interfaz y de simulación coincidan: ambas van en el mismo PR.
 - **2D:** no se amplía. Debe cargar sin errores: `vistaInterior.js` dibuja los tipos desconocidos como una caja con su icono y
-  no llama a `servicio.js` en un comercio.
+  llama a `servicio.js` con 0 camareros en un comercio (inofensivo). Comprobado en C4 con un script (ver 13.7).
 - **Miniaturas:** `herramientas/miniaturas.mjs` genera los 16 PNG nuevos; hasta entonces, el icono del catálogo.
 
 ---
@@ -735,7 +736,7 @@ tests se escriben, y las comprobaciones manuales van en la lista de cada PR para
 | **C1** Motor por negocio (**hecha**, 0.26.0) | secciones 2.2–2.4; solo restaurante registrado | mediano (≈ 12 ficheros) | **alto**: toca todo el motor | #25 mergeado (recomendado) |
 | **C2** Simulación del comercio (**hecha**, 0.30.0) | datos, `negocios/comercio.js`, acciones, misiones, eventos, reseñas, estado v14, equilibrio | **grande** | alto: equilibrio | C1 y #25 |
 | **C3** Interfaz | textos, pestañas, Surtido, Local, tutorial, reseñas | mediano | medio | C2 |
-| **C4** 3D y sonido | modelos, `servicioTienda`, personajes, fachadas | **grande** | medio: rendimiento móvil | C2 (mejor tras C3) |
+| **C4** 3D y sonido (**hecha**, 0.38.0) | modelos, `servicioTienda`, personajes, fachadas | **grande** | medio: rendimiento móvil | C2 (mejor tras C3) |
 | **C5** Puerta de entrada | `destinoPrestigio`, elección de línea, pantalla de paso, diarias al cambiar | pequeño | **alto**: afecta a partidas reales | C3 y C4 |
 | **C6** Vida | bots comerciantes, minijuegos | mediano | medio | C5 |
 
@@ -883,9 +884,9 @@ barrio ×3 queda por debajo del 2,6 que pedía 4.1; no atasca ninguna misión, p
 ### 11.4 Lo que queda para después
 
 - **C3:** pestañas, textos, reseñas y tutorial de comercio. Hoy el modo desarrollador los enseña con textos provisionales.
-- **C4:** modelos y clientes en 3D. Hoy los muebles de comercio se ven como piezas genéricas.
+- **C4:** (hecha, 0.38.0; ver la sección 13).
 - **C5:** llegar al comercio al prestigiar.
-- **C6:** vecinos que se pasan al comercio (`techoBots` incluido) y los cuatro minijuegos propios.
+- **C6:** vecinos que se pasan al comercio (`techoBots` incluido; hecho, sección 15) y los cuatro minijuegos propios (sección 16).
 - Los pasillos de las dos primeras categorías: su tensión es cajas y género. Si se quiere que el espacio apriete antes, hay que
   tocar el tamaño de la tienda, no los precios.
 
@@ -977,6 +978,180 @@ evento y frases de reseña, antes y después, en 168 casos: cero diferencias).
   prestigio (`pedirPrestigio`, que habla de «un bar»); son de C5.
 - **Pendiente de comprobar con el navegador** (nadie lo ha abierto): el aspecto de la barra de existencias, el diálogo del paso y
   el resaltado del tutorial en móvil.
+
+---
+
+## 13. Decisiones tomadas en C4
+
+Todo lo de esta sección es 3D, sonido y escenificación: no se ha tocado `js/sim` ni la 2D. Ningún jugador llega aún al comercio (C5).
+
+### 13.1 Qué hay y dónde
+
+| Pieza | Fichero |
+|---|---|
+| Caminos compartidos (`crearCaminos`, `buscar`, `andar`…), sin cambiar el restaurante | `js/ui/caminos.js` (`servicio.js` los reexporta) |
+| Cliente, cajero y reponedor | `js/ui/servicioTienda.js` |
+| Los 16 muebles, carro, cesta, bolsa y caja de cartón | `js/ui/interior3d/modelosComercio.js` |
+| Ambiente de cada categoría | `js/ui/interior3d/ambienteComercio.js` |
+| Roles `cajero` y `reponedor` y poses `escanear`, `buscar`, `colocar` y `empujar` | `personajes.js` (`animarPose`) y `personajesModelo.js` (`poseModelo`) |
+| Texturas nuevas: baldosa, adoquín, pulido, cartel de ofertas, cartel de sección, burbuja con icono | `interior3d/texturas.js` |
+| Interior: rama de comercio | `interior3d/vista3d.js` (`actualizarTienda`, `sucesoTienda`) |
+| Fachada, acera y placa | `calle3d/vistaCalle3d.js` y `calle3d/texturasCalle.js` |
+| Sonidos `escaner`, `caja_registradora`, `carrito`, `camion`, `reponer` | `js/ui/sonido.js` |
+| Pruebas | `tests/comercio3d.test.js` |
+
+### 13.2 Cómo se hacen los modelos
+
+- Cada mueble se ensambla **una vez por tipo y calidad**: las piezas del mismo material se funden en una sola geometría (una llamada
+  de dibujo por material) y se guarda como plantilla; cada mueble de la escena es una copia que **comparte geometrías y materiales**.
+  El único coste propio de cada mueble es su género: un `InstancedMesh` con un orden de desaparición al azar (semilla = uid del
+  mueble), así que un estante que se vacía no pierde siempre lo mismo. `dispose()` libera solo ese `InstancedMesh`. La cámara fría,
+  que puede usar el modelo cargado `fridge_A`, no se guarda: se rehace en cada construcción y libera su geometría.
+- `construirObjeto(tipo, { llenado, calidad, atendida, uid })` delega aquí si el tipo es de comercio; los de restaurante no cambian
+  (un test de `construirObjeto('mesa_2')` lo vigila). Devuelve lo de siempre (`grupo`, `asientos: []`, `alturaMesa: null`, `llamas: []`,
+  `luz: null`) más `genero`, `seccion`, `fijarLlenado(f)`, `fijarAtendida(bool)`, `esCaja`, `triangulos` y `dispose()`.
+- **`llenado` por mueble** = existencias de su sección entre lo que cabe (`escena.js`); la estantería de almacén usa `reservas`. Todos los
+  muebles de una sección se ven igual de llenos: el género es de la sección, no del mueble. La vista suaviza el cambio (≈ 1 s) para que
+  una balda no «salte» al repartirse el camión.
+- **Calidad:** `baja` = un tercio del género y 12 clientes como mucho; `media` = todo el género y 28 clientes; `alta` = lo mismo que
+  media y 48 clientes (el género ya está lleno en media: no se inventa más). `CALIDADES.clientesTienda` lo recoge.
+- El indicador de las cajas (verde atendida, roja sin cajero; la de autoservicio, siempre verde) cambia de material, no de geometría.
+
+### 13.3 Medidas (script de Node, no navegador)
+
+Triángulos de la estructura de cada mueble, sin género: estantería 156, nevera 168, expositor 216, estantería de hogar 156, mesa de bazar 96,
+congelador 132, góndola 204, caja 156, caja rápida 192, autoservicio 96, cartel 50, degustación 232, almacén 156, cámara fría 104, puesto de
+fruta 240, puesto de ropa 132. **Todos por debajo de 600** (el mayor, 240). Con todo el género a la vista, el que más suma es el
+expositor de frescos con unos 1 080 triángulos de género. Un mueble son de 3 a 14 mallas (una por material).
+
+| Objeto | Triángulos | Mallas |
+|---|---|---|
+| carro / cesta / bolsa / caja de cartón | 144 / 96 / 60 / 36 | 3 / 2 / 3 / 2 |
+| cliente, cajero y reponedor chibi (respaldo) | 1 250 – 1 340 | 11 – 15 |
+| ambiente: tienda / mercadillo / grande / súper | 72 / 74 / 72 / 168 | 6 / 5 / 6 / 17 |
+
+Llamadas de dibujo teóricas de un súper lleno en calidad media (una por malla, sin contar sombras): ≈ 12 muebles de venta × 6 + 3 cajas × 12 +
+2 almacenes × 4 + 17 de ambiente + 25 de muros y suelos + 2 por cada persona con modelo (28 clientes + 2 cajeros + 2 reponedores ≈ 64) → **≈ 250**.
+Con la calidad baja (chibi de código, 12 clientes) salen del orden de 250 también, porque cada persona tiene 11 – 15 mallas pero hay menos
+gente. **No se ha medido en un navegador**: los 30 fps son lo primero que hay que comprobar (lista del PR).
+
+### 13.4 Escenificación (`servicioTienda.js`)
+
+- Mismo contrato que el del restaurante: `actualizar({ local, zonas, analisis, ocupacion, cajeros, reponedores, maxClientes, llenado }, dt)`
+  y es solo decoración (lee `analisis.puestos`, `ocupacion` y `local.existencias`; no escribe nada).
+- **Aforo visual** = `max(4, libresAccesibles / 3)` acotado por `maxClientes` (12 / 28 / 48 según calidad). Llegan nuevos mientras haya
+  menos que `ocupacion × aforo`; el que paga se va, así que el número oscila alrededor de ese objetivo. Al abrir la vista, el 70 % ya está dentro.
+- **Cliente:** entra por la puerta, coge cesta (tienda y mercadillo) o carro (tienda grande y súper), 1 – 4 paradas de 3 – 6 s, cola en la
+  caja atendida con menos gente (la caja rápida solo para quien lleva 3 artículos o menos), paga (0,55 s por artículo, entre 1,2 y 4 s) y
+  se va con bolsa. Una parada en una sección sin género da «❓» durante 1,8 s y no suma artículo; si no lleva ninguno, no hay `pago`.
+- **Cajas:** la casilla de los clientes es la de delante (o, si no, al lado o detrás) y el cajero se coloca en la que quede, preferentemente
+  detrás. Las cajas atendidas son las primeras `cajeros` (los cuenta `escena.js`: las cajas en marcha, con el dueño incluido); las de
+  autoservicio no llevan cajero. Una caja arrinconada puede quedarse sin sitio para su cajero: se usa igual, solo que sin persona.
+- **Reponedor:** espera en el pase, va al mueble de venta más vacío (por debajo del 85 % de su sección) al que no vaya otro, coloca 3 s con
+  la caja en las manos y vuelve. La trastienda no tiene caminos (zona sin mapa libre): **recoge la caja en el pase**, no dentro.
+  Cuando termina de colocar emite `reponer`; el llenado real sigue saliendo de las existencias, no de este gesto.
+- **Eventos:** `entra`, `pago { uid (de la caja), articulos }`, `escaner` (uno por artículo), `reponer` y `carrito`. La vista los convierte en
+  sonidos: `pago` → `caja_registradora` y el cobro flotante con monedas y reseña de siempre (una por cliente, no por artículo).
+- **Camión:** el sonido sale en la UI al cambiar `local.reparto` (el turno del último reparto) a un valor mayor; no se toca `js/sim`. Al
+  entrar en el local por primera vez no suena.
+- «📦» sobre cada mueble de venta cuya sección baja del 15 % (`UMBRAL_POCO_GENERO`).
+
+### 13.5 Interior por categoría
+
+Suelo de la sala: baldosa (tienda y tienda grande), adoquín (mercadillo) y pulido (súper). Encima: tienda, zócalo de madera y felpudo;
+mercadillo, dos lonas de rayas inclinadas en las paredes que no tapan la vista y dos cuerdas de banderines (una sola malla con color por
+vértice); tienda grande, carriles con tira de luz **sin techo** (un techo taparía el diorama: los carriles bajan a la altura del muro);
+súper, zócalo gris, arco de entrada con rótulo luminoso y un cartel colgante por sección (billboard: se lee con cualquier giro de la
+cámara). En `baja`, la mitad de carriles y una sola cuerda de banderines. El ambiente del restaurante no se dibuja en un comercio.
+
+### 13.6 Calle
+
+`construirLocal` queda con la parte común y dos funciones nuevas que cuelgan de la línea: `construirBaldas` (escaparate con baldas, género
+instanciado y clientes de pie) y `construirAcera` (cajones de fruta, lonas o fila de carros). La puerta cambia de anchura con la categoría
+(0,45 / 0,45 / 0,7 / 0,8 de media anchura; el escaparate se estrecha lo mismo) y es sencilla, doble o corredera de cristal. El rótulo del
+súper es más alto y ancho. El género del escaparate baja con las existencias **sin reconstruir la calle** (cambia el `count` de la malla
+cada fotograma), así que `firmaDe` solo añade la línea y los carritos. `texturaPlacaCategoria(categoria, linea)`: paleta propia, una
+bolsa de la compra y de 1 a 4 estrellas. Las molduras doradas y los faroles (restaurante de categoría alta) no se dibujan en un comercio.
+La capa de sabotajes sigue leyendo `fachada`; en un comercio `mesas` son las baldas del escaparate.
+
+Los nombres de estilo por línea («De toda la vida», «Moderno», «Granja», «Minimalista») ya los puso C3 en `textos.js` (`estilos`) y
+`js/ui/negocio.js` (`nombreEstilo`); C4 no añadió nada. Ids sin cambios.
+
+### 13.7 Cómo se ha comprobado (sin navegador)
+
+- `tests/comercio3d.test.js` (se ejecuta con el resto): presupuesto de triángulos por mueble y calidad, `count` del género según el
+  llenado, un tercio en `baja`, geometría compartida entre muebles iguales, ambientes, poses, servicio con 0 y con muchos clientes
+  (eventos `entra`, `pago`, `escaner`, `reponer`; tope de 12 con calidad baja; nadie paga sin género; sin cajero no se cobra) y los
+  caminos del restaurante tal cual (`servicio.test.js` sigue igual). Se pasó con un lanzador propio de Node, no con `node --test`.
+- Un script de Node que dibuja con la 2D `vistaInterior.js` y `vistaCalle.js` un comercio con todos los muebles nuevos: carga y dibuja sin errores.
+- `vista3d.js` y `vistaCalle3d.js` solo se han podido **cargar** (sintaxis e importaciones), no ejecutar: hacen falta WebGL y un
+  navegador. Ahí está el riesgo de esta fase.
+
+### 13.8 Modo desarrollador
+
+Sección «Clientes y estadísticas» → «Vista 3D del comercio»: llenado de las baldas fijo al 0 / 50 / 100 % (o el real) y el ambiente de
+cada una de las cuatro categorías a la fuerza, sin tocar las existencias ni la partida (`vista3d.forzarLlenado` y `forzarAmbiente`).
+
+### 13.9 Lo que queda
+
+- Medir fps y llamadas de dibujo en un móvil real; si no llega, bajar `clientesTienda` de `media` (28 → 20) o fundir las mallas de los
+  carriles y los banderines.
+- Un camión en la calle: hoy solo suena (`camion`); no hay modelo de furgoneta de reparto delante de la tienda.
+- Miniaturas de los 16 muebles (`herramientas/miniaturas.mjs`): sigue el icono del catálogo.
+
+---
+
+## 15. Decisiones tomadas en C6a
+
+Versión 0.36.0. Vecinos comerciantes: `js/sim/bots.js` (cuándo se pasan, techo), `js/sim/botsComercio.js` (qué compran) y
+`js/sim/datos/comercio/bots.js` (estrategias y nombres). Solo simulación, más el texto de la novedad en `js/ui/paneles.js`. No sube la versión
+del estado: lo único nuevo es un tipo de entrada en el registro de la calle.
+
+### 15.1 El traspaso
+
+- `aprendizDeTendero(estado)` dice a quién le toca y `pasarAlComercio(estado, k)` lo hace, en el turno de ese vecino. Cada uno decide una
+  vez por hora de juego, así que los dos se pasan en un par de horas.
+- **Nombre y estrategia** salen de la semilla de la calle con un hash, sin gastar del generador. Se salta lo que ya use alguien en la
+  calle, personas incluidas.
+- Usa el mismo `reabrir` que el prestigio: caja inicial, cero compras, cifras a cero e historial con lo que fue. No da estrellas.
+- **Novedad:** `{ tipo: 'linea', id: 'comercio', antes: 'Casa Paqui' }`. Las novedades antiguas de ese local reciben `nombre` con el de
+  entonces; si no, «Casa Paqui estrena croquetas» pasaría a decir el nombre de la tienda.
+- Si un amigo se une y ocupa el hueco de una tienda automática, otro vecino toma el relevo.
+- **No vuelve atrás.** Si no queda ninguna persona en el comercio, su techo pasa a ser el de todas las personas.
+
+### 15.2 Qué compran
+
+El criterio del restaurante no servía: las tiendas se quedaban en la categoría 0, llenas de macetas y sin sitio para la segunda caja
+(ganaban el 1–2 % que el jugador). `comprarComoTendero` hace lo siguiente:
+
+- Ordena por lo que piden las misiones, lo que frena la tienda y los pesos de la estrategia, y **ahorra** para lo mejor si está cerca.
+- Deja libre el sitio de los muebles de misión y, si no caben, vende adornos o muebles repetidos.
+- Mientras quede algo que comprar para las misiones, lo demás solo puede usar el 80 % del techo de inversión.
+- Si solo falta la fama, se vuelca en lo que luce.
+
+**`descuento` no vende todo al 88 %**, como decía la 6.2. Con todo rebajado no tenía margen para crecer: en 60 días ganaba entre el 10 y el 37 %
+que el jugador, según los pesos. Ahora solo rebaja *Básicos* (88) y el resto va al 100; sigue siendo la más barata en lo que más se compra.
+
+### 15.3 Equilibrio medido
+
+Una persona con política `razonable` en comercio y cinco vecinos, 60 días, semillas 1–8 (barrio crecido, 2,2). Cada calle tiene dos de
+las tres estrategias. Ingresos en 60 días respecto a los de la persona:
+
+| Estrategia | Calles | Ingresos |
+|---|---|---|
+| `de_todo` | 8 | 0,99 – 1,18 (media 1,08) |
+| `ultramarinos` | 4 | 0,91 – 0,99 (media 0,94) |
+| `descuento` | 4 | 0,79 – 1,12 (media 0,94) |
+
+- Todas dentro del ±25 %, sin un día en rojo ni con pérdidas, y las 16 tiendas llegan a supermercado.
+- **No barren a la persona:** en las ocho calles gana entre un 1 % menos y un 21 % más que con los cinco vecinos en restaurantes.
+- El ±25 % es del total. Por tramos de diez días hay picos (hasta 2,8 veces) porque cada uno cambia de categoría en un día distinto.
+
+### 15.4 El restaurante no cambia
+
+Con el código de C2 más solo los ficheros de C6a, `herramientas/huella-motor.mjs` da las mismas huellas en todos los escenarios sin
+personas en el comercio. Cambian a propósito los que tienen una tienda y vecinos automáticos. Escenarios nuevos: `bots-comercio-motor` y
+`bots-comercio-servidor`.
 
 ---
 

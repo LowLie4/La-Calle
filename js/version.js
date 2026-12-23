@@ -1,7 +1,20 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.37.0';
+export const VERSION = '0.38.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.38.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'La tienda ya se ve y suena en 3D (con el modo desarrollador, hasta que se pueda llegar a ella jugando). Dentro: estanterías, neveras, expositores, congeladores, góndolas, cajas, autoservicio, puestos de fruta y ropa, cámara fría y el resto de muebles, hechos por código. El género de cada balda se vacía y se llena a medida que cambian las existencias, y un 📦 avisa sobre el mueble al que le queda menos del 15 %.',
+      'Gente de tienda: los clientes entran, cogen una cesta (o un carro en la tienda grande y el súper), paran de una a cuatro veces con el brazo estirado hacia la balda, hacen cola en la caja con menos gente, pagan y se van con su bolsa; si no encuentran lo que buscaban, sale un ❓. Cada caja atendida tiene a su cajero escaneando y los reponedores, con chaleco y gorra, llevan una caja de cartón al mueble más vacío y la colocan. El cobro, las monedas y las reseñas funcionan como en el restaurante.',
+      'Cada categoría tiene su ambiente: tienda de barrio (zócalo de madera y suelo de baldosa), mercadillo (lonas, banderines y adoquín), tienda grande (carriles de luz) y supermercado (suelo pulido, carteles colgados por sección y arco de entrada).',
+      'En la calle, cada tienda tiene su fachada: escaparate con baldas y clientes de pie (el género baja con las existencias), cajones de fruta en la puerta de la tienda, dos lonas con género en el mercadillo, puerta doble en la tienda grande y puerta corredera, fila de carros y rótulo ancho en el súper. La placa de la puerta lleva una bolsa de la compra.',
+      'Sonidos nuevos, hechos por código: el pitido del escáner (como mucho uno cada 0,4 s), la caja registradora, el carro, el camión de reparto al llegar y la mercancía al reponerla.',
+      'Con calidad baja se ve un tercio del género y como mucho 12 clientes (28 en media y 48 en alta). Los muebles iguales comparten geometría y el género es una sola malla por mueble, para que el móvil no sufra.',
+      'Modo desarrollador → Clientes y estadísticas → «Vista 3D del comercio»: fijar las baldas al 0, 50 o 100 % (o dejar las reales) y ver el ambiente de cada una de las cuatro categorías. Las burbujas del minijuego de los carritos flotan sobre la puerta de la tienda.',
+    ],
+  },
   {
     version: '0.37.0',
     fecha: '2026-12-23',
