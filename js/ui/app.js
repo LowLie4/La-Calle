@@ -52,6 +52,7 @@ import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 import { crearControlador } from './minijuegos/controlador.js';
 import { crearPanelSabotajes } from './panelSabotajes.js';
 import { crearPanelVecinos } from './panelVecinos.js';
+import { crearPanelAnfitrion } from './panelAnfitrion.js';
 import { textoBoton, textoHecho, relacionCon } from './textosVecinos.js';
 import { visualDeLocal } from './sabotajeVisual.js';
 import { textoResultado, duracionReal } from './textosSabotajes.js';
@@ -209,6 +210,7 @@ let ventaPendiente = null; // uid del mueble cuya venta espera el segundo toque
 let largoPulsado = false; // un toque largo acaba de cancelar: el clic que le sigue se ignora
 let visitando = null; // índice del local que se está visitando por dentro (solo mirar), o null en el tuyo
 let sabotajes = null; // diálogos y avisos de los sabotajes entre jugadores (js/ui/panelSabotajes.js); se crea más abajo
+let anfitrion = null; // diálogo de ceder el anfitrión (js/ui/panelAnfitrion.js); se crea más abajo
 let vecinos = null; // diálogo y avisos de buen vecino (js/ui/panelVecinos.js); se crea más abajo
 let ultimoErrorAccion = null; // por qué rechazó la última acción el simulador (el diálogo de sabotear lo enseña dentro)
 const local = () => estado.locales[estado.jugador];
@@ -482,10 +484,13 @@ function actualizarBarra(ahora) {
 /** ¿El servidor de la calle es de antes de los sabotajes (estado v13)? Uno al que solo le falte el comercio (v14) sí los conoce. */
 const servidorSinSabotajes = (info) => Number.isInteger(info?.versionServidor) && info.versionServidor < 13;
 
+/** ¿Ha dicho el servidor que no conoce esa acción? (solo se sabe tras intentarla) */
+const noConoce = (info, tipo) => Boolean(info?.accionesDesconocidas?.includes(tipo));
+
 /** Lo que la pestaña Calle y Local necesitan saber de la red para los sabotajes (js/ui/paneles.js). */
 function opcionesSabotaje() {
   const info = enLinea?.info();
-  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info) };
+  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion') };
 }
 
 function renderPanel(forzar = false) {
@@ -650,6 +655,7 @@ function mensajeExito(accion, nuevo) {
       return op ? `🎨 ${T.aspecto.campos[accion.campo]}: ${op.nombre.toLowerCase()}.` : null;
     }
     case 'configurarCalle': return accion.sabotajes ? T.sabotaje.regla.hechoSi : T.sabotaje.regla.hechoNo;
+    case 'cederAnfitrion': return `👑 ${T.anfitrion.hecho(nuevo.locales[accion.objetivo]?.nombre ?? T.anfitrion.alguien)}`;
     case 'comprarDefensa': return `🛡️ Has comprado: ${DEFENSAS[accion.id]?.nombre.toLowerCase() ?? 'una defensa'}.`;
     case 'sabotear': {
       const r = textoResultado(l.sabotajes?.enviados?.at(-1), nuevo.locales[accion.objetivo]?.nombre ?? T.sabotaje.vecino);
@@ -673,17 +679,17 @@ const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'personaliza
 function sonidoDeAccion(tipo, accion = null) {
   if (tipo === 'arreglarSabotaje' && accion?.modo === 'minijuego') return; // arreglarlo jugando no cuesta nada: ya suena el «limpio» del minijuego
   if (tipo === 'subirCategoria' || tipo === 'prestigiar') { sonido.efecto('categoria'); vista3d?.celebrar(); }
-  else if (tipo === 'mejorarPrestigio' || tipo === 'recomendar' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
+  else if (tipo === 'mejorarPrestigio' || tipo === 'recomendar' || tipo === 'cederAnfitrion' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
   else if (ACCIONES_GASTO.has(tipo)) sonido.efecto('cobro');
 }
 
 // De visita en otro local solo se mira, salvo lo que se hace entre vecinos (gastarle una broma, echarle una mano,
-// recomendarlo, aliarse) y arreglar la broma que te hayan gastado: nada de eso toca tu plano ni el suyo.
-const ACCIONES_DE_VISITA = new Set(['sabotear', 'arreglarSabotaje', 'echarMano', 'recomendar', 'alianza']);
+// recomendarlo, aliarse, cederle el anfitrión) y arreglar la broma que te hayan gastado: nada de eso toca tu plano ni el suyo.
+const ACCIONES_DE_VISITA = new Set(['sabotear', 'arreglarSabotaje', 'echarMano', 'recomendar', 'alianza', 'cederAnfitrion']);
 // Las que se lanzan desde un diálogo que ya enseña el motivo si no se puede: no hace falta además un aviso flotante.
-const ERRORES_EN_DIALOGO = new Set(['sabotear', 'echarMano', 'recomendar', 'alianza']);
+const ERRORES_EN_DIALOGO = new Set(['sabotear', 'echarMano', 'recomendar', 'alianza', 'cederAnfitrion']);
 
 function ejecutar(accion) {
   ultimoErrorAccion = null;
@@ -765,6 +771,7 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'reclamarDiaria') ejecutar({ tipo: 'reclamarDiaria', id });
   else if (accion === 'comprarDefensa') ejecutar({ tipo: 'comprarDefensa', id });
   else if (accion === 'reglaSabotajes') cambiarReglaSabotajes(b.dataset.valor === 'si');
+  else if (accion === 'cederAnfitrion') anfitrion?.abrir();
   else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' });
   else if (accion === 'jugarArreglo') sabotajes.jugarArreglo(); // el minijuego de arreglo (gratis); la reseña falsa se desmiente también desde Opiniones
 });
@@ -1554,6 +1561,7 @@ Object.defineProperty(window, 'laCalle', {
       ayudar: (objetivo, resultado = 'bien') => ejecutar({ tipo: 'echarMano', objetivo, uid: sabotajeActivo(estado.locales[objetivo])?.uid ?? 0, resultado }),
       recomendar: (objetivo) => ejecutar({ tipo: 'recomendar', objetivo }),
       alianza: (paso, objetivo) => ejecutar({ tipo: 'alianza', paso, objetivo }),
+      ceder: (objetivo) => ejecutar({ tipo: 'cederAnfitrion', objetivo }), // el anfitrión de la calle
     }) } : {}),
     dispositivo: () => ({ ...dispositivo.actual(), controlesElegidos: dispositivo.controles() }),
     instalacion: () => ({ hayEvento: instalacion.hayEvento() }),
@@ -1571,6 +1579,7 @@ function fotograma() {
   minijuegos.actualizar(); // bolitas de ayuda: aparecen, caducan y muestran su aviso
   sabotajes?.actualizar(ahora); // sabotajes: avisos nuevos, aviso fijo del HUD y cuenta atrás
   vecinos?.actualizar(); // buen vecino: avisos nuevos (una propuesta, una ayuda…) y su diálogo
+  anfitrion?.actualizar(); // diálogo de ceder el anfitrión
   const l = local();
   const stats = estadisticasLocal(l);
   const minuto = minutoActual(ahora);
@@ -1660,7 +1669,8 @@ const contextoVecindario = {
   ultimoError: () => ultimoErrorAccion,
   red: () => {
     const info = enLinea?.info();
-    return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinVecinos: Boolean(info?.faltanAcciones), sinRed: Boolean(info?.ultimoError) };
+    return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinVecinos: ['echarMano', 'recomendar', 'alianza'].some((tipo) => noConoce(info, tipo)),
+      sinCeder: noConoce(info, 'cederAnfitrion'), sinRed: Boolean(info?.ultimoError) };
   },
   clave: () => (sesionDev.activa() ? 'desarrollo' : enLinea ? calleGuardada.id : 'solo'),
   avisar,
@@ -1671,6 +1681,7 @@ const contextoVecindario = {
 };
 sabotajes = crearPanelSabotajes(contextoVecindario);
 vecinos = crearPanelVecinos(contextoVecindario); // buen vecino (js/ui/panelVecinos.js; docs/sabotaje.md, sección 15)
+anfitrion = crearPanelAnfitrion(contextoVecindario); // ceder el anfitrión (docs/sabotaje.md, sección 17)
 // Nieve de Navidad (solo en temporada, 1 dic – 6 ene): ajuste «la-calle:nieve» con efecto inmediato en la calle en 3D.
 if (enTemporadaNavidena()) {
   $('nieve-campo').hidden = false;
@@ -1708,6 +1719,7 @@ function reiniciarSeguimiento() {
   ausenciaAntes = null;
   sabotajes?.reiniciar(); // otra partida: se vuelve a mirar qué sabotajes estaban ya anunciados
   vecinos?.reiniciar();
+  anfitrion?.reiniciar();
   revisarMisiones(false);
   revisarDiarias();
   anunciarEvento(false);
@@ -1771,6 +1783,7 @@ const dev = crearDesarrollador({
       if (ambiente !== undefined) vista3d?.forzarAmbiente(ambiente);
     },
     probarPaso: ({ linea }) => abrirPasoALinea({ origen: local(), destino: { linea, categoria: 0 }, prueba: true }), // «Próxima apertura»: solo se ve, no cambia la partida
+    probarAnfitrion: () => anfitrion.abrirPrueba(), // y el de ceder el anfitrión
   },
 });
 $('minijuegos-ajuste').value = minijuegos.activado() ? 'si' : 'no';

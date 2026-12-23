@@ -72,6 +72,16 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.32.1',
+    fecha: '2026-12-23',
+    cambios: [
+      'Ceder el anfitrión: quien manda en las reglas de la calle ya puede pasarle el puesto a otro jugador. Está en la pestaña Calle → «Reglas de la calle» → «👑 Ceder el anfitrión»: eliges a quién y lo confirmas. Es gratis, las reglas se quedan como están y solo el nuevo anfitrión puede devolverte el puesto. Los vecinos automáticos no valen.',
+      'Todos ven quién es el anfitrión en «Reglas de la calle». Al nuevo le sale un aviso, el cambio se anota en las novedades y hay que esperar 10 minutos entre un cambio y el siguiente.',
+      'Modo desarrollador → Sabotajes → «Ver «Ceder el anfitrión»», con una vecina ficticia.',
+      'Hay que volver a desplegar la función de Supabase antes de usar el botón (no hay migraciones ni cambia la versión del estado). Mientras el servidor sea el anterior, se avisa y no cambia nada.',
+    ],
+  },
+  {
     version: '0.32.0',
     fecha: '2026-12-22',
     cambios: [

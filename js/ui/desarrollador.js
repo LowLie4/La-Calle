@@ -300,7 +300,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <p class="nota">${sa.vecinosNota}</p>
         <label class="dev-check"><input type="checkbox" data-campo="vecinoBroma"${vals.vecinoBroma ? ' checked' : ''}> ${sa.vecinoBroma}</label>
         <label class="dev-check"><input type="checkbox" data-campo="vecinoPropone"${vals.vecinoPropone ? ' checked' : ''}> ${sa.vecinoPropone}</label>
-        <div class="dev-filas">${boton(sa.probarVecinos, 'probarVecinos', '', 'principal')}</div>`),
+        <div class="dev-filas">${boton(sa.probarVecinos, 'probarVecinos', '', 'principal')}</div>
+        <h4>${sa.anfitrionTitulo}</h4>
+        <p class="nota">${sa.anfitrionNota}</p>
+        <div class="dev-filas">${boton(sa.probarAnfitrion, 'probarAnfitrion', '', 'principal')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
         <h4>${tx.clientes.tienda.titulo}</h4>
@@ -575,6 +578,13 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     probarVecinos() {
       cerrarPanel();
       if (!ganchos.probarVecinos({ conBroma: Boolean(vals.vecinoBroma), propone: Boolean(vals.vecinoPropone), aliado: Boolean(vals.vecinoAliado) })) {
+        abrirPanel();
+        decir(tx.errorGeneral, true);
+      }
+    },
+    probarAnfitrion() {
+      cerrarPanel();
+      if (!ganchos.probarAnfitrion()) {
         abrirPanel();
         decir(tx.errorGeneral, true);
       }

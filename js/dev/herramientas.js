@@ -483,6 +483,8 @@ export function vecinoDePrueba(estado, { conCamara = false, conAlarma = false, c
   const i = copia.intervalo;
   delete vecino.vecindad;
   delete copia.barrio.alianzas;
+  copia.barrio.anfitrion = copia.jugador; // para probar a ceder el puesto
+  delete copia.barrio.cesion;
   if (conBroma) ponerSabotaje(copia, indice, 'mancha', i - SABOTAJES.mancha.minimo); // ya se puede limpiar
   if (aliado) copia.barrio.alianzas = [{ a: indice, b: copia.jugador, desde: i, fin: null }];
   else if (propone) vecino.vecindad = { propuesta: { a: copia.jugador, intervalo: i }, propuso: i };
