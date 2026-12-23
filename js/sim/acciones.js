@@ -215,7 +215,7 @@ function error(texto) {
  * cuándo abre y cuenta su dueño como presente, y lo de la persona (diarias, racha, minijuegos, aspecto y prestigio,
  * que además da sus ventajas de apertura, y sus sabotajes). Muta `local`. `intervalo`: el de la acción, si se sabe.
  */
-function reabrir(local, nuevo, estilo, intervalo, extra = {}) {
+export function reabrir(local, nuevo, estilo, intervalo, extra = {}) {
   const otraLinea = idNegocio(nuevo) !== idNegocio(local);
   const anterior = {
     ...(idNegocio(local) === LINEA_RESTAURANTE ? {} : { linea: idNegocio(local) }), // sin el campo, un restaurante
