@@ -23,14 +23,15 @@ Cada uno se puede apagar. La lista está en `TIPOS_AVISO` (`servidor/textoAviso.
 | `libre` | Un vecino te ha arreglado la broma; la broma se ha terminado | Local | Solo la ayuda | 5 min |
 | `alianza` | Te proponen, aceptan, rechazan o rompen una alianza; te han recomendado | Calle | Sí | 5 min |
 | `chat` | Mensajes nuevos en el chat | Chat | Sí | 10 min |
-| `misiones` | Misión cumplida, misión diaria por cobrar, ya puedes subir de categoría o abrir otro negocio | Misiones | No | 15 min |
+| `misiones` | Misión cumplida, misión diaria por cobrar, ya puedes subir de categoría o abrir otro negocio | Misiones | No | 60 min |
 | `local` | Tu local ha cerrado por llevar demasiado tiempo sin ti | Local | No | 60 min |
 
 **Privacidad.** Un aviso se ve en la pantalla bloqueada: nunca dice **quién** ha hecho nada (ni en una broma grabada por la cámara) ni
 el texto de un mensaje. Quién ha sido, si se puede saber, se ve dentro del juego.
 
 **Agrupar.** Dentro de la espera de su tipo, la capa 1 junta lo que llega y lo enseña en un solo aviso al cumplirse («3 mensajes
-nuevos»); la capa 2 no manda más. Cada tipo usa siempre la misma etiqueta (`la-calle-broma`…): un aviso nuevo sustituye al anterior del
+nuevos»), con el título de lo más importante; la capa 2 no manda más. Las misiones esperan una hora porque hay diarias nuevas cada media hora
+(un día de juego). Cada tipo usa siempre la misma etiqueta (`la-calle-broma`…): un aviso nuevo sustituye al anterior del
 mismo tipo, y si llegan los dos (el local y el del servidor) solo se ve uno.
 
 **Horario de silencio.** De 23:00 a 08:00 por defecto, en la hora de tu aparato. Lo que pase entonces no se avisa ni se guarda para
@@ -64,7 +65,7 @@ Ajustes guardados en `la-calle:avisos` (clave nueva):
 
 ### 3.1. Camino
 
-1. En Ajustes, «También con el juego cerrado» pide al navegador una suscripción (`PushManager.subscribe` con la clave pública VAPID).
+1. En Ajustes, «Avisarme también con el juego cerrado» pide al navegador una suscripción (`PushManager.subscribe` con la clave pública VAPID).
 2. La web la manda a la función `sync` (`guardarSuscripcion`) con los tipos apagados, el silencio y la zona horaria.
 3. Cuando `sync` guarda una acción que afecta a otra persona, `servidor/avisos.js` busca las suscripciones del destinatario, filtra y envía.
 4. El servicio de push del navegador (Google, Mozilla, Apple o Microsoft) lo entrega y `public/sw.js` lo muestra.
@@ -125,7 +126,7 @@ Lo hace el dueño del proyecto, una sola vez. **La clave privada no se guarda en
    workflow de Pages la pasa al build como `VITE_VAPID_PUBLICA`. (En local, `VITE_VAPID_PUBLICA=…` en `.env.local`.)
 4. **Actions → Desplegar Supabase → Run workflow**: aplica la migración (`supabase db push`) y sube la función `sync`.
 5. **Actions → Publicar en GitHub Pages → Run workflow** (o cualquier push a `main`), para que la web lleve la clave pública.
-6. En el juego, con tu cuenta: **Ajustes → Avisos → Activar los avisos → También con el juego cerrado → Probar**.
+6. En el juego, con tu cuenta: **Ajustes → Avisos → Activar los avisos → «Avisarme también con el juego cerrado» → Probar**.
 
 Cambiar las claves más adelante invalida las suscripciones que haya: cada jugador se vuelve a suscribir solo al abrir el juego.
 

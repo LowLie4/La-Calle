@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.39.4';
+export const VERSION = '0.40.3';
 
 export const CHANGELOG = [
+  {
+    version: '0.40.3',
+    fecha: '2026-12-23',
+    cambios: [
+      'Avisos: el juego puede avisarte con una notificación cuando lo tienes en otra pestaña. Te han gastado una broma, un vecino te la ha arreglado, te proponen una alianza, hay mensajes en el chat, ya puedes subir de categoría o tu local ha cerrado sin ti.',
+      'Vienen apagados: se activan en Ajustes → Avisos, donde se elige de qué te avisa, el horario de silencio (de 23:00 a 08:00 si no lo cambias) y se prueban. El navegador solo pide permiso al pulsar el botón.',
+      'No molestan: como mucho uno de cada tipo cada varios minutos, juntando lo que haya llegado. Nunca dicen quién te ha gastado la broma ni lo que pone en un mensaje. Al pulsarlos se abre el juego por donde toca.',
+      'También con el juego cerrado (bromas, ayudas, alianzas y chat de las calles con amigos), cuando el servidor los tenga activados; mientras no, Ajustes lo dice y siguen llegando los demás. En iPhone y iPad hace falta instalar el juego.',
+      'Para el dueño del proyecto: hay una tabla nueva en la base de datos y hay que volver a desplegar Supabase. Las claves y los pasos están en docs/avisos.md. La simulación y las partidas guardadas no cambian.',
+    ],
+  },
   {
     version: '0.39.4',
     fecha: '2026-12-23',

@@ -70,6 +70,8 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
    nada). Tampoco trae migraciones.
    **La 0.39.3 (calles de 8 locales) exige desplegar la función para que quepan 8**: el sitio lo reparte el servidor, así que con una
    anterior la calle se queda en 6 y nada falla. Tampoco trae migraciones: `miembros.indice` ya admitía de 0 a 7.
+   **La 0.40.3 (avisos) trae una migración**, `20261223200000_suscripciones_push.sql` (tabla `suscripciones_push`), que este mismo workflow aplica antes de
+   subir la función. Sin desplegar, o sin las claves de la sección siguiente, solo faltan los avisos con el juego cerrado.
 2. **Actions → Publicar en GitHub Pages → Run workflow** (o cualquier push a `main`): el juego publicado ya lleva
    la URL y la clave, y aparece la pestaña **Amigos**.
 3. Comprueba el despliegue (sección siguiente).
@@ -94,6 +96,25 @@ SUPABASE_URL=https://<ref>.supabase.co SUPABASE_ANON_KEY=<clave anon> node herra
 Escribe una línea por comprobación (✔ bien, ✘ hay que arreglarlo, · opcional) y sale con código 1 si algo
 falla. Si ya tienes `.env.local`, también vale `export $(cat .env.local | xargs)` y lanzarlo sin más (lee
 `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`).
+
+## Avisos con el juego cerrado (Web Push)
+
+Opcional. Sin estas claves todo funciona, menos los avisos con el juego cerrado. El diseño está en [`avisos.md`](avisos.md).
+
+1. Genera el par de claves en tu ordenador. **La privada no se pone en el repositorio, en GitHub ni en ninguna nota:**
+
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+
+2. En **Supabase → Edge Functions → Secrets**, añade `VAPID_PUBLICA` (la *Public Key*), `VAPID_PRIVADA` (la *Private Key*) y, si quieres,
+   `VAPID_CONTACTO` (`mailto:` y un correo: lo ven los servicios de push si hay un problema).
+3. En **GitHub → Settings → Secrets and variables → Actions → Variables**, añade `VAPID_PUBLICA` con la **misma** clave pública.
+4. Lanza **Desplegar Supabase** (migración y función) y después **Publicar en GitHub Pages** (la web lleva la clave pública dentro).
+5. En el juego: **Ajustes → Avisos → Activar los avisos → «Avisarme también con el juego cerrado» → Probar**.
+
+Si algo falla, Ajustes dice qué: el servidor no tiene las claves, son distintas de las de la web, o no has entrado con tu cuenta. Los envíos que
+fallan salen en **Edge Functions → sync → Logs** como «Aviso sin enviar».
 
 ## Quién es el anfitrión de una calle
 
