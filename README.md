@@ -193,6 +193,15 @@ tecla **B**) y se abre un minijuego de 10 a 20 segundos en un diálogo. **Esc** 
   veces: botón, Espacio o Intro), 🥂 *camarero* (mantener la copa de la bandeja en la zona verde: mover el ratón o el
   dedo a un lado, o ← →), 💶 *cliente* (cobrar y dar el cambio exacto con monedas y billetes: tocar, o teclas 1–6 e
   Intro), 🧹 *suelo* (fregar 4 o 5 manchas: arrastrar, o flechas) y 🧯 *sartén* (apagar las llamas pulsando rápido).
+- **Los cuatro propios del comercio** (0.37.0; en una tienda salen estos y *suelo*, que es de las dos líneas; en el
+  restaurante no salen ni se cobran, y los suyos no se cobran en la tienda, salvo *suelo*). Cada uno tiene su lógica
+  pura sin DOM, con `DIFICULTAD` retocable, en `js/ui/minijuegos/<id>Logica.js`: 🥫 *reponer* (500; cada producto, a la
+  balda de su sección antes de que acabe el tiempo: teclas 1–4, o flechas y Espacio; las baldas llevan símbolo además de
+  color), 📟 *escaner* (500; pasar cada código de la cinta por la zona verde una sola vez: Espacio o Intro, o el botón),
+  ⚖️ *fruta* (450; echar y quitar peso en la báscula, un toque afina y mantener acelera: ↑ ↓ y Espacio, o los botones) y
+  🛒 *carritos* (450; empujar los carros hasta la fila de huecos del aparcamiento, un puzle que siempre tiene solución, con
+  deshacer y reiniciar: flechas o WASD, botones de dirección o tocar la casilla de al lado). El cupo diario y la espera
+  entre cobros son comunes a todos. Sonidos propios: `pitido`, `bascula`, `estante` y `encaje` (`js/ui/sonido.js`).
 - **Resultado**: «perfecto», «bien» o fallo. El fallo no cuesta nada (no hay recompensa) y deja reintentar.
 - **Recompensa**: base del minijuego (400–500 céntimos en un bar de barrio) × multiplicador de la categoría
   (`escalar(base, multiplicadorLocal(local))`, como los ingresos); «perfecto» paga un 50 % más. Se registra en el
@@ -210,7 +219,7 @@ tecla **B**) y se abre un minijuego de 10 a 20 segundos en un diálogo. **Esc** 
 - **Añadir uno nuevo**: módulo con el contrato descrito en `js/ui/minijuegos/ayudas.js`, alta en
   `js/ui/minijuegos/index.js`, en `MINIJUEGOS` de `js/sim/minijuegos.js` (id y base) y en `idsMinijuegos` de su línea de
   negocio (`js/sim/datos/negocios.js`). Para probar a mano, desde la
-  consola: `laCalle.minijuegos.forzar('cocina')` saca una burbuja ya.
+  consola: `laCalle.minijuegos.forzar('cocina')` saca una burbuja ya (y `'reponer'`, `'escaner'`, `'fruta'` o `'carritos'`, los de la tienda).
 
 ## Aspecto del local
 
@@ -338,7 +347,7 @@ y pide contraseña.
     a una hora del día (avanza hasta la próxima vez que sea esa hora). El modo lleva su propio reloj; fuera del modo el
     reloj del juego es exactamente `Date.now()`.
   - 🎲 *Eventos y minijuegos*: fuerza el evento de calle de hoy y el de mañana (el de mañana se recuerda para que el cambio de
-    día no lo pise) y abre cada minijuego al momento, sin cupo diario.
+    día no lo pise) y abre cada minijuego al momento, sin cupo diario (también los cuatro del comercio, aunque el local sea un restaurante: el cobro lo rechazará, como en el juego real).
   - 😈 *Sabotajes*: recibe cualquiera de los diez sin reglas ni esperas (con o sin cámara), quítalo, pon o quita defensas, fija la
     mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas. Hay también un botón por cada
     minijuego de arreglo (los diez sabotajes) para probarlos sin sabotaje. Para ver cada efecto en 3D, recíbelo desde aquí. Y los diálogos

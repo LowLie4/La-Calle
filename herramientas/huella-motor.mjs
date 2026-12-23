@@ -20,7 +20,7 @@
 // poner o desconocida, y las funciones del motor llamadas una a una sobre esos estados. Los escenarios `sabotajes-*` solo
 // existen si el código que se mide tiene js/sim/sabotajes.js; los `vecinos-*`, si tiene js/sim/vecinos.js; y los `comercio-*` (tiendas
 // solas, una calle mixta y otra a través del servidor), si tiene js/sim/negocios/comercio.js: con uno anterior, salen como
-// «no aplicable».
+// «no aplicable». `minijuegos-comercio` (los cuatro minijuegos propios del comercio, 0.37.0), solo con código que los tenga.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -102,6 +102,9 @@ function azarDe(semilla) {
 
 /** Escenarios: nombre → (código, observar) → void. `observar(etiqueta, dato)` añade un dato a la huella. */
 export const ESCENARIOS = {};
+
+/** Los minijuegos que había antes de los del comercio (0.37.0): las acciones de azar eligen siempre entre estos seis, para que la huella no cambie al añadir más. */
+const MINIJUEGOS_BASE = ['lavaplatos', 'cocina', 'camarero', 'cliente', 'suelo', 'sarten'];
 
 const HORA = 12;
 const DIA = 288;
@@ -201,7 +204,7 @@ ESCENARIOS.acciones = (m, observar) => {
     () => ({ tipo: 'prestigiar', estilo: uno(Object.keys(ESTILOS)) }),
     () => ({ tipo: 'mejorarPrestigio', id: uno(m.dPrestigio.IDS_MEJORAS_PRESTIGIO) }),
     () => ({ tipo: 'reclamarDiaria', id: uno(['d0', 'd1', 'd2', 'bonus']) }),
-    () => ({ tipo: 'cobrarMinijuego', juego: uno(m.minijuegos.IDS_MINIJUEGOS), resultado: uno(['bien', 'perfecto']) }),
+    () => ({ tipo: 'cobrarMinijuego', juego: uno(MINIJUEGOS_BASE), resultado: uno(['bien', 'perfecto']) }),
     () => ({ tipo: 'personalizar', campo: uno(['paredes', 'suelo', 'toldo', 'rotulo', 'uniformeSala', 'uniformeCocina']), valor: uno(['base', 'azul', 'verde', 'neon', 'dorado']) }),
     () => ({ tipo: 'personalizar', campo: 'logo', icono: uno(['ninguno', 'pez', 'estrella', 'chile']), color: uno(['base', 'azul', 'rojo']) }),
     () => ({ tipo: 'renombrar', nombre: uno(['Casa Uno', ' El Dos ', 'x'.repeat(40)]) }),
@@ -494,7 +497,7 @@ ESCENARIOS['comercio-acciones'] = (m, observar) => {
     () => ({ tipo: 'guardarObjeto', uid: uid() }),
     () => ({ tipo: 'mejorarObjeto', uid: uid() }),
     () => ({ tipo: 'venderObjeto', objeto: elegir(objetos) }),
-    () => ({ tipo: 'cobrarMinijuego', juego: elegir(m.minijuegos.IDS_MINIJUEGOS), resultado: 'bien' }),
+    () => ({ tipo: 'cobrarMinijuego', juego: elegir(MINIJUEGOS_BASE), resultado: 'bien' }),
     () => ({ tipo: 'reclamarDiaria', id: elegir(['d0', 'd1', 'd2', 'bonus']) }),
     () => ({ tipo: elegir(['subirCategoria', 'prestigiar']) }),
     () => ({ tipo: 'comprarDefensa', id: elegir(m.dDefensas.IDS_DEFENSAS) }),
@@ -605,6 +608,28 @@ function observarFunciones(m, e, observar) {
   }
 }
 
+// Minijuegos propios del comercio (C6b): todos los ids, buenos y malos, cobrados en un restaurante y en una tienda de la misma calle
+// (cada línea acepta los suyos y rechaza los de la otra; el cupo diario y la espera son comunes). Solo existe en código con `reponer`.
+ESCENARIOS['minijuegos-comercio'] = (m, observar) => {
+  let e = nueva(m, 8, 0);
+  e.locales.push({ ...m.local.crearLocal('Local 1', 0), sabotajes: structuredClone(e.locales[0].sabotajes), defensas: {}, stats: m.estado.statsIniciales(e.intervalo) });
+  ponerTienda(m, e, 1, 0);
+  const ids = [...m.minijuegos.IDS_MINIJUEGOS, 'inventado'];
+  for (let dia = 0; dia < 8; dia++) {
+    for (let k = 0; k < ids.length; k++) {
+      e = m.estado.avanzar(e, e.intervalo + 20).estado;
+      for (const indice of [0, 1]) {
+        const accion = { tipo: 'cobrarMinijuego', juego: ids[(dia * 3 + k + indice) % ids.length], resultado: ['bien', 'perfecto', 'fallo'][(k + dia) % 3] };
+        const r = m.acciones.aplicarAccion(e, accion, indice);
+        observar(`dia ${dia} ${k} local ${indice}`, r.ok ? r.estado.locales[indice] : r);
+        if (r.ok) e = r.estado;
+      }
+    }
+    e = m.estado.avanzar(e, e.intervalo + 288).estado;
+  }
+  observar('final', e);
+};
+
 /** Huella de un escenario: { hash, observaciones }. */
 export async function huellaEscenario(m, nombre, detalle = null) {
   const cadena = createHash('sha256');
@@ -629,6 +654,7 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
     if (!ESCENARIOS[nombre]) throw new Error(`Escenario desconocido: ${nombre} (hay ${Object.keys(ESCENARIOS).join(', ')})`);
     if (nombre.startsWith('sabotajes-') && !m.sabotajes) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene sabotajes)`); continue; }
     if (nombre.startsWith('vecinos-') && !m.vecinos) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene buen vecino)`); continue; }
+    if (nombre === 'minijuegos-comercio' && !m.minijuegos.MINIJUEGOS?.reponer) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene los minijuegos del comercio)`); continue; }
     if (nombre.startsWith('comercio-') && !m.comercio) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene comercios)`); continue; }
     const r = await huellaEscenario(m, nombre, process.env.DETALLE === '1' ? console.log : null);
     console.log(`${nombre.padEnd(20)} ${r.hash}  (${r.observaciones} observaciones)`);

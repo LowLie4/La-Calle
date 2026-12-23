@@ -595,7 +595,7 @@ falta, si no existe). No gasta números del generador. Permite «No quedaba ni u
   imposible en la tienda. `reabrir` convierte cada `platosDia` sin hacer de la otra línea en
   `{ tipo: 'clientesDia', objetivo: floor(PISO_CLIENTES × proporción / 100) }`, sin `plato`, y vacía `stats.hoy.platos` y `cuenta.platos`.
 - **Minijuegos:** `cobrarMinijuego` valida que el juego está en `negocio.idsMinijuegos`. El cupo diario es común y de la persona.
-  En C2 solo está `suelo`; los cuatro propios, en C6.
+  En C2 solo está `suelo`; los cuatro propios llegaron en C6b (sección 16).
 - **Ausencia:** sin cambios. Con el local cerrado no se venden ni reponen existencias.
 - **Prestigio** (leyendo el código del PR #25):
 
@@ -888,3 +888,70 @@ barrio ×3 queda por debajo del 2,6 que pedía 4.1; no atasca ninguna misión, p
 - **C6:** vecinos que se pasan al comercio (`techoBots` incluido) y los cuatro minijuegos propios.
 - Los pasillos de las dos primeras categorías: su tensión es cajas y género. Si se quiere que el espacio apriete antes, hay que
   tocar el tamaño de la tienda, no los precios.
+
+---
+
+## 16. Decisiones tomadas en C6b
+
+Versión 0.37.0. Los cuatro minijuegos propios del comercio. Ninguna acción nueva, ningún cambio de estado ni de migraciones: solo
+cuatro ids nuevos en `cobrarMinijuego`.
+
+### 16.1 Registro y validación
+
+- `js/sim/minijuegos.js`: `reponer` (500), `escaner` (500), `fruta` (450) y `carritos` (450) entran en `MINIJUEGOS`; `IDS_MINIJUEGOS`
+  sigue siendo «todos los ids» y `MINIJUEGOS_PROPIOS_COMERCIO` lista los cuatro. `idsMinijuegos` del comercio pasa de `['suelo']` a
+  `['suelo', 'reponer', 'escaner', 'fruta', 'carritos']`; el del restaurante no cambia.
+- `cobrarMinijuego` no cambió una línea: ya validaba con `datosNegocio(local).idsMinijuegos`. El efecto es el pedido: el restaurante
+  rechaza los cuatro («Ese minijuego no existe.») y la tienda rechaza los cinco del restaurante; `suelo` vale en las dos. Igual en el
+  navegador y en el servidor (es la misma función). El cupo diario (4 al día) y la espera (30 intervalos) siguen siendo de la persona y
+  comunes a todos los juegos.
+- **Huella del motor:** `herramientas/huella-motor.mjs` elegía el minijuego de las acciones al azar entre `IDS_MINIJUEGOS`; con diez
+  ids en vez de seis, los escenarios `acciones` y `comercio-acciones` habrían cambiado sin que cambiara el restaurante. Ahora eligen entre
+  los seis de siempre (`MINIJUEGOS_BASE`). El escenario nuevo `minijuegos-comercio` cobra todos los ids, buenos y malos, en un
+  restaurante y en una tienda de la misma calle (sale «no aplicable» con código anterior).
+- `tests/negocios.test.js` comparaba `idsMinijuegos` del restaurante con `IDS_MINIJUEGOS`; ahora con los que no son propios del comercio.
+
+### 16.2 Los cuatro, en una línea cada uno
+
+Todos siguen el contrato de `js/ui/minijuegos/ayudas.js`: `iniciar(contenedor, { terminar, tactil, sonido }) → { destruir() }` y
+`terminar('perfecto' | 'bien' | 'fallo')` una sola vez. **El contrato real usa «fallo»** (el encargo decía «fatal»): un fallo no
+cobra y deja reintentar. Como los de bolita existentes, **no guardan ni retoman** (eso solo lo hacen los arreglos de sabotaje). La lógica
+está aparte, sin DOM, en `<id>Logica.js`, con `DIFICULTAD` congelada para retocar tras probar a mano y `crearJuego({ semilla })`
+determinista por semilla (la interfaz le da una al azar).
+
+| Juego | Qué hay que hacer | Perfecto | Fallo | Teclado |
+|---|---|---|---|---|
+| 🥫 `reponer` | 12 productos a su balda (4 baldas de las 6 secciones, 3 productos por balda); un error devuelve el producto y quita 2,5 s | ≤ 1 error y ≥ 8 s de sobra | se acaba el tiempo (28 s, corre desde la primera pulsación) | 1–4; flechas/WASD mueven la selección y Espacio/Intro colocan |
+| 📟 `escaner` | 10 artículos en la cinta; pulsar una vez por artículo con su código en la zona verde (el 18 % de la cinta, un 25 % más con el dedo); a veces dos casi pegados | ≤ 1 fallo | más de 3 fallos (zona vacía, repetido o artículo que se cuela) | Espacio/Intro |
+| ⚖️ `fruta` | 3 pedidos de 300–1600 g; toque = ±5 g, mantener acelera de 40 a 330 g/s en 1,5 s tras 0,3 s; margen ±25 g y 2 entregas por cliente | los tres a ±8 g y a la primera | 16 s sin servir o segundo fallo de un cliente | ↑/→/W/D echan, ↓/←/S/A quitan, Espacio/Intro entregan |
+| 🛒 `carritos` | puzle de empujar 3 carros hasta la fila de huecos (cuadrícula 7×5, 4 obstáculos); siempre resoluble | ≤ 55 s y sin reiniciar | 120 s (corre desde el primer paso) | flechas/WASD (repite al mantener), Retroceso/Z deshace, R reinicia |
+
+- **Accesibilidad:** las cuatro se juegan solo con teclado, con ratón y con el dedo (botones de al menos 44 px). Nada depende del
+  color: las baldas llevan número, símbolo y nombre; la zona del lector, la etiqueta «✓ Lector» y los artículos llevan ▼ ✔ ✖; la báscula
+  enseña la cifra y una regla con el margen marcado; los huecos del aparcamiento son «▭» y se vuelven «🛒✔» al encajar.
+- **`carritos`** se genera «al revés»: se parte de los carros ya encajados y se tira de ellos con los mismos movimientos que luego se
+  hacen empujando, así que tiene solución por construcción (`solucion` guarda esos movimientos y los tests la reproducen). Medido con una
+  búsqueda en anchura (40 semillas), la solución más corta mide entre 8 y 41 movimientos, casi siempre 13–24. No es una fila que se
+  encaja con un temporizador porque el escáner ya es un juego de reflejos.
+- **`escaner`:** cada pulsación lee el artículo más adelantado de los que están en la zona, así que con dos pegados se pulsa dos veces. Pulsar
+  con un artículo ya leído como único en la zona es «repetido» (cuenta como fallo, como pulsar en vacío).
+- Qué paga cada resultado, el cupo y los textos del registro («¡Repusiste las baldas!…») salen de la maquinaria de siempre.
+
+### 16.3 Interfaz
+
+- `controlador.js` ya ofrecía a cada línea solo sus ids (`datosNegocio(local).idsMinijuegos`): en una tienda sale uno de los cinco al
+  azar (sin repetir el anterior) y en el restaurante, uno de sus seis. Cambio mínimo: los minijuegos de bolita reciben ahora `sonido`
+  (antes solo lo recibían los arreglos).
+- Anclas de la burbuja en 3D: `estanteria`, `caja` y `frescos` buscan su mueble (`vista3d.js`, tres `case` nuevos); `entrada` (carritos) cae
+  al centro de la sala hasta que C4 coloque algo en la puerta.
+- Sonidos por código (`js/ui/sonido.js`): `pitido` (escáner), `bascula` (un «tic» cada 25 g), `estante` y `encaje`. Con otros nombres
+  que los de 8.4 (`escaner`, `carrito`, `reponer`) para no pisar lo que añada C4.
+- Modo desarrollador: ya recorría `IDS_MINIJUEGOS`, así que aparece un botón por cada uno sin tocar nada. Desde un restaurante, los cuatro
+  se abren pero el cobro se rechaza, como en el juego real.
+- CSS en `css/estilo.css` (bloque «Minijuegos propios del comercio»).
+
+### 16.4 Lo que no se ha comprobado
+
+Ningún navegador ni `npm test` (regla del proyecto). Sí: bots de Node sobre la lógica pura (300 semillas por juego: perfecto, con
+fallos, pasivo y aporreando), la búsqueda en anchura de `carritos` y la huella del motor. La interfaz DOM, el tacto, los sonidos y el
+tamaño en pantallas estrechas están sin probar: ver la lista del PR.

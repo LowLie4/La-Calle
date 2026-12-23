@@ -997,6 +997,16 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       case 'fregadero':
         if (puntoDeMueble('fregadero', 1.5, v)) return;
         break;
+      // Minijuegos propios del comercio (C6b): sobre un mueble de su sección; si no hay, en medio de la sala.
+      case 'estanteria':
+        if (['estanteria', 'gondola', 'estanteria_hogar', 'mesa_bazar'].some((t) => puntoDeMueble(t, 1.7, v))) return;
+        break;
+      case 'caja':
+        if (['caja', 'caja_rapida', 'caja_auto'].some((t) => puntoDeMueble(t, 1.5, v))) return;
+        break;
+      case 'frescos':
+        if (['expositor_fresco', 'puesto_fruta'].some((t) => puntoDeMueble(t, 1.5, v))) return;
+        break;
       case 'fogon':
         if (puntoDeMueble('fogon', 1.7, v) || puntoDeMueble('paellera', 1.7, v)) return;
         break;

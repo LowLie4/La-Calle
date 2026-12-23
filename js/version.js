@@ -1,7 +1,19 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.32.0';
+export const VERSION = '0.37.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.37.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Cuatro minijuegos propios del comercio, para ayudar a la tienda a cambio de unas monedas (los mismos límites de siempre: 4 al día y unos minutos de espera, para todos los minijuegos juntos). Salen en la tienda en vez de los del restaurante, junto con el del suelo, que es de los dos. En el restaurante no salen ni se pueden cobrar.',
+      '🥫 Reponer (500): llega una remesa de productos y hay que dejar cada uno en la balda de su sección antes de que se acabe el tiempo. Cada balda lleva número, símbolo y nombre además de su color, y un producto en la balda equivocada vuelve al carro y cuesta unos segundos. Teclas 1–4, o flechas y Espacio.',
+      '📟 Escáner (500): la cinta de la caja lleva los artículos y hay que pasar cada código por la zona verde, una sola vez. Pulsar con la zona vacía, repetir uno ya escaneado o dejar pasar un artículo son fallos (con más de tres, se pierde). A veces vienen dos casi pegados. Espacio o Intro, o el botón grande.',
+      '⚖️ Fruta (450): tres clientes piden fruta por peso. Un toque en la báscula echa poquito (o quita); mantener pulsado hace caer la fruta cada vez más deprisa, así que hay que soltar a tiempo. Después, «Entregar»: cada cliente da un margen de ±25 g y un segundo intento. Flechas o botones, y Espacio para entregar.',
+      '🛒 Carritos (450): los carros están sueltos por el aparcamiento y hay que empujarlos hasta la fila de huecos de la derecha, como un pequeño puzle. Siempre tiene solución; hay «Deshacer» (Retroceso) y «Reiniciar» (R). Flechas o WASD (mantenido, repite), botones de dirección o tocar la casilla de al lado.',
+      'Los cuatro se juegan con ratón, con el dedo o solo con el teclado, y no dependen del color. «Perfecto» paga un 50 % más. Sonidos nuevos hechos por código: pitido del escáner, báscula, balda y encaje de carros. Modo desarrollador: un botón por cada uno en «Eventos y minijuegos» y, en la consola, laCalle.minijuegos.forzar(\'reponer\') (también \'escaner\', \'fruta\' y \'carritos\').',
+    ],
+  },
   {
     version: '0.32.0',
     fecha: '2026-12-22',

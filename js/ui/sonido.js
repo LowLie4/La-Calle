@@ -12,6 +12,8 @@ export const CLAVE_SONIDO = 'la-calle:sonido';
 export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje', 'burbuja', 'frotar', 'bolsa', 'risita', 'limpio',
   // Minijuegos de arreglo de los sabotajes (S4) y avisos al recibir cada broma.
   'manotazo', 'zumbido', 'aleteo', 'chispa', 'tuerca', 'pinchazo', 'enchufe', 'papel', 'mando1', 'mando2', 'mando3', 'mando4',
+  // Minijuegos propios del comercio (C6b): escáner, báscula, balda y carros.
+  'pitido', 'bascula', 'estante', 'encaje',
   // Comercio (C4): lector de la caja, caja registradora, carro, camión de reparto y mercancía repuesta.
   'escaner', 'caja_registradora', 'carrito', 'camion', 'reponer'];
 
@@ -255,6 +257,26 @@ export function crearSonido({ contexto, almacen } = {}) {
     enchufe(d, t) {
       tono(d, { f: hz(60), f2: hz(48), t, dur: 0.07, vol: 0.2, tipo: 'square', filtro: 1800 });
       tono(d, { f: hz(84), t: t + 0.05, dur: 0.14, vol: 0.1, tipo: 'triangle' });
+    },
+    // Escáner de la caja: un pitido agudo y seco de 60 ms (el lector de códigos de barras).
+    pitido(d, t) {
+      tono(d, { f: 2350, t, dur: 0.06, vol: 0.14, tipo: 'square', filtro: 5200, ataque: 0.002 });
+    },
+    // Báscula: un «tic» corto de plástico, para cada vez que cae un puñado de fruta en el plato.
+    bascula(d, t) {
+      tono(d, { f: 1300, f2: 900, t, dur: 0.035, vol: 0.09, tipo: 'triangle', ataque: 0.002 });
+      soplo(d, { t, dur: 0.03, vol: 0.06, frec: 2800, q: 1.2 });
+    },
+    // Producto que se deja en la balda: un golpecito sordo de cartón y un roce.
+    estante(d, t) {
+      tono(d, { f: 210, f2: 120, t, dur: 0.1, vol: 0.26, tipo: 'sine' });
+      soplo(d, { t, dur: 0.05, vol: 0.1, frec: 1700, q: 0.9 });
+    },
+    // Un carro que encaja en la fila: choque metálico de rejillas y una notita de confirmación.
+    encaje(d, t) {
+      soplo(d, { t, dur: 0.08, vol: 0.18, frec: 3400, q: 2.5 });
+      tono(d, { f: 520, f2: 380, t, dur: 0.12, vol: 0.14, tipo: 'square', filtro: 2400 });
+      tono(d, { f: hz(88), t: t + 0.08, dur: 0.2, vol: 0.09, tipo: 'triangle' });
     },
     // Pasar o señalar un papel: un roce de hojas.
     papel(d, t) {
