@@ -4,7 +4,7 @@
 // restaurante.
 import { ESTRATEGIAS_COMERCIO } from './comercio/bots.js';
 
-export const BOTS_POR_CALLE = 5; // con el jugador, una calle de 6 locales
+export const BOTS_POR_CALLE = 5; // con el jugador, una calle de 6 locales (con amigos crece hasta MAX_LOCALES, calle.js)
 
 export const NOMBRES_BOTS = [
   'Casa Paqui', 'Bar El Tranvía', 'Mesón Los Arcos', 'Freiduría La Ola', 'Café Azahar', 'La Bodeguilla',

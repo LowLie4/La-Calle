@@ -5,7 +5,7 @@ clientes simulados eligen dónde comer según el precio, la fama, el menú, la e
 
 **Estado: fase 4 (calles con amigos).** Tu restaurante comparte calle con cinco vecinos que lleva la máquina;
 los clientes simulados se reparten entre todos. **Con una cuenta puedes abrir una calle e invitar a tus amigos**
-con un código: cada uno ocupa el hueco de un vecino automático y el servidor comprueba cada compra. **La calle y el interior se ven en 3D** como una maqueta, con el
+con un código (hasta 8 locales): cada uno abre el suyo y el servidor comprueba cada compra. **La calle y el interior se ven en 3D** como una maqueta, con el
 interior montado a mano. Dinero, mejoras, precios, recetas, progreso sin conexión y guardado local. El diseño completo está en
 [`docs/superpowers/specs/2026-12-17-la-calle-design.md`](docs/superpowers/specs/2026-12-17-la-calle-design.md)
 y el plan de esta fase, en [`docs/superpowers/plans/`](docs/superpowers/plans/).
@@ -61,7 +61,7 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 - Un día de juego dura **30 minutos reales**: desayunos (7–11), comidas (13–16), meriendas (17–19:30) y cenas (20:30–24).
 - Los clientes (estudiantes, oficinistas con prisa, familias, turistas y gourmets) comparan tu precio, la calidad,
   la espera, el ambiente y la fama con «comer en otra parte».
-- **La calle en 3D**: una maqueta con los seis locales en fila, peatones que entran a comer, coches, farolas y el
+- **La calle en 3D**: una maqueta con los locales en fila, peatones que entran a comer, coches, farolas y el
   paso del día a la noche. La cámara va en un raíl a lo largo de la acera: **←/→** (o **A/D**) o arrastrar la
   recorren, **Z/X** la giran un poco y la rueda (o **+/−**) acerca. Las fachadas cambian con tus mejoras (rótulo,
   toldo, guirnaldas, pizarra, terraza) y por el escaparate se ve a la gente comiendo. Clic en una fachada para ver
@@ -340,6 +340,7 @@ y pide contraseña.
     «Con todo ya construido» deja las mejoras al máximo de la categoría, todas las recetas, los muebles colocados lo mejor
     posible (cocina equipada, decoración, terraza y mesas hasta que la sala no se agobie o se llegue a las plazas que
     piden las misiones) al nivel máximo de la categoría, y dos unidades más de cada objeto en el almacén.
+    También deja la calle de pruebas con 1, 6, 7 u 8 locales, para ver una llena sin reunir a los amigos.
   - 💰 *Dinero*: +1 000, +100 000, +100 M, cantidad exacta y «dinero infinito» (pone 10 000 millones de monedas y lo
     repone si baja de mil millones).
   - 🔓 *Desbloquear todo*: recetas, mejoras al máximo, muebles, misiones cumplidas (marca los récords y construye lo que
@@ -408,15 +409,16 @@ y pide contraseña.
 
 - Pestaña **Amigos** (tecla 8): entra con tu correo (te llega un enlace, sin contraseña) o con tu cuenta de Google.
 - **Abre una calle** eligiendo cuántos vecinos automáticos quieres (de 0 a 5) y pasa a tus amigos el código de 6
-  letras o el **enlace de invitación**, o **únete** con el de otro. Cabéis hasta seis locales: cada amigo nuevo
-  abre uno al final de la calle y, si ya está llena, ocupa el hueco del vecino automático que menos ha invertido.
+  letras o el **enlace de invitación**, o **únete** con el de otro. Caben **8 locales**: cada amigo nuevo
+  abre uno al final de la calle y, si ya hay 8, ocupa el hueco del vecino automático que menos ha invertido. Ser más no quita
+  clientes: cada local trae sus paseantes (los números, en [`docs/supabase.md`](docs/supabase.md), «Calles de 8 locales»).
 - En la pestaña **Calle** ves quién está conectado (punto verde) o cuándo entró por última vez, la clasificación
   del día y la **de carrera** (categoría y lo ingresado en todos tus locales), y puedes **ver por dentro** el local
   de cualquier vecino o amigo (solo mirar; Esc para volver). Los cambios de los demás llegan al momento (Supabase
   Realtime) y, si no, cada 8 segundos.
 - **Quitar a alguien o irse:** el anfitrión (quien creó la calle) puede **quitar de la calle** a otra persona desde la pestaña Calle, y los
   demás pueden **salir de la calle** (pestañas Calle y Amigos), siempre con confirmación. Su local pasa a ser un vecino automático nuevo y
-  ese sitio lo ocupa la siguiente persona que se una. Quien sale vuelve a su partida en solitario y puede unirse otra vez con el código,
+  ese sitio lo puede ocupar otra persona: con la calle llena, la siguiente que se una. Quien sale vuelve a su partida en solitario y puede unirse otra vez con el código,
   desde cero. El anfitrión no puede salir sin ceder antes el puesto. Hace falta desplegar la función `sync` de la 0.39.2
   ([`docs/supabase.md`](docs/supabase.md)).
 - En cada calle llevas un restaurante nuevo; tu partida en solitario se queda como está y puedes volver a ella.
@@ -675,6 +677,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
     `local.sabotajes` y `local.defensas`, v13): reglas, efectos, precios y lo que se oculta a los demás (`vistaParaVecino`).
   - `vecinos.js` y `datos/vecinos.js`: acciones de buen vecino (recomendar y alianza; echar una mano está en `sabotajes.js`). Estado opcional
     `barrio.alianzas` y `local.vecindad`, sin subir la versión.
+  - `datos/calle.js`: cuántos locales caben en una calle con amigos (`MAX_LOCALES`), para el servidor y la interfaz.
   - `expulsion.js`: quitar a alguien de una calle o salir de ella (su local pasa a ser un vecino automático) y quién es el anfitrión (`esAnfitrion`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
   - `botsComercio.js` y `datos/comercio/bots.js`: lo mismo para los vecinos que se pasan al comercio.
@@ -698,7 +701,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
 - `supabase/`: `migrations/` (tablas, RLS y funciones; los cambios de base de datos van siempre en migraciones nuevas),
   `functions/sync/` (la función Edge, en Deno) y `pruebas/` (imitación de Supabase y comprobación de permisos).
 - `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, ciclo de servicio del interior en `servicio.js` y bucle principal).
-  - `calle3d/`: la calle en 3D (`vistaCalle3d.js`: edificios, cámara en raíl, peatones, coches, luz y efecto
+  - `calle3d/`: la calle en 3D (`disposicion.js`: dónde va cada local y hasta dónde se aleja la cámara; `vistaCalle3d.js`: edificios, cámara en raíl, peatones, coches, luz y efecto
     maqueta) y sus texturas hechas por código (`texturasCalle.js`).
   - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su
     versión hecha por código (`modelos.js`), personajes con modelo y animaciones (`personajesModelo.js`) con los

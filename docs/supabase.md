@@ -68,6 +68,8 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
    al pulsarlos, el juego dice que el servidor no está actualizado y los apaga. No trae migraciones.
    **La 0.32.1 (ceder el anfitrión) exige desplegar la función antes de usar el botón**: una anterior rechaza la acción (el juego lo explica y no cambia
    nada). Tampoco trae migraciones.
+   **La 0.39.3 (calles de 8 locales) exige desplegar la función para que quepan 8**: el sitio lo reparte el servidor, así que con una
+   anterior la calle se queda en 6 y nada falla. Tampoco trae migraciones: `miembros.indice` ya admitía de 0 a 7.
 2. **Actions → Publicar en GitHub Pages → Run workflow** (o cualquier push a `main`): el juego publicado ya lleva
    la URL y la clave, y aparece la pestaña **Amigos**.
 3. Comprueba el despliegue (sección siguiente).
@@ -138,6 +140,58 @@ where calle_id = '00000000-0000-0000-0000-000000000000'
 - No hay que reiniciar nada: cada jugador lo ve en la siguiente sincronización (unos segundos). A mano no salen ni el aviso ni la novedad.
 - Si el índice no fuera válido, el juego no se rompe: vuelve a contar como anfitrión el local 0.
 
+## Calles de 8 locales
+
+Desde la 0.39.3 en una calle caben 8 locales (`MAX_LOCALES`, en `js/sim/datos/calle.js`). Se crea igual que antes (el tuyo y de 0 a 5
+vecinos automáticos) y crece con cada amigo; con 8, el siguiente ocupa el del vecino automático que menos ha invertido y, si
+no queda ninguno, recibe «La calle está llena». Las calles que ya existían crecen solas en cuanto se une alguien.
+
+**Por qué 8 y no más:** es lo que ya admite la tabla (`miembros.indice between 0 and 7`). Con 9 o más harían falta otra migración y
+volver a medir todo lo de abajo.
+
+**Demanda** (4 semillas, todos personas con la política `razonable` de `herramientas/politicas.mjs`, días 6 a 15). Cada local trae sus
+paseantes y su parte de «comer en otra parte», así que la demanda ya crecía con la calle y **la simulación no se ha tocado**:
+
+| Locales | Clientes al día por local | Monedas al día por local |
+|---|---|---|
+| 1 | 505,2 | 4866 |
+| 6 | 507,1 | 4895 |
+| 7 | 506,9 | 4899 |
+| 8 | 507,7 | 4899 |
+
+A los seis que ya estaban, que lleguen uno o dos a mitad de partida les cambia menos de un 1 % en los cinco días siguientes (media de las
+semillas entre −0,5 y +0,3 %). La fama media del barrio baja de momento (entre un 3 y un 13 %, porque quien llega empieza sin fama), pero
+lo compensan los paseantes que trae.
+
+**CPU y tamaño** (medidos con Node en una máquina de desarrollo, día 20; sirven para comparar, no son los tiempos de Supabase):
+
+| | 6 personas | 8 personas | Diferencia |
+|---|---|---|---|
+| Simular 10 días | 132 ms | 175 ms | +33 % |
+| Lo mismo, con 5 vecinos automáticos (1 y 3 personas) | 526 ms | 630 ms | +20 % |
+| Sincronizar con 4 acciones | 2,2 ms | 2,8 ms | +27 % |
+| Sincronizar con 60 acciones | 2,7 ms | 3,6 ms | +33 % |
+| Estado guardado (JSON) | 46,8 KB | 62,5 KB | +34 % |
+| Estado comprimido (gzip) | 5,5 KB | 6,6 KB | +20 % |
+| Respuesta de `sync` (JSON) | 49,4 KB | 65,7 KB | +33 % |
+
+- El registro de novedades no crece: sigue en 40 entradas (unos 3 KB). El estado crece con los días (historial): con 8 personas,
+  142 KB el día 90.
+- **Puesta al día larga:** 6000 intervalos (casi 21 días) por llamada costaban hasta 1,7 s de CPU con 6 locales, vecinos
+  automáticos y la partida avanzada, y habrían sido 2,4 s con 8. Por eso con 7 u 8 locales cada llamada avanza menos (`presupuestoDe`, en
+  `servidor/sync.js`: 5142 y 4500 intervalos) y cuesta lo mismo que antes; el navegador repite hasta ponerse al día. Con 6 o menos no
+  cambia nada.
+- **Tráfico:** con el juego a la vista, cada persona sincroniza cada 8 segundos. Con 8 en vez de 6 hay un tercio más de peticiones y
+  cada respuesta pesa un tercio más: en total, alrededor de un 77 % más de datos si están todos a la vez.
+
+**Calle en 3D:** con 7 y 8 locales la cámara se aleja hasta 39,4 y 44,8 unidades (34 con 6), la proporción justa para ver la misma parte
+de la calle (el 96 % en una pantalla de 16:9). Con la cámara a 34 o menos se ve igual que antes, haya los locales que haya. Para probarla sin
+amigos: modo desarrollador → «Ir a un local» → «Locales en la calle».
+
+**Huellas del motor:** todos los escenarios de `herramientas/huella-motor.mjs` salen idénticos menos los que unen a gente a una calle que
+ya tenía 6 locales, que ahora crece (`bots-comercio-servidor` y los `expulsion-servidor-*`). Con `MAX_LOCALES = 6` esos también salen idénticos. Escenarios nuevos:
+`calle-ocho-motor` y `calle-ocho-servidor`.
+
 ## Avisos al momento (Realtime)
 
 Cuando un jugador cambia algo, avisa a los demás de su calle por **Supabase Realtime** (un mensaje *broadcast*
@@ -157,7 +211,8 @@ Qué hace, todo en la misma escritura (operación `expulsar` de `servidor/sync.j
 
 - el local de esa persona pasa a ser un **vecino automático** nuevo, y su partida en esa calle se pierde;
 - se borra su fila de `miembros`: deja de ver la calle y el chat, y su juego vuelve a la partida en solitario con un aviso;
-- su sitio lo ocupa la siguiente persona que se una con el código, aunque la calle estuviera llena.
+- queda sitio para otra persona aunque la calle estuviera llena: la siguiente que se una con el código ocupa ese local. Si aún no hay 8
+  locales, quien se une abre el suyo al final y el vecino automático se queda.
 
 No es un veto: **quien tenga el código puede volver a unirse** si hay sitio. Sus mensajes del chat se quedan.
 

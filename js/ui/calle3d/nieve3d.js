@@ -46,9 +46,10 @@ export function crearNieve(escena, { calidad = 'media', activo = true, forzado =
   let fase = 'despejado';
   let tope = COPOS_POR_CALIDAD[calidad] ?? COPOS_POR_CALIDAD.media;
   let r = null; // { geo, mat, tex, puntos, pos, vel, fas, num }
+  let ancho = CAJA.ancho;
 
   function colocar(i, cx, y) {
-    r.pos[i * 3] = cx + (Math.random() - 0.5) * CAJA.ancho;
+    r.pos[i * 3] = cx + (Math.random() - 0.5) * ancho;
     r.pos[i * 3 + 1] = y;
     r.pos[i * 3 + 2] = CAJA.z0 + Math.random() * (CAJA.z1 - CAJA.z0);
     r.vel[i] = 0.5 + Math.random() * 0.7; // m/s: caída lenta
@@ -78,7 +79,9 @@ export function crearNieve(escena, { calidad = 'media', activo = true, forzado =
     r = null;
   }
 
-  function actualizar(evento, dt, cx, noche = 0) {
+  /** lejania: 1 o más si la cámara está más lejos que en una calle de seis locales (factorLejania, disposicion.js). */
+  function actualizar(evento, dt, cx, noche = 0, lejania = 1) {
+    ancho = CAJA.ancho * lejania;
     const ciclo = nevadas.avanzar(dt);
     fase = ciclo.fase;
     const objetivo = hay && evento !== 'lluvia' ? ciclo.intensidad : 0;
@@ -96,7 +99,7 @@ export function crearNieve(escena, { calidad = 'media', activo = true, forzado =
       pos[o + 1] -= vel[i] * dt;
       pos[o] += (Math.sin(t * 0.9 + fas[i]) * 0.35 + VIENTO) * dt; // vaivén lateral y deriva del viento
       pos[o + 2] += Math.cos(t * 0.7 + fas[i] * 1.3) * 0.15 * dt;
-      if (pos[o + 1] < 0 || Math.abs(pos[o] - cx) > CAJA.ancho / 2) colocar(i, cx, CAJA.alto * (0.7 + 0.3 * Math.random()));
+      if (pos[o + 1] < 0 || Math.abs(pos[o] - cx) > ancho / 2) colocar(i, cx, CAJA.alto * (0.7 + 0.3 * Math.random()));
     }
     r.geo.attributes.position.needsUpdate = true;
     r.geo.setDrawRange(0, n);

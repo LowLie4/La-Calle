@@ -3,6 +3,9 @@
 // tiempo. Solo llaman a la simulación (crearLocal, avanzar, autocolocar…); no están dentro de js/sim porque no son
 // deterministas ni forman parte de las reglas. Nada de esto se usa con la partida real.
 import { avanzar, statsIniciales } from '../sim/estado.js';
+import { crearBots } from '../sim/bots.js';
+import { NOMBRES_BOTS } from '../sim/datos/bots.js';
+import { MAX_LOCALES } from '../sim/datos/calle.js';
 import {
   crearLocal, estadisticasLocal, limitesCapacidad, maxMejora, maxNivelObjeto,
 } from '../sim/local.js';
@@ -226,6 +229,24 @@ export function irALocal(estado, { linea = LINEA_RESTAURANTE, categoria = 0, tod
   asegurarOpiniones(nuevo);
   if (todoConstruido) construirTodo(nuevo);
   e.locales[e.jugador] = nuevo;
+  return e;
+}
+
+// ---------- Cuántos locales tiene la calle ----------
+
+/**
+ * Deja la calle de pruebas con `total` locales (de 1 a MAX_LOCALES), para ver una de 7 u 8 sin reunir a los amigos: añade
+ * al final vecinos automáticos con nombres que no estén ya o quita los últimos. El tuyo no se toca nunca.
+ */
+export function fijarLocales(estado, total) {
+  if (!Number.isInteger(total) || total <= estado.jugador || total > MAX_LOCALES) throw new Error(`La calle tiene de 1 a ${MAX_LOCALES} locales.`);
+  const e = clon(estado);
+  e.locales.length = Math.min(e.locales.length, total);
+  e.registro = e.registro.filter((r) => r.local < total && (r.con === undefined || r.con < total));
+  if (e.barrio.alianzas) e.barrio.alianzas = e.barrio.alianzas.filter((x) => x.a < total && x.b < total);
+  const nombres = new Set(e.locales.map((l) => l.nombre));
+  const nuevos = crearBots(e.semilla, statsIniciales(e.intervalo), NOMBRES_BOTS.length).filter((l) => !nombres.has(l.nombre));
+  while (e.locales.length < total) e.locales.push(nuevos.shift());
   return e;
 }
 

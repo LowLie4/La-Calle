@@ -21,10 +21,10 @@ import { T } from '../js/textos.js';
 
 const T0 = EPOCA_MS + 400 * 24 * 3600 * 1000 + 13 * 3600 * 1000;
 const ms = (intervalos) => T0 + intervalos * MS_POR_INTERVALO;
-const AMIGOS = ['beto', 'cris', 'dani', 'eva', 'fede'];
+const AMIGOS = ['beto', 'cris', 'dani', 'eva', 'fede', 'ines', 'juan'];
 
-/** Calle llena de personas: Ana (la anfitriona, local 0) y tantos amigos como se pida, en los locales 1, 2… */
-async function calleDePersonas(cuantos = 5) {
+/** Calle solo de personas: Ana (la anfitriona, local 0) y tantos amigos como se pida, en los locales 1, 2… Sin decir cuántos, llena. */
+async function calleDePersonas(cuantos = MAX_LOCALES - 1) {
   const almacen = crearAlmacenMemoria();
   const c = await atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle Mayor', nombreLocal: 'Casa Ana', bots: 0, sabotajes: true }, T0, 31);
   for (const u of AMIGOS.slice(0, cuantos)) {
@@ -210,8 +210,8 @@ test('avisosDeVecinos: no se vuelve a anunciar la recomendación de quien ya no 
 
 // ---------- Servidor ----------
 
-test('calle llena de seis personas: tras quitar a una, otra ocupa su sitio con un local limpio', async () => {
-  const { pedir, codigo, almacen, guardado, calle } = await calleDePersonas(5);
+test('calle llena de personas: tras quitar a una, otra ocupa su sitio con un local limpio', async () => {
+  const { pedir, codigo, almacen, guardado, calle } = await calleDePersonas();
   const unirse = (t) => atender(almacen, 'gus', { op: 'unirse', codigo, nombreLocal: 'Casa Gus' }, t);
   await assert.rejects(unirse(ms(5)), { estadoHttp: 409, message: 'La calle está llena.' });
   // Cris (local 2) tiene una partida hecha.
@@ -227,7 +227,7 @@ test('calle llena de seis personas: tras quitar a una, otra ocupa su sitio con u
   assert.equal(r.estado.intervalo, intervaloDesdeMs(ms(10)), 'con la calle al día');
   assert.ok(r.estado.locales[2].bot);
   assert.equal(r.estado.locales.length, MAX_LOCALES);
-  assert.deepEqual(r.miembros.map((m) => m.indice), [0, 1, 3, 4, 5]);
+  assert.deepEqual(r.miembros.map((m) => m.indice), [0, 1, 3, 4, 5, 6, 7]);
   assert.ok(r.miembros.every((m) => !('usuario' in m)));
   // Quien ya no está no puede hacer nada, ni ver la calle en su lista.
   for (const p of [{ op: 'sincronizar', acciones: [] }, { op: 'listarMensajes' }, { op: 'enviarMensaje', texto: 'eh' }, { op: 'expulsar', objetivo: 2 }]) {
@@ -289,7 +289,7 @@ test('solo el anfitrión, solo a personas y nunca a sí mismo: si no, la calle n
 });
 
 test('repetir la petición no hace nada más, y no quita a quien haya llegado después', async () => {
-  const { pedir, calle, codigo, almacen } = await calleDePersonas(5);
+  const { pedir, calle, codigo, almacen } = await calleDePersonas();
   await pedir('ana', { op: 'expulsar', objetivo: 3, nombre: 'Bar dani' });
   const antes = structuredClone(calle());
   const r = await pedir('ana', { op: 'expulsar', objetivo: 3, nombre: 'Bar dani' }, ms(12));
@@ -372,7 +372,7 @@ test('una sincronización a medias de quien quitan no reabre su local', async ()
 });
 
 test('arreglos: un local sin miembro (borrado a mano) y un miembro que nunca abrió su local', async () => {
-  const { almacen, pedir, calle, codigo } = await calleDePersonas(5);
+  const { almacen, pedir, calle, codigo } = await calleDePersonas();
   calle().miembros.delete('eva'); // como borrar su fila de `miembros` en Supabase
   await assert.rejects(atender(almacen, 'gus', { op: 'unirse', codigo, nombreLocal: 'Casa Gus' }, ms(10)), { estadoHttp: 409 }, 'con eso no basta');
   await pedir('ana', { op: 'expulsar', objetivo: 4, nombre: 'Bar eva' });

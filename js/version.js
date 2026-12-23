@@ -11,6 +11,17 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.39.3',
+    fecha: '2026-12-23',
+    cambios: [
+      'En una calle con amigos caben ahora 8 locales (antes, 6). Las calles que ya existen también crecen: quien se una con el código abre su local al final de la calle y nadie pierde el suyo. Con 8 locales, el siguiente se queda el del vecino automático que menos ha invertido; si los 8 son de personas, la calle está llena.',
+      'No tocas a menos clientes por ser más: cada local trae sus propios paseantes. Las calles de 6 o menos, y la partida en solitario, siguen exactamente igual.',
+      'La calle en 3D se aleja más cuando hay 7 u 8 locales, para que se siga viendo casi entera; la niebla, las sombras, la lluvia, la nieve y las guirnaldas llegan igual de lejos.',
+      'Modo desarrollador: en «Ir a un local» se puede poner la calle de pruebas a 1, 6, 7 u 8 locales, para verla sin reunir a los amigos.',
+      'Hay que volver a desplegar la función de Supabase para que quepan 8; con el servidor anterior, la calle se queda en 6. Sin cambios en la base de datos ni en las partidas guardadas.',
+    ],
+  },
+  {
     version: '0.39.2',
     fecha: '2026-12-23',
     cambios: [

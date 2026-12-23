@@ -56,12 +56,12 @@ async function entrar(p, email, { yaAbierta = false } = {}) {
 const esperarCalle = (p) => p.waitForFunction(() => window.laCalle?.enLinea()?.ultimaSync, null, { timeout: 20000 });
 
 try {
-  // 1. Ana entra con su correo y abre una calle con 3 vecinos automáticos (de 6 sitios: quedan 2 para amigos).
+  // 1. Ana entra con su correo y abre una calle con 3 vecinos automáticos (de 8 sitios: quedan 4 para amigos).
   const ana = await jugador();
   assert.match(await ana.textContent('#pestanas'), /Amigos/);
   await entrar(ana, 'ana@prueba.es');
   await ana.screenshot({ path: 'capturas/10-amigos.png' });
-  assert.equal(await ana.inputValue('form[data-amigos="crear"] select[name="bots"]'), '5', 'por defecto, la calle llena de vecinos');
+  assert.equal(await ana.inputValue('form[data-amigos="crear"] select[name="bots"]'), '5', 'por defecto, los vecinos de siempre');
   await ana.fill('form[data-amigos="crear"] input[name="nombreCalle"]', 'Calle del Olmo');
   await ana.fill('form[data-amigos="crear"] input[name="nombreLocal"]', 'Casa Ana');
   await ana.selectOption('form[data-amigos="crear"] select[name="bots"]', '3');
@@ -155,7 +155,7 @@ try {
   await cris.waitForURL(URL);
   await esperarCalle(cris);
   const indiceCris = (await estadoDe(cris)).jugador;
-  assert.equal(indiceCris, 5, 'la calle ya tiene sus 6 locales');
+  assert.equal(indiceCris, 5, 'Cris se pone al final de la calle');
   const avisosAntes = (await ana.evaluate(() => window.laCalle.enLinea())).avisosRecibidos;
   cris.once('dialog', (d) => d.accept('Freiduría La Ola de Cris'));
   await cris.click('#nombre-local');

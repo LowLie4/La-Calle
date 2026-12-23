@@ -912,7 +912,7 @@ en `expulsar` (`servidor/sync.js`); la interfaz, en `js/ui/panelExpulsion.js`, `
 
 - Nuevo de verdad (`crearBots`), con la semilla de la partida, el sitio y el intervalo: un nombre que no lleve nadie en la calle, tampoco quien se va, y otra
   estrategia que las demás si puede ser. **Siempre un restaurante**, aunque el local fuera un comercio: lo son todos los vecinos de una calle.
-- Al no haber invertido nada, es el primero que `huecoLibre` da a quien se une.
+- Al no haber invertido nada, con la calle llena es el primero que `huecoLibre` da a quien se une (con menos de 8 locales, la calle crece: 0.39.3).
 
 **Lo que tenía a medias con los demás**
 
