@@ -559,6 +559,9 @@ llega con el [modo desarrollador](#modo-desarrollador) (Panel → «Ir a un loca
   fama del barrio.
 - **Sabotajes:** los comercios no entran, ni como víctima ni como autor.
 - **Estado (v14):** `existencias`, `reservas` y `reparto` en los locales de comercio. Las partidas v13 cargan sin cambiar una cifra.
+- **Vecinos comerciantes** (C6a, 0.36.0): cuando una persona abre una tienda, los dos vecinos automáticos que menos han invertido cierran
+  su restaurante y abren la suya (como mucho dos, y no vuelven atrás). Tres estrategias, y un techo de inversión que sale de las personas con
+  comercio. Decisiones y medidas en la [sección 15](docs/comercio.md#15-decisiones-tomadas-en-c6a).
 - **Equilibrio** (jugador razonable, 8 semillas y 3 barrios): 3,6 / 8,8 / 13,5 / 18,5 días por categoría, 44,4 en total.
 
 **Comercio al día** (fase C3, interfaz, 0.33.0): con un comercio activo todas las pestañas hablan de tienda; el restaurante no
@@ -584,7 +587,7 @@ baja, un tercio del género y 12 clientes como mucho. La 2D no se amplía. Modo 
 y ver los cuatro ambientes. Código: `servicioTienda.js`, `caminos.js` (compartido con el restaurante), `interior3d/modelosComercio.js` y
 `ambienteComercio.js`. Decisiones y medidas en la [sección 13](docs/comercio.md#13-decisiones-tomadas-en-c4).
 
-**Falta:** poder llegar al prestigiar (C5) y los vecinos comerciantes y minijuegos propios (C6).
+**Falta:** poder llegar al prestigiar (C5).
 
 ## Desarrollo
 
@@ -650,6 +653,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   - `vecinos.js` y `datos/vecinos.js`: acciones de buen vecino (recomendar y alianza; echar una mano está en `sabotajes.js`). Estado opcional
     `barrio.alianzas` y `local.vecindad`, sin subir la versión.
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
+  - `botsComercio.js` y `datos/comercio/bots.js`: lo mismo para los vecinos que se pasan al comercio.
 - `js/ui/minijuegos/arreglos/`: minijuegos de arreglo de los sabotajes (registro `ARREGLOS_UI`, aparte del de las bolitas; `limpieza`, `espantar`, `desmentir`, `rueda` y `cables`,
   cada uno con su lógica pura `*Logica.js` y probado en `tests/limpieza.test.js` y `tests/arreglos.test.js`). `js/ui/sabotajeVisual.js` y `sabotajeLienzo.js` son lo visual compartido (semilla → manchas y basura); en 3D lo dibujan
   `js/ui/calle3d/capaSabotajes.js` (calle; los constructores están en `constructoresSabotaje.js` y `constructoresSabotajeCatalogo.js`) y

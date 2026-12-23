@@ -28,6 +28,15 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.36.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Cuando alguien de la calle abre una tienda, dos vecinos automáticos le siguen: en un par de horas de juego, los dos restaurantes que menos han invertido echan el cierre y abren la suya, con nombre nuevo («Casa Paqui echa el cierre: ahora es Ultramarinos Remedios»). Nunca son más de dos y no vuelven atrás. Si nadie tiene una tienda, los vecinos hacen exactamente lo mismo que antes.',
+      'Tres maneras de llevar la tienda: «Todo rebajado» pone los básicos un 12 % más baratos y cajas de sobra; los ultramarinos cobran un 25 % más y cuidan el fresco y el ambiente; y la que tiene de todo va a por más secciones y más sitio.',
+      'Los vecinos comerciantes piensan como tenderos: compran lo que piden sus misiones, ahorran para lo importante y hacen sitio en la tienda cuando no cabe. Su inversión se mide con la de las personas que tienen un comercio, para que compitan contigo sin arrasar.',
+    ],
+  },
+  {
     version: '0.33.0',
     fecha: '2026-12-23',
     cambios: [

@@ -1,8 +1,8 @@
 # Línea de comercio · Diseño técnico y de juego
 
 Estado: **C1 (0.26.0), C2 (0.30.0), C3 (0.33.0, interfaz) y C4 (0.38.0, 3D y sonido) hechas**: la simulación del comercio está completa y equilibrada y sus
-pestañas ya hablan de tienda (sección 12) y se ve y suena en 3D (sección 13), pero ningún jugador puede llegar a él todavía (solo el modo desarrollador). Falta la puerta de entrada (C5) y los vecinos
-comerciantes y minijuegos (C6). En lo que C2 se aparta del diseño, las tablas ya llevan el valor definitivo y el porqué está en la
+pestañas ya hablan de tienda (sección 12) y se ve y suena en 3D (sección 13), pero ningún jugador puede llegar a él todavía (solo el modo desarrollador). Los vecinos comerciantes
+(0.36.0, sección 15) y los minijuegos (0.37.0, sección 16) también están. Falta la puerta de entrada (C5). En lo que C2 se aparta del diseño, las tablas ya llevan el valor definitivo y el porqué está en la
 [sección 11](#11-decisiones-tomadas-en-c2).
 
 **Decidido por el usuario:** después del restaurante (bar → casa de comidas → marisquería → cocina de autor → lujo) y de su
