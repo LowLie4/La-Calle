@@ -15,6 +15,18 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.33.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Interfaz del comercio: cuando juegas con una tienda, todas las pestañas hablan de tienda y no del restaurante (el restaurante no cambia). «Tienda» pasa a ser «Muebles», con filtros de Venta, Cajas, Trastienda, Acera, Decoración, Obras, Equipo, Aspecto y Almacén; «Menú» pasa a ser «Surtido», con las seis secciones, una barra de existencias en cada una y un 📦 de aviso cuando queda menos del 15 % del género; y Personal habla de cajeros, reponedores y jefe de tienda.',
+      'La pestaña Local de una tienda enseña los límites de cajas, pasillos, reposición y trastienda, qué te frena ahora y qué hacer, a qué hora llega el próximo camión, cuánto género hay en cada sección y qué parte de lo que buscaban los clientes han encontrado (hoy, ayer y tu mejor día).',
+      'Reseñas de tienda con su propio tono («Tres cajas y una abierta. La otra, de adorno», «Fui a por leche y salí con una vela»): 20 frases por causa y 5 por sección cuando echan algo en falta. En Opiniones, el consejo dice de qué sección se quejan más. Los eventos de calle tienen su versión de tienda (el crítico es la «Prensa del barrio») y «Mientras no estabas» cuenta unidades vendidas.',
+      'Un comercio no gasta ni recibe bromas: no tiene sección de Seguridad y no aparece el botón de «Gastar una broma» (ni contra él ni desde él). En la pestaña Calle, las tiendas llevan su etiqueta de línea, y al visitar una tienda se ve entera pero solo para mirar.',
+      'Tutorial corto de la primera tienda, en cuatro pasos: poner un mueble de venta, otra caja, contratar un reponedor y fichar un proveedor (clave nueva `la-calle:tutorial-comercio`; el del restaurante no cambia).',
+      'Pantalla del paso de un negocio a otro («Próxima apertura»): baja la persiana, dice lo que te llevas y lo que dejas atrás, las estrellas de prestigio de hoy y las que ganarías esperando 4, 8 o 16 días más. Por ahora solo se ve desde el modo desarrollador (Panel → Prestigio); la conexión con el juego llega con la puerta de entrada (C5).',
+    ],
+  },
+  {
     version: '0.32.0',
     fecha: '2026-12-22',
     cambios: [

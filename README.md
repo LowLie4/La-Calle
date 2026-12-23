@@ -394,6 +394,9 @@ y pide contraseña.
   con **Siguiente**.
 - Una partida ya avanzada (más de 30 clientes servidos, personal contratado o categoría superior) no lo ve al
   actualizar. Su progreso va en la clave `la-calle:tutorial` (`{ paso, saltado, completado }`, más `oculto` y `repaso`).
+- **En una tienda** el tutorial es otro, de cuatro pasos: poner un mueble de venta, poner otra caja, contratar a un reponedor y
+  fichar a un proveedor. Solo se enseña la primera vez que se abre una tienda y guarda su progreso en la clave
+  `la-calle:tutorial-comercio`; en el modo desarrollador va solo en memoria, así que se puede probar tantas veces como se quiera.
 - Código en `js/ui/tutorial.js`; los textos, en `js/textos.js`. Por ahora no da monedas de premio (eso exigiría una
   acción nueva en la simulación).
 
@@ -558,7 +561,22 @@ llega con el [modo desarrollador](#modo-desarrollador) (Panel → «Ir a un loca
 - **Estado (v14):** `existencias`, `reservas` y `reparto` en los locales de comercio. Las partidas v13 cargan sin cambiar una cifra.
 - **Equilibrio** (jugador razonable, 8 semillas y 3 barrios): 3,6 / 8,8 / 13,5 / 18,5 días por categoría, 44,4 en total.
 
-**Falta:** la interfaz (C3: pestañas, textos, reseñas y tutorial), los modelos y clientes en 3D (C4), poder llegar al prestigiar (C5)
+**Comercio al día** (fase C3, interfaz, 0.33.0): con un comercio activo todas las pestañas hablan de tienda; el restaurante no
+cambia (se comprobó que sus pestañas, filtros, reseñas y eventos salen idénticos).
+
+- **Muebles** (la «Tienda» del restaurante): filtros Venta, Cajas, Trastienda, Acera, Decoración, Obras, Equipo, Aspecto y Almacén.
+- **Surtido** (el «Menú»): las seis secciones con su barra de existencias, su precio y su margen, y «Fichar proveedor»; un 📦 avisa
+  cuando a una sección le queda menos del 15 % del género.
+- **Personal**: cajeros, reponedores y jefe de tienda. **Local**: límites de cajas, pasillos, reposición y trastienda, qué te frena,
+  próximo camión y qué parte de lo que buscaban han encontrado los clientes.
+- **Opiniones y eventos**: reseñas con su tono (20 frases por causa y 5 por sección) y los eventos de calle con su versión de tienda.
+- **Calle**: las tiendas llevan su etiqueta de línea; sin bromas ni buen vecino con ellas. **Tutorial** de la primera tienda en cuatro
+  pasos y **pantalla del paso** de un negocio a otro («Próxima apertura»), esta última solo visible desde el modo desarrollador
+  (Panel → Prestigio) hasta que C5 la conecte.
+- Código: `js/ui/negocio.js` (textos por línea), `escena.js` (`escenaDe`), `modeloComercio.js` (datos de las pestañas),
+  `pasoALinea.js` y `T.negocio.<línea>` en `js/textos.js`. Decisiones en la [sección 12](docs/comercio.md#12-decisiones-tomadas-en-c3).
+
+**Falta:** los modelos y clientes en 3D (C4), poder llegar al prestigiar (C5)
 y los vecinos comerciantes y minijuegos propios (C6).
 
 ## Desarrollo

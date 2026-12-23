@@ -1,7 +1,7 @@
 # Línea de comercio · Diseño técnico y de juego
 
-Estado: **C1 (0.26.0) y C2 (0.30.0) hechas**: la simulación del comercio está completa y equilibrada, pero ningún jugador puede
-llegar a él todavía (solo el modo desarrollador). Faltan la interfaz (C3), el 3D (C4), la puerta de entrada (C5) y los vecinos
+Estado: **C1 (0.26.0), C2 (0.30.0) y C3 (0.33.0, interfaz) hechas**: la simulación del comercio está completa y equilibrada y sus
+pestañas ya hablan de tienda (sección 12), pero ningún jugador puede llegar a él todavía (solo el modo desarrollador). Faltan el 3D (C4), la puerta de entrada (C5) y los vecinos
 comerciantes y minijuegos (C6). En lo que C2 se aparta del diseño, las tablas ya llevan el valor definitivo y el porqué está en la
 [sección 11](#11-decisiones-tomadas-en-c2).
 
@@ -888,6 +888,95 @@ barrio ×3 queda por debajo del 2,6 que pedía 4.1; no atasca ninguna misión, p
 - **C6:** vecinos que se pasan al comercio (`techoBots` incluido) y los cuatro minijuegos propios.
 - Los pasillos de las dos primeras categorías: su tensión es cajas y género. Si se quiere que el espacio apriete antes, hay que
   tocar el tamaño de la tienda, no los precios.
+
+---
+
+## 12. Decisiones tomadas en C3
+
+Versión 0.33.0. Interfaz del comercio: pestañas, textos, reseñas, eventos, tutorial y la pantalla del paso a otra línea. **Solo UI:** no
+se tocó la simulación ni el estado, y el restaurante sale idéntico (se comparó la salida de todas sus pestañas, filtros, tarjeta de
+evento y frases de reseña, antes y después, en 168 casos: cero diferencias).
+
+### 12.1 Cómo se reparte el trabajo por línea
+
+- **`T.negocio.<línea>`** (`js/textos.js`) guarda lo propio de cada línea (nombres de pestaña, mejoras compartidas con otro nombre,
+  filtros de Muebles, textos de Surtido y Local, causas de reseña, eventos, oficios, «Próxima apertura»…). Lo que falta cae en el
+  texto de siempre; el código lo pide con `textosDe(local)` (`js/ui/negocio.js`). Añadir una línea es añadir su bloque.
+- **Las pestañas no cambian de id ni de tecla** (`mobiliario`, `menu`…): solo su nombre, su icono y su contenido. El nombre corto del
+  móvil de «Tienda» es «Muebles»; el de «Carta» es «Surtido».
+- **`modeloComercio.js`** saca de la simulación (`estadisticasLocal`, `cuelloComercio`, `proximoReparto`, `surtidoDelDia`) lo que
+  enseñan Surtido y Local, sin HTML: así se prueba sin navegador. `paneles.js` solo lo pinta.
+- **`escenaDe(local, stats)`** (`js/ui/escena.js`) da lo que se dibuja dentro: en un restaurante, lo de siempre
+  (`camareros`, `cocineros`, `manteles`, con la misma cuenta que tenía `app.js`); en una tienda, `{ cajeros, reponedores, llenado
+  por sección (0–1), reservas (0–1) }`, justo lo que lee `vista3d` (C4). `escenaCalleDe` hace lo mismo para la fachada en la calle.
+  `app.js` la mezcla con `...escenaDe(visto, sv)`.
+
+### 12.2 Muebles y Surtido
+
+- **Filtros de Muebles:** Venta (los de la tienda que venden una sección), Cajas (las tres clases), Trastienda (los de la zona de
+  cocina), Acera (los de la zona de terraza), Decoración (ambiente sin vender ni cobrar), Obras, Equipo, Aspecto y Almacén. Los ids
+  `obras`, `equipo`, `estilo`, `almacen` y `decoracion` se conservan; los nuevos son `venta`, `cajas`, `trastienda` y `acera`. Si el
+  filtro que había abierto es de la otra línea (se cambió de local), se abre el inicial de la línea (`venta`).
+- **Surtido:** una sección tras otra, con la barra de existencias (`aria-valuenow`, no depende del color), «A la venta» con precio,
+  coste, margen en % y precio sugerido, y «Proveedores por fichar» con lo que pide cada uno («un mueble de alimentación colocado»,
+  «1 × cámara fría»…). **Aviso 📦 por debajo del 15 %** de la capacidad de la sección (`UMBRAL_AVISO_EXISTENCIAS`), con un consejo que
+  depende de la causa: trastienda vacía (dice la hora del próximo camión), reponedores lentos o poco sitio.
+- **Los controles son los de siempre** (`data-alternar`, `data-precio`, `investigarPlato`): ninguna acción nueva.
+- **Mejoras compartidas con otro nombre:** `ampliacion` («Ampliar la tienda») y `terraza` («Permiso de puesto en la acera»). Se
+  dejan en `T.negocio.comercio.mejoras` y `tarjetaMejora` las pide con `datosMejora(id, local)`; no se tocó `datos/mejoras.js`.
+- **Aspecto:** los uniformes se llaman «Uniforme de cajero» (campo `uniformeSala`) y «de reponedor» (`uniformeCocina`); el estilo
+  `taberna` se enseña como «De toda la vida» (los ids no cambian) y «gusta más a» usa los perfiles de tienda.
+
+### 12.3 Local, Calle y Opiniones
+
+- **Local:** los cuatro límites (`cajas`, `pasillos`, `reposicion`, `trastienda`; `frena` es el de `PARTES_COMERCIO` que topa),
+  `cuelloComercio` en una frase con su consejo (incluida «falta clientela»), «Próximo camión a las HH:MM» (`proximoReparto`, minuto
+  del día = (intervalo mod 288) × 5), las existencias de cada sección, y «Lo que se encuentra» (`surtidoDelDia` de hoy y de ayer y
+  `records.mejorSurtido`).
+- **Sabotajes y vecindad:** `seccionSeguridad`, el botón «Gastar una broma» de la pestaña Calle y `panelSabotajes.puedeOfrecer` ahora
+  respetan `admiteSabotajes` (la del local propio y la del vecino). Hasta C3 eran solo la sim y `vecinoValido` quienes lo impedían.
+- **Calle:** las tiendas llevan la etiqueta «🛒 Comercio» (el restaurante no cambia ni un espacio) y sus novedades hablan de puestos
+  en la acera, de ampliar la tienda y de proveedores. Al visitar una tienda se ve entera y el aviso lleva su etiqueta de línea.
+- **Reseñas:** no guardan la línea; la interfaz la toma del local de quien las lee (`textoResena(r, linea)`; sin línea, el
+  restaurante, así que los tests de siempre no cambian). Bancos de tienda en `textosResenas.js`: **20 frases por causa** (`precio`,
+  `espera`, `agobio`, `calidad`, `gracia`, `todoBien`), **5 por sección** en `surtido` (más 10 generales para cuando la reseña no
+  trae sección o trae una desconocida), 16 «normales» y las cortas de la 3D. Los autores (`NOMBRES`) son los mismos. En Opiniones, el
+  consejo de surtido dice la sección de la que más se quejan (`seccionMasEchada`).
+- **Eventos:** `T.negocio.comercio.eventos` sustituye nombre, descripción y consejo; el crítico es la «Prensa del barrio». La frase
+  de «cómo te afecta» se calcula con el análisis de la tienda (bebidas y congelados para el fútbol y el calor, `parteAcera` para la
+  lluvia, `holguraSanidad` para la inspección). «Mientras no estabas» dice «Lo más vendido… unidades».
+
+### 12.4 Tutorial de la tienda
+
+- `PASOS_COMERCIO`: `seccion` (más de 2 muebles de venta; la tienda abre con 2), `caja` (más de 1 caja), `reponedor` (nivel ≥ 1) y
+  `proveedor` (más productos fichados que los iniciales). El resaltado admite una lista de selectores (la compra y, si no está
+  abierto su filtro, el chip del filtro).
+- Clave **`la-calle:tutorial-comercio`**, nueva; la de siempre (`la-calle:tutorial`) no se toca. Una tienda **no se salta el
+  tutorial** por «partida avanzada»: siempre es nueva. En el modo desarrollador el progreso va en memoria (`PERFIL_COMERCIO_PRUEBA`),
+  así que probarlo no gasta el de verdad, y el restaurante de pruebas no enseña ninguno.
+
+### 12.5 La pantalla del paso
+
+- `abrirPasoALinea({ origen, destino, prueba, alConfirmar, alCerrar })` (`js/ui/pasoALinea.js`) abre un `<dialog>` creado desde JS
+  (no se tocó `index.html`) y devuelve una promesa con `'confirmar'` o `'cancelar'`. `origen` es el local que se cierra y `destino`
+  `{ linea, categoria }` (la forma de `destinoPrestigio`). `modeloPasoALinea` y `htmlPasoALinea` no usan el DOM.
+- Enseña la persiana, el cartel «Próxima apertura» con el nombre del local, dos columnas (te llevas / dejas atrás; la lista es la
+  de 7.2 y 7.3), la nota de los uniformes (camareros → cajeros, cocineros → reponedores), las estrellas de hoy
+  (`estrellasPorPrestigio`) y las de esperar 4, 8 o 16 días más: `floor(base + √((ingresos + días × lo de un día) / escala) + fama +
+  reseñas)` con tope, tomando como «un día» lo de ayer (o de hoy). Sin ventas aún, lo dice en vez de inventar.
+- **Teclado y móvil:** el foco empieza en «Todavía no», Tab recorre los botones (≥ 44 px), Esc cierra sin confirmar (no mientras baja la
+  persiana); con `prefers-reduced-motion` la persiana no se anima.
+- **Lo que le toca a C5:** llamarla desde `pedirPrestigio` con `destinoPrestigio(local, elegida)` y poner en `alConfirmar` la acción
+  `prestigiar`. Hoy solo se abre desde Panel → Prestigio del modo desarrollador (`prueba: true`, avisa de que no cambia nada).
+
+### 12.6 Lo que no se tocó y lo que queda
+
+- **2D:** `vistaInterior.js` dibuja los muebles desconocidos como una caja gris (sin su icono) y `servicio.js` no peta con el
+  análisis de una tienda (`mesas: []`); no se ampliaron, por la regla de solo 3D.
+- **Sin textos de tienda todavía:** las franjas del reloj («🍽️ Comidas», «🧁 Meriendas») y los textos del traspaso y del diálogo de
+  prestigio (`pedirPrestigio`, que habla de «un bar»); son de C5.
+- **Pendiente de comprobar con el navegador** (nadie lo ha abierto): el aspecto de la barra de existencias, el diálogo del paso y
+  el resaltado del tutorial en móvil.
 
 ---
 
