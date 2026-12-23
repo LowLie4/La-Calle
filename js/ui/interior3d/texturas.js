@@ -369,3 +369,98 @@ export function superficiePBR(nombre, ancho, alto, nivel) {
   }
   return opciones;
 }
+
+// ---------- Comercio (C4): suelos de tienda, mercadillo y súper, y carteles ----------
+
+/** Baldosa de la tienda de barrio: cuadros crema y beis, con junta. Una repetición = 2 × 2 casillas. */
+export function texturaBaldosaTienda() {
+  return memo('baldosa-tienda', () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    baldosas(ctx, 4, '#e6dcc6', '#d8cbae', '#b8aa8a');
+    grano(ctx, TAM, 0.06);
+    return aTextura(c);
+  });
+}
+
+/** Adoquín del mercadillo: piedras irregulares en hileras desfasadas, grises y tostadas. */
+export function texturaAdoquin() {
+  return memo('adoquin', () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    ctx.fillStyle = '#7d7468'; ctx.fillRect(0, 0, TAM, TAM);
+    const tonos = ['#a39a8c', '#968d80', '#b0a696', '#8f8579', '#9d9183'];
+    const h = TAM / 8;
+    for (let f = 0; f < 8; f++) {
+      let x = -(f % 2) * 16;
+      while (x < TAM) {
+        const w = 28 + ((f * 7 + x) % 3) * 6;
+        ctx.fillStyle = tonos[Math.floor(Math.random() * tonos.length)];
+        ctx.fillRect(x + 2, f * h + 2, w - 4, h - 4);
+        x += w;
+      }
+    }
+    grano(ctx, TAM, 0.1);
+    return aTextura(c);
+  });
+}
+
+/** Suelo pulido del supermercado: grandes losas claras casi sin junta, con un brillo suave. */
+export function texturaPulido() {
+  return memo('pulido', () => {
+    const c = lienzo(); const ctx = c.getContext('2d');
+    baldosas(ctx, 2, '#e9e8e4', '#e0dfdb', '#c8c6c0');
+    const g = ctx.createLinearGradient(0, 0, TAM, TAM);
+    g.addColorStop(0, 'rgba(255,255,255,0.25)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,0.2)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, TAM, TAM);
+    return aTextura(c);
+  });
+}
+
+/** Cartel de ofertas del mueble `cartel_ofertas`: fondo rojo, «OFERTAS» y un porcentaje. */
+export function texturaCartelOfertas() {
+  return memo('cartel-ofertas', () => {
+    const c = lienzo(128); const ctx = c.getContext('2d');
+    ctx.fillStyle = '#c8402e'; ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = '#f6e27a'; ctx.fillRect(6, 6, 116, 116);
+    ctx.fillStyle = '#c8402e'; ctx.fillRect(10, 10, 108, 108);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('OFERTAS', 64, 34);
+    ctx.fillStyle = '#f6e27a';
+    ctx.font = 'bold 54px system-ui, sans-serif';
+    ctx.fillText('-30%', 64, 82);
+    return aTextura(c, false);
+  });
+}
+
+/** Cartel colgante de una sección del súper (icono y nombre sobre el color de la sección). */
+export function texturaCartelSeccion(nombre, icono, color) {
+  return memo(`cartel-seccion|${nombre}|${color}`, () => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 96;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2a2a2e'; ctx.fillRect(0, 0, 256, 96);
+    ctx.fillStyle = color; ctx.fillRect(6, 6, 244, 84);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '48px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(icono, 20, 52);
+    ctx.font = 'bold 34px system-ui, sans-serif';
+    ctx.fillText(nombre, 84, 50, 160);
+    return aTextura(c, false);
+  });
+}
+
+/** Burbuja con un emoji (❓ si no hay género, 📦 si queda poco…): redonda, con borde y piquito. */
+export function texturaBurbujaIcono(icono) {
+  return memo(`burbuja-icono|${icono}`, () => {
+    const c = lienzo(128); const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#3a2a1e'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(64, 58, 46, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(50, 100); ctx.lineTo(64, 124); ctx.lineTo(78, 100); ctx.closePath(); ctx.fill();
+    ctx.font = '60px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(icono, 64, 62);
+    return aTextura(c, false);
+  });
+}
