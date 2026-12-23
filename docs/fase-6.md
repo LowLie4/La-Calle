@@ -59,9 +59,9 @@ Hoy, al cumplir las misiones del último restaurante, no hay nada más que hacer
      las estrellas ganadas, y 2 opciones de aspecto (marco dorado del rótulo y toldo oro y marfil) con las vueltas.
    - Se conserva lo de la persona (aspecto, diarias, racha, límite de minijuegos, prestigio); se pierde todo lo del local.
      El local guarda ya su línea de negocio (`local.linea`, hoy siempre `'restaurante'`) y `destinoPrestigio` decide a
-     dónde se va al prestigiar: hoy, al bar de barrio; con la línea de comercio, a la tienda (ver abajo).
+     dónde se va al prestigiar: desde la 0.35.0, a la tienda de barrio (ver abajo).
 
-   **Siguiente paso acordado: la línea de comercio** (ya simulada, sin puerta de entrada: [comercio.md](comercio.md)). Después del restaurante no se vuelve al bar: se
+   **Siguiente paso acordado: la línea de comercio** (la puerta de entrada ya está en la simulación, 0.35.0; falta conectar su pantalla: [comercio.md](comercio.md), sección 14). Después del restaurante no se vuelve al bar: se
    pasa al siguiente comercio, con su propia escalera de categorías: **tienda de barrio → mercadillo → tienda grande →
    supermercado**. El restaurante se pierde al pasar (como al prestigiar hoy) y, al llegar al final de cada local, cuanto
    más tardes en reiniciarlo, más prestigio ganas.

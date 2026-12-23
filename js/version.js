@@ -37,6 +37,18 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.35.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Después del restaurante de lujo viene el comercio: al «Abrir un nuevo negocio» desde el lujo se abre una tienda de barrio. Se pierde lo del local, como siempre, y se conserva lo tuyo: estrellas y mejoras permanentes, nombre, aspecto, racha, misiones diarias y minijuegos de hoy. Quien ya había prestigiado antes también pasa al comercio al terminar su vuelta de restaurante.',
+      'Al terminar el supermercado (o cualquier local, una vez terminado el comercio) se puede elegir si el siguiente negocio es un restaurante o un comercio. Cada línea da estrellas con su propia escala.',
+      'Las misiones diarias de «Sirve N × plato» que queden sin hacer al cambiar de línea pasan a ser de atender clientes; las ya hechas se cobran igual.',
+      'Al pasar a un comercio se cierran tu alianza y las propuestas de buen vecino pendientes, para que tu aliado pueda buscar otra. Nadie se queda con espera.',
+      'La calle lo cuenta: «Marta cierra su restaurante de lujo y abre una tienda de barrio 🏪».',
+      'Modo desarrollador → Prestigio: tres botones que dejan la partida lista para cambiar de negocio (primer lujo, lujo con el comercio ya hecho y supermercado terminado).',
+    ],
+  },
+  {
     version: '0.33.0',
     fecha: '2026-12-23',
     cambios: [

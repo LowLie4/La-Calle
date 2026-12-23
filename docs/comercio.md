@@ -1,8 +1,8 @@
 # Línea de comercio · Diseño técnico y de juego
 
 Estado: **C1 (0.26.0), C2 (0.30.0), C3 (0.33.0, interfaz) y C4 (0.38.0, 3D y sonido) hechas**: la simulación del comercio está completa y equilibrada y sus
-pestañas ya hablan de tienda (sección 12) y se ve y suena en 3D (sección 13), pero ningún jugador puede llegar a él todavía (solo el modo desarrollador). Los vecinos comerciantes
-(0.36.0, sección 15) y los minijuegos (0.37.0, sección 16) también están. Falta la puerta de entrada (C5). En lo que C2 se aparta del diseño, las tablas ya llevan el valor definitivo y el porqué está en la
+pestañas ya hablan de tienda (sección 12) y se ve y suena en 3D (sección 13), y desde la C5 (0.35.0, sección 14) se llega al prestigiar; falta conectar la pantalla de paso. Los vecinos comerciantes
+(0.36.0, sección 15) y los minijuegos (0.37.0, sección 16) también están. En lo que C2 se aparta del diseño, las tablas ya llevan el valor definitivo y el porqué está en la
 [sección 11](#11-decisiones-tomadas-en-c2).
 
 **Decidido por el usuario:** después del restaurante (bar → casa de comidas → marisquería → cocina de autor → lujo) y de su
@@ -737,7 +737,7 @@ tests se escriben, y las comprobaciones manuales van en la lista de cada PR para
 | **C2** Simulación del comercio (**hecha**, 0.30.0) | datos, `negocios/comercio.js`, acciones, misiones, eventos, reseñas, estado v14, equilibrio | **grande** | alto: equilibrio | C1 y #25 |
 | **C3** Interfaz | textos, pestañas, Surtido, Local, tutorial, reseñas | mediano | medio | C2 |
 | **C4** 3D y sonido (**hecha**, 0.38.0) | modelos, `servicioTienda`, personajes, fachadas | **grande** | medio: rendimiento móvil | C2 (mejor tras C3) |
-| **C5** Puerta de entrada | `destinoPrestigio`, elección de línea, pantalla de paso, diarias al cambiar | pequeño | **alto**: afecta a partidas reales | C3 y C4 |
+| **C5** Puerta de entrada (**simulación hecha**, 0.35.0; falta conectar la pantalla de paso) | `destinoPrestigio`, elección de línea, pantalla de paso, diarias al cambiar | pequeño | **alto**: afecta a partidas reales | C3 y C4 |
 | **C6** Vida | bots comerciantes, minijuegos | mediano | medio | C5 |
 
 **Hasta C5 ningún jugador puede llegar al comercio.** C2–C4 se mergean con la línea oculta y se prueban con el **modo
@@ -885,7 +885,7 @@ barrio ×3 queda por debajo del 2,6 que pedía 4.1; no atasca ninguna misión, p
 
 - **C3:** pestañas, textos, reseñas y tutorial de comercio. Hoy el modo desarrollador los enseña con textos provisionales.
 - **C4:** (hecha, 0.38.0; ver la sección 13).
-- **C5:** llegar al comercio al prestigiar.
+- **C5:** llegar al comercio al prestigiar (simulación hecha en la 0.35.0: sección 14).
 - **C6:** vecinos que se pasan al comercio (`techoBots` incluido; hecho, sección 15) y los cuatro minijuegos propios (sección 16).
 - Los pasillos de las dos primeras categorías: su tensión es cajas y género. Si se quiere que el espacio apriete antes, hay que
   tocar el tamaño de la tienda, no los precios.
@@ -1098,6 +1098,78 @@ cada una de las cuatro categorías a la fuerza, sin tocar las existencias ni la 
   carriles y los banderines.
 - Un camión en la calle: hoy solo suena (`camion`); no hay modelo de furgoneta de reparto delante de la tienda.
 - Miniaturas de los 16 muebles (`herramientas/miniaturas.mjs`): sigue el icono del catálogo.
+
+---
+
+## 14. Decisiones tomadas en C5
+
+Versión 0.35.0: la puerta de entrada en la simulación y en el servidor. Sin versión nueva del estado (sigue en v14) ni migraciones.
+Falta que la interfaz abra la pantalla de paso (`abrirPasoALinea`, sección 12) en vez del diálogo de siempre.
+
+### 14.1 Reglas
+
+- `destinoPrestigio(local, elegida = null)` → `{ linea, categoria: 0 }`. Hasta terminar el comercio una vez, siempre la tienda de barrio,
+  también para quien ya prestigió con la 0.21 y va por otra vuelta de restaurante. Después, la línea elegida o, sin elegir, la otra.
+- `lineaCompletada(local, linea)` sale del historial (una entrada con `estrellas` y esa `linea`; sin `linea`, restaurante) o del
+  propio local si ya puede prestigiar. Traspasar no cuenta.
+- `prestigiar { estilo?, linea? }`. Con `linea` presente se rechaza «Esa línea de negocio no existe.» o, si no toca elegir, «Todavía no
+  puedes elegir: tu próximo negocio será una tienda de barrio.», **aunque pida justo el comercio**. La interfaz solo debe mandarla si
+  `puedeElegirLinea(local)`. Navegador y servidor usan la misma función: `servidor/sync.js` no ha cambiado.
+- Conservar, perder, estrellas por línea, uniformes, diarias e `historial[].linea` ya estaban en `reabrir` desde C2 (11.3): se han
+  repasado con la tabla de 7.2 y tienen ahora sus tests. Una diaria de plato **ya hecha** se queda como está, para poder cobrarla.
+- **Novedad:** `{ tipo: 'prestigio', id: línea nueva, nivel, de? }`. `de` es la línea que se deja y solo se guarda si cambia;
+  `textoCambioDeLinea` la convierte en «Marta cierra su restaurante de lujo y abre una tienda de barrio 🏪.».
+
+### 14.2 Lo que no estaba en el diseño
+
+- **Las alianzas se cierran al pasar a un comercio**, y también las propuestas hechas y recibidas (`cerrarTratos`, `vecinos.js`). Los
+  comercios no tienen «Buen vecino»: sin esto, el aliado no podría romper la alianza ni tener otra durante todo el comercio. Nadie se queda con espera.
+- `textosMejoraPrestigio(id, linea)`: en un comercio, «Propinas» se llama «Clientes generosos» y el recetario, «Agenda de contactos».
+  Mismo efecto y mismas cifras. La interfaz todavía no lo usa.
+- Modo desarrollador → Prestigio: tres botones que dejan la partida lista para prestigiar (primer lujo, lujo con el comercio hecho y supermercado).
+
+### 14.3 La carrera entera, medida
+
+`node herramientas/equilibrar-carrera.mjs 1,2,3 0` (y `8`): jugador razonable siempre presente, 5 vecinos (con los dos que se pasan al
+comercio), cobrando sus misiones diarias y gastando las estrellas según las gana. Semillas 1–3; «espera» son los días que sigue en la última
+categoría tras cumplir sus misiones.
+
+| Espera | Negocio | Abre con | Barrio | Días | Ingresos | Estrellas |
+|---|---|---:|---|---:|---:|---:|
+| 0 | 1.º restaurante | 20 | ×1 | 48,4–50,5 | 665 000–714 000 | 9 |
+| 0 | 2.º comercio | 20 | ×3,3–3,7 | 30,4–31,1 | 1,55–1,66 M | 9–10 |
+| 0 | 3.º restaurante | 70 | ×3,4 | 43,2–45,1 | 604 000–653 000 | 8–9 |
+| 8 | 1.º restaurante | 20 | ×1 | 48,4–50,5 | 1,20–1,26 M | 12 |
+| 8 | 2.º comercio | 20 | ×3,7–4,0 | 30,0–30,5 | 4,58–4,72 M | 13 |
+| 8 | 3.º restaurante | 170 | ×4,1 | 46,5–48,1 | 1,13–1,17 M | 13 |
+
+- **Las dos escalas de estrellas quedan a la par:** 9–10 sin esperar y 12–13 esperando 8 días, sea cual sea la línea. No se tocan.
+- **El comercio dura un tercio menos que el restaurante** (30 días; en 11.1, sin prestigio y con un barrio menos crecido, 44): llega con
+  el árbol empezado y la calle ya famosa. Se deja así: es una línea nueva y el jugador real está menos presente. Si se quisiera alargar,
+  habría que tocar las misiones del súper, no las estrellas.
+- **Elegir otra vez comercio** (`LINEAS=-,comercio`, semilla 1): 28,0 días y 10 estrellas, así que da más estrellas por día que volver al
+  restaurante (45,1 y 9). Es el punto que hay que vigilar.
+- Se abre siempre con 20 monedas más los «Ahorros», que se notan en el negocio siguiente a comprarlos.
+
+### 14.4 Huellas
+
+Contra la 0.32.0, con solo los cambios de C5:
+
+- **Un restaurante que no prestigia, idéntico**, igual que todos los `servidor`, `sabotajes-*`, `vecinos-*`, `migracion` y `comercio-*`.
+- **De restaurante a restaurante, idéntico:** `otra-vuelta-s1` (nuevo, vale para cualquier versión) juega del bar al lujo con el comercio ya
+  en el historial, elige restaurante y sigue 20 días. `acciones` pide ahora también `linea: 'restaurante'` con ese historial, así que su
+  valor de referencia cambia una vez, pero coincide entre el código de antes y el de después.
+- **Cambian `carrera-s1`, `-s2` y `-s3`, por diseño:** prestigian desde su primer lujo y antes iban al bar. Son iguales observación a
+  observación hasta ese prestigio.
+- Nuevos: `puerta-motor` (la carrera entera, con las elecciones que no valen) y `puerta-servidor` (tres personas que cruzan la puerta varias
+  veces, con bromas, alianzas y ausencias). Con código anterior salen «no aplicable».
+
+### 14.5 Lo que queda
+
+- **Conectar `abrirPasoALinea`** en `pedirPrestigio` (`js/ui/app.js`), con la elección de línea. **Hasta entonces, no publicar:** el botón
+  de siempre ya lleva a la tienda, con el diálogo antiguo.
+- **Desplegar la función de Supabase antes que la web.** Un servidor anterior abriría un bar donde el navegador abre una tienda.
+- Ni los tests ni el navegador se han ejecutado (regla del proyecto).
 
 ---
 

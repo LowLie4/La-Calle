@@ -258,14 +258,15 @@ accesible; las pulsables miden 44 px en táctil); la opción elegida lleva ✔. 
 ## Prestigio
 
 Cuando cumples las misiones del **restaurante de lujo**, la pestaña **Misiones** (sección «Prestigio», siempre visible)
-te deja **abrir un nuevo negocio**: cierras el local y vuelves a empezar en un bar de barrio, pero te llevas
+te deja **abrir un nuevo negocio**: cierras el local y vuelves a empezar en una tienda de barrio, pero te llevas
 **estrellas de prestigio 🌟** para siempre (⭐ sigue siendo la fama). Un diálogo de confirmación dice qué se pierde,
-qué se conserva y cuántas estrellas ganas, y deja elegir el estilo del local nuevo.
+qué se conserva y cuántas estrellas ganas, y deja elegir el estilo del local nuevo. Al terminar el **supermercado** se prestigia
+igual, y desde entonces se puede elegir cada vez entre restaurante y comercio ([detalle](docs/comercio.md#14-decisiones-tomadas-en-c5)).
 
 - **Se pierde todo lo del local** (dinero, mejoras, muebles, recetas, precios, fama, récords y estadísticas, como al
   traspasar) y **se conserva lo de la persona**: nombre, aspecto, misiones diarias y racha, minijuegos de hoy, presencia
   y el prestigio. El historial de la carrera apunta el local cerrado con sus estrellas.
-- **Cuanto más tardes en reabrir, más estrellas**: `3 + √(ingresos del local de lujo / 30 000 monedas)` + extra por el
+- **Cuanto más tardes en reabrir, más estrellas**: `3 + √(ingresos del local de lujo / 30 000 monedas)` (en un supermercado, entre 90 000) + extra por el
   récord de fama (media estrella por décima por encima de 4,0, hasta 3) + extra por reseñas (con 100 o más: 2 con nota
   media ≥ 4 y 1 con ≥ 3,5), hacia abajo y con tope de **20 por vuelta**. La sección enseña siempre «Si reabres ahora
   ganas N 🌟», el desglose y cuántas monedas más hacen falta para la siguiente.
@@ -290,12 +291,11 @@ qué se conserva y cuántas estrellas ganas, y deja elegir el estilo del local n
   En el aspecto: marco dorado del rótulo (1 vuelta) y toldo oro y marfil (2 vueltas).
 - Las estrellas para gastar salen junto al nombre del local (🌟 N, lleva a Misiones) y las ganadas de cada vecino, en la
   pestaña Calle. Abrir un negocio nuevo sale en las novedades de la calle.
-- **Acciones**: `prestigiar { estilo? }` y `mejorarPrestigio { id }`, validadas y rehechas por el servidor. Los vecinos
+- **Acciones**: `prestigiar { estilo?, linea? }` (`linea` se rechaza si todavía no toca elegir) y `mejorarPrestigio { id }`, validadas y rehechas por el servidor. Los vecinos
   automáticos no prestigian, no tienen prestigio y no compran exclusivos.
 - **Estado (v12)**: `local.prestigio = { estrellas, total, vueltas, mejoras: { id: nivel } }` (solo personas) y
-  `local.linea` (línea de negocio, hoy siempre `'restaurante'`; todos los locales). `destinoPrestigio` decide a qué
-  línea y categoría se va al prestigiar: hoy, al bar de barrio. El siguiente paso acordado es la línea de comercio
-  (ver [Comercio](#comercio)), a la que todavía no se puede llegar jugando.
+  `local.linea` (línea de negocio; todos los locales). `destinoPrestigio` decide a qué línea se va al prestigiar: la primera vez,
+  siempre a la tienda de barrio (ver [Comercio](#comercio)); terminado el comercio una vez, a la que elija la persona o, si no, a la otra.
 
 **Equilibrio** (medido con una copia de `herramientas/equilibrar-categorias.mjs` que encadena vueltas, el jugador
 razonable de `herramientas/politicas.mjs`, semillas 1–3; la primera vuelta no cambia: 48–50 días). N = días que esperas
@@ -342,7 +342,8 @@ y pide contraseña.
   - 🔓 *Desbloquear todo*: recetas, mejoras al máximo, muebles, misiones cumplidas (marca los récords y construye lo que
     piden), fama máxima y 120 reseñas de nota media 4,5; cada una por separado o todo de golpe.
   - 🌟 *Prestigio*: estrellas para gastar, total ganado y vueltas, para probar el árbol, los exclusivos y las opciones
-    del aspecto bloqueadas; también los ingresos acumulados del local (de ellos salen las estrellas al abrir un negocio).
+    del aspecto bloqueadas; también los ingresos acumulados del local (de ellos salen las estrellas al abrir un negocio) y tres botones que terminan una
+    línea de golpe (primer lujo, lujo con el comercio ya hecho y supermercado) para probar el paso de una a otra.
   - ⏱️ *Tiempo*: pausar y reanudar, avanzar horas o días (hasta 14 de golpe) **simulándolos de verdad** con `avanzar`, e ir
     a una hora del día (avanza hasta la próxima vez que sea esa hora). El modo lleva su propio reloj; fuera del modo el
     reloj del juego es exactamente `Date.now()`.
@@ -547,8 +548,8 @@ en pantallas estrechas (cada prueba suelta pasó por separado).
 La segunda línea de negocio: **tienda de barrio → mercadillo → tienda grande → supermercado**. Diseño, cifras y plan por fases en
 [`docs/comercio.md`](docs/comercio.md).
 
-**Estado: fases C2 a C4 (simulación, interfaz y 3D), versión 0.38.0. Todavía no se puede jugar**: prestigiar lleva, como siempre, a otro bar. Solo se
-llega con el [modo desarrollador](#modo-desarrollador) (Panel → «Ir a un local» → Comercio), en su partida de pruebas.
+**Estado: fases C2 a C4 (simulación, interfaz y 3D), versión 0.38.0. Sin publicar todavía**: se llega al prestigiar desde el restaurante de lujo, pero falta conectar la pantalla de paso. Para probarlo, el
+[modo desarrollador](#modo-desarrollador) (Panel → «Ir a un local» → Comercio), en su partida de pruebas.
 
 - **Cómo funciona:** el camión llena la trastienda a las 6:00, los reponedores pasan el género a las estanterías, los clientes se
   llevan una cesta y las cajas cobran. Si falta género, la cesta se queda a medias y lo cuentan. Hay 6 secciones, 24 productos,
@@ -587,7 +588,9 @@ baja, un tercio del género y 12 clientes como mucho. La 2D no se amplía. Modo 
 y ver los cuatro ambientes. Código: `servicioTienda.js`, `caminos.js` (compartido con el restaurante), `interior3d/modelosComercio.js` y
 `ambienteComercio.js`. Decisiones y medidas en la [sección 13](docs/comercio.md#13-decisiones-tomadas-en-c4).
 
-**Falta:** poder llegar al prestigiar (C5).
+**La puerta de entrada** (fase C5, 0.35.0): al prestigiar desde el lujo se abre una tienda de barrio. Está en la simulación y en el
+servidor; **falta** conectar la pantalla de paso y la elección de línea. Decisiones y medidas en la
+[sección 14](docs/comercio.md#14-decisiones-tomadas-en-c5).
 
 ## Desarrollo
 
@@ -611,6 +614,7 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
                                  # SIN_MUEBLES=1: sin mejorar muebles; MUEBLES_AGRESIVO=1: mejorándolos de más)
 node herramientas/medir-sabotaje.mjs   # cuánto quita cada sabotaje a la peor hora (unos 10 minutos con las 8 semillas)
 BARRIO=2.2 node herramientas/equilibrar-comercio.mjs 1,2,3 90   # lo mismo para el comercio (BARRIO: lo crecida que está la calle)
+node herramientas/equilibrar-carrera.mjs 1,2,3 8   # la carrera con cambio de línea: restaurante → comercio → restaurante (8: días de espera antes de prestigiar)
 node herramientas/huella-motor.mjs   # hash de una batería de partidas, para demostrar que un cambio del motor no altera nada
 ```
 
@@ -699,7 +703,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
 ### Líneas de negocio
 
 El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un **registro** que se consulta con
-`local.linea`. Hay dos registrados: `restaurante` y `comercio` (este, todavía sin puerta de entrada para el jugador).
+`local.linea`. Hay dos registrados: `restaurante` y `comercio` (al que se llega al prestigiar).
 
 - **Datos** (`js/sim/datos/negocios.js`, `DATOS_NEGOCIOS`): categorías, listas de mejoras, objetos y productos, perfiles y
   horario, tamaños y plano inicial, causas de queja, minijuegos y vecinos. `datosNegocio(local)` devuelve los del local.
@@ -719,7 +723,7 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 34 escenarios (con y sin vecinos, la carrera entera con
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 40 escenarios (con y sin vecinos, la carrera entera con
 prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 
