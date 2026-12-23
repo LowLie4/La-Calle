@@ -46,6 +46,7 @@ import { sabotajesPermitidos, sabotajeActivo, defensaLista, malaFama, costeDefen
 import { DEFENSAS, IDS_DEFENSAS } from '../sim/datos/defensas.js';
 import { MALA_FAMA_SUMA, MALA_FAMA_VETO } from '../sim/datos/sabotajes.js';
 import { vecinoValido, relacionCon, textoBoton, etiquetasVecino, textoNovedadVecinos } from './textosVecinos.js';
+import { estadoAnfitrion, textoNovedadAnfitrion } from './textosAnfitrion.js';
 import { textoNovedadSabotaje, estadoRegla, datosUi, duracionReal, textoFinal } from './textosSabotajes.js';
 
 // Los paneles recorren los catálogos del negocio de cada local (datosNegocio). Lo propio del comercio tiene aquí solo un
@@ -583,6 +584,8 @@ export function textoNovedad(estado, r) {
   if (deSabotaje) return deSabotaje;
   const deVecinos = textoNovedadVecinos(estado, r, nombre);
   if (deVecinos) return deVecinos;
+  const deAnfitrion = textoNovedadAnfitrion(estado, r, nombre);
+  if (deAnfitrion) return deAnfitrion;
   return `${nombre} ha hecho cambios.`;
 }
 
@@ -710,11 +713,24 @@ export function seccionSeguridad(estado, local, { enLinea = false, servidorAntig
   </section>`;
 }
 
+/** Quién es el anfitrión de la calle (lo ven todos) y, si lo eres tú, el botón para ceder el puesto (js/ui/panelAnfitrion.js). */
+function filaAnfitrion(estado, sinCeder) {
+  const t = T.anfitrion;
+  const a = estadoAnfitrion(estado);
+  const quien = `<p class="regla-estado"><b>${escapar(t.quien(a.nombre, a.eres))}</b></p>`;
+  if (!a.eres) return quien;
+  const motivo = sinCeder ? t.servidorAntiguo : !a.candidatos.length ? t.sinCandidatos : a.espera ? t.espera(a.espera) : null;
+  return `${quien}
+      <button type="button" class="boton secundario regla-ceder" data-accion="cederAnfitrion" ${motivo ? 'disabled aria-describedby="ceder-motivo"' : ''}>${t.boton}</button>
+      ${motivo ? `<p class="nota" id="ceder-motivo">${motivo}</p>` : ''}`;
+}
+
 /**
- * Pestaña Calle → «Reglas de la calle»: si se permiten los sabotajes (lo ven todos) y, solo para el anfitrión, el
- * interruptor. Solo en una calle con amigos. opciones: { enLinea, servidorAntiguo }
+ * Pestaña Calle → «Reglas de la calle»: quién es el anfitrión y si se permiten los sabotajes (lo ven todos) y, solo para el
+ * anfitrión, ceder el puesto y el interruptor. Solo en una calle con amigos.
+ * opciones: { enLinea, servidorAntiguo, sinCeder (el servidor aún no sabe ceder el anfitrión) }
  */
-export function seccionRegla(estado, { enLinea = false, servidorAntiguo = false } = {}) {
+export function seccionRegla(estado, { enLinea = false, servidorAntiguo = false, sinCeder = false } = {}) {
   if (!enLinea) return '';
   const r = estadoRegla(estado);
   const t = T.sabotaje.regla;
@@ -728,6 +744,9 @@ export function seccionRegla(estado, { enLinea = false, servidorAntiguo = false 
       <p class="nota">${t.aviso}</p>`;
   } else control = `<p class="nota">${t.soloAnfitrion(escapar(r.anfitrion))}</p>`;
   return `<h4 class="seccion">${t.titulo}</h4>
+    <div class="regla-calle" data-regla="anfitrion">
+      ${filaAnfitrion(estado, sinCeder || servidorAntiguo)}
+    </div>
     <div class="regla-calle" data-regla="sabotajes" data-activo="${r.activo}">
       <p class="regla-estado"><b>${t.estado(r.activo)}</b></p>
       <p class="nota">${t.nota}</p>

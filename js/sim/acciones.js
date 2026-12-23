@@ -23,6 +23,7 @@ import {
   sabotajesAlReabrir, sabotear, arreglarSabotaje, echarMano, comprarDefensa, configurarCalle,
 } from './sabotajes.js';
 import { recomendar, alianza } from './vecinos.js';
+import { cederAnfitrion } from './anfitrion.js';
 
 // Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
 // opcional: sin él se dan las cifras del bar de barrio.
@@ -478,6 +479,8 @@ const MANEJADORES = {
   comprarDefensa,
   /** Reglas de la calle: { sabotajes: true | false }. Solo el anfitrión. */
   configurarCalle,
+  /** El anfitrión cede el puesto a otro jugador de la calle: { objetivo (índice de su local) } (anfitrion.js). */
+  cederAnfitrion,
   // Buen vecino (docs/sabotaje.md, sección 15). También necesitan la calle entera, y ninguna mueve dinero.
   /** Arregla jugando el sabotaje de otro: { objetivo (índice de su local), uid, resultado: 'bien' | 'perfecto' }. */
   echarMano,

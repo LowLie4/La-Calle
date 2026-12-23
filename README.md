@@ -427,8 +427,17 @@ y pide contraseña.
 Gamberradas entre los **jugadores de una misma calle**: pagas unas monedas y le fastidias un rato a un amigo, que lo
 arregla con un minijuego o pagando poco. El diseño completo está en [`docs/sabotaje.md`](docs/sabotaje.md).
 
-**Estado: las cinco fases hechas (S5, buen vecino), versión 0.32.0.** Hay **diez** sabotajes; cada uno se **arregla jugando** (gratis) o pagando, y se
+**Estado: las cinco fases hechas (S5, buen vecino, en la 0.32.0) y, desde la 0.32.1, el anfitrión puede ceder el puesto.** Hay **diez** sabotajes; cada uno se **arregla jugando** (gratis) o pagando, y se
 ve en 3D. Del plan no queda nada pendiente; las ideas sueltas están en la sección 7.2 del documento.
+
+**Ceder el anfitrión (0.32.1).** El anfitrión es quien cambia las reglas de la calle; al principio, quien la creó.
+
+- En la pestaña Calle → «Reglas de la calle» todos ven quién es. Él tiene «👑 Ceder el anfitrión»: elige a otro jugador (no valen los vecinos automáticos) y lo confirma.
+- Es gratis y las reglas se quedan como están. Solo el nuevo puede devolver el puesto, y hay que esperar 10 min reales entre dos cambios. Le sale un aviso y se
+  anota en las novedades.
+- **Modo desarrollador → Sabotajes → «Ver «Ceder el anfitrión»»**, con una vecina ficticia.
+- **Despliegue:** hay que lanzar «Desplegar Supabase» antes de usar el botón. No hay migraciones. Cómo se ve en la base de datos (y por qué no hay que tocar `creada_por` ni
+  `miembros.indice`), en [`docs/supabase.md`](docs/supabase.md#quién-es-el-anfitrión-de-una-calle).
 
 **Lo que añade S5: «🤝 Buen vecino»** (botón junto a «😈 Gastar una broma», en la pestaña Calle y al visitar a otro jugador). Todo es gratis y nada
 mueve dinero entre jugadores:
@@ -484,7 +493,7 @@ mueve dinero entre jugadores:
   marca); todo lo que se hace ahí es de prueba y no sale de la página.
 
 - **Quién:** solo entre personas y solo en calles con amigos. Los vecinos automáticos ni sabotean ni son saboteados.
-- **Se activa por calle:** lo enciende y apaga el anfitrión (quien creó la calle). Las calles nuevas lo traen marcado en el formulario
+- **Se activa por calle:** lo enciende y apaga el anfitrión (quien creó la calle, o a quien le haya cedido el puesto). Las calles nuevas lo traen marcado en el formulario
   (se puede quitar); las que ya existían empiezan apagadas. Apagar es inmediato y quita los activos; para volver a encender hay que esperar 30 min.
 - **Diez sabotajes suaves:** pintada, reseña falsa, moscas, basura, palomas, reserva fantasma, proveedor, apagón, ruido e
   inspección. Duran de medio minuto a 5 min reales y ninguno, aunque se ignore, quita de media más de un 1 % de las ventas de un día
@@ -504,7 +513,7 @@ mueve dinero entre jugadores:
 - **Para probarlo:** con dos ventanas en `npm run dev` con `?red-prueba` (una crea la calle y la otra entra con el código), o con un solo
   jugador en el modo desarrollador → «Sabotajes» (recibir cualquiera, o ver el diálogo con la vecina ficticia). Además, en la consola de
   desarrollo `laCalle.sabotaje`: `permitir()`, `motivo(local, id)`, `lanzar(local, id)`, `arreglar('pagar')`, `defensa(id)`, `ayudar(local)`,
-  `recomendar(local)` y `alianza(paso, local)`.
+  `recomendar(local)`, `alianza(paso, local)` y `ceder(local)`.
 - **Despliegue:** hay que lanzar «Desplegar Supabase» antes de publicar la web y no se puede volver a la función anterior.
 
 ## Instalar el juego
