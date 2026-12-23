@@ -365,8 +365,10 @@ function construirDecoracion(tipo, g, res, A, B, estilo) {
       return true;
     }
     case 'estanteria_vinos': {
-      g.add(caja(A - 0.1, 1.45, 0.3, '#3a2416', 0, 0, -0.1));
-      g.add(caja(A - 0.2, 1.35, 0.02, '#2a1a10', 0, 0.05, 0.06));
+      // Un armazón abierto por delante (antes era un bloque macizo que escondía las botellas): fondo, dos laterales y techo.
+      g.add(caja(A - 0.1, 1.45, 0.03, '#2a1a10', 0, 0, -0.235));
+      for (const sx of [-1, 1]) g.add(caja(0.05, 1.45, 0.3, '#3a2416', sx * (A / 2 - 0.075), 0, -0.1));
+      g.add(caja(A - 0.1, 0.05, 0.3, '#3a2416', 0, 1.4, -0.1));
       const colores = ['#2f5a2f', '#7a2a2a', '#c8a23a', '#3a4a6a', '#5a2a4a'];
       for (let fila = 0; fila < 4; fila++) {
         const y = 0.1 + fila * 0.34;
@@ -737,8 +739,12 @@ export function construirObjeto(tipo, { estilo = 'taberna', manteles = false } =
       break;
     }
     case 'trofeos': {
-      const vitrina = caja(A - 0.15, 0.95, 0.42, '#5a3620', 0, 0, -0.1);
-      g.add(vitrina);
+      // Armazón abierto por delante, con el cristal delante (antes era un bloque macizo y los trofeos quedaban dentro de la madera).
+      const ancho = A - 0.15;
+      g.add(caja(ancho, 0.95, 0.03, '#4a2c18', 0, 0, -0.295));
+      for (const sx of [-1, 1]) g.add(caja(0.04, 0.95, 0.42, '#5a3620', sx * (ancho / 2 - 0.02), 0, -0.1));
+      g.add(caja(ancho, 0.05, 0.42, '#5a3620', 0, 0, -0.1));
+      g.add(caja(ancho, 0.05, 0.42, '#5a3620', 0, 0.9, -0.1));
       const vidrio = new THREE.Mesh(geoCaja, material('#cfe9f0', {
         transparent: true, opacity: 0.3, roughness: 0.1, metalness: 0.1, depthWrite: false,
       }));
