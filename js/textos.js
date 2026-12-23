@@ -910,6 +910,30 @@ export const T = {
       prestigio: {
         antesDelUltimo: (ultimo) => `Cuando cumplas las misiones del ${ultimo} podrás abrir un nuevo negocio: vuelves a empezar con estrellas de prestigio para mejoras que duran para siempre. Cuanto más esperes antes de reabrir, más estrellas.`,
       },
+      // Eventos de calle en una tienda (docs/comercio.md, 6.3): sustituyen nombre, descripción y consejo del catálogo.
+      eventos: {
+        futbol: { nombre: 'Partido de fútbol', descripcion: 'Esta noche hay partido: se compra antes, a la hora de la merienda, y salen las bebidas frías y los congelados.', consejo: 'Neveras y arcones llenos antes de la merienda.' },
+        lluvia: { nombre: 'Lluvia', descripcion: 'Llueve: sale menos gente, los puestos de la acera casi no venden y se prefiere comprar bajo techo.', consejo: 'Muebles de venta dentro de la tienda; la acera no te salvará hoy.' },
+        fiesta: { nombre: 'Fiesta del barrio', descripcion: 'Fiestas en la calle: un 25 % más de gente, pero con prisa: la cola penaliza más y se marchan antes.', consejo: 'Cajas con holgura y baldas llenas: que nadie espere.' },
+        sanidad: { nombre: 'Inspección de sanidad', descripcion: 'Pasa la inspección: las tiendas con frío de sobra para sus neveras caen mejor; las que van al límite pierden valoración.', consejo: 'Cámaras frías de sobra para tus neveras y congeladores.' },
+        calor: { nombre: 'Ola de calor', descripcion: 'Hace un calor horrible: a mediodía sale menos gente, triunfan las bebidas frías y los helados, y sin cámara fría se nota.', consejo: 'Neveras y arcones llenos y una cámara fría.' },
+        turistas: { nombre: 'Llegan turistas', descripcion: 'Ha llegado un autobús de turistas: muchos más turistas y algún gourmet, con ganas de gastar.', consejo: 'Buen ambiente, un puesto en la acera y fama: es lo que miran.' },
+        mercado: { nombre: 'Día de mercado', descripcion: 'Hay mercado en la plaza: el género sale un 10 % más barato para todos.', consejo: 'Buen día para vender mucho: el margen es mayor.' },
+        critico: { nombre: 'Prensa del barrio', descripcion: 'Un periodista recorre la calle con su libreta: vienen más gourmets y las tiendas con fama de 4 ⭐ o más atraen más.', consejo: 'Fama alta, género de calidad y frescos de primera.' },
+      },
+      // Cómo le afecta el evento de hoy a la tienda del jugador (`comoTeAfecta`).
+      eventoEfecto: {
+        futbol: { con: 'Tienes neveras y arcones: hoy se vacían antes, repón a media tarde.', sin: 'No vendes bebidas: una nevera te traería más gente hoy.' },
+        lluvia: { con: (pct) => `Tus puestos de la acera (el ${pct} % de lo que puedes vender) hoy casi no se usan.`, sin: 'No tienes puestos en la acera: la lluvia te afecta menos que a otros.' },
+        sanidad: {
+          holgura: '✅ Tienes frío de sobra para tus neveras: la inspección te dará un pequeño plus.',
+          justo: '➖ Vas justo de frío: la inspección ni te premia ni te castiga.',
+          limite: '⚠️ Tus neveras tienen poca cámara fría: la inspección te bajará la valoración. ¡Una cámara fría en la trastienda!',
+          sinFrio: 'No tienes muebles refrigerados: la inspección te deja en paz.',
+        },
+        calor: { con: '🧊 Tienes cámara fría: aguantas bien el calor.', sin: 'Sin cámara fría, el calor te pasa factura.' },
+        critico: { con: '⭐ Tu fama llega: la prensa te tiene en cuenta.', sin: 'Con 4 ⭐ de fama o más atraerías a la prensa.' },
+      },
       // Consejos de la pestaña Opiniones.
       consejos: {
         seccion: (nombre, icono) => `sobre todo en ${icono} ${nombre.toLowerCase()}`,

@@ -9,6 +9,7 @@ import { diaDeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { textoResena, autorResena, estrellasTexto } from './textosResenas.js';
 import { eventosAusencia } from './textosEventos.js';
+import { idLinea } from './negocio.js';
 
 const plural = (n, uno, varios) => (n === 1 ? uno : varios);
 
@@ -17,6 +18,7 @@ export function momentosDestacados(antes, despues, resumen) {
   const textos = [];
   const la = antes.locales[antes.jugador];
   const ld = despues.locales[despues.jugador];
+  const linea = idLinea(ld);
 
   // Mejor hora del día (ingresos sumados de todos los días que pasaron) y plato más pedido.
   const porHora = resumen.porHora ?? [];
@@ -26,7 +28,8 @@ export function momentosDestacados(antes, despues, resumen) {
   const platos = Object.entries(resumen.platos ?? {}).filter(([, n]) => n >= 1).sort((a, b) => b[1] - a[1]);
   if (platos.length) {
     const [id, n] = platos[0];
-    textos.push(`🍽️ Lo más pedido: ${PLATOS[id]?.nombre ?? id} (${formatearNumero(Math.floor(n))} ${plural(Math.floor(n), 'ración', 'raciones')}).`);
+    const unidad = linea === 'comercio' ? plural(Math.floor(n), 'unidad', 'unidades') : plural(Math.floor(n), 'ración', 'raciones');
+    textos.push(`${linea === 'comercio' ? '🛒 Lo más vendido' : '🍽️ Lo más pedido'}: ${PLATOS[id]?.nombre ?? id} (${formatearNumero(Math.floor(n))} ${unidad}).`);
   }
 
   // Récords de este local (si es el mismo local: tras un traspaso no se comparan).
@@ -83,7 +86,7 @@ export function momentosDestacados(antes, despues, resumen) {
   // Reseñas que dejaron los clientes mientras tanto: cuántas, la mejor y la peor.
   const rs = resumen.resenas;
   if (rs && rs.total > 0) {
-    const cita = (r) => `${estrellasTexto(r.estrellas)} «${textoResena(r)}» — ${autorResena(r)}`;
+    const cita = (r) => `${estrellasTexto(r.estrellas)} «${textoResena(r, linea)}» — ${autorResena(r)}`;
     textos.push(`💬 ${formatearNumero(rs.total)} ${plural(rs.total, 'reseña nueva', 'reseñas nuevas')} (${formatearEstrellas(rs.sumaEstrellas / rs.total)} ★ de media). Míralas en Opiniones.`);
     if (rs.mejor) textos.push(`👍 La mejor: ${cita(rs.mejor)}`);
     if (rs.peor && rs.peor !== rs.mejor && rs.peor.estrellas < rs.mejor.estrellas) textos.push(`👎 La peor: ${cita(rs.peor)}`);

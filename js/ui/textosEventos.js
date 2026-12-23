@@ -4,21 +4,49 @@ import { EVENTOS } from '../sim/datos/eventos.js';
 import { holguraFregado, veredictoSanidad } from '../sim/eventos.js';
 import { estadisticasLocal, limitesCapacidad } from '../sim/local.js';
 import { LINEA_COMERCIO } from '../sim/datos/prestigio.js';
+import { negocioDe } from '../sim/negocios/index.js';
+import { T } from '../textos.js';
+import { idLinea } from './negocio.js';
 import { diaDeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero } from '../formato.js';
 
 export const DIA_NORMAL = { icono: '☀️', nombre: 'Día normal', descripcion: 'Hoy no pasa nada especial en la calle.' };
 
-/** Icono y nombre de un evento (o del día normal), p. ej. «⚽ Partido de fútbol». */
-export function nombreEvento(id) {
+/** El evento con los textos de la línea de negocio (en un comercio, los suyos: «Prensa del barrio» en vez de crítico). */
+function datosEvento(id, linea) {
   const e = id ? EVENTOS[id] : null;
+  const propios = e && linea === LINEA_COMERCIO ? T.negocio.comercio.eventos[id] : null;
+  return propios ? { ...e, ...propios } : e;
+}
+
+/** Icono y nombre de un evento (o del día normal), p. ej. «⚽ Partido de fútbol». `linea`: la del local del jugador. */
+export function nombreEvento(id, linea) {
+  const e = datosEvento(id, linea);
   return e ? `${e.icono} ${e.nombre}` : `${DIA_NORMAL.icono} ${DIA_NORMAL.nombre.toLowerCase()}`;
+}
+
+/** Cómo le afecta el evento de hoy a un comercio, en una frase (o null). */
+function comoTeAfectaComercio(id, local) {
+  const s = estadisticasLocal(local);
+  const a = s.analisis;
+  const x = T.negocio.comercio.eventoEfecto;
+  switch (id) {
+    case 'futbol': return (a.capacidadSeccion?.bebidas ?? 0) > 0 ? x.futbol.con : x.futbol.sin;
+    case 'lluvia': return a.parteAcera > 0 ? x.lluvia.con(Math.round(100 * a.parteAcera)) : x.lluvia.sin;
+    case 'sanidad': {
+      if (!(a.muebleFrio > 0)) return x.sanidad.sinFrio;
+      return x.sanidad[veredictoSanidad(negocioDe(local).holguraSanidad(limitesCapacidad(local, 8, a), local, a))];
+    }
+    case 'calor': return a.camaras > 0 ? x.calor.con : x.calor.sin;
+    case 'critico': return local.fama >= EVENTOS.critico.efectos.atraccion.famaDesde ? x.critico.con : x.critico.sin;
+    default: return null;
+  }
 }
 
 /** Cómo le afecta el evento de hoy al local del jugador, en una frase (o null si no hay nada que decir). */
 export function comoTeAfecta(id, local) {
   if (!id || !local) return null;
-  if (local.linea === LINEA_COMERCIO) return null; // sus textos llegan con la fase C3
+  if (local.linea === LINEA_COMERCIO) return comoTeAfectaComercio(id, local);
   const s = estadisticasLocal(local);
   const a = s.analisis;
   switch (id) {
@@ -45,7 +73,8 @@ export function comoTeAfecta(id, local) {
 export function tarjetaEvento(estado) {
   const ev = estado?.barrio?.evento;
   if (!ev) return null;
-  const e = ev.id ? EVENTOS[ev.id] : null;
+  const linea = idLinea(estado.locales?.[estado.jugador]);
+  const e = datosEvento(ev.id, linea);
   const base = e ?? DIA_NORMAL;
   return {
     id: ev.id ?? null,
@@ -53,9 +82,9 @@ export function tarjetaEvento(estado) {
     nombre: base.nombre,
     descripcion: base.descripcion,
     consejo: e?.consejo ?? null,
-    manana: nombreEvento(ev.proximo),
+    manana: nombreEvento(ev.proximo, linea),
     proximo: ev.proximo ?? null,
-    consejoManana: ev.proximo ? EVENTOS[ev.proximo]?.consejo ?? null : null,
+    consejoManana: ev.proximo ? datosEvento(ev.proximo, linea)?.consejo ?? null : null,
     efecto: comoTeAfecta(ev.id, estado.locales?.[estado.jugador]),
   };
 }
@@ -82,6 +111,7 @@ export function eventosAusencia(resumen, estado) {
   const normales = completos.filter((d) => !d.id);
   const media = normales.length ? normales.reduce((a, d) => a + d.clientes, 0) / normales.length : null;
   const inicio = diaDeIntervalo(estado.inicio ?? 0);
+  const linea = idLinea(estado.locales?.[estado.jugador]);
   const textos = [];
   const conEvento = dias.filter((d) => d.id && EVENTOS[d.id]);
   for (const d of conEvento.slice(-4)) {
@@ -91,7 +121,7 @@ export function eventosAusencia(resumen, estado) {
       const p = Math.round((100 * (d.clientes - media)) / media);
       comparado = p === 0 ? ', como un día normal' : `, un ${Math.abs(p)} % ${p > 0 ? 'más' : 'menos'} que un día normal`;
     }
-    textos.push(`${nombreEvento(d.id)} (día ${d.dia - inicio + 1}): ${formatearNumero(Math.floor(d.clientes))} ${plural(Math.floor(d.clientes), 'cliente', 'clientes')}`
+    textos.push(`${nombreEvento(d.id, linea)} (día ${d.dia - inicio + 1}): ${formatearNumero(Math.floor(d.clientes))} ${plural(Math.floor(d.clientes), 'cliente', 'clientes')}`
       + `${comparado} · 🪙 ${formatearMonedas(Math.floor(d.neto))}${completo ? '' : ' (hasta ahora)'}.`);
   }
   if (conEvento.length > 4) textos.unshift(`📣 Pasaron ${conEvento.length} eventos en la calle mientras no estabas; los últimos:`);
