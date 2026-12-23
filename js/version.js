@@ -1,7 +1,19 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.39.4';
+export const VERSION = '0.40.5';
 
 export const CHANGELOG = [
+  {
+    version: '0.40.5',
+    fecha: '2026-12-23',
+    cambios: [
+      'Interior del local más vivo (restaurante y comercio, solo en 3D). Los clientes reaccionan al pagar con un globo: 😋 contento, ❤️ encantado, 😐 o 😠. La cara sale de la reseña real que le toca a ese cobro o, si no hay, de la valoración media del último tramo; sin datos no se pone ninguna. En el restaurante, quien lleva mucho esperando en la mesa pone 😐 y, si la valoración real también es mala, 😠.',
+      'Propinas que vuelan: al cobrar, unas monedas saltan del cliente a la barra (o a la caja en el comercio) y un «+X» sube y se desvanece, con la propina aparte cuando la hay; las altas llevan destello. Sustituye al «+X» y a las monedas de antes: el cobro se dibuja una sola vez.',
+      'Cocina viva: vapor sobre fogones, paellera y freidora solo mientras se cocina, una llama sutil en el horno, chispas al quedar listo un plato y vapor del café en la barra; en el comercio, destellos al reponer un estante y el «bip» de la caja.',
+      'Al subir de categoría o abrir un negocio nuevo salen chispas de colores y un breve zoom al local; cualquier tecla, clic o toque lo cancela.',
+      'Foto del local: botón 📷 (o tecla C) dentro del local. Hace una postal con marco (nombre del local, fecha y «La Calle») que se puede descargar en PNG o compartir.',
+      'Ajustes: «Efectos del local» y «Plano de cámara al subir de categoría» (en sí por defecto). Con calidad baja lo nuevo es mínimo (sin partículas) y con «reducir movimiento» del sistema no hay partículas, ni vuelo de monedas, ni zoom. Sin cambios en la simulación ni en el servidor.',
+    ],
+  },
   {
     version: '0.39.4',
     fecha: '2026-12-23',
