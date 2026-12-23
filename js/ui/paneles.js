@@ -657,9 +657,10 @@ function panelLocal(estado, local, stats, opciones = {}) {
 
 /** Texto de una novedad de la calle (lo que ha hecho un vecino). */
 export function textoNovedad(estado, r) {
-  const nombre = estado.locales[r.local]?.nombre ?? 'Un vecino';
+  // `nombre`: el que tenía entonces un vecino que después cerró su restaurante para abrir una tienda (pasarAlComercio, bots.js).
+  const nombre = r.nombre ?? estado.locales[r.local]?.nombre ?? 'Un vecino';
   const vecino = estado.locales[r.local];
-  const propias = vecino && esComercio(vecino) ? T.negocio.comercio.calle.novedades : null; // lo que dice la calle de una tienda
+  const propias = vecino && !r.nombre && esComercio(vecino) ? T.negocio.comercio.calle.novedades : null; // lo que dice la calle de una tienda
   if (r.tipo === 'mejora') {
     const m = MEJORAS[r.id];
     const nombreMejora = vecino ? datosMejora(r.id, vecino).nombre : m.nombre;
@@ -674,6 +675,7 @@ export function textoNovedad(estado, r) {
     const c = datosNegocio(estado.locales[r.local]).categorias.find((x) => x.id === r.id);
     return c ? `${nombre} se ha traspasado y abre como ${c.nombre.toLowerCase()} ${c.icono}.` : `${nombre} sube de categoría.`;
   }
+  if (r.tipo === 'linea') return `${r.antes} echa el cierre: ahora es ${nombre} ${datosNegocio({ linea: r.id }).categorias[0].icono}.`;
   if (r.tipo === 'objeto') return `${nombre} ha comprado: ${OBJETOS[r.id].nombre.toLowerCase()}.`;
   if (r.tipo === 'prestigio') return textoCambioDeLinea(nombre, r) ?? T.prestigio.novedad(nombre, r.nivel);
   // Sabotajes: la noticia es de la víctima (o del anfitrión, en la regla) y nunca dice quién ha sido (textosSabotajes.js).
@@ -1082,12 +1084,12 @@ function desbloqueosPrestigio(local) {
     const o = OBJETOS[id];
     const listo = p.total >= o.requierePrestigio;
     return `<li class="${listo ? 'listo' : ''}"><span aria-hidden="true">${listo ? '✔' : '🔒'}</span> ${o.icono} <b>${escapar(o.nombre)}</b>
-      <small>(${T.prestigio.objetoTienda}, ✨ +${o.efectos.ambiente} ambiente) · ${T.prestigio.conEstrellas(o.requierePrestigio)}</small></li>`;
+      <small>(${(esComercio(local) ? T.negocio.comercio.prestigio : T.prestigio).objetoTienda}, ✨ +${o.efectos.ambiente} ambiente) · ${T.prestigio.conEstrellas(o.requierePrestigio)}</small></li>`;
   });
   const opciones = Object.entries(CATALOGO_APARIENCIA).flatMap(([campo, lista]) => lista.filter((o) => o.requiereVueltas).map((o) => {
     const listo = p.vueltas >= o.requiereVueltas;
     return `<li class="${listo ? 'listo' : ''}"><span aria-hidden="true">${listo ? '✔' : '🔒'}</span> 🎨 <b>${escapar(nombreCampoAspecto(campo, local))}: ${escapar(o.nombre)}</b>
-      <small>(${T.prestigio.opcionAspecto}) · ${T.prestigio.conVueltas(o.requiereVueltas)}</small></li>`;
+      <small>(${(esComercio(local) ? T.negocio.comercio.prestigio : T.prestigio).opcionAspecto}) · ${T.prestigio.conVueltas(o.requiereVueltas)}</small></li>`;
   }));
   return `<ul class="desbloqueos">${[...objetos, ...opciones].join('')}</ul>`;
 }

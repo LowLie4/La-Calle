@@ -30,7 +30,7 @@ import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
 import { sonido } from './sonido.js';
 import {
-  PESTANAS, TECLAS_PESTANAS, pestanaDeTecla, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
+  PESTANAS, TECLAS_PESTANAS, pestanaDeTecla, iconoDePestana, nombrePestana, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
   edicionNivelMueble, textoBonoEstilo,
 } from './paneles.js';
 import { notaMedia } from '../sim/resenas.js';
@@ -46,6 +46,7 @@ import { crearChat } from '../red/chat.js';
 import { crearPanelChat } from './panelChat.js';
 import { crearTutorial } from './tutorial.js';
 import { escenaDe, escenaCalleDe } from './escena.js';
+import { idLinea, textosDe, datosMejora } from './negocio.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 import { crearControlador } from './minijuegos/controlador.js';
@@ -254,7 +255,7 @@ function revisarMisiones(avisos = true) {
   if (nuevas.length || anunciarTodas) { sonido.efecto('mision'); vista3d?.celebrar(); }
   for (const m of nuevas) registrar(`🎯 Misión cumplida: ${m.texto}.`);
   if (anunciarTodas && ultima) {
-    registrar(T.prestigio.avisoListo);
+    registrar(idLinea(l) === 'comercio' ? T.negocio.comercio.prestigio.avisoListo : T.prestigio.avisoListo);
     avisar(T.prestigio.avisoListoCorto, 4000);
   } else if (anunciarTodas) {
     registrar(`🎉 ¡Has cumplido todas las misiones! Ya puedes subir de categoría (pestaña Misiones).`);
@@ -295,7 +296,7 @@ function revisarResenas(enDirecto) {
   if (malas.length && !(ventanaAbierta && pestana === 'opiniones')) avisoResena = true;
   if (enDirecto) {
     const peor = malas[malas.length - 1];
-    if (peor) registrar(`💬 Reseña de ${estrellasTexto(peor.estrellas)}: «${textoResena(peor)}» — ${autorResena(peor)}`);
+    if (peor) registrar(`💬 Reseña de ${estrellasTexto(peor.estrellas)}: «${textoResena(peor, idLinea(local()))}» — ${autorResena(peor)}`);
     const hasta = Date.now() + 45000;
     colaResenas = [...colaResenas.filter((c) => c.hasta > Date.now()), ...nuevas.map((r) => ({ r, hasta }))].slice(-3);
   }
@@ -305,7 +306,7 @@ function revisarResenas(enDirecto) {
 function sacarResena() {
   while (colaResenas.length && colaResenas[0].hasta < Date.now()) colaResenas.shift();
   const c = colaResenas.shift();
-  return c ? resenaBreve(c.r) : null;
+  return c ? resenaBreve(c.r, idLinea(local())) : null;
 }
 
 // ---------- Simulación ----------
@@ -486,7 +487,8 @@ function opcionesSabotaje() {
 }
 
 function renderPanel(forzar = false) {
-  if (!sesionDev.activa()) tutorial.actualizar(estado, ventanaAbierta ? pestana : null); // tutorial por objetivos (js/ui/tutorial.js); la partida de pruebas no lo toca
+  // Tutorial por objetivos (js/ui/tutorial.js): el de cada línea. La partida de pruebas no toca el de verdad (el de una tienda se prueba en memoria).
+  tutorial.actualizar(estado, ventanaAbierta ? pestana : null, sesionDev.activa());
   actualizarBotones($('estado-edicion'), local().dinero); // «Mejorar» del mueble elegido, según el dinero
   const botonVecino = visitando === null ? null : $('estado-edicion').querySelector('[data-edicion="vecinos"]');
   if (botonVecino && botonVecino.textContent !== textoBoton(estado, visitando)) botonVecino.textContent = textoBoton(estado, visitando);
@@ -513,13 +515,13 @@ function renderPanel(forzar = false) {
   if (sinLeer > 0) { avisos.chat = T.chat.sinLeer(sinLeer); numeros.chat = sinLeer; }
   // Solo se redibuja la barra si cambió: si no, un toque que empieza justo antes de un redibujado (cada intervalo del juego)
   // pierde su botón y no llega a hacer clic.
-  const htmlPestanas = renderPestanas(ventanaAbierta ? pestana : null, avisos, numeros, [...(enLinea ? [] : ['chat']), ...(sesionDev.activa() ? ['amigos'] : [])]);
+  const htmlPestanas = renderPestanas(ventanaAbierta ? pestana : null, avisos, numeros, [...(enLinea ? [] : ['chat']), ...(sesionDev.activa() ? ['amigos'] : [])], idLinea(local()));
   if (htmlPestanas !== ultimoHtmlPestanas) { $('pestanas').innerHTML = htmlPestanas; ultimoHtmlPestanas = htmlPestanas; }
   $('ventana').hidden = !ventanaAbierta;
   document.body.classList.toggle('con-ventana', ventanaAbierta);
   if (!ventanaAbierta) { filtroVisto = null; return; }
-  $('ventana-icono').textContent = ICONOS_PESTANA[pestana] ?? '';
-  $('ventana-titulo').textContent = T.pestanas[pestana];
+  $('ventana-icono').textContent = iconoDePestana(pestana, idLinea(local()));
+  $('ventana-titulo').textContent = nombrePestana(pestana, idLinea(local())); // «Muebles» o «Surtido» en un comercio
   if (pestana === 'chat') {
     panelChat.montar(contenido); // idempotente: si ya está montado solo se completa
     panelChat.actualizar();
@@ -615,10 +617,10 @@ function mensajeExito(accion, nuevo) {
   switch (accion.tipo) {
     case 'comprarMejora': {
       const m = MEJORAS[accion.id];
-      const verbo = m.categoria === 'personal' && accion.id !== 'jefe' ? 'Has contratado' : 'Has mejorado';
-      return `${verbo}: ${m.nombre} (nivel ${l.niveles[accion.id]}).`;
+      const verbo = m.categoria === 'personal' && accion.id !== 'jefe' && accion.id !== 'jefe_tienda' ? 'Has contratado' : 'Has mejorado';
+      return `${verbo}: ${datosMejora(accion.id, l).nombre} (nivel ${l.niveles[accion.id]}).`;
     }
-    case 'investigarPlato': return `Nueva receta en la carta: ${PLATOS[accion.id].nombre}.`;
+    case 'investigarPlato': return textosDe(l).investigado(PLATOS[accion.id].nombre);
     case 'subirCategoria': {
       const c = datosNegocio(l).categorias[l.categoria ?? 0];
       return `🎉 ¡Enhorabuena! Has traspasado el local y abres como ${c.nombre.toLowerCase()} ${c.icono}: empiezas de cero, pero ahora ganas más.`;
@@ -631,7 +633,7 @@ function mensajeExito(accion, nuevo) {
       const m = MEJORAS_PRESTIGIO[accion.id];
       return m ? T.prestigio.exitoMejora(m.nombre, nivelPrestigio(l, accion.id)) : null;
     }
-    case 'renombrar': return `Tu restaurante ahora se llama «${l.nombre}».`;
+    case 'renombrar': return textosDe(l).renombrado(l.nombre);
     case 'reclamarDiaria': return accion.id === 'bonus' ? '🎁 Has cobrado el premio extra de las tres misiones diarias.' : '📅 Has cobrado el premio de una misión diaria.';
     case 'cobrarMinijuego': {
       const ui = MINIJUEGOS_UI[accion.juego];
@@ -841,7 +843,7 @@ $('contenido').addEventListener('change', (ev) => {
 });
 
 $('nombre-local').addEventListener('click', () => {
-  const nombre = window.prompt('¿Cómo se llama tu restaurante?', local().nombre);
+  const nombre = window.prompt(textosDe(local()).renombrar, local().nombre);
   if (nombre !== null) ejecutar({ tipo: 'renombrar', nombre });
 });
 
@@ -980,9 +982,16 @@ function resenasDeVisita(l) {
   const rs = l.opiniones.resenas;
   let mejor = rs[0], peor = rs[0];
   for (const r of rs) { if (r.estrellas >= mejor.estrellas) mejor = r; if (r.estrellas <= peor.estrellas) peor = r; }
-  const cita = (r) => `<q title="${escapar(autorResena(r))}">${estrellasTexto(r.estrellas)} ${escapar(textoResena(r))}</q>`;
+  const cita = (r) => `<q title="${escapar(autorResena(r))}">${estrellasTexto(r.estrellas)} ${escapar(textoResena(r, idLinea(l)))}</q>`;
   return `<span class="resenas-visita">💬 <b>${formatearEstrellas(media)} ★</b> (${formatearNumero(l.opiniones.total)})
     ${cita(mejor)}${peor !== mejor ? ` ${cita(peor)}` : ''}</span>`;
+}
+
+/** Línea del local que se visita, si no es un restaurante («🛒 Comercio»): así se sabe por qué no hay bromas ni buen vecino. */
+function etiquetaVisita(l) {
+  if (!l || idLinea(l) === 'restaurante') return '';
+  const t = textosDe(l);
+  return ` <small class="linea-visita" title="${escapar(t.visita.sinBromas)}">${t.visita.linea(t.icono, t.nombre)}</small>`;
 }
 
 function actualizarEdicion() {
@@ -1002,7 +1011,7 @@ function actualizarEdicion() {
   el.classList.toggle('visitando', vistaActual === 'interior' && visitando !== null);
   if (vistaActual !== 'interior') { el.innerHTML = ''; return; }
   if (visitando !== null) {
-    el.innerHTML = `<span>👀 Visitando: <b>${escapar(estado.locales[visitando]?.nombre ?? '')}</b> · solo mirar</span>
+    el.innerHTML = `<span>👀 Visitando: <b>${escapar(estado.locales[visitando]?.nombre ?? '')}</b>${etiquetaVisita(estado.locales[visitando])} · solo mirar</span>
       ${resenasDeVisita(estado.locales[visitando])}
       ${sabotajes?.puedeOfrecer(visitando) ? `<button class="boton principal" data-edicion="sabotear" ${sabotajesPermitidos(estado) ? '' : `disabled title="${T.sabotaje.botonApagado}"`}>${T.sabotaje.boton}</button>` : ''}
       ${vecinos?.puedeOfrecer(visitando) ? `<button class="boton secundario" data-edicion="vecinos">${textoBoton(estado, visitando)}</button>` : ''}
@@ -1044,8 +1053,8 @@ function actualizarEdicion() {
     return;
   }
   el.innerHTML = tactil
-    ? '<span>Toca un mueble para editarlo, o compra muebles en la <b>Tienda</b>.</span>'
-    : '<span>Haz clic en un objeto para editarlo, o compra muebles en la <b>Tienda</b>.</span>';
+    ? `<span>Toca un mueble para editarlo, o compra muebles en la <b>${nombrePestana('mobiliario', idLinea(local()))}</b>.</span>`
+    : `<span>Haz clic en un objeto para editarlo, o compra muebles en la <b>${nombrePestana('mobiliario', idLinea(local()))}</b>.</span>`;
 }
 
 $('cambiar-vista').addEventListener('click', () => cambiarVista());

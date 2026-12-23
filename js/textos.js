@@ -909,6 +909,9 @@ export const T = {
       // Prestigio: lo que se lee en un comercio.
       prestigio: {
         antesDelUltimo: (ultimo) => `Cuando cumplas las misiones del ${ultimo} podrás abrir un nuevo negocio: vuelves a empezar con estrellas de prestigio para mejoras que duran para siempre. Cuanto más esperes antes de reabrir, más estrellas.`,
+        avisoListo: '🌟 ¡Misiones del supermercado completas! Ya puedes abrir un nuevo negocio (pestaña Misiones).',
+        objetoTienda: 'decoración exclusiva de Muebles',
+        opcionAspecto: 'en Muebles → Aspecto',
       },
       // Eventos de calle en una tienda (docs/comercio.md, 6.3): sustituyen nombre, descripción y consejo del catálogo.
       eventos: {
