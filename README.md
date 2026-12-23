@@ -150,7 +150,8 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   verla sin esperar: abrir con `?nieve` en la URL (fuerza temporada y nevada) o, en la consola, `laCalle.nieve.forzar(true)`.
 - **Dentro se ve el servicio**: en la barra cada taburete va por libre (gente sola, cada uno a su ritmo); los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
-  limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
+  limpia la mesa. En cada viaje los camareros encadenan mesas: después de servir o tomar nota van directos a otra que los llame cerca, o recogen una sucia de vuelta
+  (una más por viaje para todos y hasta cuatro con «Ruta combinada», del árbol de prestigio). Sin trabajo, esperan junto al pase. Es solo escenificación: cuánta gente hay lo
   decide la simulación.
   **R** gira, **M** mueve, **Supr** guarda en el almacén y **Esc** termina. Lo guardado se puede volver a colocar o
   vender al 50 %. **Ampliar el local** hace crecer la sala y la cocina sin mover nada.
@@ -295,6 +296,9 @@ el estilo del local nuevo. Al terminar el **supermercado** se prestigia igual, y
   (3), vitrina de trofeos (6), lámpara de cristal (10), fuente de piedra (15) y piano de cola (25). Se compran con
   monedas como cualquier mueble (con candado en la Tienda hasta entonces) y se pierden al prestigiar, como los demás.
   En el aspecto: marco dorado del rótulo (1 vuelta) y toldo oro y marfil (2 vueltas).
+- **Lo que se ve del árbol**: con «Colección», seis opciones de aspecto que se pagan con monedas (nivel 1, uniformes de gala; 2, paredes de terciopelo y suelo de mármol crema;
+  3, toldo de raso y rótulo de cristal; `requiereNodo` en `datos/apariencia.js`); con «Placa de oro», una placa dorada en la fachada con los negocios que has abierto; con
+  «Equipo de oro», gorro dorado en la cocina. También los ven los demás de la calle. Lo elegido se conserva al repartir de nuevo las estrellas.
 - Las estrellas para gastar salen junto al nombre del local (🌟 N, abre el árbol; lleva un punto si hay algo a tu alcance) y las ganadas de cada vecino, en la
   pestaña Calle. Abrir un negocio nuevo sale en las novedades de la calle.
 - **Acciones**: `prestigiar { estilo?, linea? }` (`linea` se rechaza si todavía no toca elegir), `mejorarPrestigio { id }` y `reiniciarArbol`, validadas y rehechas por el servidor. Los vecinos
@@ -752,8 +756,8 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 40 escenarios (con y sin vecinos, la carrera entera con
-prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 48 escenarios (con y sin vecinos, la carrera entera con
+prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio, calle mixta, árbol de prestigio…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 
 ```bash

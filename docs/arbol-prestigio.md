@@ -3,7 +3,7 @@
 Las estrellas de prestigio 🌟 dejan de gastarse en una lista de 8 mejoras y pasan a un **árbol horizontal de 5 ramas y 30 nodos**. El diseño
 partía de `main` 0.26.0 (estado v12, motor por negocio); se ha programado sobre 0.39.4 (estado v14, con comercio, sabotajes y minijuegos).
 
-**Estado.** T1, el motor (0.40.0), y T2, la vista (0.41.0): hechos. Lo que se ha decidido al programarlo y lo que ha cambiado respecto al diseño está en la [sección 13](#13-decisiones-tomadas).
+**Estado.** Hecho y completo: T1, el motor (0.40.0); T2, la vista (0.41.0), y T3, el pulido y el 3D (0.42.0). Lo que se ha decidido al programarlo y lo que ha cambiado respecto al diseño está en la [sección 13](#13-decisiones-tomadas).
 
 **Decidido por el usuario**
 
@@ -257,7 +257,7 @@ Por eso se ha medido aparte.
 
 ### 4.4 Cómo se ve y cómo se explica
 
-**En 3D (T3)**, en `js/ui/servicio.js`, que es solo decorado y no toca la simulación. Hoy cada tarea es pase → mesa → pase. Cambio, unas 40 líneas:
+**En 3D (T3, hecho)**, en `js/ui/servicio.js`, que es solo decorado y no toca la simulación. Antes cada tarea era pase → mesa → pase. El cambio:
 
 - `crearCaminos` gana `entreMesas(desde, mesa, asiento)`: el `hastaObjeto` que ya existe, desde la casilla del camarero y **solo dentro de la misma zona**.
 - Al acabar una tarea que no sea limpiar, si le quedan encadenes, busca la mesa más cercana que esté `llamando` (a 8 casillas como mucho) y va directo. Si no hay,
@@ -265,7 +265,7 @@ Por eso se ha medido aparte.
 - Las notas se acumulan en `c.notas` y entran en cocina al llegar al pase. Hasta entonces, cada mesa sigue reservada para ese camarero.
 - Encadenes por viaje: **1 para todos** desde el principio y 2 / 3 / 4 con los niveles 1 / 2 / 3. Lo que pide el usuario se ve así ya en la primera vuelta. La cifra de
   capacidad solo cambia con el nodo.
-- `tests/servicio.test.js` usa semillas: hay que revisar sus esperas, porque cambia el orden de los viajes.
+- `tests/servicio.test.js` se queda como estaba; los viajes encadenados se comprueban en `tests/servicioCadenas.test.js`.
 
 **Textos.** En la ficha: «Llevan un plato, toman nota en la mesa de al lado y vuelven una sola vez. Cada camarero atiende a más gente, sobre todo si las mesas
 están lejos». En Local: «Camareros 13,6 · 🔁 +27 % por la ruta combinada». El consejo con la plantilla al máximo pasa a ser «ya tienes todos los camareros de esta categoría:
@@ -691,3 +691,16 @@ vuelta y un comodín) y los costes se quedan como estaban. Lo demás, al program
 - **La confirmación** de las mejoras de 3 estrellas o más se olvida a los 4 segundos o al elegir otro nodo.
 - **«Pronto»:** un nodo con `listo: false` sale rayado con «Muy pronto.». Desde T3 no queda ninguno, pero el mecanismo se conserva.
 - **En Misiones** la lista de tarjetas pasa a ser un botón al árbol y el resumen de lo que llevas.
+
+**Pulido y 3D (T3)**
+
+- **Solo se encadena tras servir o tomar nota.** Quien recoge una mesa va derecho al pase con los platos sucios. Un plato servido se lleva siempre desde el pase, así que servir es
+  como mucho lo primero del viaje.
+- **La vuelta tras encadenar** es el camino más corto desde donde se acaba, no el del primer viaje al revés: si no, cruzaría por encima de los muebles.
+- **El bocadillo pasa de «!» a reloj** en cuanto se toma nota, aunque la comanda no haya llegado aún a la cocina: con viajes más largos, el «!» parecía que nadie había ido.
+- **«Colección»:** «De gala» es violeta (`#5b2a86`) en sala y cocina; «Mármol crema» es el suelo de baldosa con otro tinte; «Terciopelo», granate con zócalo dorado; «Raso violeta» y «Cristal», toldo y rótulo.
+  Cuestan entre 20 y 70 monedas en un bar y escalan con la categoría, como todo el aspecto. Los vecinos automáticos no las llevan.
+- **La placa de oro va debajo de la de categoría**, junto a la puerta. El número son los negocios nuevos abiertos (`prestigio.vueltas`) y al pasar de 99 se queda en 99.
+- **El gorro dorado** solo se ve con el uniforme de cocina de siempre: con otro color elegido, manda el elegido. En una tienda no hay cocineros y no cambia nada a la vista.
+- **Animaciones y sonidos** de la compra quedaron hechos en T2 (la línea se ilumina, el nodo bota, suena `mision` y, en el final de una rama, `categoria` con la celebración de los traspasos).
+- **Desplegar `sync` otra vez** si ya se desplegó la de T1: valida las opciones de aspecto.

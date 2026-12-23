@@ -10,6 +10,7 @@
 //   reservas     0..1 lo llena que está la trastienda
 // Las que no son suyas (cocineros, camareros…) van a 0 para que la vista del restaurante no tenga que preguntar la línea.
 import { IDS_SECCIONES } from '../sim/datos/comercio/productos.js';
+import { nivelPrestigio, prestigioDe } from '../sim/datos/prestigio.js';
 import { esComercio } from './negocio.js';
 
 export const MAX_PERSONAS_ESCENA = 6; // las que se dibujan como mucho de cada oficio
@@ -44,6 +45,9 @@ export function escenaDe(local, stats) {
     reservas: cabeTrastienda > 0 ? unoACero((local.reservas ?? 0) / cabeTrastienda) : 0,
   };
 }
+
+/** Número de la placa de oro de la fachada (nodo `placa_oro` del árbol de prestigio): los negocios nuevos que ha abierto; 0 sin el nodo. */
+export const placaOroDe = (local) => (nivelPrestigio(local, 'placa_oro') > 0 ? Math.max(1, prestigioDe(local).vueltas) : 0);
 
 /** Lo que cambia de la fachada de un local en la calle: la línea y, en un comercio, lo llenas que están las baldas (media). */
 export function escenaCalleDe(local, stats) {

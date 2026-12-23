@@ -1347,3 +1347,9 @@ Versión 0.39.3. No es del comercio, pero las decisiones se apuntan aquí. Los n
 - **La cámara se aleja más solo en las calles de 7 y 8.** Las de 6 o menos se ven exactamente igual.
 - **La vista 2D no se amplía:** los locales de los vecinos salen más estrechos, sin más cambios.
 - **Herramienta de desarrollador** para poner la calle de pruebas a 1, 6, 7 u 8 locales: sin ella, ver los ocho edificios pediría ocho cuentas.
+
+## Árbol de prestigio en una tienda (0.41.0)
+
+Los nodos del árbol se leen por canales y cada línea los aplica a lo suyo: `servicio`, las cajas; `ruta` y `produccion`, la reposición; `aforo`, los pasillos. Los 22 nodos nuevos llevan en una tienda
+cifras propias (`valoresComercio` en `js/sim/datos/prestigio.js`): con las del restaurante, una vuelta con el árbol entero duraba el 34 % de la primera; con las suyas, el 41,5 %.
+Medidas y porqués en [arbol-prestigio.md](arbol-prestigio.md#59-medido-con-el-motor-de-verdad-0410).

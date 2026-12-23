@@ -160,11 +160,11 @@ const LISTA = [
   nodo('aspecto', 2, 1, 'buen_gusto', '🖼️', 'Buen gusto', 'Lo que decora tu local da más ambiente.',
     [1, 1, 1], [0, 5, 10, 15], { canales: ['ambiente'], valoresComercio: [0, 2, 4, 6], exige: ['decorador', 1] }),
   nodo('aspecto', 1, 2, 'coleccion', '🗝️', 'Colección', 'Abre dos opciones de aspecto por nivel, para siempre: uniformes de gala, el interior de palacio y la fachada de bulevar. Solo cambian cómo se ve.',
-    [1, 1, 1], [0, 2, 4, 6], { cosmetico: true, listo: false }),
+    [1, 1, 1], [0, 2, 4, 6], { cosmetico: true }),
   nodo('aspecto', 2, 2, 'pieza_unica', '💎', 'Pieza única', 'Los cinco objetos exclusivos del prestigio cuestan menos.',
     [1, 1], [0, 20, 40], { canales: ['exclusivos'], valoresComercio: [0, 10, 20], exige: ['coleccion', 1] }),
   nodo('aspecto', 4, 1, 'placa_oro', '🏆', 'Placa de oro', 'Una placa dorada en tu fachada con los negocios que has abierto. La ve toda la calle.',
-    [2], [0, 1], { cosmetico: true, listo: false, exige: ['buen_gusto', 2], enRama: 7 }),
+    [2], [0, 1], { cosmetico: true, exige: ['buen_gusto', 2], enRama: 7 }),
 
   // --- Resistencia
   nodo('resistencia', 2, 1, 'turno_largo', '🕰️', 'Turno largo', 'El local sigue abierto más horas cuando no estás (24 como mucho).',

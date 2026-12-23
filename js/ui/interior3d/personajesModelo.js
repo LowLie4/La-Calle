@@ -122,6 +122,8 @@ function modeloPara(tipo, semilla) {
 }
 
 const matBlanco = new THREE.MeshStandardMaterial({ color: '#f7f6f1', roughness: 0.85 });
+export const COLOR_GORRO_ORO = '#e6b93a'; // el gorro del «Equipo de oro»; también lo usa personajes.js (que importa este módulo: al revés sería un ciclo)
+const matGorroOro = new THREE.MeshStandardMaterial({ color: COLOR_GORRO_ORO, metalness: 0.45, roughness: 0.4 });
 const matDelantal = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.9 });
 const matBandeja = new THREE.MeshStandardMaterial({ color: '#b8bcc2', metalness: 0.5, roughness: 0.4 });
 const matVaso1 = new THREE.MeshStandardMaterial({ color: '#e9a23a', roughness: 0.6 });
@@ -172,8 +174,9 @@ function malla(g, m) {
  * Crea un personaje con modelo. Devuelve un grupo con la misma interfaz que crearPersonaje de personajes.js
  * (userData.bandeja para los camareros) más userData.modelo = true. Lo animan sentar/animar* de personajes.js.
  * colorUniforme (opcional, del aspecto del local): tiñe el gorro y el delantal del cocinero y el delantal del camarero.
+ * gorroDeOro: gorro dorado del cocinero («Equipo de oro», del árbol de prestigio), solo si no lleva otro uniforme.
  */
-export function crearPersonajeModelo(tipo, semilla = 0, colorUniforme = null) {
+export function crearPersonajeModelo(tipo, semilla = 0, colorUniforme = null, gorroDeOro = false) {
   const nombre = modeloPara(tipo, semilla);
   const plantilla = plantillas.get(nombre);
   const g = new THREE.Group();
@@ -185,7 +188,7 @@ export function crearPersonajeModelo(tipo, semilla = 0, colorUniforme = null) {
   cuerpo.traverse((o) => { if (HUESOS.includes(o.name)) huesos[o.name] = o; });
 
   if (tipo === 'cocinero') {
-    const matGorro = colorUniforme ? matUniforme(colorUniforme) : matBlanco;
+    const matGorro = colorUniforme ? matUniforme(colorUniforme) : gorroDeOro ? matGorroOro : matBlanco;
     const base = malla(geo.gorroBase, matGorro);
     const copa = malla(geo.gorroCopa, matGorro);
     const gorro = new THREE.Group();

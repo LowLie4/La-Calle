@@ -12,7 +12,7 @@ import { crearCarro, crearCesta, crearBolsa } from './modelosComercio.js';
 import { construirAmbienteComercio, AMBIENTES_TIENDA } from './ambienteComercio.js';
 import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
 import { aparienciaVisible } from '../aspecto.js';
-import { lineaDe, LINEA_COMERCIO } from '../../sim/datos/prestigio.js';
+import { lineaDe, nivelPrestigio, LINEA_COMERCIO } from '../../sim/datos/prestigio.js';
 import { crearCapaSabotajeInterior } from './capaSabotajeInterior.js';
 import { opcionDe } from '../../sim/datos/apariencia.js';
 import {
@@ -574,12 +574,13 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   // Colores de uniforme del aspecto del local que se ve ('' = el de siempre). Camareros y cocineros se rehacen si cambian.
   let uniformes = { sala: '', cocina: '' };
   const colorUniforme = (tipo) => (tipo === 'camarero' || tipo === 'cajero' || tipo === 'reponedor' ? uniformes.sala : tipo === 'cocinero' ? uniformes.cocina : '');
-  const claveDePersonajes = (tipo) => `${personajesConModelo && calidad !== 'baja'}|${ajustes().sombrasPersonajes}|${colorUniforme(tipo)}`;
+  let gorroDeOro = false; // «Equipo de oro» del árbol de prestigio: gorro dorado en la cocina (con el uniforme de siempre)
+  const claveDePersonajes = (tipo) => `${personajesConModelo && calidad !== 'baja'}|${ajustes().sombrasPersonajes}|${colorUniforme(tipo)}${tipo === 'cocinero' && gorroDeOro ? '|oro' : ''}`;
 
   function nuevoPersonaje(tipo, semilla) {
     const conModelo = personajesConModelo && calidad !== 'baja';
     const color = colorUniforme(tipo) || null;
-    const p = conModelo ? crearPersonajeModelo(tipo, semilla, color) : crearPersonaje(tipo, semilla, color);
+    const p = (conModelo ? crearPersonajeModelo : crearPersonaje)(tipo, semilla, color, gorroDeOro);
     if (conModelo) p.traverse((o) => { if (o.isMesh) o.castShadow = ajustes().sombrasPersonajes; });
     p.userData.semilla = semilla;
     p.userData.clave = claveDePersonajes(tipo);
@@ -793,6 +794,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       sala: aspecto.uniformeSala === 'base' ? '' : opcionDe('uniformeSala', aspecto.uniformeSala)?.color ?? '',
       cocina: aspecto.uniformeCocina === 'base' ? '' : opcionDe('uniformeCocina', aspecto.uniformeCocina)?.color ?? '',
     };
+    gorroDeOro = nivelPrestigio(local, 'equipo_de_oro') > 0;
     const est = servicio.actualizar({
       local, zonas: zonasActuales, analisis: d.analisis, ocupacion: d.ocupacion,
       camareros: d.camareros, cocineros: d.cocineros, maxComensales: ajustes().comensales,

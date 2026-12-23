@@ -244,6 +244,30 @@ function bolsaPlaca(ctx, cx, y, color) {
 }
 
 /**
+ * Placa de oro del árbol de prestigio (nodo `placa_oro`): dorada y con el número de negocios nuevos que ha abierto quien la luce.
+ * vueltas: prestigio.vueltas (a partir de 99 pone 99).
+ */
+export function texturaPlacaOro(vueltas) {
+  const n = Math.max(1, Math.min(99, Math.floor(vueltas) || 1));
+  return memo(`placa-oro|${n}`, () => {
+    const c = lienzo(192, 128); const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 192, 128);
+    g.addColorStop(0, '#fff0b0'); g.addColorStop(0.45, '#e2b23c'); g.addColorStop(0.55, '#f7dc83'); g.addColorStop(1, '#b8861e');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 192, 128);
+    ctx.strokeStyle = '#7a5410'; ctx.lineWidth = 4; ctx.strokeRect(9, 9, 174, 110);
+    ctx.fillStyle = '#5a3a08';
+    estrella(ctx, 40, 52, 19);
+    estrella(ctx, 152, 52, 19);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 66px Georgia, "Times New Roman", serif';
+    ctx.fillText(String(n), 96, 54);
+    ctx.font = 'bold 17px Georgia, "Times New Roman", serif';
+    ctx.fillText(n === 1 ? 'NEGOCIO NUEVO' : 'NEGOCIOS NUEVOS', 96, 102);
+    return aTextura(c);
+  });
+}
+
+/**
  * Placa de la categoría del local junto a la puerta: tantas estrellas como categoría (1 a 5; 1 a 4 en un comercio, que además
  * lleva una bolsa de la compra), con marco metálico. linea: 'restaurante' (por defecto) o 'comercio'.
  */

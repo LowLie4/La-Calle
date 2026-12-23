@@ -47,7 +47,7 @@ import { renderAmigos, peticionCrearCalle } from '../red/panelAmigos.js';
 import { crearChat } from '../red/chat.js';
 import { crearPanelChat } from './panelChat.js';
 import { crearTutorial } from './tutorial.js';
-import { escenaDe, escenaCalleDe } from './escena.js';
+import { escenaDe, escenaCalleDe, placaOroDe } from './escena.js';
 import { abrirPasoALinea, accionPrestigio, htmlEstilos, datosEstilos } from './pasoALinea.js';
 import { idLinea, textosDe, datosMejora, nombreFranja, categoriaConArticulo } from './negocio.js';
 import { crearDispositivo } from './dispositivo.js';
@@ -1708,6 +1708,7 @@ function fotograma() {
           estilo: x.estilo,
           apariencia: aparienciaVisible(x), // paredes, toldo, rótulo, logo… (los vecinos automáticos, con variedad derivada de su nombre)
           categoria: x.categoria ?? 0,
+          placaOro: placaOroDe(x), // «Placa de oro» del árbol de prestigio
           ...escenaCalleDe(x, s), // línea, mesas y mesas de terraza (o, en un comercio, cuánto género hay)
           ocupacion: s.capacidad > 0 ? Math.min(1, c / s.capacidad) : 0,
           esJugador: k === estado.jugador,

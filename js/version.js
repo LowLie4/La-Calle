@@ -1,7 +1,19 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.41.0';
+export const VERSION = '0.42.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.42.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'El árbol de habilidades está completo: ya se pueden comprar las 30 mejoras.',
+      'Los camareros ya no vuelven al pase después de cada mesa: si hay otra cerca que los llama, van directos, y de vuelta recogen una sucia. Una mesa más por viaje para todos y hasta cuatro con «Ruta combinada». Todas las notas entran juntas en la cocina.',
+      '«Colección»: seis opciones de aspecto nuevas en la Tienda: uniformes de gala, paredes de terciopelo y suelo de mármol, toldo de raso y rótulo de cristal. Se pagan con monedas y solo cambian cómo se ve.',
+      '«Placa de oro»: una placa dorada en la fachada con los negocios nuevos que has abierto. La ve toda la calle.',
+      '«Equipo de oro»: los cocineros llevan el gorro dorado (con el uniforme de siempre).',
+      'Hay que volver a desplegar la función de Supabase para elegir las opciones nuevas en una calle con amigos. Sin cambios en la base de datos ni en las partidas guardadas.',
+    ],
+  },
   {
     version: '0.41.0',
     fecha: '2026-12-23',

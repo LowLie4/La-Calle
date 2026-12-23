@@ -935,3 +935,8 @@ en `expulsar` (`servidor/sync.js`); la interfaz, en `js/ui/panelExpulsion.js`, `
 
 **Sin comprobar con ejecución:** la suite de pruebas no se ha lanzado, el SQL de `quitarMiembro` no se ha probado contra Postgres y nadie ha visto todavía la interfaz. Sí se
 comparó la huella del motor: los escenarios de antes dan el mismo hash.
+
+## Nodos del árbol de prestigio que tocan los sabotajes (0.40.0)
+
+Tres nodos de la rama Resistencia ([arbol-prestigio.md](arbol-prestigio.md)), que solo se notan en calles con sabotajes: «Persiana lavable» (los que recibes duran un 15 o un 30 % menos, nunca por debajo de
+6 intervalos; se aplica al recibirlos), «Ojo avizor» (las defensas cuestan un 20 o un 40 % menos) y «Buen vecino» (8 puntos menos de mala fama si te graba una cámara). El límite de daño no cambia: solo acortan.
