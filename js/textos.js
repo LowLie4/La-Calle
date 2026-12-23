@@ -616,6 +616,10 @@ export const T = {
       ir: 'Ir a ese local',
       nota: 'Crea un local nuevo de esa categoría y se queda con tu nombre, aspecto y prestigio. Lo anterior se pierde (solo en la partida de pruebas).',
       hecho: (nombre) => `📍 Ahora estás en: ${nombre}.`,
+      calle: 'Locales en la calle',
+      notaCalle: 'Añade vecinos automáticos al final de la calle o quita los últimos. Una calle con amigos llega a 8 locales: aquí la ves sin reunirlos.',
+      locales: (n) => (n === 1 ? 'Solo el tuyo' : `${n} locales`),
+      hechoCalle: (n) => `🏘️ La calle tiene ahora ${n === 1 ? 'un local' : `${n} locales`}.`,
     },
     dinero: {
       mas: (texto) => `+ ${texto}`,

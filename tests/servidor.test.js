@@ -30,11 +30,12 @@ test('crear una calle: tú en el hueco 0, cinco bots y un código de invitación
   assert.deepEqual(await atender(almacen, 'ana', { op: 'calles' }, T0), { ok: true, calles: [{ ...r.calle, nombre: 'Calle Mayor' }] });
 });
 
-test('unirse con el código: el amigo ocupa el hueco de un bot y empieza de cero', async () => {
+test('unirse con el código: la calle crece con el amigo, que empieza de cero', async () => {
   const { almacen, r, id } = await calleNueva();
   const t = T0 + ms(300);
   const u = await atender(almacen, 'beto', { op: 'unirse', codigo: r.calle.codigo.toLowerCase(), nombreLocal: 'Bar Beto' }, t);
-  assert.notEqual(u.calle.indice, 0);
+  assert.equal(u.calle.indice, 6, 'se pone al final: hay sitio para 8');
+  assert.equal(u.estado.locales.filter((l) => l.bot).length, 5);
   const mio = u.estado.locales[u.calle.indice];
   assert.equal(mio.nombre, 'Bar Beto');
   assert.equal(mio.bot, undefined);
@@ -49,13 +50,13 @@ test('unirse con el código: el amigo ocupa el hueco de un bot y empieza de cero
   await assert.rejects(atender(almacen, 'cris', { op: 'unirse', codigo: 'NOEXIS', nombreLocal: 'X' }, t), { estadoHttp: 404 });
 });
 
-test('la calle se llena: con seis personas no cabe nadie más', async () => {
+test('la calle se llena: con ocho personas no cabe nadie más', async () => {
   const { almacen, r } = await calleNueva();
-  for (const u of ['b', 'c', 'd', 'e', 'f']) await atender(almacen, u, { op: 'unirse', codigo: r.calle.codigo, nombreLocal: `Local ${u}` }, T0);
-  await assert.rejects(atender(almacen, 'g', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'G' }, T0), { estadoHttp: 409 });
+  for (const u of ['b', 'c', 'd', 'e', 'f', 'g', 'h']) await atender(almacen, u, { op: 'unirse', codigo: r.calle.codigo, nombreLocal: `Local ${u}` }, T0);
+  await assert.rejects(atender(almacen, 'i', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'I' }, T0), { estadoHttp: 409 });
 });
 
-test('vecinos automáticos al crear: de 0 a 5; la calle crece con cada amigo hasta 6 y luego ocupa bots', async () => {
+test('vecinos automáticos al crear: de 0 a 5; la calle crece con cada amigo hasta 8 y luego ocupa bots', async () => {
   const almacen = crearAlmacenMemoria();
   for (const bots of [-1, 6, 2.5, 'muchos']) {
     await assert.rejects(atender(almacen, 'ana', { op: 'crear', nombreCalle: 'X', nombreLocal: 'Y', bots }, T0), { estadoHttp: 400 });
@@ -63,22 +64,22 @@ test('vecinos automáticos al crear: de 0 a 5; la calle crece con cada amigo has
   const r = await atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle Corta', nombreLocal: 'Casa Ana', bots: 2 }, T0, 77);
   assert.equal(r.estado.locales.length, 3);
   assert.equal(r.estado.locales.filter((l) => l.bot).length, 2);
-  assert.equal(MAX_LOCALES, 6);
-  // Los tres primeros amigos amplían la calle (sitios 3, 4 y 5); los bots siguen ahí.
+  assert.equal(MAX_LOCALES, 8);
+  // Los cinco primeros amigos amplían la calle (sitios del 3 al 7); los bots siguen ahí.
   const indices = [];
-  for (const [n, u] of ['beto', 'cris', 'dani'].entries()) {
+  for (const [n, u] of ['beto', 'cris', 'dani', 'eli', 'fran'].entries()) {
     const x = await atender(almacen, u, { op: 'unirse', codigo: r.calle.codigo, nombreLocal: `Local ${u}` }, T0 + ms(n + 1));
     indices.push(x.calle.indice);
     assert.equal(x.estado.locales[x.calle.indice].nombre, `Local ${u}`);
     assert.equal(x.estado.locales[x.calle.indice].dinero, 2000);
   }
-  assert.deepEqual(indices, [3, 4, 5]);
-  // Con la calle llena (6 locales), el siguiente ocupa el sitio de un bot; después, ya no cabe nadie.
-  const e = await atender(almacen, 'eva', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Casa Eva' }, T0 + ms(5));
+  assert.deepEqual(indices, [3, 4, 5, 6, 7]);
+  // Con la calle llena (8 locales), el siguiente ocupa el sitio de un bot; después, ya no cabe nadie.
+  const e = await atender(almacen, 'eva', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Casa Eva' }, T0 + ms(7));
   assert.ok([1, 2].includes(e.calle.indice));
-  assert.equal(e.estado.locales.length, 6);
-  await atender(almacen, 'fede', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Casa Fede' }, T0 + ms(6));
-  await assert.rejects(atender(almacen, 'gus', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'G' }, T0 + ms(7)), { estadoHttp: 409 });
+  assert.equal(e.estado.locales.length, 8);
+  await atender(almacen, 'fede', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Casa Fede' }, T0 + ms(8));
+  await assert.rejects(atender(almacen, 'gus', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'G' }, T0 + ms(9)), { estadoHttp: 409 });
   // Sin vecinos automáticos: una calle de un solo local que también acepta amigos.
   const sola = await atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle Sola', nombreLocal: 'Casa Ana', bots: 0 }, T0, 5);
   assert.equal(sola.estado.locales.length, 1);

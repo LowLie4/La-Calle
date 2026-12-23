@@ -23,6 +23,8 @@
 // del servidor), si tiene js/sim/negocios/comercio.js; y los `puerta-*` (el paso de una línea a otra), si deja elegirla al prestigiar:
 // con uno anterior, salen como «no aplicable». `minijuegos-comercio` (los cuatro minijuegos propios del comercio, 0.37.0), solo con
 // código que los tenga. `bots-comercio-*` (los vecinos que se pasan al comercio), igual.
+// `calle-ocho-*` (calles de más de 6 locales, 0.39.3), si tiene js/sim/datos/calle.js. `bots-comercio-servidor` y los
+// `expulsion-servidor-*` cambiaron en la 0.39.3 sin que cambie el motor: en ellos se une gente a una calle de 6, que ahora crece a 8 (docs/supabase.md, «Calles de 8 locales»).
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -91,6 +93,7 @@ export async function cargarCodigo(raiz) {
   if (existsSync(join(raiz, 'js/sim/negocios/comercio.js'))) { // desde la 0.30.0
     Object.assign(modulos, { comercio: 'js/sim/negocios/comercio.js', dNegocios: 'js/sim/datos/negocios.js' });
   }
+  if (existsSync(join(raiz, 'js/sim/datos/calle.js'))) modulos.dCalle = 'js/sim/datos/calle.js'; // desde la 0.39.3
   for (const [clave, ruta] of Object.entries(modulos)) m[clave] = await import(pathToFileURL(join(raiz, ruta)).href);
   return m;
 }
@@ -920,6 +923,61 @@ ESCENARIOS['minijuegos-comercio'] = (m, observar) => {
   observar('final', e);
 };
 
+// Calles de más de 6 locales: 7 y 8, con y sin vecinos automáticos, jugando y con una llegada a media partida.
+ESCENARIOS['calle-ocho-motor'] = (m, observar) => {
+  const persona = (e, k) => ({ ...m.local.crearLocal(`Local ${k}`, 0), sabotajes: structuredClone(e.locales[0].sabotajes), defensas: {}, stats: m.estado.statsIniciales(e.intervalo) });
+  for (const [semilla, personas, bots] of [[21, 8, 0], [22, 2, 5], [23, 3, 5]]) {
+    let e = nueva(m, semilla, bots);
+    while (e.locales.length < personas + bots - 1) e.locales.push(persona(e, e.locales.length));
+    for (let dia = 0; dia < 12; dia++) {
+      if (dia === 5) e.locales.push(persona(e, e.locales.length)); // llega el último
+      const r = m.estado.avanzar(e, e.intervalo + DIA);
+      observar(`${semilla} dia ${dia} resumen`, r.resumen);
+      e = r.estado;
+      for (let k = 0; k < e.locales.length; k++) {
+        if (e.locales[k].bot) continue;
+        e.jugador = k;
+        e = m.politicas.razonable(e);
+      }
+      e.jugador = 0;
+      observar(`${semilla} dia ${dia}`, e);
+    }
+    observar('final', [e, m.bots.techoBots(e), m.intervalo.factorBarrio(e.locales)]);
+  }
+};
+// Y a través del servidor: una calle de 6 personas que crece, la novena que se queda fuera, una puesta al día larga, y una con
+// vecinos automáticos en la que solo se ocupa el local de uno cuando ya hay 8.
+ESCENARIOS['calle-ocho-servidor'] = async (m, observar) => {
+  for (const bots of [0, 5]) {
+    const almacen = m.servidor.crearAlmacenMemoria();
+    const azar = azarDe(808 + bots);
+    let t = m.tiempo.EPOCA_MS + 380 * DIA * 300000;
+    const crear = await m.servidor.atender(almacen, 'u0', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Local 0', bots }, t, 808);
+    const { id, codigo } = crear.calle;
+    const quienes = ['u0'];
+    for (let k = 1; k < 9; k++) {
+      t += 900000;
+      let r;
+      try {
+        r = await m.servidor.atender(almacen, `u${k}`, { op: 'unirse', codigo, nombreLocal: `Local ${k}` }, t);
+        quienes.push(`u${k}`);
+      } catch (e) { r = [e.estadoHttp, e.message]; }
+      const { id: suId, codigo: suCodigo, ...calle } = r.calle ?? {}; // el id y el código son al azar
+      observar(`unirse ${k}`, Array.isArray(r) ? r : { ...r, calle });
+    }
+    for (let k = 0; k < 120; k++) {
+      t += k === 60 ? 40 * 24 * 3600000 : [300000, 900000, 3 * 3600000][Math.floor(azar() * 3)];
+      if (k === 60) for (const l of almacen.calles.get(id).estado.locales) if (!l.bot) l.abiertoHasta += 8000; // calle abierta mucho tiempo
+      const u = quienes[k % quienes.length];
+      const ahora = m.tiempo.intervaloDesdeMs(t);
+      const acciones = [0, 1, 2].map((n) => ({ intervalo: ahora - 3 + n, accion: { tipo: 'comprarMejora', id: m.dMejoras.IDS_MEJORAS[Math.floor(azar() * m.dMejoras.IDS_MEJORAS.length)] } }));
+      const { calle, ...r } = await m.servidor.atender(almacen, u, { op: 'sincronizar', calle: id, acciones }, t);
+      observar(`sincronizar ${k} ${u}`, [calle.indice, r]);
+    }
+    observar('final', almacen.calles.get(id).estado);
+  }
+};
+
 /** Huella de un escenario: { hash, observaciones }. */
 export async function huellaEscenario(m, nombre, detalle = null) {
   const cadena = createHash('sha256');
@@ -945,6 +1003,7 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
     if (nombre.startsWith('sabotajes-') && !m.sabotajes) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene sabotajes)`); continue; }
     if (nombre.startsWith('vecinos-') && !m.vecinos) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene buen vecino)`); continue; }
     if (nombre === 'minijuegos-comercio' && !m.minijuegos.MINIJUEGOS?.reponer) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene los minijuegos del comercio)`); continue; }
+    if (nombre.startsWith('calle-ocho-') && !m.dCalle) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene calles de 8 locales)`); continue; }
     if (nombre.startsWith('anfitrion-') && !m.anfitrion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe ceder el anfitrión)`); continue; }
     if (nombre.startsWith('expulsion-') && !m.expulsion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe quitar gente de la calle)`); continue; }
     if (nombre.startsWith('comercio-') && !m.comercio) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene comercios)`); continue; }

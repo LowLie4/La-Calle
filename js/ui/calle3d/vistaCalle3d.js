@@ -1,10 +1,10 @@
-// La calle en 3D: diorama en miniatura con los seis locales en fila, la cámara en un raíl a lo largo de la
+// La calle en 3D: diorama en miniatura con los locales en fila (de uno a ocho), la cámara en un raíl a lo largo de la
 // acera (zoom y giro limitados), peatones, coches, farolas, día y noche y un efecto de maqueta (tilt-shift).
 // Es decorado: lo que se ve sale del estado (mejoras de fachada, mesas, ocupación), pero no decide nada.
 // Unidades: 1 = una casilla del plano. x crece a lo largo de la calle; las fachadas están en z = 0 y la
 // calzada hacia +z (donde está la cámara).
 import * as THREE from 'three';
-import { disposicionCalle } from '../vistaCalle.js';
+import { disposicionCalle3D, encuadreCalle, factorLejania, DIST_MAX } from './disposicion.js';
 import { cargarModelos, construirObjeto } from '../interior3d/modelos.js';
 import { cargarPersonajes, personajesListos, crearPersonajeModelo } from '../interior3d/personajesModelo.js';
 import { sentar, animarAndar, animarComensal, animarQuieto } from '../interior3d/personajes.js';
@@ -30,13 +30,12 @@ const MURO = 0.3; // grosor de la fachada de la planta baja
 const ACERA = 2.6; // ancho de la acera de los locales
 const CALZADA = 4.2;
 const ACERA_ENFRENTE = 1.8;
-const ANCHO_JUGADOR = 6.4;
-const ANCHO_VECINO = 5;
 const ANCHO_ESQUINA = 6;
 const ELEVACION = 0.6; // radianes (~34°)
 const GIRO_MAX = 0.45;
 const DIST_MIN = 9;
-const DIST_MAX = 34;
+const NIEBLA = [40, 95]; // de dónde a dónde (distancia a la cámara)
+const SOMBRAS = 20; // media anchura de la zona con sombras, alrededor del centro de la vista
 
 export const CALIDADES_CALLE = {
   // farolas: cuántas farolas dan luz de verdad (PointLight) de noche; las demás solo brillan.
@@ -87,20 +86,6 @@ function hash(n) {
   return (x >>> 0) / 4294967296;
 }
 
-/**
- * Posición de cada local a lo largo de la calle (el tuyo en el centro, como en la vista 2D).
- * Devuelve [{ indice, x0, ancho }] de izquierda a derecha.
- */
-export function disposicionCalle3D(numLocales, jugador) {
-  let x = 0;
-  return disposicionCalle(numLocales, jugador).map(({ indice }) => {
-    const ancho = indice === jugador ? ANCHO_JUGADOR : ANCHO_VECINO;
-    const r = { indice, x0: x, ancho };
-    x += ancho;
-    return r;
-  });
-}
-
 // ---------- Muñecos sencillos (calidad baja o mientras cargan los modelos) ----------
 const geoPeon = {
   cuerpo: new THREE.CapsuleGeometry(0.1, 0.24, 3, 8),
@@ -135,7 +120,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   renderer.info.autoReset = false; // se cuentan juntas las dos pasadas (escena y efecto maqueta)
 
   const escena = new THREE.Scene();
-  escena.fog = new THREE.Fog('#8fc1e3', 40, 95);
+  escena.fog = new THREE.Fog('#8fc1e3', ...NIEBLA);
   escena.background = new THREE.Color('#8fc1e3');
 
   // ---------- Luces ----------
@@ -162,6 +147,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   const deseo = { x: 0, giro: 0.2, distancia: 25 };
   const actual = { x: 0, giro: 0.2, distancia: 25 };
   let raiL = { x0: 0, x1: 1 };
+  let distMax = DIST_MAX; // crece con la calle (encuadreCalle)
   let centrado = false;
   const objetivo = new THREE.Vector3();
 
@@ -186,7 +172,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   function limitar() {
     deseo.x = Math.min(raiL.x1, Math.max(raiL.x0, deseo.x));
     deseo.giro = Math.min(GIRO_MAX, Math.max(-GIRO_MAX, deseo.giro));
-    deseo.distancia = Math.min(DIST_MAX, Math.max(DIST_MIN, deseo.distancia));
+    deseo.distancia = Math.min(distMax, Math.max(DIST_MIN, deseo.distancia));
   }
 
   // ---------- Efecto maqueta (tilt-shift) ----------
@@ -826,12 +812,14 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
 
     const huecos = disposicionCalle3D(e.locales.length, e.jugador);
     const x0 = huecos[0].x0, x1 = huecos[huecos.length - 1].x0 + huecos[huecos.length - 1].ancho;
-    const largo = x1 - x0 + 2 * ANCHO_ESQUINA + 60;
-    const xa = x0 - ANCHO_ESQUINA - 30;
+    const encuadre = encuadreCalle(huecos.length);
+    distMax = encuadre.distMax;
+    const largo = x1 - x0 + 2 * (ANCHO_ESQUINA + encuadre.margen);
+    const xa = x0 - ANCHO_ESQUINA - encuadre.margen;
 
     // Suelo: acera, bordillo, calzada, acera de enfrente y lo que hay más allá.
     suelo(xa, ACERA + CALZADA + ACERA_ENFRENTE, largo, 30, mat({ color: '#6f8a5a' }), -0.02);
-    suelo(xa, -FONDO - 20, largo, 20, mat({ color: '#9a8f80' }), -0.02);
+    suelo(xa, -FONDO - encuadre.trasera, largo, encuadre.trasera, mat({ color: '#9a8f80' }), -0.02);
     suelo(xa, -0.02, largo, ACERA + 0.02, superficie('acera', largo, ACERA, texturaAcera(), largo / 2, ACERA / 2), 0.0);
     caja(largo, 0.08, 0.14, mat({ color: '#b8ad9a' }), xa + largo / 2, 0.04, ACERA - 0.07, { sombra: false });
     suelo(xa, ACERA, largo, CALZADA, superficie('asfalto', largo, CALZADA, texturaAsfalto(), largo / 3, CALZADA / 3), -0.01);
@@ -885,7 +873,11 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     limitar();
 
     // Sol: cubre la parte de la calle que se ve.
-    const r = 20;
+    ajustarSombras(factorLejania(actual.distancia));
+  }
+
+  function ajustarSombras(lejania) {
+    const r = SOMBRAS * lejania;
     Object.assign(sol.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 70 });
     sol.shadow.camera.updateProjectionMatrix();
   }
@@ -1156,9 +1148,12 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       firma = f;
     }
     colocarCamara(dt);
+    const lejania = factorLejania(actual.distancia);
+    escena.fog.near = NIEBLA[0] * lejania;
+    escena.fog.far = NIEBLA[1] * lejania;
     const noche = iluminar(e.minuto);
-    ambiente.actualizar(e.evento ?? null, dt, actual.x, { hemi, sol, renderer, noche });
-    nieve.actualizar(e.evento ?? null, dt, actual.x, noche);
+    ambiente.actualizar(e.evento ?? null, dt, actual.x, { hemi, sol, renderer, noche, lejania });
+    nieve.actualizar(e.evento ?? null, dt, actual.x, noche, lejania);
     sabotajes3d.actualizar(edificios, e.locales, t, dt);
 
     // Comensales visibles según la ocupación de cada local (solo se animan los que están cerca de la vista).
@@ -1195,15 +1190,13 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     if (estrella) estrella.position.y = (edificios.find((x) => x.indice === e.jugador)?.techo ?? 4) + 0.55 + Math.sin(t * 2) * 0.05;
 
     // Sombras centradas en lo que se ve.
-    if (sol.castShadow) {
-      sol.shadow.camera.updateProjectionMatrix();
-    }
+    if (sol.castShadow) ajustarSombras(lejania);
 
     if (destino) {
       // Efecto maqueta: enfocado a la altura del objetivo; más desenfoque cuanto más cerca.
       const p = objetivo.clone().project(camara);
       matMaqueta.uniforms.foco.value = Math.min(0.8, Math.max(0.2, (p.y + 1) / 2));
-      matMaqueta.uniforms.fuerza.value = (3 + 7 * (1 - (actual.distancia - DIST_MIN) / (DIST_MAX - DIST_MIN))) * renderer.getPixelRatio();
+      matMaqueta.uniforms.fuerza.value = (3 + 7 * Math.max(0, 1 - (actual.distancia - DIST_MIN) / (DIST_MAX - DIST_MIN))) * renderer.getPixelRatio();
       renderer.setRenderTarget(destino);
       renderer.render(escena, camara);
       renderer.setRenderTarget(null);
@@ -1282,7 +1275,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       giro: Number(actual.giro.toFixed(2)),
       distancia: Number(actual.distancia.toFixed(2)),
       distanciaMin: DIST_MIN,
-      distanciaMax: DIST_MAX,
+      distanciaMax: distMax,
       raiL: { ...raiL },
       peatones: peatones.length,
       coches: coches.length,

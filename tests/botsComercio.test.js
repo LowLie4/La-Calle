@@ -267,14 +267,15 @@ test('servidor: el navegador predice el mismo traspaso, y un amigo que llega pue
   const servidor = (await pedir(t)).estado;
   assert.deepEqual(servidor.locales.slice(1), predicho.locales.slice(1));
   assert.deepEqual(servidor.registro, predicho.registro);
-  // La calle está llena: Beto ocupa el hueco del vecino que menos ha invertido y, si era una tienda, otro toma el relevo.
+  // Con Eli y Fran la calle se llena (8 locales): Beto ocupa el hueco del vecino que menos ha invertido y, si era una tienda, otro toma el relevo.
+  for (const u of ['eli', 'fran']) await atender(almacen, u, { op: 'unirse', codigo: r.calle.codigo, nombreLocal: `Bar de ${u}` }, t);
   const beto = await atender(almacen, 'beto', { op: 'unirse', codigo: r.calle.codigo, nombreLocal: 'Bar Beto' }, t);
   assert.equal(beto.estado.locales[beto.calle.indice].linea, LINEA_RESTAURANTE);
   assert.equal(beto.estado.locales[beto.calle.indice].bot, undefined);
   const luego = (await pedir(t + 2 * PERIODO_BOTS * MS_POR_INTERVALO)).estado;
-  assert.equal(luego.locales.length, 6);
+  assert.equal(luego.locales.length, 8);
   assert.equal(tenderos(luego).length, 2);
-  assert.equal(new Set(luego.locales.map((l) => l.nombre)).size, 6);
+  assert.equal(new Set(luego.locales.map((l) => l.nombre)).size, 8);
 });
 
 test('eventos y clasificación: una calle mixta pasa por muchos días sin cifras raras', () => {

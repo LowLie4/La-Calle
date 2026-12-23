@@ -9,7 +9,7 @@ import { LINEA_COMERCIO, LINEA_RESTAURANTE, prestigioDe } from '../sim/datos/pre
 import { MINIJUEGOS_UI, IDS_MINIJUEGOS } from './minijuegos/index.js';
 import { ARREGLOS_UI } from './minijuegos/arreglos/index.js';
 import {
-  catalogoLineas, irALocal, monedas, sumarDinero, fijarDinero, DINERO_TOPE, reponerDinero, sobreLocal,
+  catalogoLineas, irALocal, fijarLocales, monedas, sumarDinero, fijarDinero, DINERO_TOPE, reponerDinero, sobreLocal,
   desbloquearRecetas, desbloquearMejoras, construirMuebles, cumplirMisiones, famaMaxima, resenasBuenas, desbloquearTodo,
   misionesPendientes, terminarLinea, fijarPrestigio, quitarMejorasPrestigio, fijarIngresosLocal, avanzarIntervalos, intervalosHastaHora,
   textoResumenAvance, INTERVALOS_POR_HORA, listaEventos, forzarEvento, llenarClientes, filasEstadisticas,
@@ -234,7 +234,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
           <select data-campo="categoria" id="dev-categoria">${opcionesCategoria()}</select></label>
         <label class="dev-check"><input type="checkbox" data-campo="todo"${vals.todo ? ' checked' : ''}> ${tx.local.todo}</label>
         <p class="nota">${tx.local.nota}</p>
-        <div class="dev-filas">${boton(tx.local.ir, 'ir', '', 'principal')}</div>`),
+        <div class="dev-filas">${boton(tx.local.ir, 'ir', '', 'principal')}</div>
+        <h4>${tx.local.calle}</h4>
+        <p class="nota">${tx.local.notaCalle}</p>
+        <div class="dev-filas">${[1, 6, 7, 8].map((n) => boton(tx.local.locales(n), 'locales', String(n))).join('')}</div>`),
       seccion('dinero', tx.secciones.dinero, `
         <div class="dev-filas">${boton(d.mas('1 000'), 'dinero', '1000')}${boton(d.mas('100 000'), 'dinero', '100000')}${boton(d.mas('100 M'), 'dinero', '100000000')}</div>
         ${campo(d.exacto, 'exacto', vals.exacto, 'inputmode="decimal" autocomplete="off"')}
@@ -407,6 +410,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       const nuevo = irALocal(estado(), { linea: vals.linea, categoria: Number(vals.categoria), todoConstruido: Boolean(vals.todo) });
       ganchos.aplicar(nuevo);
       decir(tx.local.hecho(localDe(nuevo).nombre));
+    },
+    locales(arg) {
+      ganchos.aplicar(fijarLocales(estado(), Number(arg)), { reiniciar: true }); // puede que ya no esté el local que se miraba
+      decir(tx.local.hechoCalle(Number(arg)));
     },
     dinero(arg) {
       const nuevo = sumarDinero(estado(), monedas(Number(arg)));

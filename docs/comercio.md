@@ -1332,3 +1332,18 @@ determinista por semilla (la interfaz le da una al azar).
 Ningún navegador ni `npm test` (regla del proyecto). Sí: bots de Node sobre la lógica pura (300 semillas por juego: perfecto, con
 fallos, pasivo y aporreando), la búsqueda en anchura de `carritos` y la huella del motor. La interfaz DOM, el tacto, los sonidos y el
 tamaño en pantallas estrechas están sin probar: ver la lista del PR.
+
+---
+
+## 17. Decisiones tomadas en las calles de 8 locales
+
+Versión 0.39.3. No es del comercio, pero las decisiones se apuntan aquí. Los números están en [`supabase.md`](supabase.md), «Calles de 8 locales».
+
+- **8, no más:** es el tope que ya tenía la base de datos. Más pediría una migración.
+- **Al crear siguen siendo de 0 a 5 vecinos automáticos** (y 5 por defecto): una calle nueva se ve y rinde como siempre, y le quedan
+  dos sitios antes de quitarle el local a un vecino automático. La partida en solitario sigue con 6 locales.
+- **La demanda no se toca:** ya crecía con cada local.
+- **El servidor avanza menos intervalos por llamada con 7 u 8 locales**, para no gastar más CPU que con 6.
+- **La cámara se aleja más solo en las calles de 7 y 8.** Las de 6 o menos se ven exactamente igual.
+- **La vista 2D no se amplía:** los locales de los vecinos salen más estrechos, sin más cambios.
+- **Herramienta de desarrollador** para poner la calle de pruebas a 1, 6, 7 u 8 locales: sin ella, ver los ocho edificios pediría ocho cuentas.
