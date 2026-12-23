@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJETOS } from '../../sim/datos/objetos.js';
 import { material } from './personajes.js';
 import { texturaRayas } from './texturas.js';
+import { esMuebleComercio, construirObjetoComercio } from './modelosComercio.js';
 
 const ARCHIVOS = {
   'kaykit-restaurant': ['table_round_A_small', 'chair_A', 'chair_B', 'chair_stool', 'kitchencounter_straight_B',
@@ -536,7 +537,9 @@ function construirDecoracion(tipo, g, res, A, B, estilo) {
  *  llamas: mallas que se encienden cuando la cocina trabaja.
  *  luz: posición de una luz cálida (lámparas) o null.
  */
-export function construirObjeto(tipo, { estilo = 'taberna', manteles = false } = {}) {
+export function construirObjeto(tipo, { estilo = 'taberna', manteles = false, llenado, calidad, atendida, uid } = {}) {
+  // Los muebles del comercio (docs/comercio.md, C4) se ensamblan aparte; admiten `llenado` (0..1) y devuelven `genero`.
+  if (esMuebleComercio(tipo)) return construirObjetoComercio(tipo, { llenado, calidad, atendida, uid }, { pieza });
   const def = OBJETOS[tipo];
   const g = new THREE.Group();
   const res = { grupo: g, asientos: [], alturaMesa: null, llamas: [], luz: null };

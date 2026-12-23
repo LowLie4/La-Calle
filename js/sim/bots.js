@@ -10,12 +10,17 @@
 //
 // Los bots también suben de categoría cuando cumplen sus misiones (dan prioridad a lo que les falta para ellas).
 //
+// Vecinos comerciantes: si alguna persona tiene un comercio, hasta BOTS_COMERCIANTES vecinos cierran su restaurante y
+// abren una tienda (aprendizDeTendero). Quién, cuándo, con qué nombre y con qué estrategia sale solo del estado, sin
+// gastar números del generador: el navegador y el servidor hacen lo mismo en el mismo intervalo. No vuelven atrás.
+//
 // Qué pueden comprar y en qué se fijan sale del negocio de su local (negocios/). El orden en que se recorren las
 // listas del restaurante no puede cambiar: cada compra que se mira gasta un número del generador.
 import { BOTS_POR_CALLE, NOMBRES_BOTS, ESTRATEGIAS, IDS_ESTRATEGIAS } from './datos/bots.js';
 import { PLATOS } from './datos/platos.js';
 import { OBJETOS, esDecoracionNueva } from './datos/objetos.js';
-import { datosNegocio } from './datos/negocios.js';
+import { datosNegocio, idNegocio } from './datos/negocios.js';
+import { LINEA_RESTAURANTE, LINEA_COMERCIO } from './datos/prestigio.js';
 import { negocioDe } from './negocios/index.js';
 import {
   crearLocal, cumpleRequisito, limitesCapacidad, estadisticasLocal, precioReferencia, costeInvestigacion, sueldoMejora,
@@ -24,8 +29,9 @@ import {
 import { analizarPlano, autocolocar } from './plano.js';
 import {
   aplicarEnLocal, costeMejora, costeObjeto, PRECIO_MINIMO, precioMaximo, inversionBase, inversionCarrera,
-  invertidoEnMuebles,
+  invertidoEnMuebles, reabrir,
 } from './acciones.js';
+import { comprarComoTendero } from './botsComercio.js';
 import { motivoNoSubir, mejorasDelGrupo } from './misiones.js';
 import { crearPrng, mezclarSemilla } from './prng.js';
 
@@ -34,8 +40,11 @@ const MAX_COMPRAS = 3; // compras como mucho en cada decisión
 export const TECHO_PORCENTAJE = 100;
 export const TECHO_MARGEN = 5000; // céntimos: margen para que los bots arranquen aunque el jugador no compre nada
 export const MAX_REGISTRO = 40;
+export const BOTS_COMERCIANTES = 2; // vecinos que se pasan al comercio, como mucho, cuando lo hace una persona
+const SAL_COMERCIO = 0x7e4da; // para elegir el nombre y la estrategia de una tienda
 const OBJETOS_NOTABLES = new Set(['mesa_6', 'vitrina', 'rincon_musica', 'horno', 'camara', 'paellera',
-  'estatua', 'trofeos', 'lampara_cristal', 'fuente', 'piano_cola']); // los últimos, exclusivos del prestigio
+  'estatua', 'trofeos', 'lampara_cristal', 'fuente', 'piano_cola', // exclusivos del prestigio
+  'camara_fria', 'congelador', 'mesa_bazar', 'gondola', 'caja_rapida', 'caja_auto', 'puesto_ropa']); // de un comercio
 
 function barajar(lista, r) {
   const a = [...lista];
@@ -48,7 +57,9 @@ function barajar(lista, r) {
 
 /** Precio que pone un bot a un plato según su estrategia (y la categoría de su local). */
 export function precioBot(estrategia, idPlato, local) {
-  const p = Math.floor((precioReferencia(idPlato, local) * ESTRATEGIAS[estrategia].precio) / 100);
+  const est = ESTRATEGIAS[estrategia];
+  const porCien = est.ofertas?.secciones.includes(PLATOS[idPlato].seccion) ? est.ofertas.precio : est.precio;
+  const p = Math.floor((precioReferencia(idPlato, local) * porCien) / 100);
   return Math.min(precioMaximo(idPlato, local), Math.max(PRECIO_MINIMO, p));
 }
 
@@ -87,11 +98,16 @@ export function valorInvertido(local) {
 
 /**
  * Inversión máxima (a precios del bar) que se permite un bot en su local actual: depende de la carrera del
- * jugador (o jugadores) que más lleva.
+ * jugador (o jugadores) que más lleva. Un bot comerciante (linea: 'comercio') solo se mide con las personas que
+ * tienen un comercio; si ya no queda ninguna, con todas, como los demás.
  */
-export function techoBots(estado) {
+export function techoBots(estado, linea = LINEA_RESTAURANTE) {
+  const soloTiendas = linea === LINEA_COMERCIO && hayTenderos(estado);
   let mayor = 0;
-  for (const l of estado.locales) if (!l.bot) mayor = Math.max(mayor, inversionCarrera(l));
+  for (const l of estado.locales) {
+    if (l.bot || (soloTiendas && idNegocio(l) !== LINEA_COMERCIO)) continue;
+    mayor = Math.max(mayor, inversionCarrera(l));
+  }
   return Math.floor((mayor * TECHO_PORCENTAJE) / 100) + TECHO_MARGEN;
 }
 
@@ -163,7 +179,11 @@ function candidatos(local, analisis, r) {
 export function anotar(estado, indice, accion, local) {
   let entrada = null;
   if (accion.tipo === 'subirCategoria') entrada = { tipo: 'categoria', id: datosNegocio(local).categorias[local.categoria].id };
-  else if (accion.tipo === 'prestigiar') entrada = { tipo: 'prestigio', id: local.linea ?? 'restaurante', nivel: local.prestigio?.vueltas ?? 1 };
+  else if (accion.tipo === 'prestigiar') {
+    entrada = { tipo: 'prestigio', id: local.linea ?? 'restaurante', nivel: local.prestigio?.vueltas ?? 1 };
+    const de = local.historial?.at(-1)?.linea ?? 'restaurante'; // la línea que deja, si cambia (textoCambioDeLinea)
+    if (de !== entrada.id) entrada.de = de;
+  }
   else if (accion.tipo === 'comprarMejora') entrada = { tipo: 'mejora', id: accion.id, nivel: local.niveles[accion.id] };
   else if (accion.tipo === 'investigarPlato') entrada = { tipo: 'receta', id: accion.id };
   else if (accion.tipo === 'comprarObjeto' && OBJETOS_NOTABLES.has(accion.objeto)) entrada = { tipo: 'objeto', id: accion.objeto };
@@ -172,12 +192,16 @@ export function anotar(estado, indice, accion, local) {
     const frustrado = local.sabotajes?.enviados?.at(-1)?.resultado === 'frustrado';
     entrada = { local: accion.objetivo, tipo: frustrado ? 'sabotaje_frustrado' : 'sabotaje', id: accion.sabotaje };
   } else if (accion.tipo === 'configurarCalle') entrada = { tipo: 'regla_sabotajes', id: accion.sabotajes ? 'si' : 'no' };
+  else if (accion.tipo === 'cederAnfitrion') entrada = { tipo: 'anfitrion', con: accion.objetivo }; // `local`: quien lo era
   // Buen vecino (`con`: el otro local). Las propuestas de alianza y los «no» son cosa de dos: no se cuentan.
   else if (accion.tipo === 'echarMano') entrada = { tipo: 'mano', id: estado.locales[accion.objetivo].sabotajes.recibidos.at(-1).id, con: accion.objetivo };
   else if (accion.tipo === 'recomendar') entrada = { tipo: 'recomendacion', con: accion.objetivo };
   else if (accion.tipo === 'alianza' && accion.paso === 'aceptar') entrada = { tipo: 'alianza', con: accion.objetivo };
   else if (accion.tipo === 'alianza' && accion.paso === 'romper') entrada = { tipo: 'alianza_rota', con: accion.objetivo };
-  if (!entrada) return;
+  if (entrada) apuntar(estado, indice, entrada);
+}
+
+function apuntar(estado, indice, entrada) {
   estado.registro.push({ intervalo: estado.intervalo, local: indice, ...entrada });
   if (estado.registro.length > MAX_REGISTRO) estado.registro.splice(0, estado.registro.length - MAX_REGISTRO);
 }
@@ -198,8 +222,66 @@ function colocacion(local, tipo) {
   return p;
 }
 
+// --- Vecinos comerciantes ------------------------------------------------------------------------------
+
+const esTienda = (local) => idNegocio(local) === LINEA_COMERCIO;
+
+/** ¿Hay alguna persona con un comercio en la calle? */
+function hayTenderos(estado) {
+  return estado.locales.some((l) => !l.bot && esTienda(l));
+}
+
+/**
+ * Qué vecino automático tiene que pasarse al comercio (su índice) o null si no toca. Toca mientras haya una persona con
+ * un comercio y menos de BOTS_COMERCIANTES bots comerciantes: el restaurante que menos ha invertido (a igualdad, el de
+ * menor índice), que es el que menos pierde. Lo hace en su turno (turnoBots).
+ */
+export function aprendizDeTendero(estado) {
+  if (!hayTenderos(estado)) return null;
+  let tiendas = 0;
+  for (const l of estado.locales) if (l.bot && esTienda(l)) tiendas += 1;
+  if (tiendas >= BOTS_COMERCIANTES) return null;
+  let elegido = null, menos = Infinity;
+  estado.locales.forEach((l, k) => {
+    if (!l.bot || esTienda(l)) return;
+    const invertido = inversionBase(l);
+    if (invertido < menos) { menos = invertido; elegido = k; }
+  });
+  return elegido;
+}
+
+/** El primero de la lista, empezando por el que dice la semilla, que nadie de la calle usa ya (si no queda, ese). */
+function primeroLibre(lista, desde, usado) {
+  for (let k = 0; k < lista.length; k++) {
+    const x = lista[(desde + k) % lista.length];
+    if (!usado(x)) return x;
+  }
+  return lista[desde % lista.length];
+}
+
+/**
+ * Un vecino cierra su restaurante y abre una tienda de barrio, con lo que tiene cualquiera al empezar (muta el estado).
+ * El nombre y la estrategia salen de la semilla de la calle y de los que ya hay. Lo que se contaba de su restaurante en
+ * las novedades conserva el nombre de entonces (`nombre`).
+ */
+export function pasarAlComercio(estado, indice) {
+  const local = estado.locales[indice];
+  const antes = local.nombre;
+  const nuevo = crearLocal(antes, 0, LINEA_COMERCIO);
+  const { nombresBots, estrategias } = datosNegocio(nuevo);
+  const desde = mezclarSemilla(estado.semilla, SAL_COMERCIO);
+  const iguales = (a, b) => a.trim().toLowerCase() === b.toLowerCase();
+  nuevo.nombre = primeroLibre(nombresBots, desde, (n) => estado.locales.some((l) => iguales(l.nombre, n)));
+  const estrategia = primeroLibre(estrategias, desde, (id) => estado.locales.some((l) => l.bot?.estrategia === id));
+  reabrir(local, nuevo, ESTRATEGIAS[estrategia].estilo, estado.intervalo);
+  prepararLocalBot(local, estrategia);
+  noCaben.delete(local);
+  for (const r of estado.registro) if (r.local === indice) r.nombre ??= antes;
+  apuntar(estado, indice, { tipo: 'linea', id: LINEA_COMERCIO, antes });
+}
+
 /** Un bot decide qué comprar (muta el estado). Si ya cumple sus misiones, antes sube de categoría. */
-export function decidirBot(estado, indice, techo = techoBots(estado)) {
+export function decidirBot(estado, indice, techo = techoBots(estado, idNegocio(estado.locales[indice]))) {
   const local = estado.locales[indice];
   if (motivoNoSubir(local) === null) {
     const accion = { tipo: 'subirCategoria' };
@@ -211,6 +293,17 @@ export function decidirBot(estado, indice, techo = techoBots(estado)) {
   }
   const r = crearPrng(mezclarSemilla(estado.semilla ^ Math.imul(indice + 1, 0x51ed27), estado.intervalo));
   let invertido = inversionBase(local);
+  if (esTienda(local)) { // un comercio compra con otro criterio (botsComercio.js)
+    comprarComoTendero(local, r, {
+      invertido,
+      techo,
+      hecha: (accion) => {
+        if (accion.tipo === 'investigarPlato') local.platos[accion.id].precio = precioBot(local.bot.estrategia, accion.id, local);
+        anotar(estado, indice, accion, local);
+      },
+    });
+    return;
+  }
   const factor = datosNegocio(local).categorias[local.categoria ?? 0].costes; // el techo va a precios del bar
   for (let compras = 0; compras < MAX_COMPRAS; compras++) {
     const analisis = analizarPlano(local);
@@ -239,11 +332,12 @@ export function decidirBot(estado, indice, techo = techoBots(estado)) {
 
 /** Turno de los bots antes de simular el intervalo actual: cada uno decide una vez por hora de juego. */
 export function turnoBots(estado) {
-  let techo = null;
+  const techos = {}; // por línea de negocio
   estado.locales.forEach((local, k) => {
     if (!local.bot || (estado.intervalo + k * 2) % PERIODO_BOTS !== 0) return;
-    techo ??= techoBots(estado);
-    decidirBot(estado, k, techo);
+    if (aprendizDeTendero(estado) === k) pasarAlComercio(estado, k);
+    const linea = idNegocio(local);
+    decidirBot(estado, k, techos[linea] ??= techoBots(estado, linea));
   });
 }
 

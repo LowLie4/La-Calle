@@ -14,7 +14,7 @@ import {
   catalogoLineas, irALocal, construirTodo, desbloquearTodo, desbloquearMejoras, desbloquearRecetas, sumarDinero, fijarDinero,
   reponerDinero, monedas, DINERO_TOPE, DINERO_UMBRAL, fijarPrestigio, quitarMejorasPrestigio, avanzarIntervalos,
   intervalosHastaHora, forzarEvento, llenarClientes, filasEstadisticas, misionesPendientes, reiniciarCupoMinijuegos,
-  UNIDADES_ALMACEN, forzarSabotaje,
+  UNIDADES_ALMACEN, forzarSabotaje, terminarLinea,
 } from '../js/dev/herramientas.js';
 import { CLAVE } from '../js/guardado.js';
 import { crearEstado, avanzar, VERSION_ESTADO } from '../js/sim/estado.js';
@@ -28,6 +28,7 @@ import { IDS_PERFILES } from '../js/sim/datos/perfiles.js';
 import { IDS_EVENTOS } from '../js/sim/datos/eventos.js';
 import { maxMejora } from '../js/sim/local.js';
 import { prestigioDe } from '../js/sim/datos/prestigio.js';
+import { motivoNoPrestigiar, puedeElegirLinea, estrellasPorPrestigio } from '../js/sim/prestigio.js';
 import { EPOCA_MS, INTERVALOS_POR_DIA, msDesdeIntervalo, intervaloDesdeMs } from '../js/sim/tiempo.js';
 import { minijuegosVacios, MAX_POR_DIA } from '../js/sim/minijuegos.js';
 
@@ -310,6 +311,27 @@ test('ir a un local crea uno nuevo de esa categoría y conserva lo de la persona
   // la partida sigue funcionando
   const despues = avanzar(e, e.intervalo + INTERVALOS_POR_DIA).estado;
   assert.ok(Number.isFinite(local(despues).dinero));
+});
+
+test('terminar una línea deja la partida lista para abrir un negocio nuevo, con o sin elección de línea', () => {
+  const e0 = base();
+  const copia = structuredClone(e0);
+  for (const [opciones, elige] of [
+    [{ yaComercio: false }, false], [{ yaComercio: true }, true], [{ linea: 'comercio' }, true],
+  ]) {
+    const l = local(terminarLinea(e0, opciones));
+    assert.equal(l.linea, opciones.linea ?? 'restaurante');
+    assert.equal(l.categoria, DATOS_NEGOCIOS[l.linea].ultimaCategoria);
+    assert.equal(motivoNoPrestigiar(l), null);
+    assert.equal(puedeElegirLinea(l), elige);
+    assert.ok(estrellasPorPrestigio(l).total >= 7, 'las estrellas de una partida normal');
+  }
+  assert.deepEqual(e0, copia, 'no muta la entrada');
+  // Quitar y volver a poner el comercio terminado no lo repite.
+  const dos = terminarLinea(terminarLinea(e0, { yaComercio: true }), { yaComercio: true });
+  assert.equal(local(dos).historial.filter((h) => h.linea === 'comercio').length, 1);
+  assert.equal(puedeElegirLinea(local(terminarLinea(dos, { yaComercio: false }))), false);
+  assert.throws(() => terminarLinea(e0, { linea: 'no-existe' }));
 });
 
 test('«con todo ya construido» deja mejoras, recetas y muebles listos y la simulación sigue', () => {

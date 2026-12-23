@@ -5,6 +5,7 @@
 // `frase` y `autor` son enteros de 0 a VARIANTES − 1: se usan con el resto de la división por el tamaño del banco,
 // así que cualquier id resuelve (si se añaden frases, alguna reseña antigua puede cambiar de texto; da igual).
 import { CAUSAS_QUEJA } from '../sim/resenas.js';
+import { nombreCausaDe, iconoCausaDe } from './negocio.js';
 
 export const FRASES = {
   precio: [
@@ -206,6 +207,234 @@ export const NOMBRES = [
   'Cris M.', 'Hugo L.', 'La abuela Remedios', 'Un estudiante sin blanca', 'Víctor P.', 'Aitana R.', 'Nacho el del taller', 'Blanca y Luis', 'Un repartidor con prisa', 'Teresa V.', 'Mario G.', 'La peña del domingo', 'Lola C.', 'Álvaro J.', 'Inés F.', 'Chema', 'Una pareja de enamorados', 'Paula D.', 'Rafa B.', 'Gloria S.', 'Un cliente fiel', 'Samuel T.', 'Noelia K.', 'El del periódico', 'Yolanda H.', 'Dos hermanos hambrientos', 'Tomás A.', 'Candela Q.', 'Un crítico anónimo', 'Fran M.',
 ];
 
+// ---------- Reseñas de un comercio (docs/comercio.md, 6.4 y 8.1) ----------
+// Las causas son las del comercio: precio, surtido, espera (la cola de las cajas), agobio (los pasillos), calidad (el género),
+// gracia y todoBien. 20 frases por causa; las de `surtido`, 5 por sección (la reseña guarda `seccion`) y, si no se sabe cuál,
+// un banco general. Los nombres de los autores son los de siempre (NOMBRES).
+export const FRASES_COMERCIO = {
+  precio: [
+    'Entré a por leche y salí con la sensación de haber comprado la vaca.',
+    'Los precios de esta tienda tienen más altura que el rótulo.',
+    'Todo bueno, todo bonito y todo caro. Me llevo la compra y un disgusto.',
+    'He visto un paquete de pasta con tarjeta de visita: era el precio.',
+    'Pagar aquí es como comprar en una joyería, pero con pan.',
+    'La bolsa de plástico es lo más barato de la tienda, y eso que se cobra.',
+    'Voy a pedir un préstamo para la compra del jueves.',
+    'Mi cartera ha entrado en la tienda por su propio pie y ha salido llorando.',
+    'Si el kilo de tomates es así, que me lo traigan con escolta.',
+    'El tique es más largo que la lista de la compra, y más caro también.',
+    'Los mismos fideos en la tienda de enfrente cuestan menos. Lo he comprobado dos veces, por si acaso.',
+    'Compré lo justo y pagué lo injusto.',
+    'Me han cobrado hasta el aire de la bolsa. Premium, eso sí.',
+    'Género correcto; precio, de otro planeta.',
+    'Ya no pregunto cuánto cuesta: me da miedo la respuesta.',
+    'Con lo que cuesta un tarro de conservas aquí, en mi pueblo me dan la cena y el postre.',
+    'Llevo media vida comprando en esta calle y hoy he descubierto que se podía ahorrar. En otro sitio.',
+    'Muy majos, pero cobran como si la leche viniera en bandeja de plata.',
+    'He cambiado la cesta por un sobre con la nómina. Es más práctico.',
+    'Los precios suben más rápido que la cola de la caja. Y eso ya es decir.',
+  ],
+  espera: [
+    'Tres cajas y una abierta. La otra, de adorno.',
+    'Cogí el pan al abrir y llegué a la caja con la merienda.',
+    'La cola de la caja daba la vuelta al pasillo de las conservas. Y las conservas ya me las conozco.',
+    'Mientras esperaba me leí los ingredientes de todo lo que llevaba. Y de lo que llevaba la señora de delante.',
+    'Hice amigos en la cola. Ya tenemos grupo de mensajes.',
+    'Solo llevaba una barra de pan. La barra y yo hemos envejecido juntos.',
+    'El cajero escaneaba como quien cuenta estrellas: con mucha calma.',
+    'Una caja abierta, doce clientes y un cartel de «disculpen las molestias».',
+    'Se me derritió el helado en la cola. Pagué un charco.',
+    'Esperé tanto que me dio tiempo a cambiar de opinión sobre lo que compraba. Dos veces.',
+    'Cola para pagar, cola para pesar, cola para ponerse en la cola. Un deporte.',
+    'Entré con prisa y salí con canas. Por la caja.',
+    'Las cajas rápidas son rápidas para el que llega antes que yo.',
+    'Con una caja más, esto sería una tienda; con una sola, es una sala de espera.',
+    'Pasé de «solo un momento» a «ya casi llego» sin moverme del sitio.',
+    'A esta cola le hace falta un número de turno y una silla.',
+    'Cuando por fin me tocó, ya había olvidado qué llevaba en el carro.',
+    'El cajero, muy amable, aunque se le notaba que la cola le daba vértigo.',
+    'Vine a por una cosa rápida y me llevo una lección de paciencia.',
+    'He visto caducar el yogur que llevaba en la mano. En la fila.',
+  ],
+  agobio: [
+    'Para llegar a las galletas hay que pedir permiso a tres carros.',
+    'Pasillos tan estrechos que me crucé con mi vecina y acabamos bailando.',
+    'Entré con carro y salí con la tienda a cuestas: no cabía ni de lado.',
+    'Había más género que sitio. Y más gente que género.',
+    'Mi codo conoce ya todas las latas de la tienda por su nombre.',
+    'Para coger algo de abajo hay que agacharse sin pisar a nadie. Hoy me he sentido equilibrista.',
+    'Hay que pasar de lado, aguantar la respiración y rezar.',
+    'Con tantos muebles, esto es un laberinto con ofertas.',
+    'Si se te cae una caja, se la lleva el de al lado: así de cerca estamos.',
+    'En hora punta, esto es el metro, pero con embutidos.',
+    'No cabe un alfiler. Lo sé porque lo estaba buscando en el bazar.',
+    'Me quedé encajado entre la nevera y un señor con un melón.',
+    'Entre estantería y estantería hay hueco para todo, menos para mí.',
+    'Un pasillo de metro y medio con dos carros de frente: esto acaba en negociación diplomática.',
+    'Cada vez que alguien coge un yogur, se nos mueve el pasillo entero.',
+    'Compré lo que alcanzaba sin mover a nadie. No fue mucho.',
+    'La tienda tiene tanto encanto como poco espacio. Se agradecería un poco de aire.',
+    'Me han pisado dos veces y me han pedido perdón tres. Eso, al menos, es cortesía.',
+    'Muy mona la tienda, pero para entrar con un cochecito hay que tener un máster.',
+    'Es de esas tiendas donde dices «con permiso» antes de entrar.',
+  ],
+  calidad: [
+    'El tomate tenía más prisa por pudrirse que yo por comprarlo.',
+    'La lechuga, triste. Se notaba que había tenido una semana larga.',
+    'El pan estaba duro como una promesa electoral.',
+    'Fruta de temporada… de alguna temporada, seguro, pero no de esta.',
+    'Las patatas llevaban ya brotes y planes de futuro.',
+    'La leche, bien; el queso, con carácter. Mucho carácter.',
+    'Compré un melón y me dio la razón: estaba para pensárselo.',
+    'Producto correcto, sí; de esos que no se recuerdan al día siguiente.',
+    'Miré la fecha del yogur y me pareció una fecha de nacimiento.',
+    'La verdura parecía recién salida de la huerta… de hace unos cuantos días.',
+    'El pescado olía a mar, pero a mar de hace tiempo.',
+    'El aceite, bien; la botella, polvorienta; mi confianza, regular.',
+    'Las conservas tienen más etiqueta que contenido.',
+    'Todo muy apañado, pero el género se nota de batalla.',
+    'Probé la fruta y le puse un seis. Con generosidad.',
+    'Jamón con más sal que jamón. Y eso es mucho decir.',
+    'Nada malo, nada bueno. Compra de las que se hacen por no andar más.',
+    'El género, justito: ni para quejarse ni para presumir.',
+    'Se nota que a esta tienda le falta una cámara fría y un poco de cariño.',
+    'Hay productos que se despiden antes de llegar a la caja.',
+  ],
+  gracia: [
+    'Fui a por leche y salí con una vela. No me preguntéis cómo.',
+    'Pedí cambio de un billete y me dieron conversación. Salí ganando.',
+    'El gato de la tienda me miró fijamente mientras elegía el queso. Creo que me juzgó.',
+    'Entré a resguardarme de la lluvia y salí con un paraguas, tres naranjas y una amistad.',
+    'Pregunté por unas pilas y me recomendaron una novela. Pilas no, pero la novela es buenísima.',
+    'Mi hijo eligió el cereal por la caja. Fue una elección sorprendentemente acertada.',
+    'La dependienta me dijo «hasta mañana» y yo le contesté «igualmente». Qué cosas.',
+    'Compré un tarro de mermelada solo por el nombre. Era mejor de lo que prometía.',
+    'Ya me conocen tanto que me guardan el pan sin pedirlo. Eso es amor.',
+    'Entré a por sal y salí con la receta del cocido. De regalo.',
+    'Aquí hasta el carrito tiene personalidad: el mío tiraba a la izquierda y se llevaba por delante las galletas.',
+    'Cinco estrellas para quien puso música en los congelados: se baila mientras se compra helado.',
+    'Me cobraron una bolsa que luego me regalaron. Nunca he entendido esta tienda, pero la quiero.',
+    'La señora de delante regateó el precio del pan. Ganó ella. Aprendí algo.',
+    'Fui por una lechuga y volví con una opinión sobre el fútbol que nadie me había pedido.',
+    'Los carteles de oferta están escritos con tanta ilusión que da pena no comprar todo.',
+    'El tendero me aconsejó el melón y el vino. Sigo sin saber cuál era para qué.',
+    'Entré a mirar y salí con un abrigo para el perro. No tengo perro.',
+    'Un niño de la cola se puso a cantar y toda la tienda hizo coros. Gran sesión.',
+    'Dicen que quien entra a por pan sale con la vida resuelta. Yo salí con pan.',
+  ],
+  todoBien: [
+    'Todo lo que buscaba estaba en su sitio y a buen precio. Así da gusto.',
+    'Se nota cuando una tienda se cuida: baldas llenas y gente amable.',
+    'Entré con prisa y salí en cinco minutos. Con todo.',
+    'Fruta preciosa, pan calentito y una cola que no era cola.',
+    'De esas tiendas de barrio que ya no hay… pero hay, y es esta.',
+    'Buen género, buen trato y la cesta se llenó sola.',
+    'Me recomendaron un queso y dieron en el clavo.',
+    'Volveré mañana. Y pasado. Y así hasta que se me acabe el pan.',
+    'Precios honestos, producto de calidad y caja rápida. Eso es no perder el tiempo.',
+    'La mejor tienda de la calle. Y lo digo con el carro lleno.',
+    'Llevaba una lista larguísima y la he tachado entera. Qué placer.',
+    'Pasillos despejados, estanterías llenas y música agradable.',
+    'Todo fresco, todo a mano y hasta el cajero sonríe.',
+    'En mi barrio hacía falta una tienda así.',
+    'Mi madre aprobó el queso. Eso no pasa nunca.',
+    'Compra rápida, bien atendida y con un chiste de regalo.',
+    'Cada visita encuentro algo nuevo y todo lo de siempre. Perfecto equilibrio.',
+    'Los frescos, de diez. La fruta, de once.',
+    'Salí con más bolsas de las que pensaba y menos gasto del que temía.',
+    'Si todas las tiendas fueran así, nadie iría al centro comercial.',
+  ],
+  // 5 por sección. `general`: cuando la reseña no dice de cuál echa en falta.
+  surtido: {
+    basicos: [
+      'El pan, a las doce, ya era leyenda.',
+      'Ni una barra de pan a media tarde. Aquí se acaba el pan antes que la paciencia.',
+      'Quería arroz y pasta y me encontré con el fondo de la estantería.',
+      'Lo básico, vacío: fui con una lista y volví con la lista.',
+      'La leche, agotada. Las conservas, también. Me llevé una bolsa vacía de recuerdo.',
+    ],
+    bebidas: [
+      'Una nevera de bebidas con más escarcha que botellas.',
+      'Con este calor, ni agua. Solo un cartel que decía «próximamente».',
+      'Entré a por un refresco y salí con sed y una reclamación mental.',
+      'Las bebidas frías, calientes de tan solas: ni una a la vista.',
+      'Pedí un zumo y la nevera me dio la espalda.',
+    ],
+    frescos: [
+      'No quedaba ni una lechuga.',
+      'Fruta de temporada: la temporada, por lo visto, ya había terminado.',
+      'En el expositor de frescos solo quedaba el cartel con los precios.',
+      'Pregunté por tomates y me indicaron, con tristeza, una caja vacía.',
+      'El pescado se acabó temprano; el ánimo, también.',
+    ],
+    congelados: [
+      'El arcón de congelados parecía un iglú desocupado.',
+      'Quería un helado y solo vi el fondo del arcón y mi propia cara.',
+      'Ni una pizza. Cenamos pan, y gracias.',
+      'Un congelador lleno de hielo y de nada más.',
+      'Fui a por verdura congelada y me llevé una buena ración de frío.',
+    ],
+    hogar: [
+      'Papel de cocina: ninguno. Y justo me hacía falta.',
+      'Sin detergente ni jabón: me fui con la colada pendiente.',
+      'La estantería de hogar tenía más polvo que productos.',
+      'Fui a por velas y ambientador y me quedé a oscuras y con olor a cerrado.',
+      'Ni papel, ni lejía, ni nada. Esto parece una tienda de mudanzas.',
+    ],
+    bazar: [
+      'La mesa del bazar estaba tan vacía que parecía un mercadillo después de la lluvia.',
+      'Quería un juguete para el niño y encontré el mantel de la mesa. Solo el mantel.',
+      'De ropa, solo perchas. Muy bonitas, eso sí.',
+      'Fui a por un cacharro de cocina y encontré la hoja de pedido.',
+      'El bazar anuncia mucho… y tiene menos de lo que anuncia.',
+    ],
+    general: [
+      'Venía a por varias cosas y me volví con la mitad.',
+      'La tienda parece llena y, aun así, no encuentro lo que busco.',
+      'Entré con una lista de seis cosas y salí con tres. Y una era un chicle.',
+      'Lo que busco nunca está, y lo que está no lo busco.',
+      'Pasillos bonitos, baldas medio vacías: me voy a mirar a otra tienda.',
+      'Faltan cosas básicas. Las demás tampoco están, pero eso duele menos.',
+      'Esto necesita más género: la lista de la compra me ha quedado larga para tan poco.',
+      'Dos pasos y ya sabía que no encontraría lo que venía a comprar.',
+      'Me he llevado lo que había, no lo que quería. Eso no es comprar, es resignarse.',
+      'Mucho cartel y poco género.',
+    ],
+  },
+};
+
+// Para las reseñas «todo bien» de un comercio que se quedan en 3 estrellas o menos.
+export const FRASES_NORMAL_COMERCIO = [
+  'Correcto. Compré lo que necesitaba y me fui.',
+  'Una tienda normal de barrio: cumple.',
+  'Ni fu ni fa, pero te saca del apuro.',
+  'Bien de precio, normal de todo lo demás.',
+  'Para una compra rápida, sirve.',
+  'Encontré casi todo. Casi.',
+  'Aprobado alto.',
+  'Sin sobresaltos: lo que piden, lo que dan.',
+  'Tiendas hay muchas; esta, correcta.',
+  'Cumple y no molesta.',
+  'Se compra bien, aunque sin emoción.',
+  'Lo justo y necesario.',
+  'No hay queja, pero tampoco aplauso.',
+  'Compra hecha, sin más.',
+  'Me ha sacado del paso. Volveré si me pilla de camino.',
+  'Una tienda de las que están ahí cuando hacen falta.',
+];
+
+/** Versión corta de las de un comercio, para flotar sobre la caja en 3D. */
+export const CORTAS_COMERCIO = {
+  precio: ['Qué caro todo', 'Mi cartera llora', 'Precios de joyería', 'Caro, caro', 'Cuenta de infarto', 'Se pasan'],
+  surtido: ['Estantería vacía', 'No había de nada', 'Sin género', 'Baldas vacías', 'Faltan cosas', 'Me fui con media cesta'],
+  espera: ['Cola eterna', 'Una caja y ya', 'Cuánta cola', 'Cajas, ¿dónde?', 'Se me derritió el helado', 'Más cajeros, por favor'],
+  agobio: ['No cabe un alfiler', 'Pasillos justos', 'Qué agobio', 'Con permiso, con permiso', 'Sin hueco', 'Apretados'],
+  calidad: ['Género flojo', 'Tomate cansado', 'Pan duro', 'Mejorable', 'Fruta triste', 'Regular'],
+  gracia: ['Salí con una vela', 'El gato me juzgó', 'Pan y vida resuelta', 'Hasta mañana, tendera', 'Cinco estrellas y un melón', 'Carrito con alma'],
+  todoBien: ['¡Todo en su sitio!', '¡Volveremos!', 'Género de diez', 'Qué bien atendidos', '¡Un 10!', 'Cesta llena', 'Qué gusto', 'Tienda de las buenas', '¡Genial!'],
+  normal: ['Correcto', 'Sin más', 'Cumple', 'Aprobado', 'Compra hecha'],
+};
+
 /** Consejo para el problema principal (pct: porcentaje de reseñas recientes que se quejan de eso). */
 export const CONSEJOS = {
   precio: (pct, extra) => `El ${pct} % se queja del precio: baja un poco la carta${extra ? ` (empieza por ${extra})` : ''}.`,
@@ -215,12 +444,12 @@ export const CONSEJOS = {
   limpieza: (pct) => `El ${pct} % se queja de platos y mesas sin recoger: pon otro fregadero y contrata un friegaplatos.`,
 };
 
-/** Los mismos consejos para un comercio (respaldo hasta la fase C3, con sus frases de reseña). */
+/** Los mismos consejos para un comercio. `extra` es un detalle concreto (ver detalleConsejo en paneles.js). */
 export const CONSEJOS_COMERCIO = {
   precio: (pct, extra) => `El ${pct} % se queja del precio: baja un poco los precios${extra ? ` (empieza por ${extra})` : ''}.`,
-  surtido: (pct) => `El ${pct} % no encuentra lo que busca: más reponedores, más sitio en la trastienda o más productos.`,
-  espera: (pct, extra) => `El ${pct} % se queja de la cola: ${extra}.`,
-  agobio: (pct) => `El ${pct} % dice que no se puede ni pasar: quita algún mueble o amplía el local (Tienda → Obras).`,
+  surtido: (pct, extra) => `El ${pct} % no encuentra lo que busca${extra ? `, sobre todo en ${extra}` : ''}: más reponedores, más muebles de venta de esa sección, más sitio en la trastienda o más proveedores.`,
+  espera: (pct, extra) => `El ${pct} % se queja de la cola: ${extra ?? CONSEJO_ESPERA_COMERCIO}.`,
+  agobio: (pct) => `El ${pct} % dice que no se puede ni pasar: quita algún mueble o amplía la tienda (Muebles → Obras).`,
   calidad: (pct) => `El ${pct} % dice que el género es flojito: cámaras frías, un jefe de tienda o productos de más calidad.`,
 };
 export const CONSEJO_ESPERA_COMERCIO = 'pon otra caja y contrata un cajero, o mejora los escáneres';
@@ -235,6 +464,7 @@ export const CONSEJO_ESPERA = {
 
 export const CONTENTOS = 'Tus clientes están contentos: ¡sigue así!';
 export const SIN_RESENAS = 'Aún no hay reseñas. Llegarán cuando tus clientes coman y se vayan.';
+export const SIN_RESENAS_COMERCIO = 'Aún no hay reseñas. Llegarán cuando tus clientes compren y se vayan.';
 
 export const NOMBRES_CAUSA = {
   precio: 'Precio', espera: 'Espera', agobio: 'Agobio', calidad: 'Calidad', limpieza: 'Limpieza', surtido: 'Surtido', gracia: 'Graciosa', todoBien: 'Contentos',
@@ -246,10 +476,25 @@ export { CAUSAS_QUEJA };
 
 const elegir = (lista, id) => lista[((Math.floor(id) % lista.length) + lista.length) % lista.length];
 
-/** Banco de frases de una reseña (las «todo bien» de 3 estrellas o menos usan las de «normal»). */
-function bancoDe(r) {
+/** Banco de frases de una reseña (las «todo bien» de 3 estrellas o menos usan las de «normal»). `linea`: 'restaurante' (por defecto) o 'comercio'. */
+function bancoDe(r, linea) {
+  if (linea === 'comercio') {
+    if (r.causa === 'todoBien' && r.estrellas <= 3) return FRASES_NORMAL_COMERCIO;
+    if (r.causa === 'surtido') return Object.hasOwn(FRASES_COMERCIO.surtido, r.seccion) ? FRASES_COMERCIO.surtido[r.seccion] : FRASES_COMERCIO.surtido.general;
+    return Object.hasOwn(FRASES_COMERCIO, r.causa) && r.causa !== 'surtido' ? FRASES_COMERCIO[r.causa] : FRASES_NORMAL_COMERCIO;
+  }
   if (r.causa === 'todoBien' && r.estrellas <= 3) return FRASES_NORMAL;
   return FRASES[r.causa] ?? FRASES_NORMAL;
+}
+
+/** Nombre de una causa de reseña en esa línea («Espera» en un restaurante, «Cola» en una tienda). */
+export function nombreCausa(causa, linea) {
+  return nombreCausaDe(causa, linea, NOMBRES_CAUSA[causa] ?? '');
+}
+
+/** Icono de una causa de reseña en esa línea. */
+export function iconoCausa(causa, linea) {
+  return iconoCausaDe(causa, linea, ICONOS_CAUSA[causa] ?? '');
 }
 
 // Reseñas de un día con evento de calle (r.evento): una de cada tres empieza mencionándolo.
@@ -264,9 +509,21 @@ export const PREFIJOS_EVENTO = {
   critico: ['Dicen que hoy pasaba un crítico por la calle.', 'En la mesa de al lado, un señor tomaba notas en una libreta.'],
 };
 
-export function textoResena(r) {
-  const texto = elegir(bancoDe(r), r.frase ?? 0);
-  const prefijos = r.evento ? PREFIJOS_EVENTO[r.evento] : null;
+// Lo mismo, en una tienda.
+export const PREFIJOS_EVENTO_COMERCIO = {
+  futbol: ['Vine a por cervezas para ver el partido.', 'Día de fútbol: la nevera de bebidas, asaltada.'],
+  lluvia: ['Entré a resguardarme de la lluvia.', 'Con el chaparrón que caía, la tienda era un refugio.'],
+  fiesta: ['En plenas fiestas del barrio, a por provisiones.', 'Con la verbena en la calle, todos a comprar.'],
+  sanidad: ['Coincidí con la inspección de sanidad, qué nervios.', 'Había un inspector con carpeta mirando las neveras.'],
+  calor: ['Con el calor que hacía, solo quería algo fresquito.', 'Día de horno: a por helados y agua.'],
+  turistas: ['Llegué con el autobús de turistas, buscando recuerdos.', 'De visita en el barrio, entré por curiosidad.'],
+  mercado: ['Pasé por la tienda al volver del mercado.', 'Día de mercado en la plaza: compra doble.'],
+  critico: ['Dicen que hoy andaba por la calle la prensa del barrio.', 'Un señor tomaba notas junto a los quesos.'],
+};
+
+export function textoResena(r, linea = 'restaurante') {
+  const texto = elegir(bancoDe(r, linea), r.frase ?? 0);
+  const prefijos = r.evento ? (linea === 'comercio' ? PREFIJOS_EVENTO_COMERCIO : PREFIJOS_EVENTO)[r.evento] : null;
   if (!prefijos || Math.floor(r.autor ?? 0) % 3 !== 0) return texto;
   return `${elegir(prefijos, Math.floor((r.autor ?? 0) / 3))} ${texto}`;
 }
@@ -275,8 +532,9 @@ export function autorResena(r) {
   return elegir(NOMBRES, r.autor ?? 0);
 }
 
-export function textoCorto(r) {
-  const banco = r.causa === 'todoBien' && r.estrellas <= 3 ? CORTAS.normal : CORTAS[r.causa] ?? CORTAS.normal;
+export function textoCorto(r, linea = 'restaurante') {
+  const cortas = linea === 'comercio' ? CORTAS_COMERCIO : CORTAS;
+  const banco = r.causa === 'todoBien' && r.estrellas <= 3 ? cortas.normal : cortas[r.causa] ?? cortas.normal;
   return elegir(banco, r.frase ?? 0);
 }
 
@@ -287,8 +545,8 @@ export function estrellasTexto(n) {
 }
 
 /** Reseña breve para flotar sobre la mesa: «⭐⭐ Tardaron mucho». */
-export function resenaBreve(r) {
-  return `${'⭐'.repeat(Math.max(1, Math.min(5, r.estrellas)))} ${textoCorto(r)}`;
+export function resenaBreve(r, linea = 'restaurante') {
+  return `${'⭐'.repeat(Math.max(1, Math.min(5, r.estrellas)))} ${textoCorto(r, linea)}`;
 }
 
 // ---------- Reseñas falsas (sabotaje `resena_falsa`, docs/sabotaje.md) ----------

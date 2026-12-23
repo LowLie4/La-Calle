@@ -193,6 +193,15 @@ tecla **B**) y se abre un minijuego de 10 a 20 segundos en un diálogo. **Esc** 
   veces: botón, Espacio o Intro), 🥂 *camarero* (mantener la copa de la bandeja en la zona verde: mover el ratón o el
   dedo a un lado, o ← →), 💶 *cliente* (cobrar y dar el cambio exacto con monedas y billetes: tocar, o teclas 1–6 e
   Intro), 🧹 *suelo* (fregar 4 o 5 manchas: arrastrar, o flechas) y 🧯 *sartén* (apagar las llamas pulsando rápido).
+- **Los cuatro propios del comercio** (0.37.0; en una tienda salen estos y *suelo*, que es de las dos líneas; en el
+  restaurante no salen ni se cobran, y los suyos no se cobran en la tienda, salvo *suelo*). Cada uno tiene su lógica
+  pura sin DOM, con `DIFICULTAD` retocable, en `js/ui/minijuegos/<id>Logica.js`: 🥫 *reponer* (500; cada producto, a la
+  balda de su sección antes de que acabe el tiempo: teclas 1–4, o flechas y Espacio; las baldas llevan símbolo además de
+  color), 📟 *escaner* (500; pasar cada código de la cinta por la zona verde una sola vez: Espacio o Intro, o el botón),
+  ⚖️ *fruta* (450; echar y quitar peso en la báscula, un toque afina y mantener acelera: ↑ ↓ y Espacio, o los botones) y
+  🛒 *carritos* (450; empujar los carros hasta la fila de huecos del aparcamiento, un puzle que siempre tiene solución, con
+  deshacer y reiniciar: flechas o WASD, botones de dirección o tocar la casilla de al lado). El cupo diario y la espera
+  entre cobros son comunes a todos. Sonidos propios: `pitido`, `bascula`, `estante` y `encaje` (`js/ui/sonido.js`).
 - **Resultado**: «perfecto», «bien» o fallo. El fallo no cuesta nada (no hay recompensa) y deja reintentar.
 - **Recompensa**: base del minijuego (400–500 céntimos en un bar de barrio) × multiplicador de la categoría
   (`escalar(base, multiplicadorLocal(local))`, como los ingresos); «perfecto» paga un 50 % más. Se registra en el
@@ -210,7 +219,7 @@ tecla **B**) y se abre un minijuego de 10 a 20 segundos en un diálogo. **Esc** 
 - **Añadir uno nuevo**: módulo con el contrato descrito en `js/ui/minijuegos/ayudas.js`, alta en
   `js/ui/minijuegos/index.js`, en `MINIJUEGOS` de `js/sim/minijuegos.js` (id y base) y en `idsMinijuegos` de su línea de
   negocio (`js/sim/datos/negocios.js`). Para probar a mano, desde la
-  consola: `laCalle.minijuegos.forzar('cocina')` saca una burbuja ya.
+  consola: `laCalle.minijuegos.forzar('cocina')` saca una burbuja ya (y `'reponer'`, `'escaner'`, `'fruta'` o `'carritos'`, los de la tienda).
 
 ## Aspecto del local
 
@@ -249,14 +258,18 @@ accesible; las pulsables miden 44 px en táctil); la opción elegida lleva ✔. 
 ## Prestigio
 
 Cuando cumples las misiones del **restaurante de lujo**, la pestaña **Misiones** (sección «Prestigio», siempre visible)
-te deja **abrir un nuevo negocio**: cierras el local y vuelves a empezar en un bar de barrio, pero te llevas
-**estrellas de prestigio 🌟** para siempre (⭐ sigue siendo la fama). Un diálogo de confirmación dice qué se pierde,
-qué se conserva y cuántas estrellas ganas, y deja elegir el estilo del local nuevo.
+te deja **abrir un nuevo negocio**: cierras el local y vuelves a empezar en una tienda de barrio, pero te llevas
+**estrellas de prestigio 🌟** para siempre (⭐ sigue siendo la fama). El botón dice adónde vas («Cerrar el restaurante y abrir una tienda»)
+y abre la pantalla **«Próxima apertura»**: qué se pierde, qué se conserva, cuántas estrellas ganas hoy y esperando 4, 8 o 16 días más, y
+el estilo del local nuevo. Al terminar el **supermercado** se prestigia igual, y desde entonces la misma pantalla deja **elegir cada vez** entre
+«Volver a la hostelería» y «Otra vuelta al comercio» (con la otra línea marcada), con el teclado y con el dedo
+([detalle](docs/comercio.md#14-decisiones-tomadas-en-c5)). Los nombres de las mejoras permanentes se adaptan a la línea (en una tienda,
+«Propinas» es «Clientes generosos»).
 
 - **Se pierde todo lo del local** (dinero, mejoras, muebles, recetas, precios, fama, récords y estadísticas, como al
   traspasar) y **se conserva lo de la persona**: nombre, aspecto, misiones diarias y racha, minijuegos de hoy, presencia
   y el prestigio. El historial de la carrera apunta el local cerrado con sus estrellas.
-- **Cuanto más tardes en reabrir, más estrellas**: `3 + √(ingresos del local de lujo / 30 000 monedas)` + extra por el
+- **Cuanto más tardes en reabrir, más estrellas**: `3 + √(ingresos del local de lujo / 30 000 monedas)` (en un supermercado, entre 90 000) + extra por el
   récord de fama (media estrella por décima por encima de 4,0, hasta 3) + extra por reseñas (con 100 o más: 2 con nota
   media ≥ 4 y 1 con ≥ 3,5), hacia abajo y con tope de **20 por vuelta**. La sección enseña siempre «Si reabres ahora
   ganas N 🌟», el desglose y cuántas monedas más hacen falta para la siguiente.
@@ -281,12 +294,11 @@ qué se conserva y cuántas estrellas ganas, y deja elegir el estilo del local n
   En el aspecto: marco dorado del rótulo (1 vuelta) y toldo oro y marfil (2 vueltas).
 - Las estrellas para gastar salen junto al nombre del local (🌟 N, lleva a Misiones) y las ganadas de cada vecino, en la
   pestaña Calle. Abrir un negocio nuevo sale en las novedades de la calle.
-- **Acciones**: `prestigiar { estilo? }` y `mejorarPrestigio { id }`, validadas y rehechas por el servidor. Los vecinos
+- **Acciones**: `prestigiar { estilo?, linea? }` (`linea` se rechaza si todavía no toca elegir) y `mejorarPrestigio { id }`, validadas y rehechas por el servidor. Los vecinos
   automáticos no prestigian, no tienen prestigio y no compran exclusivos.
 - **Estado (v12)**: `local.prestigio = { estrellas, total, vueltas, mejoras: { id: nivel } }` (solo personas) y
-  `local.linea` (línea de negocio, hoy siempre `'restaurante'`; todos los locales). `destinoPrestigio` decide a qué
-  línea y categoría se va al prestigiar: hoy, al bar de barrio. El siguiente paso acordado es la línea de comercio
-  (ver [Comercio](#comercio)), a la que todavía no se puede llegar jugando.
+  `local.linea` (línea de negocio; todos los locales). `destinoPrestigio` decide a qué línea se va al prestigiar: la primera vez,
+  siempre a la tienda de barrio (ver [Comercio](#comercio)); terminado el comercio una vez, a la que elija la persona o, si no, a la otra.
 
 **Equilibrio** (medido con una copia de `herramientas/equilibrar-categorias.mjs` que encadena vueltas, el jugador
 razonable de `herramientas/politicas.mjs`, semillas 1–3; la primera vuelta no cambia: 48–50 días). N = días que esperas
@@ -333,12 +345,13 @@ y pide contraseña.
   - 🔓 *Desbloquear todo*: recetas, mejoras al máximo, muebles, misiones cumplidas (marca los récords y construye lo que
     piden), fama máxima y 120 reseñas de nota media 4,5; cada una por separado o todo de golpe.
   - 🌟 *Prestigio*: estrellas para gastar, total ganado y vueltas, para probar el árbol, los exclusivos y las opciones
-    del aspecto bloqueadas; también los ingresos acumulados del local (de ellos salen las estrellas al abrir un negocio).
+    del aspecto bloqueadas; también los ingresos acumulados del local (de ellos salen las estrellas al abrir un negocio) y tres botones que terminan una
+    línea de golpe (primer lujo, lujo con el comercio ya hecho y supermercado) para probar el paso de una a otra.
   - ⏱️ *Tiempo*: pausar y reanudar, avanzar horas o días (hasta 14 de golpe) **simulándolos de verdad** con `avanzar`, e ir
     a una hora del día (avanza hasta la próxima vez que sea esa hora). El modo lleva su propio reloj; fuera del modo el
     reloj del juego es exactamente `Date.now()`.
   - 🎲 *Eventos y minijuegos*: fuerza el evento de calle de hoy y el de mañana (el de mañana se recuerda para que el cambio de
-    día no lo pise) y abre cada minijuego al momento, sin cupo diario.
+    día no lo pise) y abre cada minijuego al momento, sin cupo diario (también los cuatro del comercio, aunque el local sea un restaurante: el cobro lo rechazará, como en el juego real).
   - 😈 *Sabotajes*: recibe cualquiera de los diez sin reglas ni esperas (con o sin cámara), quítalo, pon o quita defensas, fija la
     mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas. Hay también un botón por cada
     minijuego de arreglo (los diez sabotajes) para probarlos sin sabotaje. Para ver cada efecto en 3D, recíbelo desde aquí. Y los diálogos
@@ -385,6 +398,9 @@ y pide contraseña.
   con **Siguiente**.
 - Una partida ya avanzada (más de 30 clientes servidos, personal contratado o categoría superior) no lo ve al
   actualizar. Su progreso va en la clave `la-calle:tutorial` (`{ paso, saltado, completado }`, más `oculto` y `repaso`).
+- **En una tienda** el tutorial es otro, de cuatro pasos: poner un mueble de venta, poner otra caja, contratar a un reponedor y
+  fichar a un proveedor. Solo se enseña la primera vez que se abre una tienda y guarda su progreso en la clave
+  `la-calle:tutorial-comercio`; en el modo desarrollador va solo en memoria, así que se puede probar tantas veces como se quiera.
 - Código en `js/ui/tutorial.js`; los textos, en `js/textos.js`. Por ahora no da monedas de premio (eso exigiría una
   acción nueva en la simulación).
 
@@ -427,8 +443,17 @@ y pide contraseña.
 Gamberradas entre los **jugadores de una misma calle**: pagas unas monedas y le fastidias un rato a un amigo, que lo
 arregla con un minijuego o pagando poco. El diseño completo está en [`docs/sabotaje.md`](docs/sabotaje.md).
 
-**Estado: las cinco fases hechas (S5, buen vecino), versión 0.32.0.** Hay **diez** sabotajes; cada uno se **arregla jugando** (gratis) o pagando, y se
+**Estado: las cinco fases hechas (S5, buen vecino, en la 0.32.0) y, desde la 0.32.1, el anfitrión puede ceder el puesto.** Hay **diez** sabotajes; cada uno se **arregla jugando** (gratis) o pagando, y se
 ve en 3D. Del plan no queda nada pendiente; las ideas sueltas están en la sección 7.2 del documento.
+
+**Ceder el anfitrión (0.32.1).** El anfitrión es quien cambia las reglas de la calle; al principio, quien la creó.
+
+- En la pestaña Calle → «Reglas de la calle» todos ven quién es. Él tiene «👑 Ceder el anfitrión»: elige a otro jugador (no valen los vecinos automáticos) y lo confirma.
+- Es gratis y las reglas se quedan como están. Solo el nuevo puede devolver el puesto, y hay que esperar 10 min reales entre dos cambios. Le sale un aviso y se
+  anota en las novedades.
+- **Modo desarrollador → Sabotajes → «Ver «Ceder el anfitrión»»**, con una vecina ficticia.
+- **Despliegue:** hay que lanzar «Desplegar Supabase» antes de usar el botón. No hay migraciones. Cómo se ve en la base de datos (y por qué no hay que tocar `creada_por` ni
+  `miembros.indice`), en [`docs/supabase.md`](docs/supabase.md#quién-es-el-anfitrión-de-una-calle).
 
 **Lo que añade S5: «🤝 Buen vecino»** (botón junto a «😈 Gastar una broma», en la pestaña Calle y al visitar a otro jugador). Todo es gratis y nada
 mueve dinero entre jugadores:
@@ -484,7 +509,7 @@ mueve dinero entre jugadores:
   marca); todo lo que se hace ahí es de prueba y no sale de la página.
 
 - **Quién:** solo entre personas y solo en calles con amigos. Los vecinos automáticos ni sabotean ni son saboteados.
-- **Se activa por calle:** lo enciende y apaga el anfitrión (quien creó la calle). Las calles nuevas lo traen marcado en el formulario
+- **Se activa por calle:** lo enciende y apaga el anfitrión (quien creó la calle, o a quien le haya cedido el puesto). Las calles nuevas lo traen marcado en el formulario
   (se puede quitar); las que ya existían empiezan apagadas. Apagar es inmediato y quita los activos; para volver a encender hay que esperar 30 min.
 - **Diez sabotajes suaves:** pintada, reseña falsa, moscas, basura, palomas, reserva fantasma, proveedor, apagón, ruido e
   inspección. Duran de medio minuto a 5 min reales y ninguno, aunque se ignore, quita de media más de un 1 % de las ventas de un día
@@ -504,7 +529,7 @@ mueve dinero entre jugadores:
 - **Para probarlo:** con dos ventanas en `npm run dev` con `?red-prueba` (una crea la calle y la otra entra con el código), o con un solo
   jugador en el modo desarrollador → «Sabotajes» (recibir cualquiera, o ver el diálogo con la vecina ficticia). Además, en la consola de
   desarrollo `laCalle.sabotaje`: `permitir()`, `motivo(local, id)`, `lanzar(local, id)`, `arreglar('pagar')`, `defensa(id)`, `ayudar(local)`,
-  `recomendar(local)` y `alianza(paso, local)`.
+  `recomendar(local)`, `alianza(paso, local)` y `ceder(local)`.
 - **Despliegue:** hay que lanzar «Desplegar Supabase» antes de publicar la web y no se puede volver a la función anterior.
 
 ## Instalar el juego
@@ -535,8 +560,9 @@ en pantallas estrechas (cada prueba suelta pasó por separado).
 La segunda línea de negocio: **tienda de barrio → mercadillo → tienda grande → supermercado**. Diseño, cifras y plan por fases en
 [`docs/comercio.md`](docs/comercio.md).
 
-**Estado: fase C2 (simulación), versión 0.30.0. Todavía no se puede jugar**: prestigiar lleva, como siempre, a otro bar. Solo se
-llega con el [modo desarrollador](#modo-desarrollador) (Panel → «Ir a un local» → Comercio), en su partida de pruebas.
+**Estado: fases C1 a C6 hechas (simulación, interfaz, 3D, puerta de entrada, vecinos y minijuegos), versión 0.39.0.** Se llega al comercio
+jugando: al prestigiar desde el restaurante de lujo. Lo que queda son ideas (ver la [sección 14.6](docs/comercio.md#146-la-puerta-en-la-interfaz-c5-0390)).
+Para probar cualquier parte sin jugar la carrera entera, el [modo desarrollador](#modo-desarrollador) (Panel → «Ir a un local» → Comercio).
 
 - **Cómo funciona:** el camión llena la trastienda a las 6:00, los reponedores pasan el género a las estanterías, los clientes se
   llevan una cesta y las cajas cobran. Si falta género, la cesta se queda a medias y lo cuentan. Hay 6 secciones, 24 productos,
@@ -547,10 +573,38 @@ llega con el [modo desarrollador](#modo-desarrollador) (Panel → «Ir a un loca
   fama del barrio.
 - **Sabotajes:** los comercios no entran, ni como víctima ni como autor.
 - **Estado (v14):** `existencias`, `reservas` y `reparto` en los locales de comercio. Las partidas v13 cargan sin cambiar una cifra.
+- **Vecinos comerciantes** (C6a, 0.36.0): cuando una persona abre una tienda, los dos vecinos automáticos que menos han invertido cierran
+  su restaurante y abren la suya (como mucho dos, y no vuelven atrás). Tres estrategias, y un techo de inversión que sale de las personas con
+  comercio. Decisiones y medidas en la [sección 15](docs/comercio.md#15-decisiones-tomadas-en-c6a).
 - **Equilibrio** (jugador razonable, 8 semillas y 3 barrios): 3,6 / 8,8 / 13,5 / 18,5 días por categoría, 44,4 en total.
 
-**Falta:** la interfaz (C3: pestañas, textos, reseñas y tutorial), los modelos y clientes en 3D (C4), poder llegar al prestigiar (C5)
-y los vecinos comerciantes y minijuegos propios (C6).
+**Comercio al día** (fase C3, interfaz, 0.33.0): con un comercio activo todas las pestañas hablan de tienda; el restaurante no
+cambia (se comprobó que sus pestañas, filtros, reseñas y eventos salen idénticos).
+
+- **Muebles** (la «Tienda» del restaurante): filtros Venta, Cajas, Trastienda, Acera, Decoración, Obras, Equipo, Aspecto y Almacén.
+- **Surtido** (el «Menú»): las seis secciones con su barra de existencias, su precio y su margen, y «Fichar proveedor»; un 📦 avisa
+  cuando a una sección le queda menos del 15 % del género.
+- **Personal**: cajeros, reponedores y jefe de tienda. **Local**: límites de cajas, pasillos, reposición y trastienda, qué te frena,
+  próximo camión y qué parte de lo que buscaban han encontrado los clientes.
+- **Opiniones y eventos**: reseñas con su tono (20 frases por causa y 5 por sección) y los eventos de calle con su versión de tienda.
+- **Calle**: las tiendas llevan su etiqueta de línea; sin bromas ni buen vecino con ellas. **Tutorial** de la primera tienda en cuatro
+  pasos y **pantalla del paso** de un negocio a otro («Próxima apertura»), que desde la 0.39.0 abre el botón de prestigio de la pestaña
+  Misiones (y, en modo prueba, el Panel → Prestigio del modo desarrollador).
+- Código: `js/ui/negocio.js` (textos por línea), `escena.js` (`escenaDe`), `modeloComercio.js` (datos de las pestañas),
+  `pasoALinea.js` y `T.negocio.<línea>` en `js/textos.js`. Decisiones en la [sección 12](docs/comercio.md#12-decisiones-tomadas-en-c3).
+
+**La tienda en 3D** (fase C4, 0.38.0): los 16 muebles de comercio hechos por código (con el género que se vacía y se llena según las
+existencias y un 📦 cuando queda menos del 15 %), clientes con cesta o carro que miran, hacen cola y pagan, cajeros que escanean y
+reponedores con una caja en brazos, el ambiente de cada categoría (madera y baldosa, lonas y adoquín, carriles de luz, suelo pulido y
+carteles), cuatro fachadas distintas en la calle y cinco sonidos (escáner, caja registradora, carro, camión y reposición). Con la calidad
+baja, un tercio del género y 12 clientes como mucho. La 2D no se amplía. Modo desarrollador → «Vista 3D del comercio» para fijar el llenado
+y ver los cuatro ambientes. Código: `servicioTienda.js`, `caminos.js` (compartido con el restaurante), `interior3d/modelosComercio.js` y
+`ambienteComercio.js`. Decisiones y medidas en la [sección 13](docs/comercio.md#13-decisiones-tomadas-en-c4).
+
+**La puerta de entrada** (fase C5, 0.35.0 la simulación y el servidor, 0.39.0 la interfaz): al prestigiar desde el lujo se abre una tienda
+de barrio, con la pantalla de paso, la elección de línea al terminar el comercio, las franjas del reloj de tienda (🛒 Mediodía), el
+icono de línea en las novedades de los amigos y los textos con el artículo bien. **Desplegar la función de Supabase antes que la web.**
+Decisiones y medidas en la [sección 14](docs/comercio.md#14-decisiones-tomadas-en-c5).
 
 ## Desarrollo
 
@@ -574,6 +628,7 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
                                  # SIN_MUEBLES=1: sin mejorar muebles; MUEBLES_AGRESIVO=1: mejorándolos de más)
 node herramientas/medir-sabotaje.mjs   # cuánto quita cada sabotaje a la peor hora (unos 10 minutos con las 8 semillas)
 BARRIO=2.2 node herramientas/equilibrar-comercio.mjs 1,2,3 90   # lo mismo para el comercio (BARRIO: lo crecida que está la calle)
+node herramientas/equilibrar-carrera.mjs 1,2,3 8   # la carrera con cambio de línea: restaurante → comercio → restaurante (8: días de espera antes de prestigiar)
 node herramientas/huella-motor.mjs   # hash de una batería de partidas, para demostrar que un cambio del motor no altera nada
 ```
 
@@ -616,6 +671,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   - `vecinos.js` y `datos/vecinos.js`: acciones de buen vecino (recomendar y alianza; echar una mano está en `sabotajes.js`). Estado opcional
     `barrio.alianzas` y `local.vecindad`, sin subir la versión.
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
+  - `botsComercio.js` y `datos/comercio/bots.js`: lo mismo para los vecinos que se pasan al comercio.
 - `js/ui/minijuegos/arreglos/`: minijuegos de arreglo de los sabotajes (registro `ARREGLOS_UI`, aparte del de las bolitas; `limpieza`, `espantar`, `desmentir`, `rueda` y `cables`,
   cada uno con su lógica pura `*Logica.js` y probado en `tests/limpieza.test.js` y `tests/arreglos.test.js`). `js/ui/sabotajeVisual.js` y `sabotajeLienzo.js` son lo visual compartido (semilla → manchas y basura); en 3D lo dibujan
   `js/ui/calle3d/capaSabotajes.js` (calle; los constructores están en `constructoresSabotaje.js` y `constructoresSabotajeCatalogo.js`) y
@@ -661,7 +717,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
 ### Líneas de negocio
 
 El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un **registro** que se consulta con
-`local.linea`. Hay dos registrados: `restaurante` y `comercio` (este, todavía sin puerta de entrada para el jugador).
+`local.linea`. Hay dos registrados: `restaurante` y `comercio` (al que se llega al prestigiar).
 
 - **Datos** (`js/sim/datos/negocios.js`, `DATOS_NEGOCIOS`): categorías, listas de mejoras, objetos y productos, perfiles y
   horario, tamaños y plano inicial, causas de queja, minijuegos y vecinos. `datosNegocio(local)` devuelve los del local.
@@ -681,7 +737,7 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 34 escenarios (con y sin vecinos, la carrera entera con
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 40 escenarios (con y sin vecinos, la carrera entera con
 prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 

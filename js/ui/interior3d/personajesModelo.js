@@ -13,6 +13,9 @@ export const REPARTO = {
   cliente: ['male_a', 'male_b', 'male_c', 'male_e', 'male_f', 'female_b', 'female_c', 'female_e', 'female_f'],
   camarero: ['male_d', 'female_d'],
   cocinero: ['cocinero_male', 'cocinero_female'], // male_e y female_b con la ropa en blanco (ver ASSETS.md)
+  // Comercio (C4): los mismos modelos del camarero, con chaleco y gorra por código en vez de bandeja.
+  cajero: ['male_d', 'female_d'],
+  reponedor: ['male_d', 'female_d'],
 };
 const ALTO = 0.66; // de pie, en casillas; algo menos que los chibi de código (~0,77) porque la cabeza es mayor
 const GROSOR_MUSLO = 0.055; // de la articulación de la cadera a la parte de abajo del muslo, ya escalado
@@ -137,7 +140,15 @@ const geo = {
   delantal: new THREE.BoxGeometry(0.2, 0.15, 0.02),
   bandeja: new THREE.CylinderGeometry(0.11, 0.11, 0.015, 14),
   vaso: new THREE.CylinderGeometry(0.02, 0.018, 0.06, 8),
+  chaleco: new THREE.BoxGeometry(0.21, 0.16, 0.024),
+  gorraCopa: new THREE.CylinderGeometry(0.115, 0.125, 0.07, 12),
+  gorraVisera: new THREE.BoxGeometry(0.16, 0.012, 0.1),
+  cartonCaja: new THREE.BoxGeometry(0.22, 0.14, 0.17),
 };
+const matCarton = new THREE.MeshStandardMaterial({ color: '#b98a54', roughness: 0.9 });
+const matCinta = new THREE.MeshStandardMaterial({ color: '#d8c79a', roughness: 0.9 });
+// Chaleco y gorra del personal de la tienda: azul el cajero y naranja el reponedor.
+const COLOR_CHALECO = { cajero: '#2f6fb0', reponedor: '#e0802a' };
 
 /**
  * Engancha una pieza hecha por código a un hueso con medidas del mundo (casillas): compensa la escala del
@@ -188,6 +199,29 @@ export function crearPersonajeModelo(tipo, semilla = 0, colorUniforme = null) {
     enganchar(huesos.torso, malla(geo.delantal, colorUniforme ? matUniforme(colorUniforme) : matDelantal), [0, 0.03, 0.105]);
   }
   let bandeja = null;
+  if (tipo === 'cajero' || tipo === 'reponedor') {
+    const color = colorUniforme ?? COLOR_CHALECO[tipo];
+    enganchar(huesos.torso, malla(geo.chaleco, matUniforme(color)), [0, 0.04, 0.104]);
+    const gorra = new THREE.Group();
+    const copa = malla(geo.gorraCopa, matUniforme(color));
+    copa.position.y = 0.035;
+    const visera = malla(geo.gorraVisera, matUniforme(color));
+    visera.position.set(0, 0.012, 0.14);
+    gorra.add(copa, visera);
+    enganchar(huesos.head, gorra, [0, 0.3, 0]);
+  }
+  if (tipo === 'reponedor') {
+    // La caja de género va en el mundo del personaje, delante del pecho; el reponedor la lleva (o no) según `bandeja.visible`.
+    bandeja = new THREE.Group();
+    bandeja.add(malla(geo.cartonCaja, matCarton));
+    const cinta = malla(geo.bandeja, matCinta);
+    cinta.scale.set(0.9, 4, 0.9);
+    cinta.position.y = 0.071;
+    bandeja.add(cinta);
+    bandeja.position.set(0, 0.36, 0.2);
+    bandeja.visible = false;
+    g.add(bandeja);
+  }
   if (tipo === 'camarero') {
     bandeja = new THREE.Group();
     bandeja.add(malla(geo.bandeja, matBandeja));
@@ -274,4 +308,40 @@ export function comensalModelo(p, t) {
   // Brazo derecho: sube a ratos (comer) y vuelve a la mesa.
   const comer = Math.max(0, Math.sin(f * 1.9)) ** 2;
   u.huesos['arm-right'].rotateX(-0.25 - comer * 0.9);
+}
+
+/**
+ * Poses del personal y los clientes de una tienda (C4). Se reproducen sobre los clips del modelo y se retocan por código:
+ *  'escanear'  de pie, pasa artículos por el lector con el brazo derecho y mira al lector
+ *  'buscar'    estira el brazo derecho hacia la balda y mira el género (cliente que elige)
+ *  'colocar'   sube las dos manos a la balda alta y coloca (reponedor)
+ *  'empujar'   andando con las manos al frente, como empujando un carro (carro o cesta)
+ */
+export function poseModelo(p, pose, t) {
+  const u = p.userData;
+  u.cuerpo.position.y = u.alturaPie;
+  const f = t + u.fase * 9;
+  if (pose === 'empujar') {
+    reproducir(p, 'walk-tray', t);
+    return;
+  }
+  if (pose === 'escanear') {
+    reproducir(p, 'idle', t);
+    const ritmo = Math.max(0, Math.sin(f * 4.2));
+    u.huesos['arm-right'].rotateX(-0.7 - ritmo * 0.5);
+    u.huesos.head.rotateX(0.3);
+    u.huesos.head.rotateY(Math.sin(f * 0.8) * 0.15);
+    return;
+  }
+  if (pose === 'buscar') {
+    reproducir(p, 'idle', t);
+    u.huesos['arm-right'].rotateX(-1.5 + Math.sin(f * 2.4) * 0.12);
+    u.huesos.head.rotateX(-0.12);
+    u.huesos.head.rotateY(Math.sin(f * 1.1) * 0.3);
+    return;
+  }
+  // colocar: el clip alterna las dos manos; la derecha sube a la balda
+  reproducir(p, 'interact-right', t);
+  u.huesos['arm-right'].rotateX(-0.9 + Math.sin(f * 3) * 0.15);
+  u.huesos.head.rotateX(-0.2);
 }

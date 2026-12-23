@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { disposicionCalle } from '../vistaCalle.js';
 import { cargarModelos, construirObjeto } from '../interior3d/modelos.js';
 import { cargarPersonajes, personajesListos, crearPersonajeModelo } from '../interior3d/personajesModelo.js';
-import { sentar, animarAndar, animarComensal } from '../interior3d/personajes.js';
+import { sentar, animarAndar, animarComensal, animarQuieto } from '../interior3d/personajes.js';
+import { crearCarro } from '../interior3d/modelosComercio.js';
 import {
   texturaAcera, texturaAsfalto, texturaLadrillo, texturaRayas, cargarTexturasPBR, texturasPBRListas, superficiePBR,
 } from '../interior3d/texturas.js';
@@ -422,13 +423,118 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     return techo;
   }
 
-  /** Planta baja de un restaurante con escaparate, puerta, rótulo, toldo, luces, pizarra y terraza. */
+  /**
+   * Escaparate de una tienda (casa de muñecas): baldas de madera con género y clientes de pie. Todo el género es una sola malla
+   * instanciada cuyo `count` sigue al llenado (lo actualiza dibujar sin reconstruir la calle). Devuelve esa malla.
+   */
+  function construirBaldas(e, h, { xVentana0, anchoV, yVentana1, suelaSala, fondoSala, est, comensales, posMesasSala }) {
+    const nBaldas = Math.max(1, Math.min(4, Math.floor(anchoV / 0.85)));
+    const zFondo = -MURO - fondoSala + 0.2;
+    const madBalda = mat({ color: '#8a6a44', roughness: 0.7 });
+    const FILAS = 3, COLS = 5;
+    const geoGenero = new THREE.BoxGeometry(0.1, 0.1, 0.09);
+    desechables.push(geoGenero);
+    const genero = new THREE.InstancedMesh(geoGenero, mat({ color: '#ffffff', roughness: 0.6 }), nBaldas * FILAS * COLS);
+    const paleta = ['#d8402a', '#e0a028', '#4a9a4a', '#2f7fb8', '#e8d8b0', '#9a5ab0'].map((c) => new THREE.Color(c));
+    const m4 = new THREE.Matrix4();
+    let k = 0;
+    for (let i = 0; i < nBaldas; i++) {
+      const bx = xVentana0 + (anchoV / nBaldas) * (i + 0.5);
+      const anchoB = Math.min(0.72, anchoV / nBaldas - 0.1);
+      posMesasSala.push({ x: bx, y: suelaSala + 0.95, z: zFondo + 0.15 });
+      caja(anchoB, 0.96, 0.03, madBalda, bx, suelaSala + 0.48, zFondo - 0.1, { sombra: false });
+      for (let f = 0; f < FILAS; f++) {
+        const yb = suelaSala + 0.18 + f * 0.3;
+        caja(anchoB, 0.025, 0.24, madBalda, bx, yb, zFondo + 0.02, { sombra: false });
+      }
+    }
+    // El género, fila a fila (la primera fila de cada balda se llena antes): k recorre baldas, filas y columnas.
+    for (let f = 0; f < FILAS; f++) {
+      for (let c = 0; c < COLS; c++) {
+        for (let i = 0; i < nBaldas; i++) {
+          const bx = xVentana0 + (anchoV / nBaldas) * (i + 0.5);
+          const anchoB = Math.min(0.72, anchoV / nBaldas - 0.1);
+          const x = bx - anchoB / 2 + 0.07 + c * ((anchoB - 0.14) / (COLS - 1));
+          const y = suelaSala + 0.18 + f * 0.3 + 0.0125 + 0.05;
+          m4.makeTranslation(x, y, zFondo + 0.02);
+          genero.setMatrixAt(k, m4);
+          genero.setColorAt(k, paleta[(h.indice + i * 2 + f * 3 + c) % paleta.length]);
+          k++;
+        }
+      }
+    }
+    genero.instanceMatrix.needsUpdate = true;
+    genero.instanceColor.needsUpdate = true;
+    genero.userData.maximo = k;
+    genero.count = k;
+    genero.frustumCulled = false;
+    grupo.add(genero);
+    // Tubo fluorescente del techo del escaparate (se enciende de noche).
+    caja(anchoV - 0.2, 0.04, 0.06, nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 2, h.indice), xVentana0 + anchoV / 2, yVentana1 - 0.08, -MURO - 0.5, { sombra: false });
+    // Clientes de pie mirando las baldas (se ven según la ocupación).
+    const nClientes = Math.min(4, nBaldas + 1);
+    for (let i = 0; i < nClientes; i++) {
+      const p = gente('cliente', h.indice * 37 + i * 3 + 1);
+      p.position.set(xVentana0 + (anchoV / nClientes) * (i + 0.5) + (i % 2 ? 0.12 : -0.12), suelaSala, -MURO - 0.55);
+      p.rotation.y = Math.PI;
+      p.userData.pie = true;
+      p.visible = false;
+      grupo.add(p);
+      comensales.push(p);
+    }
+    return genero;
+  }
+
+  /** La acera delante de una tienda: cajones de fruta (tienda), lonas con género (mercadillo) o una fila de carros (súper). */
+  function construirAcera(e, h, { xPuerta, mp, xVentana1, madera }) {
+    const { x0, ancho: w } = h;
+    const cat = e.categoria ?? 0;
+    if (cat === 0) { // dos cajones de fruta junto a la puerta
+      const fruta = [['#d8402a', '#e0a028'], ['#8ab83a', '#e8c24a']];
+      const geoFruta = new THREE.SphereGeometry(0.055, 6, 5);
+      desechables.push(geoFruta);
+      [xVentana1 + 0.3, xPuerta + mp + 0.27].forEach((x, i) => {
+        if (x > x0 + w - 0.22 || x < x0 + 0.22) return;
+        caja(0.42, 0.17, 0.3, madera, x, 0.085, 0.5);
+        caja(0.38, 0.03, 0.26, mat({ color: fruta[i % 2][0] }), x, 0.18, 0.5, { sombra: false });
+        for (let j = 0; j < 5; j++) {
+          const f = new THREE.Mesh(geoFruta, mat({ color: fruta[i % 2][j % 2] }));
+          f.position.set(x - 0.14 + (j % 3) * 0.14, 0.23, 0.5 + (j < 3 ? -0.05 : 0.07));
+          grupo.add(f);
+        }
+      });
+    } else if (cat === 1) { // dos lonas en el suelo con el género encima
+      [[xVentana1 - 1.5, ['#d9602f', '#f4ead6']], [xVentana1 - 0.1, ['#2f7fb8', '#f4ead6']]].forEach(([x, [c1, c2]], i) => {
+        if (x < x0 + 0.4) return;
+        const lona = mat({ map: textura(texturaRayas(c1, c2), 2, 1), side: THREE.DoubleSide, roughness: 0.95 });
+        plano(1.2, 0.9, lona, x, 0.012, 1.0, { rotX: -Math.PI / 2 });
+        for (let j = 0; j < 5; j++) {
+          caja(0.16, 0.1 + (j % 2) * 0.05, 0.16, mat({ color: ['#d8402a', '#e0a028', '#4a9a4a', '#9a5ab0', '#2f7fb8'][(j + i * 2) % 5] }),
+            x - 0.42 + j * 0.21, 0.07 + (j % 2) * 0.025, 1.0 + ((j * 7 + i) % 3 - 1) * 0.15, { sombra: false });
+        }
+      });
+    } else if (cat === 3) { // fila de carros encajados delante del escaparate
+      const carros = Math.min(5, 2 + (e.niveles.carritos ?? 0));
+      for (let j = 0; j < carros; j++) {
+        const c = crearCarro();
+        c.position.set(xVentana1 - 0.25 - j * 0.14, 0, 0.62);
+        c.rotation.y = Math.PI / 2;
+        grupo.add(c);
+      }
+    }
+  }
+
+  /** Planta baja de un local: lo común (muros, escaparate, puerta, rótulo, toldo y luces) y el bajo de su línea (restaurante o comercio). */
   function construirLocal(e, h) {
     const est = ESTILOS[e.estilo] ?? ESTILOS.taberna;
     const n = e.niveles;
     const { x0, ancho: w } = h;
+    // Comercio (C4): lo común de la fachada es igual; cambian el escaparate (baldas en vez de mesas) y el bajo (puerta y acera).
+    const esTienda = e.linea === 'comercio';
+    const catL = e.categoria ?? 0;
+    const mp = esTienda ? [0.45, 0.45, 0.7, 0.8][Math.min(3, catL)] : 0.45; // media anchura del hueco de la puerta
     const xVentana0 = x0 + 0.35;
-    const xVentana1 = x0 + w * 0.64;
+    const xVentana1 = x0 + w * 0.64 - (mp - 0.45);
     const xPuerta = x0 + w * 0.81;
     const yVentana0 = 0.34;
     const yVentana1 = 1.38;
@@ -439,11 +545,11 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     // Fachada por piezas (alrededor del escaparate y la puerta).
     const piezas = [
       [x0, xVentana0, 0, ALTO_PB], // pilar izquierdo
-      [xVentana1, xPuerta - 0.45, 0, ALTO_PB], // entre escaparate y puerta
-      [xPuerta + 0.45, x0 + w, 0, ALTO_PB], // pilar derecho
+      [xVentana1, xPuerta - mp, 0, ALTO_PB], // entre escaparate y puerta
+      [xPuerta + mp, x0 + w, 0, ALTO_PB], // pilar derecho
       [xVentana0, xVentana1, 0, yVentana0], // zócalo bajo el escaparate
       [xVentana0, xVentana1, yVentana1, ALTO_PB], // dintel
-      [xPuerta - 0.45, xPuerta + 0.45, 1.4, ALTO_PB], // sobre la puerta
+      [xPuerta - mp, xPuerta + mp, 1.4, ALTO_PB], // sobre la puerta
     ];
     for (const [a, b, y0, y1] of piezas) {
       if (b - a < 0.01) continue;
@@ -475,8 +581,10 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const comensales = [];
     const posMesasSala = []; // dónde están las mesas de la sala y de la terraza (para la capa de sabotajes)
     const posMesasTerraza = [];
-    const nMesas = Math.max(1, Math.min(e.mesas || 1, Math.floor(anchoV / 1.0)));
+    let generoVentana = null; // el género del escaparate de una tienda (una malla instanciada; su `count` sigue al llenado)
+    const nMesas = esTienda ? 0 : Math.max(1, Math.min(e.mesas || 1, Math.floor(anchoV / 1.0)));
     const matMesa = mat({ color: n.manteles > 0 ? '#fbfaf6' : '#8a5a34' });
+    if (esTienda) generoVentana = construirBaldas(e, h, { xVentana0, anchoV, yVentana1, suelaSala, fondoSala, est, comensales, posMesasSala });
     for (let i = 0; i < nMesas; i++) {
       const mx = xVentana0 + (anchoV / nMesas) * (i + 0.5);
       const mz = -MURO - 0.6;
@@ -499,16 +607,34 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       grupo.add(bombilla);
     }
 
-    // Puerta.
-    caja(0.9, 1.4, MURO * 0.5, madera, xPuerta, 0.7, -MURO * 0.75);
-    plano(0.5, 0.55, nocturno(mat({ color: '#c9b48a', emissive: '#ffb060' }), 0.8, h.indice), xPuerta, 1.02, -MURO * 0.5 + 0.005);
-    caja(0.06, 0.06, 0.06, mat({ color: '#d9b25a', metalness: 0.6, roughness: 0.3 }), xPuerta + 0.3, 0.62, -MURO * 0.5 + 0.03, { sombra: false });
-    if (e.estilo === 'japones') { // cortina noren
+    // Puerta (en un comercio, según la categoría: sencilla, doble en la tienda grande y corredera de cristal en el súper).
+    const manilla = mat({ color: '#d9b25a', metalness: 0.6, roughness: 0.3 });
+    const luzPuerta = nocturno(mat({ color: '#c9b48a', emissive: '#ffb060' }), 0.8, h.indice);
+    if (esTienda && catL === 3) {
+      const alu = mat({ color: '#b8bec4', metalness: 0.6, roughness: 0.35 });
+      const vidrio = mat({ color: '#bcd6e6', transparent: true, opacity: 0.32, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
+      for (const s of [-1, 1]) plano(mp - 0.03, 1.34, vidrio, xPuerta + s * (mp / 2), 0.72, -MURO * 0.5 + 0.01);
+      caja(mp * 2, 0.07, 0.1, alu, xPuerta, 1.38, -MURO * 0.5 + 0.02, { sombra: false });
+      caja(0.04, 1.34, 0.08, alu, xPuerta, 0.7, -MURO * 0.5 + 0.02, { sombra: false });
+      caja(0.18, 0.06, 0.06, mat({ color: '#2a2a2e' }), xPuerta, 1.3, -MURO * 0.5 + 0.06, { sombra: false }); // el sensor
+    } else if (esTienda && catL === 2) {
+      for (const s of [-1, 1]) {
+        caja(mp - 0.03, 1.4, MURO * 0.5, madera, xPuerta + s * (mp / 2), 0.7, -MURO * 0.75);
+        plano(0.3, 0.55, luzPuerta, xPuerta + s * (mp / 2), 1.02, -MURO * 0.5 + 0.005);
+        caja(0.05, 0.05, 0.05, manilla, xPuerta - s * 0.06, 0.62, -MURO * 0.5 + 0.03, { sombra: false });
+      }
+    } else {
+      caja(0.9, 1.4, MURO * 0.5, madera, xPuerta, 0.7, -MURO * 0.75);
+      plano(0.5, 0.55, luzPuerta, xPuerta, 1.02, -MURO * 0.5 + 0.005);
+      caja(0.06, 0.06, 0.06, manilla, xPuerta + 0.3, 0.62, -MURO * 0.5 + 0.03, { sombra: false });
+    }
+    if (e.estilo === 'japones' && !esTienda) { // cortina noren
       const noren = mat({ color: '#2d3b6a', side: THREE.DoubleSide });
       for (let k = 0; k < 3; k++) plano(0.27, 0.45, noren, xPuerta - 0.29 + k * 0.29, 1.18, 0.02);
     }
     // Escalón.
-    caja(1.0, 0.06, 0.3, mat({ color: '#b8ad9a' }), xPuerta, 0.03, 0.15, { sombra: false });
+    caja(mp * 2 + 0.1, 0.06, 0.3, mat({ color: '#b8ad9a' }), xPuerta, 0.03, 0.15, { sombra: false });
+    if (esTienda) construirAcera(e, h, { xPuerta, mp, xVentana1, madera });
 
     // Rótulo (con el aspecto elegido: tipo de rótulo y logo; ver datos/apariencia.js).
     const ap = e.apariencia ?? {};
@@ -517,9 +643,12 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const texRotulo = texturaRotuloLocal(e.nombre, fondo, n.rotulo, opRotulo);
     const brilloRotulo = opRotulo ? opRotulo.brillo + n.rotulo * 0.04 : n.rotulo > 0 ? 0.35 + n.rotulo * 0.12 : 0.12;
     const matRotulo = nocturno(mat({ map: texRotulo, emissive: '#ffffff', emissiveMap: texRotulo, roughness: 0.6 }), brilloRotulo, h.indice);
-    const anchoRotulo = w - 0.5;
+    const grande = esTienda && catL === 3; // el rótulo del súper es más alto y más ancho
+    const anchoRotulo = grande ? w - 0.3 : w - 0.5;
+    const altoRot = grande ? 0.62 : 0.44;
+    const yRot = grande ? ALTO_PB - 0.34 : ALTO_PB - 0.29;
     const icono = ap.logo && ap.logo.icono !== 'ninguno' && Object.hasOwn(MAPA_ICONOS_LOGO, ap.logo.icono) ? MAPA_ICONOS_LOGO[ap.logo.icono] : null;
-    caja(anchoRotulo + 0.08, 0.5, 0.06, madera, x0 + w / 2, ALTO_PB - 0.29, 0.03, { sombra: false });
+    caja(anchoRotulo + 0.08, altoRot + 0.06, 0.06, madera, x0 + w / 2, yRot, 0.03, { sombra: false });
     if (icono) {
       // Con logo, el rótulo cede su extremo izquierdo a un cuadrado con el icono sobre el color elegido.
       const colorLogo = Object.hasOwn(MAPA_COLORES_LOGO, ap.logo.color) ? MAPA_COLORES_LOGO[ap.logo.color].color : MAPA_COLORES_LOGO.base.color;
@@ -530,28 +659,28 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       const xLogo = x0 + 0.25 + lado / 2 + 0.02;
       const xRotulo0 = xLogo + lado / 2 + 0.04;
       const xRotulo1 = x0 + w - 0.25;
-      plano(lado, lado, matLogo, xLogo, ALTO_PB - 0.29, 0.07);
-      plano(xRotulo1 - xRotulo0, 0.44, matRotulo, (xRotulo0 + xRotulo1) / 2, ALTO_PB - 0.29, 0.065);
+      plano(lado, lado, matLogo, xLogo, yRot, 0.07);
+      plano(xRotulo1 - xRotulo0, altoRot, matRotulo, (xRotulo0 + xRotulo1) / 2, yRot, 0.065);
     } else {
-      plano(anchoRotulo, 0.44, matRotulo, x0 + w / 2, ALTO_PB - 0.29, 0.065);
+      plano(anchoRotulo, altoRot, matRotulo, x0 + w / 2, yRot, 0.065);
     }
 
     // Distintivo de la categoría: placa con estrellas junto a la puerta y, en las altas, molduras doradas y faroles.
     const cat = e.categoria ?? 0;
-    const texPlaca = texturaPlacaCategoria(cat);
-    const anchoPilar = x0 + w - (xPuerta + 0.45);
+    const texPlaca = texturaPlacaCategoria(cat, esTienda ? 'comercio' : 'restaurante');
+    const anchoPilar = x0 + w - (xPuerta + mp);
     const anchoPlaca = Math.min(0.4, anchoPilar - 0.12);
     if (anchoPlaca > 0.15) {
-      const xPlaca = xPuerta + 0.45 + anchoPilar / 2;
+      const xPlaca = xPuerta + mp + anchoPilar / 2;
       caja(anchoPlaca + 0.05, anchoPlaca * 1.375 + 0.05, 0.04, mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.35 }), xPlaca, 1.0, 0.02, { sombra: false });
       plano(anchoPlaca, anchoPlaca * 1.375, nocturno(mat({ map: texPlaca, emissive: '#ffffff', emissiveMap: texPlaca, roughness: 0.4, metalness: 0.2 }), 0.35, h.indice), xPlaca, 1.0, 0.045);
     }
-    if (cat >= 2) {
+    if (cat >= 2 && !esTienda) { // molduras doradas del restaurante de categoría alta
       const oro = mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.3 });
       caja(anchoRotulo + 0.12, 0.035, 0.09, oro, x0 + w / 2, ALTO_PB - 0.29 - 0.265, 0.035, { sombra: false });
       if (cat >= 3) caja(anchoRotulo + 0.12, 0.035, 0.09, oro, x0 + w / 2, ALTO_PB - 0.29 + 0.265, 0.035, { sombra: false });
     }
-    if (cat >= 4) {
+    if (cat >= 4 && !esTienda) {
       for (const lado of [-1, 1]) {
         const xf = xPuerta + lado * 0.62;
         caja(0.03, 0.3, 0.03, mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.3 }), xf, 1.55, 0.06, { sombra: false });
@@ -637,7 +766,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
 
     // Los puntos de la fachada que usa la capa de sabotajes (pintadas, cámara, alarma, vigilante, basura).
     const fachada = { x0, ancho: w, xVentana0, xVentana1, xPuerta, yVentana0, yVentana1, mesas: posMesasSala, terraza: posMesasTerraza, acera: ACERA, techo };
-    return { ...h, techo, zona, puerta: xPuerta, comensales, mesasTerraza, ocupacion: 0, fachada };
+    return { ...h, techo, zona, puerta: xPuerta, comensales, mesasTerraza, ocupacion: 0, fachada, genero: generoVentana };
   }
 
   /** Edificio de esquina sin restaurante (bajo cerrado con persiana metálica). */
@@ -966,7 +1095,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const a = ajustes();
     return [calidad, e.jugador, modelosListos, a.modelos && personajesListos(), texturasPBRListas(),
       ...e.locales.map((l) => [l.nombre, l.estilo, JSON.stringify(l.apariencia ?? null), l.niveles.rotulo, l.niveles.toldo, l.niveles.escaparate, l.niveles.luces,
-        l.categoria ?? 0, l.niveles.manteles > 0, l.mesas, l.terrazaMesas].join(','))].join('|');
+        l.categoria ?? 0, l.niveles.manteles > 0, l.mesas, l.terrazaMesas, l.linea ?? 'r', l.niveles.carritos ?? 0].join(','))].join('|');
   }
 
   function iluminar(minuto) {
@@ -1040,8 +1169,12 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       const dentro = Math.round(ed.comensales.length * oc);
       ed.comensales.forEach((p, i) => {
         p.visible = i < dentro;
-        if (p.visible && cerca && !p.userData.peon) animarComensal(p, t);
+        if (p.visible && cerca && !p.userData.peon) { if (p.userData.pie) animarQuieto(p, t); else animarComensal(p, t); }
       });
+      if (ed.genero) { // el género del escaparate de una tienda baja con las existencias (sin reconstruir la calle)
+        const lleno = Math.max(0, Math.min(1, e.locales[ed.indice]?.llenado ?? 0));
+        ed.genero.count = Math.round(lleno * ed.genero.userData.maximo);
+      }
       const fuera = Math.round(ed.mesasTerraza.length * Math.min(1, oc * 1.3) * (e.minuto > 8 * 60 && e.minuto < 23 * 60 ? 1 : 0));
       ed.mesasTerraza.forEach((p, i) => {
         p.visible = i < fuera;

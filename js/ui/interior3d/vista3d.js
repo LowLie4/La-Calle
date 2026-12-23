@@ -5,15 +5,20 @@ import * as THREE from 'three';
 import { OBJETOS, nivelObjeto } from '../../sim/datos/objetos.js';
 import { zonasDelLocal, reservadas, dimensiones } from '../../sim/plano.js';
 import { crearServicio } from '../servicio.js';
+import { crearServicioTienda } from '../servicioTienda.js';
 import { cargarModelos, construirObjeto, platoServido } from './modelos.js';
-import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal } from './personajes.js';
+import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal, animarPose } from './personajes.js';
+import { crearCarro, crearCesta, crearBolsa } from './modelosComercio.js';
+import { construirAmbienteComercio, AMBIENTES_TIENDA } from './ambienteComercio.js';
 import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
 import { aparienciaVisible } from '../aspecto.js';
+import { lineaDe, LINEA_COMERCIO } from '../../sim/datos/prestigio.js';
 import { crearCapaSabotajeInterior } from './capaSabotajeInterior.js';
 import { opcionDe } from '../../sim/datos/apariencia.js';
 import {
   texturaSuelo, texturaCocina, texturaTerraza, texturaAcera, texturaAsfalto, texturaPared, texturaLadrillo,
   texturaAzulejoCocina, texturaRotulo, texturaAviso, cargarTexturasPBR, texturasPBRListas, superficiePBR,
+  texturaBaldosaTienda, texturaAdoquin, texturaPulido, texturaBurbujaIcono,
 } from './texturas.js';
 
 const MURO = 0.25; // grosor de los muros
@@ -26,11 +31,11 @@ const ZOOM_MAX = 3;
 
 export const CALIDADES = {
   // comensales: cuántos clientes sentados se dibujan como mucho (un chibi de código son unas 17 piezas; uno
-  // con modelo, 2 mallas con esqueleto). sombrasPersonajes: si los personajes con modelo dan sombra.
+  // con modelo, 2 mallas con esqueleto). clientesTienda: lo mismo en un comercio (C4: 12 / 28 / 48). sombrasPersonajes: si los personajes con modelo dan sombra.
   // fotos: texturas de ambientCG (0 = solo las hechas por código, 1 = color + rugosidad, 2 = además relieve).
-  baja: { pixeles: 1, sombras: false, mapa: 0, luces: 0, comensales: 30, sombrasPersonajes: false, fotos: 0, nombre: 'Baja' },
-  media: { pixeles: 1.5, sombras: true, mapa: 1024, luces: 2, comensales: 90, sombrasPersonajes: false, fotos: 1, nombre: 'Media' },
-  alta: { pixeles: 2, sombras: true, mapa: 2048, luces: 4, comensales: 400, sombrasPersonajes: true, fotos: 2, nombre: 'Alta' },
+  baja: { pixeles: 1, sombras: false, mapa: 0, luces: 0, comensales: 30, clientesTienda: 12, sombrasPersonajes: false, fotos: 0, nombre: 'Baja' },
+  media: { pixeles: 1.5, sombras: true, mapa: 1024, luces: 2, comensales: 90, clientesTienda: 28, sombrasPersonajes: false, fotos: 1, nombre: 'Media' },
+  alta: { pixeles: 2, sombras: true, mapa: 2048, luces: 4, comensales: 400, clientesTienda: 48, sombrasPersonajes: true, fotos: 2, nombre: 'Alta' },
 };
 
 /** Coordenada z donde empieza cada zona. */
@@ -260,6 +265,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     const finSala = origen.sala + zonas.sala.alto;
     const finTerraza = origen.terraza + zonas.terraza.alto;
     const estilo = local.estilo ?? 'taberna';
+    const esTienda = lineaDe(local) === LINEA_COMERCIO;
+    const categoriaVista = forzado.ambiente ?? local.categoria ?? 0;
 
     // Suelo exterior, acera y calzada.
     suelo(-6, -6, W + 12, finTerraza + 14, '#2f2722', -0.02);
@@ -275,8 +282,15 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     const estiloSuelo = opSuelo?.material ?? (['taberna', 'moderno', 'rustico', 'japones'].includes(estilo) ? estilo : 'taberna');
     const tinteSuelo = opSuelo?.tinte ?? null;
     suelo(0, origen.cocina, W, zonas.cocina.alto, superficie('cocina', W, zonas.cocina.alto, texturaCocina()));
-    suelo(0, origen.sala, W, zonas.sala.alto,
-      superficie(estiloSuelo, W, zonas.sala.alto, texturaSuelo(opSuelo?.material ?? estilo), W, zonas.sala.alto, tinteSuelo));
+    if (esTienda) { // el suelo de un comercio lo marca su categoría (baldosa, adoquín, pulido); el aspecto solo lo tiñe
+      const suelos = { baldosa: texturaBaldosaTienda, adoquin: texturaAdoquin, pulido: texturaPulido };
+      const id = AMBIENTES_TIENDA[Math.min(3, categoriaVista)].suelo;
+      const fabrica = suelos[id]();
+      suelo(0, origen.sala, W, zonas.sala.alto, superficie(`suelo-tienda-${id}`, W, zonas.sala.alto, fabrica, W / 2, zonas.sala.alto / 2, tinteSuelo));
+    } else {
+      suelo(0, origen.sala, W, zonas.sala.alto,
+        superficie(estiloSuelo, W, zonas.sala.alto, texturaSuelo(opSuelo?.material ?? estilo), W, zonas.sala.alto, tinteSuelo));
+    }
     if (zonas.terraza.alto > 0) {
       suelo(0, origen.terraza, W, zonas.terraza.alto,
         superficie('terraza', W, zonas.terraza.alto, texturaTerraza(), W / 2, zonas.terraza.alto / 2), 0.002);
@@ -307,8 +321,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     muro(puerta.x + 1, finSala, W + MURO, finSala + MURO, hf, { interior: '-z', texturaInterior: paredSala, exterior: ladrillo });
     suelo(puerta.x, finSala, 1, MURO, superficie(estiloSuelo, 1, MURO, texturaSuelo(opSuelo?.material ?? estilo), 1, MURO, tinteSuelo), 0.001);
 
-    ambienteCategoria(local.categoria ?? 0, W, origen.sala, finSala, puerta.x,
-      { izq: recortado(-1, 0), der: recortado(1, 0), fre: recortado(0, 1) });
+    const cortada = { izq: recortado(-1, 0), der: recortado(1, 0), fre: recortado(0, 1) };
+    if (!esTienda) ambienteCategoria(local.categoria ?? 0, W, origen.sala, finSala, puerta.x, cortada);
 
     // Mostrador del pase con platos listos.
     const pase = new THREE.Group();
@@ -343,9 +357,18 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
 
     // Objetos.
     const sinAcceso = new Set(d.analisis.mesas.filter((m) => !m.usable).map((m) => m.uid));
+    // Un puesto inaccesible de un comercio (venta o caja) también se marca.
+    if (esTienda) for (const p of d.analisis.puestos ?? []) if (!p.usable) sinAcceso.add(p.uid);
+    const seccionesVisibles = []; // dónde está cada mueble de venta, para los carteles del súper
     for (const o of local.plano.objetos) {
       if (d.modo?.uid === o.uid) continue; // el que se mueve se dibuja como fantasma
-      const c = construirObjeto(o.tipo, { estilo, manteles: d.manteles || (local.categoria ?? 0) >= 3 });
+      const efectos = esTienda ? OBJETOS[o.tipo]?.efectos : null;
+      const llenadoInicial = !efectos ? undefined : forzado.llenado ?? (efectos.seccion ? d.llenado?.[efectos.seccion] : efectos.reservas ? d.reservas : 1) ?? 1;
+      const c = construirObjeto(o.tipo, {
+        estilo, manteles: d.manteles || (!esTienda && (local.categoria ?? 0) >= 3),
+        llenado: llenadoInicial, calidad, uid: o.uid, atendida: false,
+      });
+      if (c.dispose) desechables.push({ dispose: () => c.dispose() });
       const { w, h } = dimensiones(o.tipo, o.rot);
       const angulo = o.rot ? Math.PI / 2 : 0;
       c.grupo.position.set(o.x + w / 2, 0, origen[o.zona] + o.y + h / 2);
@@ -370,8 +393,15 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
         return { posicion: p, angulo: s.angulo + angulo, altura: s.altura, plato: p.clone().add(haciaMesa) };
       });
       const luz = c.luz ? new THREE.Vector3(c.luz.x, c.luz.y, c.luz.z).add(c.grupo.position) : null;
-      objetos3d.set(o.uid, { ...c, asientos, luz, objeto: o });
+      objetos3d.set(o.uid, { ...c, asientos, luz, objeto: o, visto: llenadoInicial ?? 1 });
       if (sinAcceso.has(o.uid)) marcarSinAcceso(o, w, h);
+      if (c.seccion && c.seccion !== 'reservas' && o.zona === 'sala') seccionesVisibles.push({ seccion: c.seccion, x: c.grupo.position.x, z: c.grupo.position.z });
+    }
+    if (esTienda) {
+      construirAmbienteComercio(categoriaVista, {
+        grupo, desechables, mat, W, zSala0: origen.sala, zSala1: finSala, xPuerta: puerta.x, cortada,
+        altoMuro: ALTO_MURO, altoCorte: ALTO_CORTE, calidad, secciones: seccionesVisibles,
+      });
     }
 
     // Sol: desde arriba a la izquierda, cubriendo todo el local.
@@ -525,6 +555,14 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   const cocineros = [];
   const camarerosMallas = [];
   const servicio = crearServicio();
+  const servicioT = crearServicioTienda(); // el del comercio (C4): clientes con cesta, cajeros y reponedores
+  const cajerosMallas = [], reponedoresMallas = [];
+  const avisosTienda = new Map(); // uid del mueble → sprite «📦» (le queda poco género)
+  const avisosCliente = new Map(); // id del cliente → sprite «❓» (no encontró lo que buscaba)
+  let lineaVista = null; // línea del local que se está dibujando: al cambiar se vacían los personajes de la otra
+  let repartoPrevio = null; // turno del último reparto visto (para oír llegar el camión)
+  let resumenTienda = null;
+  const forzado = { llenado: null, ambiente: null }; // modo desarrollador: llenado fijo (0..1) y categoría de ambiente a la fuerza
   let resumenServicio = null; // para las pruebas automáticas (info())
   const capaPersonajes = new THREE.Group();
   escena.add(capaPersonajes);
@@ -535,7 +573,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   cargarPersonajes(base).then((ok) => { personajesConModelo = ok; });
   // Colores de uniforme del aspecto del local que se ve ('' = el de siempre). Camareros y cocineros se rehacen si cambian.
   let uniformes = { sala: '', cocina: '' };
-  const colorUniforme = (tipo) => (tipo === 'camarero' ? uniformes.sala : tipo === 'cocinero' ? uniformes.cocina : '');
+  const colorUniforme = (tipo) => (tipo === 'camarero' || tipo === 'cajero' || tipo === 'reponedor' ? uniformes.sala : tipo === 'cocinero' ? uniformes.cocina : '');
   const claveDePersonajes = (tipo) => `${personajesConModelo && calidad !== 'baja'}|${ajustes().sombrasPersonajes}|${colorUniforme(tipo)}`;
 
   function nuevoPersonaje(tipo, semilla) {
@@ -587,7 +625,169 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   /** Posición en el mundo de un punto {zona, x, y} del servicio. */
   const enMundo = (p, v) => v.set(p.x + 0.5, 0, origen[p.zona] + p.y + 0.5);
 
+  // ---------- Comercio (C4) ----------
+  // servicioTienda.js decide quién entra, qué mira cada cliente y dónde está cada cajero y reponedor; aquí solo se dibuja.
+  function ponerProp(p, nombre) {
+    const u = p.userData;
+    if (u.propNombre === nombre) return;
+    if (u.prop) p.remove(u.prop);
+    u.prop = null;
+    u.propNombre = nombre;
+    if (!nombre) return;
+    const prop = nombre === 'carro' ? crearCarro() : nombre === 'cesta' ? crearCesta() : crearBolsa();
+    if (nombre === 'carro') prop.position.set(0, 0, 0.42); // delante, empujado con las dos manos
+    else if (nombre === 'cesta') prop.position.set(-0.17, 0.2, 0.1); // colgada de la mano
+    else prop.position.set(-0.17, 0.04, 0.05);
+    p.add(prop);
+    u.prop = prop;
+  }
+
+  function spriteIcono(mapa, clave, icono, escalaSprite) {
+    let sp = mapa.get(clave);
+    if (!sp) {
+      sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaBurbujaIcono(icono), depthTest: false, transparent: true }));
+      sp.renderOrder = 10;
+      sp.scale.set(escalaSprite, escalaSprite, 1);
+      capaPersonajes.add(sp);
+      mapa.set(clave, sp);
+    }
+    return sp;
+  }
+
+  function vaciarPersonajes() {
+    for (const sp of [...bocadillos.values(), ...avisosTienda.values(), ...avisosCliente.values()]) sp.material.dispose();
+    for (const hijo of [...capaPersonajes.children]) if (hijo !== spriteBolita) capaPersonajes.remove(hijo); // la bolita de los minijuegos se queda
+    mallasClientes.clear(); platos.clear(); bocadillos.clear(); avisosTienda.clear(); avisosCliente.clear();
+    cocineros.length = 0; camarerosMallas.length = 0; cajerosMallas.length = 0; reponedoresMallas.length = 0;
+    servicioT.reiniciar();
+  }
+
+  /** Lo llena que se ve cada mueble de venta: el de su sección (o la trastienda), o el valor fijado en el modo desarrollador. */
+  const llenadoDeMueble = (tipo, d) => {
+    if (forzado.llenado !== null) return forzado.llenado;
+    const e = OBJETOS[tipo]?.efectos ?? {};
+    return (e.seccion ? d.llenado?.[e.seccion] : e.reservas ? d.reservas : 1) ?? 1;
+  };
+
+  function actualizarTienda(local, d, t, dt) {
+    const aspecto = aparienciaVisible(local);
+    uniformes = { sala: aspecto.uniformeSala === 'base' ? '' : opcionDe('uniformeSala', aspecto.uniformeSala)?.color ?? '', cocina: '' };
+    const llenado = forzado.llenado === null ? d.llenado : Object.fromEntries(Object.keys(d.llenado ?? {}).map((k) => [k, forzado.llenado]));
+    const est = servicioT.actualizar({
+      local, zonas: zonasActuales, analisis: d.analisis, ocupacion: d.ocupacion, cajeros: d.cajeros ?? 0, reponedores: d.reponedores ?? 0,
+      maxClientes: ajustes().clientesTienda, llenado,
+    }, dt);
+    for (const e of est.eventos) sucesoTienda(e, d);
+    // El camión de reparto: cuando cambia el turno del último reparto (la simulación lo apunta en local.reparto).
+    if (repartoPrevio !== null && (local.reparto ?? 0) > repartoPrevio) alEvento?.('camion');
+    repartoPrevio = local.reparto ?? 0;
+
+    // Muebles: el género sube y baja suavemente con las existencias, y las cajas dicen si hay quien cobre.
+    for (const o of objetos3d.values()) {
+      if (!o.fijarLlenado) continue;
+      const meta = llenadoDeMueble(o.objeto.tipo, d);
+      o.visto += (meta - o.visto) * Math.min(1, dt * 1.2);
+      if (Math.abs(meta - o.visto) < 0.004) o.visto = meta;
+      o.fijarLlenado(o.visto);
+      if (o.esCaja) o.fijarAtendida(est.cajas.get(o.objeto.uid)?.atendida ?? false);
+    }
+    const conAviso = new Set();
+    for (const a of est.avisos) { // «📦» sobre el mueble al que le queda poco
+      const o = objetos3d.get(a.uid);
+      if (!o) continue;
+      const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
+      const sp = spriteIcono(avisosTienda, a.uid, '📦', 0.4);
+      sp.position.set(o.objeto.x + w / 2, 1.15 + Math.abs(Math.sin(t * 3 + a.uid)) * 0.05, origen[o.objeto.zona] + o.objeto.y + h / 2);
+      sp.visible = true;
+      conAviso.add(a.uid);
+    }
+    for (const [uid, sp] of avisosTienda) if (!conAviso.has(uid)) sp.visible = false;
+
+    // Clientes: andando (con su cesta o su carro), mirando el género con el brazo estirado, en la cola o pagando.
+    const vivos = new Set();
+    for (const c of est.clientes) {
+      vivos.add(c.id);
+      let p = mallasClientes.get(c.id);
+      if (!p || p.userData.clave !== claveDePersonajes('cliente')) {
+        if (p) capaPersonajes.remove(p);
+        p = nuevoPersonaje('cliente', c.semilla);
+        mallasClientes.set(c.id, p);
+      }
+      p.visible = true;
+      enMundo(c, p.position);
+      p.rotation.y = Math.atan2(c.dx, c.dy);
+      ponerProp(p, c.cesta ?? (c.bolsa ? 'bolsa' : null));
+      if (c.andando) { if (c.pose === 'empujar') animarPose(p, 'empujar', t); else animarAndar(p, t); }
+      else if (c.pose) animarPose(p, c.pose, t);
+      else animarQuieto(p, t);
+      if (c.aviso) {
+        const sp = spriteIcono(avisosCliente, c.id, c.aviso, 0.36);
+        sp.position.set(p.position.x, 0.98 + Math.abs(Math.sin(t * 5)) * 0.04, p.position.z);
+        sp.visible = true;
+      } else if (avisosCliente.has(c.id)) avisosCliente.get(c.id).visible = false;
+    }
+    for (const [id, p] of mallasClientes) {
+      if (vivos.has(id)) continue;
+      capaPersonajes.remove(p);
+      mallasClientes.delete(id);
+      const sp = avisosCliente.get(id);
+      if (sp) { capaPersonajes.remove(sp); sp.material.dispose(); avisosCliente.delete(id); }
+    }
+
+    // Cajeros detrás de su caja y reponedores yendo y viniendo con la caja de género.
+    const poner = (lista, mallas, tipo, semilla, ponerEstado) => {
+      for (let i = 0; i < Math.max(lista.length, mallas.length); i++) {
+        const x = lista[i];
+        if (!x) { if (mallas[i]) mallas[i].visible = false; continue; }
+        const m = personajeDe(mallas, i, tipo, semilla(x, i));
+        m.visible = true;
+        enMundo(x, m.position);
+        m.rotation.y = Math.atan2(x.dx, x.dy);
+        ponerEstado(m, x);
+      }
+    };
+    poner(est.cajeros, cajerosMallas, 'cajero', (c) => 2000 + c.uid, (m, c) => (c.pose ? animarPose(m, c.pose, t) : animarQuieto(m, t)));
+    poner(est.reponedores, reponedoresMallas, 'reponedor', (r, i) => 3000 + i, (m, r) => {
+      if (m.userData.bandeja) m.userData.bandeja.visible = r.bandeja;
+      if (r.andando) animarAndar(m, t);
+      else if (r.pose) animarPose(m, r.pose, t);
+      else animarQuieto(m, t);
+    });
+
+    const colas = [...est.cajas.values()].map((k) => k.cola);
+    resumenTienda = {
+      clientes: est.clientes.length, cajeros: est.cajeros.length, reponedores: est.reponedores.length, colas,
+      conAviso: conAviso.size, ambiente: forzado.ambiente ?? local.categoria ?? 0, llenadoForzado: forzado.llenado,
+    };
+  }
+
+  /** Suceso del servicio de la tienda: cobro en la caja (monedas, «+X» y reseña), cliente que entra o algún sonido suelto. */
+  function sucesoTienda(e, d) {
+    if (e.tipo === 'pago') {
+      const o = objetos3d.get(e.uid);
+      if (o) {
+        const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
+        const x = o.objeto.x + w / 2, z = origen[o.objeto.zona] + o.objeto.y + h / 2, y = 0.85;
+        lanzarMonedas(x, y, z, Math.min(3, 1 + Math.floor(e.articulos / 2)));
+        const texto = d.textoCobro?.(1);
+        if (texto) textoFlotante(texto, x, y + 0.35, z);
+        const resena = d.resenaAlSalir?.();
+        if (resena) burbujaResena(resena, x, y + 0.95, z);
+      }
+      alEvento?.('pago_tienda');
+      return;
+    }
+    alEvento?.(e.tipo);
+  }
+
   function actualizarPersonajes(local, d, t, dt) {
+    const linea = lineaDe(local);
+    if (linea !== lineaVista) { // otro local de la otra línea: fuera la gente del anterior
+      vaciarPersonajes();
+      lineaVista = linea;
+      repartoPrevio = null;
+    }
+    if (linea === LINEA_COMERCIO) { actualizarTienda(local, d, t, dt); return; }
     const aspecto = aparienciaVisible(local);
     uniformes = {
       sala: aspecto.uniformeSala === 'base' ? '' : opcionDe('uniformeSala', aspecto.uniformeSala)?.color ?? '',
@@ -797,6 +997,21 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       case 'fregadero':
         if (puntoDeMueble('fregadero', 1.5, v)) return;
         break;
+      // Minijuegos propios del comercio (C6b): sobre un mueble de su sección; si no hay, en medio de la sala.
+      case 'estanteria':
+        if (['estanteria', 'gondola', 'estanteria_hogar', 'mesa_bazar'].some((t) => puntoDeMueble(t, 1.7, v))) return;
+        break;
+      case 'caja':
+        if (['caja', 'caja_rapida', 'caja_auto'].some((t) => puntoDeMueble(t, 1.5, v))) return;
+        break;
+      case 'frescos':
+        if (['expositor_fresco', 'puesto_fruta'].some((t) => puntoDeMueble(t, 1.5, v))) return;
+        break;
+      case 'entrada': { // carritos (C6b): sobre la puerta de la tienda, donde se aparcan
+        const puerta = reservadas(zonasActuales).sala.find((r) => r.tipo === 'puerta');
+        if (puerta) { v.set(puerta.x + 0.5, 1.4, origen.sala + sala.alto - 0.4); return; }
+        break;
+      }
       case 'fogon':
         if (puntoDeMueble('fogon', 1.7, v) || puntoDeMueble('paellera', 1.7, v)) return;
         break;
@@ -1223,7 +1438,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     const t = ahoraMs / 1000;
     ahoraS = t;
     const { local } = d;
-    const nuevaFirma = JSON.stringify([local.plano.objetos, local.niveles.ampliacion, local.niveles.terraza, local.estilo, local.categoria ?? 0, aparienciaVisible(local),
+    const nuevaFirma = JSON.stringify([local.plano.objetos, local.niveles.ampliacion, local.niveles.terraza, local.estilo, local.categoria ?? 0, lineaDe(local), forzado.ambiente, aparienciaVisible(local),
       d.manteles, modelosListos, texturasPBRListas(), giro, d.modo?.uid ?? null, d.analisis.mesas.map((m) => m.usable)]);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const nuevoTamano = `${w}x${h}x${renderer.getPixelRatio()}`;
@@ -1272,7 +1487,10 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
 
   return {
     dibujar, casillaEn, objetoBajo, pantallaDeCasilla, bolitaBajo, pantallaDeBolita, girar, acercar, fijarCalidad, celebrar,
+    // Modo desarrollador (comercio): llenado fijo de todas las baldas (0..1 o null para el real) y categoría de ambiente a la fuerza (0..3 o null).
+    forzarLlenado: (v) => { forzado.llenado = v === null || v === undefined ? null : Math.max(0, Math.min(1, Number(v))); },
+    forzarAmbiente: (c) => { forzado.ambiente = c === null || c === undefined ? null : Math.max(0, Math.min(3, Math.floor(c))); firma = ''; },
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio, bolita: spriteBolita.visible, sabotajes: sabotajes3d.info() }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio, bolita: spriteBolita.visible, sabotajes: sabotajes3d.info(), tienda: resumenTienda }),
   };
 }

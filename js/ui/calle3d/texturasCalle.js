@@ -227,17 +227,46 @@ function estrella(ctx, cx, cy, radio) {
   ctx.fill();
 }
 
-/** Placa de la categoría del local junto a la puerta: tantas estrellas como categoría (1 a 5), con marco metálico. */
-export function texturaPlacaCategoria(categoria) {
-  const k = Math.max(0, Math.min(PLACAS.length - 1, categoria));
-  return memo(`placa|${k}`, () => {
+// Placas del comercio (tienda, mercadillo, tienda grande, supermercado): verdes y azules, con una bolsa de la compra encima.
+const PLACAS_COMERCIO = [
+  { fondo: '#4a6a3a', borde: '#c9b87a', estrella: '#f3ecc8' },
+  { fondo: '#a8552a', borde: '#e6c88a', estrella: '#fff1d0' },
+  { fondo: '#2f6a8a', borde: '#d9d9d9', estrella: '#ffffff' },
+  { fondo: '#a8281e', borde: '#f2d36a', estrella: '#ffe9a0' },
+];
+
+/** Bolsa de la compra (cuerpo, asas y un lazo) para la placa de un comercio. */
+function bolsaPlaca(ctx, cx, y, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(cx - 22, y + 14, 44, 38);
+  ctx.strokeStyle = color; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(cx, y + 14, 12, Math.PI, 0); ctx.stroke();
+}
+
+/**
+ * Placa de la categoría del local junto a la puerta: tantas estrellas como categoría (1 a 5; 1 a 4 en un comercio, que además
+ * lleva una bolsa de la compra), con marco metálico. linea: 'restaurante' (por defecto) o 'comercio'.
+ */
+export function texturaPlacaCategoria(categoria, linea = 'restaurante') {
+  const comercio = linea === 'comercio';
+  const paleta = comercio ? PLACAS_COMERCIO : PLACAS;
+  const k = Math.max(0, Math.min(paleta.length - 1, categoria));
+  return memo(comercio ? `placa-comercio|${k}` : `placa|${k}`, () => {
     const c = lienzo(128, 176); const ctx = c.getContext('2d');
-    const p = PLACAS[k];
+    const p = paleta[k];
     ctx.fillStyle = p.borde; ctx.fillRect(0, 0, 128, 176);
     ctx.fillStyle = p.fondo; ctx.fillRect(8, 8, 112, 160);
     ctx.strokeStyle = p.borde; ctx.lineWidth = 3; ctx.strokeRect(16, 16, 96, 144);
     ctx.fillStyle = p.estrella;
     const n = k + 1;
+    if (comercio) {
+      bolsaPlaca(ctx, 64, 22, p.estrella);
+      const filas = n <= 2 ? [n] : [2, n - 2]; // las estrellas, en filas de 2 bajo la bolsa
+      filas.forEach((m, f) => {
+        for (let i = 0; i < m; i++) estrella(ctx, 64 + (i - (m - 1) / 2) * 34, 108 + f * 34, 15);
+      });
+      return aTextura(c);
+    }
     // Estrellas en filas de 3 como mucho, centradas.
     const filas = n <= 3 ? [n] : [3, n - 3];
     const alto = 160 / (filas.length + 1);

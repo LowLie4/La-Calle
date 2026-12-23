@@ -126,10 +126,11 @@ bar no tiene esa misión: 500 es una estimación):
 
 ### 2.5 Encender y apagar: el anfitrión
 
-Quien crea la calle ocupa siempre el índice 0 (`crear` en `servidor/sync.js`) y nadie puede dejar una calle, así que
-**anfitrión = `indice === 0`**, sin columnas nuevas.
+Quien crea la calle ocupa siempre el índice 0 (`crear` en `servidor/sync.js`) y nadie puede dejar una calle, así que empieza siendo el
+anfitrión, sin columnas nuevas. **Desde la 0.32.1 puede ceder el puesto** a otro jugador (sección 17): quién lo es lo dice siempre
+`anfitrionDe(estado)` (`js/sim/anfitrion.js`), nunca `indice === 0`.
 
-- Acción `configurarCalle { sabotajes: true | false }`, solo para el índice 0.
+- Acción `configurarCalle { sabotajes: true | false }`, solo para el anfitrión.
 - Al **apagar**: inmediato, y se borran los sabotajes activos de todos. Para volver a **encender** hay que esperar 288 int., para
   que nadie lo use como escudo de quita y pon.
 - Se anuncia en las novedades: «El anfitrión permite los sabotajes en la calle» / «…ha acabado con las gamberradas».
@@ -292,6 +293,7 @@ Unos 400 bytes por jugador. `asegurarSabotajes(local)` y `asegurarDefensas(local
 | `{ tipo: 'arreglarSabotaje', uid, modo: 'pagar' }` | la víctima | cierra por `max(100, floor(ref × 5 / 1000))` |
 | `{ tipo: 'comprarDefensa', id }` | cualquiera | sección 4.1 |
 | `{ tipo: 'configurarCalle', sabotajes }` | anfitrión | sección 2.5 |
+| `{ tipo: 'cederAnfitrion', objetivo }` | anfitrión | sección 17 |
 
 **El campo se llama `sabotaje`, no `tipo`**: `tipo` ya es el nombre de la acción y lo pisaría.
 
@@ -800,7 +802,7 @@ Buen vecino (0.32.0): echar una mano, recomendar, alianza y espiar la carta. Reg
 
 - `estado.barrio.alianzas = [{ a, b, desde, fin, rompe? }]`: `a` la propuso y `b` la aceptó; `fin` es `null` hasta que alguien la rompe. Las que acabaron se borran al
   formarse otra.
-- `local.vecindad = { recomienda?, recomendado?, propuesta?, propuso?, rechazo?, esperaAlianza?, mano? }`. Es de la persona: se conserva al traspasar y al prestigiar. No
+- `local.vecindad = { recomienda?, recomendado?, propuesta?, propuso?, rechazo?, esperaAlianza?, mano? }`. Es de la persona: se conserva al traspasar y al prestigiar (al pasar a un comercio, desde la 0.35.0, se cierran la alianza y las propuestas: `cerrarTratos`). No
   va dentro de `local.sabotajes` porque `asegurarSabotajes` solo conserva las claves que conoce.
 - `recibidos[].ayuda`: índice de quien arregló el sabotaje, si no fue el dueño.
 - **Lo que ven los demás** (`vistaVecindad`): una propuesta solo la ve quien la recibe, y un «no», solo quien lo recibe. La predicción del navegador no necesita nada de lo oculto.
@@ -849,3 +851,41 @@ Hasta que se decida otra cosa:
 - La **mala fama** ganada antes sigue contando: es de la persona, no del local.
 - El efecto de `proveedor` en el comercio (retrasar el camión de las 6:00) **no está hecho**. Si algún día entran los comercios, hay
   que decidir a la vez los otros nueve: `apagon`, `moscas` o `inspeccion` miran cosas que una tienda no tiene.
+
+## 17. Ceder el anfitrión (0.32.1)
+
+El anfitrión (2.5) puede pasarle el puesto a otro jugador. Reglas en `js/sim/anfitrion.js`; interfaz en `js/ui/panelAnfitrion.js` y
+`js/ui/textosAnfitrion.js`; pruebas en `tests/anfitrion.test.js`; cómo se ve y se arregla en la base de datos, en `docs/supabase.md`.
+
+**Estado** (campos opcionales, sin subir la versión, como las alianzas de la sección 15)
+
+- `estado.barrio.anfitrion`: índice del local del anfitrión. Si falta, o apunta a algo que no es una persona, vale 0.
+- `estado.barrio.cesion = { de, a, intervalo }`: la última cesión. Sirve para la espera y para avisar al nuevo.
+
+Los dos los ven todos los jugadores (no hay nada que ocultar) y ninguno entra en las cuentas de la simulación.
+
+**Acción** `cederAnfitrion { objetivo }`
+
+- Solo la ejecuta el anfitrión actual, y solo hacia **otra persona** de la calle: ni un vecino automático ni él mismo. Vale aunque el otro no esté conectado.
+- Gratis. Entre dos cesiones de la misma calle, las haga quien las haga, pasan 96 int (`ESPERA_CESION`, 10 min reales).
+- **No toca las reglas**: `barrio.sabotaje` se queda igual, también su espera de 288 int, así que ceder no sirve para saltársela.
+- No cambia a nadie de sitio: el índice de cada local es también `miembros.indice` y no se mueve nunca.
+- Novedad `anfitrion` (con `con` = el nuevo). Al nuevo le sale un aviso, una vez por navegador, hasta una semana después.
+
+**Decisiones**
+
+- **No hace falta que el otro acepte.** Ser anfitrión no cuesta ni obliga a nada, y puede devolver el puesto pasada la espera.
+- **Quien cede no puede recuperarlo por su cuenta**: solo el nuevo puede devolverlo. La confirmación lo dice. Si el nuevo deja de jugar, queda el arreglo a mano de
+  `docs/supabase.md`.
+- **No se puede ceder sin conexión**: la interfaz lo impide para que nadie crea que ya está hecho.
+- **Un diálogo aparte**, no una lista en la pestaña: la pestaña Calle se redibuja cada pocos segundos y se perdería lo elegido.
+
+**Versiones cruzadas.** Un servidor anterior rechaza la acción («Acción desconocida.»), la web lo explica y apaga el botón hasta recargar.
+`info().accionesDesconocidas` (`js/red/enLinea.js`) dice cuáles no conoce: así, que falte esta no apaga «Buen vecino». Una web sin actualizar sigue
+tomando por anfitrión al local 0: al antiguo le enseña un interruptor que el servidor le rechaza, y al nuevo no se lo enseña hasta que recargue. **Si se volviera
+a una función anterior a la 0.32.1**, el anfitrión sería otra vez el local 0 mientras tanto; el campo no se pierde.
+
+**Modo desarrollador.** Sabotajes → «Ver «Ceder el anfitrión»», con la vecina ficticia. En la consola, con `?red-prueba`: `laCalle.sabotaje.ceder(local)`.
+
+**Sin comprobar con ejecución:** los tests no se han lanzado con el resto de la batería, nadie ha visto todavía la interfaz y el SQL de `docs/supabase.md` no se ha ejecutado. La huella del
+motor sí: los 34 escenarios de antes dan el mismo hash que `main` (0.32.0), y hay dos nuevos, `anfitrion-motor` y `anfitrion-servidor`.
