@@ -89,6 +89,7 @@ export const IDS_MEJORAS_PRESTIGIO = LISTA.map((m) => m.id);
 // Las que en un comercio se llaman de otra manera (hacen lo mismo, con la misma cifra; el resto vale tal cual).
 const TEXTOS_COMERCIO = {
   propinas: { icono: '🪙', nombre: 'Clientes generosos', descripcion: 'Tus clientes se dejan algo más en cada compra.' },
+  proveedores: { icono: '🤝', nombre: 'Proveedores de confianza', descripcion: 'Mejoras, muebles, fichajes de proveedores y sueldos más baratos en todos tus locales.' },
   recetario: {
     icono: '📇', nombre: 'Agenda de contactos',
     descripcion: 'Fichar proveedores cuesta menos y, desde el nivel 1, abres cada tienda con el proveedor de pasta y arroz.',
