@@ -1,8 +1,8 @@
 # Sabotajes entre vecinos · Diseño
 
 Gamberradas entre los jugadores de una misma calle: pagas unas monedas, le ensucias la fachada a un amigo y él la limpia
-con un minijuego. Documento para implementar por fases. **S1 y S2 están hechas** (0.27.0 y 0.29.0, estado v13; secciones 11 y 12); faltan S3–S5. Los comercios
-no entran (sección 13). Se escribió sobre `main` 0.23.0 (estado v12).
+con un minijuego. Documento para implementar por fases. **Las cinco fases están hechas** (S1 a S5: 0.27.0, 0.29.0, 0.30.1, 0.31.0 y 0.32.0 en esta rama; estado v13; secciones 11 a 15). Los comercios
+no entran (sección 16). Se escribió sobre `main` 0.23.0 (estado v12).
 
 **Decidido por el usuario**
 
@@ -476,6 +476,8 @@ Para probar entre dos: `?red-prueba` en **dos ventanas a la vista, lado a lado**
 
 ### 7.1 Acciones positivas (fase S5)
 
+*(Hechas en la 0.32.0. Lo que cambió respecto a esta tabla está en la sección 15.)*
+
 | Idea | Cómo funciona | Reutiliza | Interés | Coste |
 |---|---|---|---|---|
 | **Echar una mano** | limpiarle a un amigo su sabotaje con el mismo minijuego; él gana la protección y tú −10 de mala fama | `arreglarSabotaje` + `objetivo` | **alto** | **bajo** |
@@ -509,10 +511,10 @@ manuales las hace el usuario. Las herramientas de equilibrio sí se usan. En cad
 | **S2** Interfaz | regla de la calle, diálogo, avisos, novedades, Seguridad con las 4 defensas, reseña dudosa; arreglo solo pagando | mediano | medio | no |
 | **S3** Mancha completa | minijuego `limpieza` con la variante `basura`, `abrirArreglo`, capa 3D con mancha, basura y defensas, sonidos | mediano | medio: táctil | no |
 | **S4** Resto del catálogo | los otros cuatro minijuegos y ocho efectos 3D | grande | bajo | no |
-| **S5** Buen vecino | echar una mano, recomendar, alianza, espiar la carta | mediano | medio | sí (la alianza sube la versión del estado) |
+| **S5** Buen vecino | echar una mano, recomendar, alianza, espiar la carta | mediano | medio | sí (al final sin subir la versión del estado: sección 15) |
 
 - En S1 no hay interfaz: ningún jugador nota nada. Todo el estado y las cuatro defensas entran ya, para que S2–S4 no migren.
-- En S2 solo se ofrecen los sabotajes con campo `listo: true` del catálogo de interfaz: `mancha`, `basura` y `resena_falsa`. S4 activa el resto.
+- En S2 solo se ofrecen los sabotajes con campo `listo: true` del catálogo de interfaz: `mancha`, `basura` y `resena_falsa`. S4 activó el resto (hoy los diez).
 - S4 se puede partir en dos PR (por minijuego) si se hace largo.
 
 ### Hecho y pruebas
@@ -658,7 +660,185 @@ Interfaz (0.29.0). No toca `js/sim` ni el servidor. Lo que el diseño dejaba abi
 **Lo que NO está en S2** (para no adelantarse): minijuego de limpieza y los demás, manchas, basura y defensas en 3D, sonidos nuevos,
 los otros siete sabotajes en el diálogo y las acciones de buen vecino.
 
-## 13. Los comercios no entran (C2 del comercio, 0.30.0)
+## 13. Decisiones tomadas en S3
+
+Mancha completa (0.30.1). No toca `js/sim` ni el servidor (el motor ya aceptaba `arreglarSabotaje` con `modo: 'minijuego'`). Lo que el diseño dejaba
+abierto, o en lo que S3 se aparta de él:
+
+- **Dónde está.** El minijuego es `js/ui/minijuegos/arreglos/limpieza.js`; su lógica pura (sin DOM, con tests), `limpiezaLogica.js`; el registro
+  `ARREGLOS_UI` (aparte de `MINIJUEGOS_UI`, que `tests/minijuegos.test.js` obliga a coincidir con los que pagan), `arreglos/index.js`. Lo visual
+  que comparten el minijuego y el 3D sale de la semilla del sabotaje: `js/ui/sabotajeVisual.js` (puro: manchas, basura y `visualDeLocal`) y
+  `js/ui/sabotajeLienzo.js` (dibujo 2D de una mancha). La capa 3D de la calle es `js/ui/calle3d/capaSabotajes.js` (+ `constructoresSabotaje.js` y
+  `texturasSabotaje.js`); la del interior, `js/ui/interior3d/capaSabotajeInterior.js`.
+- **El minijuego.** Lienzo de 360 × 240 con una rejilla de 30 × 20 celdas de 12 px. Sin límite de tiempo, sin fallo y sin dinero. Tres pasos (la
+  variante `mancha` o `basura` la da el id del sabotaje; con pintura antigrafiti hay uno menos):
+  `mancha` = enjabonar (90 % de las celdas de cada una de las cuatro manchas) → frotar (3 pasadas por celda separadas al menos 0,25 s, 95 %) →
+  aclarar (la manguera; la espuma escurre hacia abajo una celda cada 0,6 s si no se aclara de arriba abajo; 90 % sin espuma).
+  `basura` = recoger (arrastrar las 6 bolsas al contenedor) → barrer (la escoba, 90 % de los papeles) → aclarar (los charcos).
+  Todos los números están en `DIFICULTAD` (`limpiezaLogica.js`) para retocarlos tras probarlo a mano.
+- **«Perfecto».** Menos de 30 s de juego (contados desde la primera interacción, sin la pausa de cerrar) y sin mojar el rótulo del local. En las
+  fases mojadas, pasar la herramienta por el cartel lo marca. Con el servidor, el mínimo para arreglar jugando sigue mandando: 4 intervalos
+  (25 s) en la pintada y 2 en la basura; si acabas antes sale «Espera, que aún está fresca» con «↻ Probar otra vez» (no se pierde nada).
+- **Controles.** Ratón: arrastrar. Dedo: arrastrar; los radios de las herramientas son un 25 % mayores en táctil. Teclado: flechas o WASD mueven la
+  herramienta (y frotan al moverse); Espacio o Intro dan un restregón fuerte (radio ×1,6) o cogen y sueltan una bolsa (con un radio de agarre
+  doble). No hay nada que solo se pueda hacer con el ratón.
+- **Pausa y retomar.** Al cerrar a medias (✕, Esc) se guarda un avance JSON simple (`guardar()`) por uid de sabotaje en memoria
+  (`progresos` en `panelSabotajes.js`): no va a la partida ni al servidor, así que recargar la página lo pierde. Se valida al retomarlo (versión,
+  variante, semilla y antigrafiti deben coincidir) y si no encaja se empieza de cero. Se tira cuando el sabotaje ya no está. El botón pasa a
+  «Seguir · N %». El tiempo de juego (y por tanto el «perfecto») sigue por donde iba.
+- **Controlador.** `abrirArreglo({ juego, opciones })` usa el mismo `<dialog id="minijuego">` pero sin bolita, cupo ni recompensa. Los ganchos
+  (`alTerminar`, `alGuardar`, `alCerrar`) son de quien lo abre. Si el sabotaje desaparece con el minijuego abierto (caducó o lo arregló otro
+  dispositivo), se cierra y se avisa. `probarArreglo` y `forzar('limpieza')` abren una prueba sin sabotaje ni servidor.
+- **Hueco de S2 rellenado.** `opcionesDeArreglo` antepone `{ modo: 'minijuego', juego, coste: 0, variante, antigrafiti }` si existe el arreglo en
+  `ARREGLOS_UI` (S4 solo tiene que añadir los suyos al registro). El diálogo de arreglo sigue siendo el de S2 con la opción nueva.
+- **3D (solo en la vista 3D).** La capa lee `visualDeLocal` (`sabotaje` y `defensas` por local) que `app.js` añade a los datos de la calle y del interior; no
+  entra en `firmaDe` ni en la firma del interior (cambiar de sabotaje no reconstruye la calle). Cuando `construir` crea edificios nuevos, la capa
+  compara la identidad del arreglo `edificios` y vuelve a colocarlo todo sin fundido; si cambia el sabotaje de un local, el viejo se desvanece y el
+  nuevo aparece (~1,3 s). Los sabotajes que aún no dibuja (los de S4) se ignoran sin error.
+  - Calle: cuatro manchas de pintura sobre la fachada (y por debajo del rótulo), cuyo color, forma y sitio salen de la semilla; en la basura, seis
+    bolsas (como en el minijuego), papeles (la mitad en calidad baja), una caja y vaho verdoso. Defensas: cámara junto a la puerta con piloto rojo
+    parpadeante, alarma en el pilar izquierdo con luz destellante y vigilante con gorra junto a la puerta.
+  - Interior: la fachada exterior no se ve en esa vista, así que solo se dibuja a ras de suelo en la acera de delante (salpicaduras, bolsas, papeles,
+    caja y el vigilante). La cámara y la alarma no se dibujan dentro.
+  - Calidad: `baja` usa texturas de 128 px, la mitad de papeles y vaho; `media` y `alta`, 256 px. Todo se libera al reconstruir o cambiar de calidad.
+- **No se dibuja la pintura antigrafiti** (decisión de S2: no se revela) ni se usa `malaFama` en 3D.
+- **Sonidos** (`js/ui/sonido.js`, por código): `frotar`, `bolsa`, `risita` (ahora al recibir una broma, en lugar de `campanilla`) y `limpio`. Arreglar jugando no
+  suena a «cobro» (no cuesta nada).
+- **Modo desarrollador.** Sección Sabotajes → «Probar el minijuego de limpieza» (pintada o basura, con casilla para quitar la fase de frotar). Para ver
+  la mancha en 3D basta con «recibir» la pintada o la basura (ya se ven en la calle).
+- **Lo que NO está en S3:** los minijuegos de los otros sabotajes (`espantar`, `desmentir`, `rueda`, `cables`) y sus efectos 3D, y las acciones de buen vecino.
+
+**Lo que deja preparado para S4 y S5**
+
+- Añadir un arreglo = un archivo en `js/ui/minijuegos/arreglos/` con el contrato de `arreglos/index.js` y una línea en `ARREGLOS_UI`; el diálogo de arreglo
+  y `opcionesDeArreglo` lo ofrecen solos si `SABOTAJES[id].arreglo` coincide con su id. `abrirArreglo` pasa al minijuego `variante`, `semilla`,
+  `antigrafiti`, `progreso`, `nombre` y `sonido`.
+- Un efecto 3D nuevo = una función en `constructoresSabotaje.js` con el contrato `{ obj, fijarOpacidad, actualizar, dispose }` y una entrada en
+  `CONSTRUCTORES_DE_SABOTAJE` (`capaSabotajes.js`).
+- `visualDeLocal` ya expone `defensas.camara|alarma|vigilante`; las acciones de buen vecino (S5) pueden añadir sus campos ahí.
+
+---
+
+## 14. Decisiones tomadas en S4
+
+Resto del catálogo (0.31.0): los cuatro minijuegos que faltaban, los ocho efectos 3D y los siete sabotajes activados en el diálogo. No toca
+`js/sim` ni el servidor. Lo que el diseño dejaba abierto, o en lo que S4 se aparta de él:
+
+- **Los siete se ofrecen.** `listo: true` en los diez de `CATALOGO_UI`. Cada uno lleva además `grupo`, `iconoArreglo`, `jugar` (el texto del botón de arreglar) y
+  `sonidoLlegada` (lo que suena al recibirlo; antes era siempre `risita`). Los textos de víctima, novedad y arreglo son los de S1/S2.
+- **Diálogo de sabotear, con diez.** La lista se agrupa en tres apartados con título que se queda arriba al desplazar (`.sab-grupo`): «Fachada y acera»
+  (mancha, basura, palomas, ruido), «Dentro del local» (moscas, apagón, reserva fantasma, inspección) y «Papeles y proveedores» (reseña falsa, proveedor).
+  El diálogo ya tenía cabecera fija y cuerpo con desplazamiento; en móvil se compacta algo el elemento (menos relleno, icono más pequeño). Las razones de
+  «Aquí no tendría gracia» (palomas sin terraza: «No tiene terraza.»; apagón fuera de las 20:30–22:30) siguen saliendo igual.
+- **Minijuegos** (`js/ui/minijuegos/arreglos/`, todos con lógica pura sin DOM en `*Logica.js` y sus tests en `tests/arreglos.test.js`; mismos
+  principios que `limpieza`: sin tiempo límite, sin fallo, sin dinero, ratón/dedo/teclado, pausa con `guardar()` y sonidos propios). Todos los números
+  están en el `DIFICULTAD` de cada archivo. «Perfecto» = poco tiempo de juego (contado desde la primera interacción) y pocos errores:
+  - `espantar` (variantes `moscas` y `palomas`; lienzo de 360 × 240). Moscas: 12 zigzagueando (y a veces posadas); se espantan tocándolas (radio 21 px;
+    teclado: flechas/WASD mueven el matamoscas y Espacio da un manotazo de radio ×1,5). Perfecto: menos de 22 s y no más de 6 manotazos en falso. Palomas: 8 que
+    picotean; se arrastra la escoba junto a cada una hasta recorrer 36 px cerca de ella (no vale rozarlas); Espacio da un escobazo fuerte. Perfecto: menos de 24 s.
+  - `desmentir` (variantes `resena_falsa`, `reserva_fantasma` e `inspeccion`; botones DOM, también con teclado: Tab, flechas y teclas 1 a 9). Reseña: seis
+    afirmaciones, tres son mentira (plato que no está en la carta, precio que no es), se compara con la carta del local; perfecto: menos de 26 s y sin errores.
+    Libreta: 9 reservas, 4 inventadas (sin nombre, grupos enormes, sin teléfono); perfecto: menos de 24 s y sin errores. Inspección: seis papeles que se
+    entregan en el orden que pide sanidad (si te equivocas, el papel se sacude y no pasa nada); perfecto: menos de 24 s y sin errores.
+    Todo sale de la semilla del sabotaje; la reseña usa la misma autora y estrellas que Opiniones.
+  - `rueda` (`proveedor`): cuatro pasos — aflojar las cuatro tuercas en cruz (mantener pulsado ~0,9 s cada una, en el orden marcado), sacar la rueda
+    pinchada, poner la de repuesto y apretar en cruz. La semilla elige por qué tuerca se empieza; equivocarse de tuerca solo cuenta un fallo. Teclado:
+    flechas/WASD mueven la mano y Espacio mantiene pulsado o coge y suelta. Perfecto: menos de 26 s y como mucho un fallo.
+  - `cables` (`apagon` y `ruido`; botones DOM). Apagón: cuatro cables de colores (además con símbolo ● ▲ ■ ★ para quien no distingue colores) y cuatro
+    tomas mezcladas; se elige el cable y luego su toma (teclas 1 a 4 y A a D). Charanga: cuatro mandos que suenan en un orden (cada uno con su nota) y se
+    bajan en el mismo orden; si te equivocas suben y se vuelve a oír (botón «Volver a oír»). Perfecto: menos de 20 s y como mucho un fallo.
+  - `reserva_fantasma` e `inspeccion` se arreglan con `desmentir`, como decía la tabla del catálogo; el motor ya tenía ese `arreglo` en `SABOTAJES`.
+- **Opiniones.** La reseña dudosa tiene ahora dos botones: «🗣️ Desmentirla jugando (gratis)» (abre el minijuego, `data-accion="jugarArreglo"`) y el de pagar de S2.
+- **Textos y botones generalizados.** El botón de arreglar jugando y el icono del resultado salen de `CATALOGO_UI` (antes eran los de la limpieza); «Seguir · N %»
+  es `T.sabotaje.arreglo.seguir(jugar, pct)`. «Medio minuto» pasa a «menos de un minuto».
+- **3D (solo en la vista 3D).** Los ocho efectos nuevos están en `js/ui/calle3d/constructoresSabotajeCatalogo.js` con el mismo contrato que los de S3
+  (`{ obj, fijarOpacidad, actualizar, dispose }`, más `luz(t)` en el apagón) y un 4.º argumento de contexto `{ interior, mesas, terraza, techo, zBase }`.
+  La fachada de la calle (`ed.fachada`) lleva ahora también `mesas`, `terraza`, `acera` y `techo`. Presupuesto medido a mano con un script de Node: moscas
+  1400 triángulos y 2 llamadas, palomas 900 y 2, furgoneta 250 y 10, el resto menos de 120 triángulos y 2 a 7 llamadas; la calidad baja reduce a la mitad
+  moscas, palomas, notas y resolución de los carteles.
+  - `moscas`: enjambre instanciado (24; 12 en baja) que orbita sobre las mesas de la sala (o delante de la puerta si no hay) y un bote de cristal volcado. Al arreglarlo, salen volando.
+  - `palomas`: 8 (4 en baja), unas sobre las mesas de la terraza y otras en el suelo, con picotazos; al arreglarlo levantan el vuelo. Sin terraza (solo desde el modo desarrollador) se ponen en la acera.
+  - `reserva_fantasma`: tarjetas «RESERVADO» sobre las mesas de la sala (hasta 8), un fantasma flotando y, desde la calle, un cartel «RESERVADO A NOMBRE DE NADIE» en la puerta.
+  - `proveedor` (solo calle): furgoneta ladeada sobre el bordillo con una rueda pinchada, triángulo de aviso e intermitente naranja.
+  - `apagon`: caja de fusibles abierta con chispas y un velo oscuro sobre el escaparate; y sobre todo **`luzDe(índice)`** de la capa, que `vistaCalle3d.js` aplica
+    (con un `nocturno(material, intensidad, local)`) a la sala, las bombillas, la puerta, el rótulo, el logo, la placa, los farolillos y la guirnalda **de ese
+    local y de ningún otro**; las farolas y las ventanas de las viviendas no se tocan. Con parpadeo (entre 5 % y 18 % de luz). Al arreglarlo, la luz sube con el fundido. Dentro
+    del local baja la luz ambiente, el sol y las lámparas, pero nunca a oscuras del todo (mínimo un 30 %, para poder jugar).
+  - `ruido`: altavoz enorme en la acera que vibra al compás y suelta notas ♪ ♫ de colores.
+  - `inspeccion`: dos conos, cinta de «no pasar» y cartel «INSPECCIÓN EN CURSO · Aforo limitado» delante de la puerta.
+  - `resena_falsa` (solo calle): globo rojo «★☆☆☆☆» sobre el tejado, atado a la azotea; al desmentirla, sube y se desvanece.
+  - Dentro del local (`capaSabotajeInterior.js`) se ven moscas, palomas, reserva fantasma, ruido, inspección y el apagón (bajada de luz); no la furgoneta ni el globo.
+    La vista de dentro pasa a la capa la lista de mesas (sala y terraza); si se mueve una mesa, lo de encima se recoloca.
+- **Sonidos** (`js/ui/sonido.js`, por código, también en la prueba de sonidos): `manotazo`, `zumbido`, `aleteo`, `papel`, `chispa`, `tuerca`, `pinchazo`, `enchufe` y `mando1` a `mando4`.
+- **Modo desarrollador.** «Probar los minijuegos de arreglo» tiene un botón por cada variante de los cinco juegos (con la casilla «sin frotar» solo para la limpieza). En
+  la consola: `laCalle.minijuegos.forzar('espantar:palomas')`, `forzar('apagon')` (el id de un sabotaje vale), `probarArreglo('cables', { variante: 'ruido' })`. Para ver cada
+  efecto en 3D basta con «recibir» el sabotaje desde la sección Sabotajes (con o sin terraza, a cualquier hora; el apagón se ve entero de noche).
+- **Lo que NO está en S4:** las acciones de buen vecino (S5), y nada de lo visual, lo táctil ni lo sonoro se ha comprobado con ejecución (los agentes no ejecutan el juego).
+
+**Lo que deja preparado para S5**
+
+- Los cinco minijuegos y sus variantes se pueden reutilizar tal cual para «echar una mano» a un vecino: basta con abrirlos con `controlador.abrirArreglo({ juego, opciones })`
+  con la semilla y la variante del sabotaje del vecino, y un `alTerminar` que lance la acción nueva (el motor no cambia: el minijuego no sabe de dinero).
+- `visualDeLocal` sigue exponiendo `sabotaje` y `defensas`; las acciones de buen vecino pueden añadir ahí sus campos y un constructor en `CONSTRUCTORES_DE_SABOTAJE`
+  (la calle los colocará con el contexto de mesas y terraza que ya recibe).
+
+## 15. Decisiones tomadas en S5
+
+Buen vecino (0.32.0): echar una mano, recomendar, alianza y espiar la carta. Reglas en `js/sim/vecinos.js` y `echarMano` en `js/sim/sabotajes.js`; cifras en
+`js/sim/datos/vecinos.js`; interfaz en `js/ui/panelVecinos.js` y `js/ui/textosVecinos.js`; pruebas en `tests/buenVecino.test.js`.
+
+**Desviaciones de este documento**
+
+- **La alianza no sube la versión del estado** (la tabla de la sección 8 decía que sí). La v14 está reservada para la fase C2 del comercio, que va en otra rama, y dos
+  ramas no pueden repartirse el mismo número. Todo lo nuevo son campos opcionales que solo existen si alguien los usa, siempre leídos con `?.`: `barrio.alianzas` y
+  `local.vecindad`. Una partida v13 sin ellos vale tal cual, `migrarEstado` los conserva y una web sin actualizar los ignora (predice sin el pequeño extra y el
+  servidor la corrige).
+- **Echar una mano es una acción nueva, `echarMano`**, y no `arreglarSabotaje` con `objetivo`: un servidor sin actualizar no haría caso del `objetivo` y le
+  arreglaría la broma *a quien ayuda*. Una acción desconocida, en cambio, se rechaza.
+
+**Estado**
+
+- `estado.barrio.alianzas = [{ a, b, desde, fin, rompe? }]`: `a` la propuso y `b` la aceptó; `fin` es `null` hasta que alguien la rompe. Las que acabaron se borran al
+  formarse otra.
+- `local.vecindad = { recomienda?, recomendado?, propuesta?, propuso?, rechazo?, esperaAlianza?, mano? }`. Es de la persona: se conserva al traspasar y al prestigiar. No
+  va dentro de `local.sabotajes` porque `asegurarSabotajes` solo conserva las claves que conoce.
+- `recibidos[].ayuda`: índice de quien arregló el sabotaje, si no fue el dueño.
+- **Lo que ven los demás** (`vistaVecindad`): una propuesta solo la ve quien la recibe, y un «no», solo quien lo recibe. La predicción del navegador no necesita nada de lo oculto.
+
+**Reglas que el documento no concretaba**
+
+- **Quién:** `admiteVecindad(local)` es el único sitio que lo decide: personas con restaurante. Cuando haya comercios, se cambia ahí.
+- **Regla de la calle:** echar una mano pide los sabotajes activados (sin ellos no hay nada que arreglar). Recomendar, aliarse y espiar la carta funcionan siempre: no molestan a nadie.
+- **Echar una mano:** mismo minijuego, mismo tiempo mínimo y misma protección que si lo arregla el dueño (el doble si sale perfecto). Se puede aunque el dueño no
+  esté. El mérito (−10 de mala fama y la cuenta que se ve en la Calle) vale **una vez cada 288 int**; arreglar se puede siempre. **Quien gastó la broma no puede
+  limpiarla**: se mira en sus propios `enviados`, que solo ve él, así que el rechazo no revela nada a los demás. El minijuego no aplica la ventaja de la pintura
+  antigrafiti del dueño (desde fuera no se sabe que la tiene) y, si se cierra a medias, se empieza de nuevo.
+- **Recomendar:** ×1,004 a los dos durante 24 int, una vez cada 288 int por persona. Varias a la vez **no se acumulan**. Un mismo local recibe como mucho una cada 144 int, y
+  no se puede recomendar un local cerrado.
+- **Alianza:** la propuesta caduca a las 24 h reales, solo hay una pendiente por persona y hay 48 int entre dos propuestas; tras un «no», 288 int para insistirle a
+  la misma persona. Romperla la mantiene en pie 288 int más (con el extra y sin bromas) y quien la rompe espera otros 288 desde que acaba. Al otro no le cuesta nada.
+- **Gastarle una broma a un tercero no rompe la alianza:** este documento no lo pedía.
+- **Espiar la carta:** solo interfaz, sin acción de servidor, coste ni espera, como decía la tabla.
+- **Novedades** (`anotar`): `mano` (con el `id` del sabotaje), `recomendacion`, `alianza` y `alianza_rota`, con `con` = el otro local. Proponer, retirar y rechazar son cosa de dos: no se cuentan.
+
+**Cuánto se nota.** Muy poco, a propósito. Medido con dos locales iguales en una calle con cuatro vecinos automáticos (8 semillas, 3 momentos de la carrera, un día sin comprar nada):
+la alianza da de media un 0,07 % más de ventas al día (entre 0,01 % y 0,23 %) y una recomendación no llega a la centésima. Es un gesto, no una ventaja.
+
+**Servidor sin actualizar.** Como la versión del estado no cambia, no sirve para saber si el servidor conoce estas acciones. Si rechaza una con «Acción desconocida.», la web
+lo explica y apaga los botones hasta recargar (`info().faltanAcciones` en `js/red/enLinea.js`). No se añade ningún campo a la respuesta de `sync`.
+
+**Interfaz.** Botón «🤝 Buen vecino» junto a «😈 Gastar una broma» (pestaña Calle y barra de visita); cambia a «🧽 Echar una mano» o «🤝 Te propone una alianza» cuando toca. Etiquetas
+de alianza, recomendación y ayudas junto al nombre, y punto de aviso en la pestaña Calle con una propuesta pendiente. Lo que hacen los demás se anuncia una vez por
+navegador (`la-calle:vecinos-avisado:<calle>`). Sin efectos 3D nuevos: el documento no los pedía y al arreglar ya se ve cómo desaparece el sabotaje.
+
+**Modo desarrollador.** Sabotajes → «Ver «Buen vecino»»: el diálogo con la vecina ficticia, con una broma que limpiar, con una alianza propuesta por ella o ya aliados, y botones
+para que acepte o rechace la tuya. «Somos aliados» vale también para el diálogo de sabotear, donde todas las bromas salen apagadas. En la consola con `?red-prueba`:
+`laCalle.sabotaje.ayudar(local)`, `.recomendar(local)` y `.alianza(paso, local)`.
+
+**Sin comprobar con ejecución:** los tests están escritos y no se han lanzado, y nadie ha visto todavía la interfaz (los agentes no ejecutan el juego). Sí se comparó la huella del
+motor: los 24 escenarios de antes dan el mismo hash.
+
+## 16. Los comercios no entran (C2 del comercio, 0.30.0)
 
 La simulación de la línea de comercio (`docs/comercio.md`) existe desde el estado v14, pero los sabotajes se diseñaron para restaurantes.
 Hasta que se decida otra cosa:

@@ -340,7 +340,9 @@ y pide contraseña.
   - 🎲 *Eventos y minijuegos*: fuerza el evento de calle de hoy y el de mañana (el de mañana se recuerda para que el cambio de
     día no lo pise) y abre cada minijuego al momento, sin cupo diario.
   - 😈 *Sabotajes*: recibe cualquiera de los diez sin reglas ni esperas (con o sin cámara), quítalo, pon o quita defensas, fija la
-    mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas.
+    mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas. Hay también un botón por cada
+    minijuego de arreglo (los diez sabotajes) para probarlos sin sabotaje. Para ver cada efecto en 3D, recíbelo desde aquí. Y los diálogos
+    de sabotear y de «Buen vecino» con una vecina ficticia.
   - 🧑‍🤝‍🧑 *Clientes y estadísticas*: llena las colas y muestra en una tabla de solo lectura la fama, el ambiente, la
     capacidad y su cuello de botella, la cola, la espera, los ingresos del día y más.
   - 💾 *Partida de pruebas*: exportar e importar como texto, copiar tu partida real a la de pruebas y borrarla (con
@@ -425,11 +427,45 @@ y pide contraseña.
 Gamberradas entre los **jugadores de una misma calle**: pagas unas monedas y le fastidias un rato a un amigo, que lo
 arregla con un minijuego o pagando poco. El diseño completo está en [`docs/sabotaje.md`](docs/sabotaje.md).
 
-**Estado: fase S2 (interfaz), versión 0.29.0.** El motor y el servidor son los de S1; ahora hay botones, avisos y pantallas. Ya se
-pueden gastar **tres** bromas (pintada, basura y reseña falsa) y arreglarlas **pagando**. Falta S3 (minijuego de limpieza, mancha,
-basura y defensas dibujadas en 3D, sonidos propios), S4 (los otros siete sabotajes y sus minijuegos) y S5 (acciones de buen vecino).
+**Estado: las cinco fases hechas (S5, buen vecino), versión 0.32.0.** Hay **diez** sabotajes; cada uno se **arregla jugando** (gratis) o pagando, y se
+ve en 3D. Del plan no queda nada pendiente; las ideas sueltas están en la sección 7.2 del documento.
 
-**Lo que hay en S2:**
+**Lo que añade S5: «🤝 Buen vecino»** (botón junto a «😈 Gastar una broma», en la pestaña Calle y al visitar a otro jugador). Todo es gratis y nada
+mueve dinero entre jugadores:
+
+- **🧽 Echar una mano:** arréglale su sabotaje jugando tú el minijuego. Él queda protegido igual que si lo arreglara; a ti te quita 10 puntos de mala fama y se
+  ve en la Calle (cuenta una vez al día de juego). Quien gastó la broma no puede limpiarla.
+- **📣 Recomendarle:** una vez al día de juego, los dos atraéis un 0,4 % más de gente durante 2,5 min.
+- **🤝 Alianza:** uno propone y el otro acepta. No os podéis gastar bromas y atraéis un 0,3 % más mientras dure. Una por persona; romperla avisa y tarda 30 min
+  reales, y quien la rompe espera otros 30 para tener otra.
+- **🔎 Espiar la carta:** sus platos y precios al lado de los tuyos.
+- Recomendar, aliarse y espiar la carta funcionan también con los sabotajes apagados. Con los vecinos automáticos no se puede nada de esto.
+- **Modo desarrollador → Sabotajes → «Ver Buen vecino»**, con una vecina ficticia que puede aceptar tu alianza.
+- **Despliegue:** cambia la función `sync` (hay que lanzar «Desplegar Supabase» antes de publicar la web). No hay migraciones ni sube la versión del estado.
+
+**Lo que añadió S4:**
+
+- **Cuatro minijuegos nuevos** (`js/ui/minijuegos/arreglos/`, como el de limpieza: sin tiempo límite, sin fallo, sin dinero, ratón, dedo o teclado, y se pueden
+  dejar a medias): `espantar` (moscas con matamoscas, palomas con escoba), `desmentir` (la reseña falsa, las reservas fantasma y los papeles de sanidad, con papeleo),
+  `rueda` (cambiar la rueda pinchada del proveedor en cuatro pasos) y `cables` (volver a conectar los fusibles del apagón o bajar los mandos de la charanga en el orden en que suenan).
+- **Ocho efectos 3D nuevos:** moscas, palomas (se van volando al arreglarlo), reservas fantasma, la furgoneta pinchada, el apagón (solo apaga **ese** local), la charanga,
+  la inspección y el globo de la reseña falsa. Con la calidad baja, la mitad de bichos y notas.
+- **Diálogo de sabotear con diez bromas**, agrupadas en tres apartados con título fijo al desplazar. En Opiniones, la reseña dudosa también se desmiente jugando.
+- **Sonidos nuevos** hechos por código (manotazo, zumbido, aleteo, papel, chispa, tuerca, pinchazo, enchufe y los cuatro mandos).
+- **Modo desarrollador → Sabotajes → «Probar los minijuegos de arreglo»** (un botón por variante), y en la consola `laCalle.minijuegos.forzar('espantar:palomas')` o `forzar('apagon')`.
+
+**Lo que añadió S3:**
+
+- **Minijuego de limpieza** (`js/ui/minijuegos/arreglos/`): «🧽 Limpiar» en el aviso de arriba. Pintada: enjabonar, frotar y aclarar (con pintura
+  antigrafiti, sin frotar). Basura: recoger las bolsas en el contenedor, barrer los papeles y aclarar. Medio minuto, sin tiempo límite, sin fallo y
+  sin dinero; «perfecto» (rápido y sin mojar el rótulo) da el doble de protección. Con ratón, dedo (herramientas un 25 % más anchas) o solo teclado.
+  Si lo cierras a medias, «Seguir · N %» continúa por donde ibas (en memoria, hasta que recargues la página).
+- **En 3D:** las manchas, la basura, la cámara con su piloto rojo, la alarma que destella y el vigilante, en la fachada de la calle (y a ras de suelo
+  dentro del local). Respeta la calidad gráfica y no se ve en la vista 2D.
+- **Sonidos nuevos** hechos por código: frotar, bolsa, risita al recibir una broma y «limpio» al arreglar.
+- **Modo desarrollador → Sabotajes → «Probar el minijuego de limpieza»**, y en la consola `laCalle.minijuegos.forzar('limpieza')`.
+
+**Lo que hay desde S2:**
 
 - **Regla de la calle:** al crear una calle, casilla «Permitir sabotajes» (marcada por defecto). En las calles existentes (que siguen
   apagadas), el anfitrión tiene un interruptor en la pestaña Calle → «Reglas de la calle»; los demás ven si está activada. Cambiarla
@@ -467,7 +503,8 @@ basura y defensas dibujadas en 3D, sonidos propios), S4 (los otros siete sabotaj
   jugador no debe ver de los demás se le quita antes de enviárselo.
 - **Para probarlo:** con dos ventanas en `npm run dev` con `?red-prueba` (una crea la calle y la otra entra con el código), o con un solo
   jugador en el modo desarrollador → «Sabotajes» (recibir cualquiera, o ver el diálogo con la vecina ficticia). Además, en la consola de
-  desarrollo `laCalle.sabotaje`: `permitir()`, `motivo(local, id)`, `lanzar(local, id)`, `arreglar('pagar')` y `defensa(id)`.
+  desarrollo `laCalle.sabotaje`: `permitir()`, `motivo(local, id)`, `lanzar(local, id)`, `arreglar('pagar')`, `defensa(id)`, `ayudar(local)`,
+  `recomendar(local)` y `alianza(paso, local)`.
 - **Despliegue:** hay que lanzar «Desplegar Supabase» antes de publicar la web y no se puede volver a la función anterior.
 
 ## Instalar el juego
@@ -576,10 +613,17 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
     `datos/apariencia.js` (`requiereVueltas`).
   - `sabotajes.js`, `datos/sabotajes.js` y `datos/defensas.js`: sabotajes entre jugadores (estado `barrio.sabotaje`,
     `local.sabotajes` y `local.defensas`, v13): reglas, efectos, precios y lo que se oculta a los demás (`vistaParaVecino`).
+  - `vecinos.js` y `datos/vecinos.js`: acciones de buen vecino (recomendar y alianza; echar una mano está en `sabotajes.js`). Estado opcional
+    `barrio.alianzas` y `local.vecindad`, sin subir la versión.
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
+- `js/ui/minijuegos/arreglos/`: minijuegos de arreglo de los sabotajes (registro `ARREGLOS_UI`, aparte del de las bolitas; `limpieza`, `espantar`, `desmentir`, `rueda` y `cables`,
+  cada uno con su lógica pura `*Logica.js` y probado en `tests/limpieza.test.js` y `tests/arreglos.test.js`). `js/ui/sabotajeVisual.js` y `sabotajeLienzo.js` son lo visual compartido (semilla → manchas y basura); en 3D lo dibujan
+  `js/ui/calle3d/capaSabotajes.js` (calle; los constructores están en `constructoresSabotaje.js` y `constructoresSabotajeCatalogo.js`) y
+  `js/ui/interior3d/capaSabotajeInterior.js` (dentro del local); `tests/sabotaje3d.test.js` comprueba su contrato.
 - `js/ui/panelSabotajes.js` y `js/ui/textosSabotajes.js`: interfaz de los sabotajes (diálogo de sabotear, aviso y arreglo de la víctima;
   los textos puros, motivos de rechazo y novedades, comprobados en `tests/sabotajeUi.test.js`). La reseña falsa sale de la semilla
-  en `js/ui/textosResenas.js` (`resenaFalsa`).
+  en `js/ui/textosResenas.js` (`resenaFalsa`). `js/ui/panelVecinos.js` y `js/ui/textosVecinos.js`: el diálogo «Buen vecino» y sus textos
+  (`tests/buenVecino.test.js`).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/dev/` y `js/ui/desarrollador.js`: modo desarrollador (partida de pruebas aparte con contraseña; ver su sección).
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
@@ -637,15 +681,15 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 32 escenarios (con y sin vecinos, la carrera entera con
-prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 34 escenarios (con y sin vecinos, la carrera entera con
+prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 
 ```bash
 mkdir -p /tmp/base && git archive origin/main js servidor herramientas package.json | tar -x -C /tmp/base
 node herramientas/huella-motor.mjs /tmp/base > /tmp/antes.txt
 node herramientas/huella-motor.mjs > /tmp/despues.txt
-diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código sin sabotajes, los dos `sabotajes-*` salen «no aplicable»; sin comercio, los ocho `comercio-*`)
+diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código anterior, los `sabotajes-*`, los `vecinos-*` y los `comercio-*` salen «no aplicable»)
 ```
 
 ## Próximas fases

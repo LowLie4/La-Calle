@@ -49,6 +49,9 @@ import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 import { crearControlador } from './minijuegos/controlador.js';
 import { crearPanelSabotajes } from './panelSabotajes.js';
+import { crearPanelVecinos } from './panelVecinos.js';
+import { textoBoton, textoHecho, relacionCon } from './textosVecinos.js';
+import { visualDeLocal } from './sabotajeVisual.js';
 import { textoResultado, duracionReal } from './textosSabotajes.js';
 import { ESPERA_REGLA } from '../sim/datos/sabotajes.js';
 import { enTemporadaNavidena, leerNieve, guardarNieve } from './calle3d/nieve.js';
@@ -202,6 +205,7 @@ let ventaPendiente = null; // uid del mueble cuya venta espera el segundo toque
 let largoPulsado = false; // un toque largo acaba de cancelar: el clic que le sigue se ignora
 let visitando = null; // índice del local que se está visitando por dentro (solo mirar), o null en el tuyo
 let sabotajes = null; // diálogos y avisos de los sabotajes entre jugadores (js/ui/panelSabotajes.js); se crea más abajo
+let vecinos = null; // diálogo y avisos de buen vecino (js/ui/panelVecinos.js); se crea más abajo
 let ultimoErrorAccion = null; // por qué rechazó la última acción el simulador (el diálogo de sabotear lo enseña dentro)
 const local = () => estado.locales[estado.jugador];
 
@@ -483,6 +487,8 @@ function opcionesSabotaje() {
 function renderPanel(forzar = false) {
   if (!sesionDev.activa()) tutorial.actualizar(estado, ventanaAbierta ? pestana : null); // tutorial por objetivos (js/ui/tutorial.js); la partida de pruebas no lo toca
   actualizarBotones($('estado-edicion'), local().dinero); // «Mejorar» del mueble elegido, según el dinero
+  const botonVecino = visitando === null ? null : $('estado-edicion').querySelector('[data-edicion="vecinos"]');
+  if (botonVecino && botonVecino.textContent !== textoBoton(estado, visitando)) botonVecino.textContent = textoBoton(estado, visitando);
   const chatAbierto = ventanaAbierta && pestana === 'chat' && !document.hidden;
   if (chat?.establecerAbierto(chatAbierto) && chatAbierto) programarChat(); // al abrirlo, se pregunta por novedades ya
   const contenido = $('contenido');
@@ -500,6 +506,7 @@ function renderPanel(forzar = false) {
   const avisos = {};
   if (avisoMisiones) avisos.misiones = avisoMisiones;
   if (avisoResena) avisos.opiniones = 'Hay una reseña mala nueva';
+  if (estado.locales.some((l, k) => vecinos?.puedeOfrecer(k) && relacionCon(estado, k).propone)) avisos.calle = T.vecinos.pestana;
   const numeros = {};
   const sinLeer = chat?.estado().noLeidos ?? 0;
   if (sinLeer > 0) { avisos.chat = T.chat.sinLeer(sinLeer); numeros.chat = sinLeer; }
@@ -644,6 +651,7 @@ function mensajeExito(accion, nuevo) {
       const r = textoResultado(l.sabotajes?.enviados?.at(-1), nuevo.locales[accion.objetivo]?.nombre ?? T.sabotaje.vecino);
       return `${r.icono} ${r.titulo}`;
     }
+    case 'echarMano': case 'recomendar': case 'alianza': return textoHecho(accion, nuevo);
     case 'comprarObjeto': return `Has comprado: ${OBJETOS[accion.objeto].nombre.toLowerCase()}.`;
     case 'guardarObjeto': return 'Guardado en el almacén.';
     case 'mejorarObjeto': {
@@ -658,17 +666,20 @@ function mensajeExito(accion, nuevo) {
 // Sonido de cada acción que sale bien (y confeti al subir de categoría).
 const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto']);
 const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'personalizar', 'comprarDefensa', 'arreglarSabotaje']);
-function sonidoDeAccion(tipo) {
+function sonidoDeAccion(tipo, accion = null) {
+  if (tipo === 'arreglarSabotaje' && accion?.modo === 'minijuego') return; // arreglarlo jugando no cuesta nada: ya suena el «limpio» del minijuego
   if (tipo === 'subirCategoria' || tipo === 'prestigiar') { sonido.efecto('categoria'); vista3d?.celebrar(); }
-  else if (tipo === 'mejorarPrestigio') sonido.efecto('mision');
+  else if (tipo === 'mejorarPrestigio' || tipo === 'recomendar' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
   else if (ACCIONES_GASTO.has(tipo)) sonido.efecto('cobro');
 }
 
-// De visita en otro local solo se mira, salvo gastarle una broma (para eso se visita) y arreglar la que te hayan gastado:
-// ninguna de las dos cambia nada del local visitado ni toca tu plano.
-const ACCIONES_DE_VISITA = new Set(['sabotear', 'arreglarSabotaje']);
+// De visita en otro local solo se mira, salvo lo que se hace entre vecinos (gastarle una broma, echarle una mano,
+// recomendarlo, aliarse) y arreglar la broma que te hayan gastado: nada de eso toca tu plano ni el suyo.
+const ACCIONES_DE_VISITA = new Set(['sabotear', 'arreglarSabotaje', 'echarMano', 'recomendar', 'alianza']);
+// Las que se lanzan desde un diálogo que ya enseña el motivo si no se puede: no hace falta además un aviso flotante.
+const ERRORES_EN_DIALOGO = new Set(['sabotear', 'echarMano', 'recomendar', 'alianza']);
 
 function ejecutar(accion) {
   ultimoErrorAccion = null;
@@ -683,8 +694,7 @@ function ejecutar(accion) {
   const r = aplicarAccion(enLinea ? conPresencia(estado) : estado, accion);
   if (!r.ok) {
     ultimoErrorAccion = r.error;
-    // El diálogo de sabotear enseña el motivo dentro de sí mismo: no hace falta además un aviso flotante.
-    if (accion.tipo !== 'sabotear') avisar(r.error);
+    if (!ERRORES_EN_DIALOGO.has(accion.tipo)) avisar(r.error);
     sonido.efecto('error');
     renderPanel(true);
     return false;
@@ -692,7 +702,7 @@ function ejecutar(accion) {
   estado = r.estado;
   const texto = mensajeExito(accion, estado);
   if (texto) registrar(texto);
-  sonidoDeAccion(accion.tipo);
+  sonidoDeAccion(accion.tipo, accion);
   if (accion.tipo === 'subirCategoria' || accion.tipo === 'prestigiar') {
     modo = null;
     seleccion = null;
@@ -751,7 +761,8 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'reclamarDiaria') ejecutar({ tipo: 'reclamarDiaria', id });
   else if (accion === 'comprarDefensa') ejecutar({ tipo: 'comprarDefensa', id });
   else if (accion === 'reglaSabotajes') cambiarReglaSabotajes(b.dataset.valor === 'si');
-  else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' }); // S3: aquí también podrá ser el minijuego «desmentir» (S4)
+  else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' });
+  else if (accion === 'jugarArreglo') sabotajes.jugarArreglo(); // el minijuego de arreglo (gratis); la reseña falsa se desmiente también desde Opiniones
 });
 
 /** Interruptor del anfitrión (pestaña Calle). Apagar pide confirmación: quita los sabotajes que haya y tiene espera. */
@@ -860,6 +871,8 @@ $('contenido').addEventListener('click', (ev) => {
   if (ver) { visitar(Number(ver.dataset.visitar)); return; }
   const broma = ev.target.closest('button[data-broma]');
   if (broma) { if (!broma.disabled) sabotajes?.abrir(Number(broma.dataset.broma)); return; }
+  const vecino = ev.target.closest('button[data-vecino]');
+  if (vecino) { vecinos?.abrir(Number(vecino.dataset.vecino)); return; }
   const fila = ev.target.closest('.fila-local');
   if (!fila) return;
   localElegido = Number(fila.dataset.local);
@@ -991,6 +1004,7 @@ function actualizarEdicion() {
     el.innerHTML = `<span>👀 Visitando: <b>${escapar(estado.locales[visitando]?.nombre ?? '')}</b> · solo mirar</span>
       ${resenasDeVisita(estado.locales[visitando])}
       ${sabotajes?.puedeOfrecer(visitando) ? `<button class="boton principal" data-edicion="sabotear" ${sabotajesPermitidos(estado) ? '' : `disabled title="${T.sabotaje.botonApagado}"`}>${T.sabotaje.boton}</button>` : ''}
+      ${vecinos?.puedeOfrecer(visitando) ? `<button class="boton secundario" data-edicion="vecinos">${textoBoton(estado, visitando)}</button>` : ''}
       <button class="boton secundario" data-edicion="volver">🏠 Volver a mi local <kbd>Esc</kbd></button>`;
     return;
   }
@@ -1046,6 +1060,7 @@ $('estado-edicion').addEventListener('click', (ev) => {
   else if (b.dataset.edicion === 'mejorar' && !b.disabled) mejorarSeleccion();
   else if (b.dataset.edicion === 'volver') volverAMiLocal();
   else if (b.dataset.edicion === 'sabotear' && !b.disabled) sabotajes?.abrir(visitando);
+  else if (b.dataset.edicion === 'vecinos') vecinos?.abrir(visitando);
 });
 
 /** Casilla bajo el ratón en la vista del interior que se esté usando. */
@@ -1510,6 +1525,8 @@ Object.defineProperty(window, 'laCalle', {
     sonido: () => sonido.estado(),
     /** Minijuegos de ayuda (para probar a mano): info(), forzar(id) saca una bolita ya, abrir() la pulsa. */
     minijuegos: { info: () => minijuegos.info(), forzar: (id) => minijuegos.forzar(id), abrir: () => minijuegos.abrir(),
+      /** Arreglos de sabotaje (S3 y S4): forzar('limpieza'), forzar('espantar:palomas') o forzar('apagon') abren ya una prueba (sin sabotaje); probarArreglo('cables', { variante: 'ruido' }) elige variante. */
+      probarArreglo: (id, extra) => minijuegos.probarArreglo(id, extra),
       pantallaDeBolita: () => vista3d?.pantallaDeBolita() ?? null },
     /** Nieve de Navidad (solo para probar): nieve.info(), nieve.forzar(true | false | null). Con `?nieve` en la URL se fuerza fuera de temporada. */
     nieve: { info: () => calle3d?.nieve.info() ?? null, forzar: (v) => calle3d?.nieve.forzar(v) },
@@ -1525,6 +1542,9 @@ Object.defineProperty(window, 'laCalle', {
         tipo: 'arreglarSabotaje', uid: sabotajeActivo(local())?.uid ?? 0, modo: modoArreglo, ...(modoArreglo === 'minijuego' ? { resultado } : {}),
       }),
       defensa: (id) => ejecutar({ tipo: 'comprarDefensa', id }),
+      ayudar: (objetivo, resultado = 'bien') => ejecutar({ tipo: 'echarMano', objetivo, uid: sabotajeActivo(estado.locales[objetivo])?.uid ?? 0, resultado }),
+      recomendar: (objetivo) => ejecutar({ tipo: 'recomendar', objetivo }),
+      alianza: (paso, objetivo) => ejecutar({ tipo: 'alianza', paso, objetivo }),
     }) } : {}),
     dispositivo: () => ({ ...dispositivo.actual(), controlesElegidos: dispositivo.controles() }),
     instalacion: () => ({ hayEvento: instalacion.hayEvento() }),
@@ -1541,6 +1561,7 @@ function fotograma() {
   actualizarBarra(ahora);
   minijuegos.actualizar(); // bolitas de ayuda: aparecen, caducan y muestran su aviso
   sabotajes?.actualizar(ahora); // sabotajes: avisos nuevos, aviso fijo del HUD y cuenta atrás
+  vecinos?.actualizar(); // buen vecino: avisos nuevos (una propuesta, una ayuda…) y su diálogo
   const l = local();
   const stats = estadisticasLocal(l);
   const minuto = minutoActual(ahora);
@@ -1573,6 +1594,7 @@ function fotograma() {
       textoCobro: editable && ultimoResumen.porCliente > 0 ? (n) => `+${formatearMonedas(Math.round(ultimoResumen.porCliente * n))}` : null,
       resenaAlSalir: editable ? sacarResena : null,
       bolita: editable ? minijuegos.bolitaVisible() : null, // minijuegos de ayuda: la burbuja sobre quien pide ayuda
+      visual: visualDeLocal(estado, visto, estado.intervalo), // sabotaje y defensas del local que se ve (capa 3D aparte, fuera de la firma)
     });
   } else {
     vistaCalle().dibujar(performance.now(), {
@@ -1595,6 +1617,7 @@ function fotograma() {
           terrazaMesas: s.analisis.colocados.mesa_terraza ?? 0,
           ocupacion: s.capacidad > 0 ? Math.min(1, c / s.capacidad) : 0,
           esJugador: k === estado.jugador,
+          visual: visualDeLocal(estado, x, estado.intervalo), // sabotaje activo y defensas que se ven en la fachada (capa 3D aparte)
         };
       }),
     });
@@ -1624,7 +1647,7 @@ const minijuegos = crearControlador({
 });
 $('aviso-ayuda').addEventListener('click', () => minijuegos.abrir());
 // ---------- Sabotajes entre jugadores (js/ui/panelSabotajes.js; docs/sabotaje.md, fase S2) ----------
-sabotajes = crearPanelSabotajes({
+const contextoVecindario = {
   $,
   almacen,
   leerEstado: () => estado,
@@ -1632,14 +1655,17 @@ sabotajes = crearPanelSabotajes({
   ultimoError: () => ultimoErrorAccion,
   red: () => {
     const info = enLinea?.info();
-    return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinRed: Boolean(info?.ultimoError) };
+    return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinVecinos: Boolean(info?.faltanAcciones), sinRed: Boolean(info?.ultimoError) };
   },
   clave: () => (sesionDev.activa() ? 'desarrollo' : enLinea ? calleGuardada.id : 'solo'),
   avisar,
   registrar,
   sonido,
   ahora: ahoraJuego,
-});
+  minijuegos,
+};
+sabotajes = crearPanelSabotajes(contextoVecindario);
+vecinos = crearPanelVecinos(contextoVecindario); // buen vecino (js/ui/panelVecinos.js; docs/sabotaje.md, sección 15)
 // Nieve de Navidad (solo en temporada, 1 dic – 6 ene): ajuste «la-calle:nieve» con efecto inmediato en la calle en 3D.
 if (enTemporadaNavidena()) {
   $('nieve-campo').hidden = false;
@@ -1676,6 +1702,7 @@ function reiniciarSeguimiento() {
   clientesUltimos = [];
   ausenciaAntes = null;
   sabotajes?.reiniciar(); // otra partida: se vuelve a mirar qué sabotajes estaban ya anunciados
+  vecinos?.reiniciar();
   revisarMisiones(false);
   revisarDiarias();
   anunciarEvento(false);
@@ -1733,6 +1760,7 @@ const dev = crearDesarrollador({
   ganchos: {
     enLinea: () => Boolean(enLinea), leerEstado: () => estado, entrar: entrarPruebas, salir: salirPruebas, aplicar: aplicarPruebas, avisar,
     probarSabotear: (opciones) => sabotajes.abrirPrueba(opciones), // diálogo de sabotear con un vecino ficticio (solo de prueba)
+    probarVecinos: (opciones) => vecinos.abrirPrueba(opciones), // y el de buen vecino
   },
 });
 $('minijuegos-ajuste').value = minijuegos.activado() ? 'si' : 'no';

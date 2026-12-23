@@ -45,6 +45,7 @@ import { tarjetaEvento } from './textosEventos.js';
 import { sabotajesPermitidos, sabotajeActivo, defensaLista, malaFama, costeDefensa, costeArreglo } from '../sim/sabotajes.js';
 import { DEFENSAS, IDS_DEFENSAS } from '../sim/datos/defensas.js';
 import { MALA_FAMA_SUMA, MALA_FAMA_VETO } from '../sim/datos/sabotajes.js';
+import { vecinoValido, relacionCon, textoBoton, etiquetasVecino, textoNovedadVecinos } from './textosVecinos.js';
 import { textoNovedadSabotaje, estadoRegla, datosUi, duracionReal, textoFinal } from './textosSabotajes.js';
 
 // Los paneles recorren los catálogos del negocio de cada local (datosNegocio). Lo propio del comercio tiene aquí solo un
@@ -580,6 +581,8 @@ export function textoNovedad(estado, r) {
   // Sabotajes: la noticia es de la víctima (o del anfitrión, en la regla) y nunca dice quién ha sido (textosSabotajes.js).
   const deSabotaje = textoNovedadSabotaje(r, nombre);
   if (deSabotaje) return deSabotaje;
+  const deVecinos = textoNovedadVecinos(estado, r, nombre);
+  if (deVecinos) return deVecinos;
   return `${nombre} ha hecho cambios.`;
 }
 
@@ -687,7 +690,8 @@ export function seccionSeguridad(estado, local, { enLinea = false, servidorAntig
     const ui = datosUi(r.id);
     if (!ui) return '';
     const quien = r.de !== undefined ? ` · ${t.grabada(escapar(estado.locales[r.de]?.nombre ?? T.sabotaje.vecino))}` : '';
-    return `<li><span aria-hidden="true">${ui.icono}</span> ${escapar(ui.nombre)} <small>· ${escapar(textoFinal(r.como))}${quien}</small></li>`;
+    const ayuda = r.ayuda !== undefined ? ` · ${t.ayudado(escapar(estado.locales[r.ayuda]?.nombre ?? T.sabotaje.vecino))}` : '';
+    return `<li><span aria-hidden="true">${ui.icono}</span> ${escapar(ui.nombre)} <small>· ${escapar(textoFinal(r.como))}${ayuda}${quien}</small></li>`;
   }).join('');
   const revanchas = permitidos && enLinea && !servidorAntiguo
     ? (local.sabotajes?.revanchas ?? []).filter((r) => i < r.hasta && estado.locales[r.contra] && !estado.locales[r.contra].bot).map((r) => `<li>
@@ -756,18 +760,24 @@ function panelCalle(estado, elegido, opciones = {}) {
     const broma = enLinea && !servidorAntiguo && !tuyo && !f.l.bot
       ? `<button type="button" class="boton secundario broma" data-broma="${f.k}" ${permitidos ? '' : `disabled title="${escapar(T.sabotaje.botonApagado)}"`}
           aria-label="${escapar(T.sabotaje.botonTitulo(f.l.nombre))}">${T.sabotaje.boton}</button>` : '';
+    // Buen vecino: el botón (dice si te propone una alianza o si le hace falta una mano) y sus etiquetas.
+    const vecino = enLinea && !servidorAntiguo && vecinoValido(estado, f.k)
+      ? `<button type="button" class="boton ${relacionCon(estado, f.k).propone ? 'principal' : 'secundario'} vecino" data-vecino="${f.k}"
+          aria-label="${escapar(T.vecinos.botonTitulo(textoBoton(estado, f.k), f.l.nombre))}">${textoBoton(estado, f.k)}</button>` : '';
+    const deVecino = etiquetasVecino(estado, f.k)
+      .map((x) => `<span class="etiqueta vecino-${x.id}" title="${escapar(x.titulo)}">${escapar(x.texto)}</span>`).join(' ');
     const mf = permitidos && !f.l.bot ? malaFama(f.l, estado.intervalo) : 0;
     const etiquetaMala = mf >= MALA_FAMA_SUMA ? `<span class="etiqueta mala-fama" title="${escapar(T.sabotaje.malaFamaTitulo(mf))}">${T.sabotaje.malaFama}</span>` : '';
     return `<li class="fila-local${tuyo ? ' tuyo' : ''}${elegido === f.k ? ' elegida' : ''}" data-local="${f.k}">
       <span class="puesto">${puesto + 1}</span>
       <div>
-        <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta} ${etiquetaMala} ${conexion}
+        <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta} ${etiquetaMala} ${deVecino} ${conexion}
         <span class="categoria-fila" title="${escapar(categoriaDe(f.l).nombre)}">${categoriaDe(f.l).icono} ${escapar(categoriaDe(f.l).nombre)}</span>
         <div class="barra-cuota" title="${cuota} % de los clientes de la calle hoy"><span style="width:${cuota}%"></span></div>
         <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
           · precio medio 🪙 ${formatearMonedas(Math.round(precioMedio(f.l)))}${esComercio(f.l) ? '' : ` · ${plazas} plazas`} · estilo ${ESTILOS[f.l.estilo]?.nombre.toLowerCase() ?? ''}</small>
       </div>
-      <div class="fila-botones">${ver}${broma}</div>
+      <div class="fila-botones">${ver}${broma}${vecino}</div>
     </li>`;
   }).join('');
   // Clasificación de carrera: categoría y, a igual categoría, lo ingresado en toda la carrera (también en los
@@ -1053,7 +1063,7 @@ function detalleConsejo(causa, local, stats) {
 /**
  * La reseña falsa de un sabotaje, arriba en Opiniones y marcada como dudosa. No está en `local.opiniones`: no cuenta
  * para la nota media, el diagnóstico ni las estrellas de prestigio. La frase y el autor salen de la semilla del sabotaje.
- * «Desmentirla» es el derecho de réplica: en S2 se paga (el minijuego `desmentir` llega en S4).
+ * «Desmentirla» es el derecho de réplica: se paga, o desde S4 se juega el minijuego `desmentir` (gratis, `jugarArreglo`).
  */
 export function seccionResenaDudosa(estado, local) {
   const a = sabotajeActivo(local);
@@ -1070,8 +1080,11 @@ export function seccionResenaDudosa(estado, local) {
       <small>— ${escapar(r.autor)} · ${t.perfil}</small>
     </li></ul>
     <p class="nota">${t.nota(duracionReal(a.queda))}</p>
-    <button type="button" class="boton comprar" data-accion="arreglarSabotaje" data-uid="${a.uid}" data-coste="${coste}" title="${escapar(t.desmentirTitulo)}"
-      ${local.dinero < coste ? 'disabled' : ''}><small>${t.desmentir}</small><b>🪙 ${formatearMonedas(coste)}</b></button>
+    <div class="resena-botones">
+      <button type="button" class="boton principal" data-accion="jugarArreglo" data-uid="${a.uid}" title="${escapar(t.desmentirJugandoTitulo)}">${t.desmentirJugando}</button>
+      <button type="button" class="boton comprar" data-accion="arreglarSabotaje" data-uid="${a.uid}" data-coste="${coste}" title="${escapar(t.desmentirTitulo)}"
+        ${local.dinero < coste ? 'disabled' : ''}><small>${t.desmentir}</small><b>🪙 ${formatearMonedas(coste)}</b></button>
+    </div>
   </section>`;
 }
 

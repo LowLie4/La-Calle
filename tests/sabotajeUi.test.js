@@ -144,9 +144,10 @@ test('textoNovedadSabotaje: null si no es de sabotajes; esNovedadSabotaje lo rec
 
 // ---------- Catálogo de la interfaz ----------
 
-test('el catálogo de la interfaz cubre todos los sabotajes y en S2 solo están listos tres', () => {
+test('el catálogo de la interfaz cubre todos los sabotajes y desde S4 están listos los diez', () => {
   assert.deepEqual(Object.keys(CATALOGO_UI).sort(), [...IDS_SABOTAJES].sort());
-  assert.deepEqual(IDS_SABOTAJES_LISTOS, ['mancha', 'resena_falsa', 'basura']);
+  assert.deepEqual(IDS_SABOTAJES_LISTOS, IDS_SABOTAJES.filter((id) => CATALOGO_UI[id].listo === true));
+  assert.equal(IDS_SABOTAJES_LISTOS.length, IDS_SABOTAJES.length, 'S4 activa todos los sabotajes');
   for (const id of IDS_SABOTAJES) {
     const d = datosUi(id);
     assert.equal(d.nombre, SABOTAJES[id].nombre);

@@ -1,7 +1,41 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.30.0';
+export const VERSION = '0.32.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.32.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Buen vecino: en una calle con amigos, junto a «Gastar una broma» (pestaña Calle y al visitar a otro jugador) hay un botón «🤝 Buen vecino» con cuatro cosas que se pueden hacer por él. Todas son gratis y ninguna mueve dinero.',
+      '🧽 Echar una mano: arréglale la broma que le hayan gastado jugando tú su minijuego. Su local queda protegido como si lo hubiera arreglado él, y a ti te quita 10 puntos de mala fama y te cuenta en la Calle (una vez al día de juego). Quien gastó la broma no puede limpiarla.',
+      '📣 Recomendarle: una vez al día de juego, los dos atraéis un 0,4 % más de gente durante 2,5 minutos.',
+      '🤝 Alianza: propónsela a otro jugador y, si acepta, no os podéis gastar bromas y atraéis un 0,3 % más de gente mientras dure. Una por persona. Romperla avisa al otro y tarda media hora real en acabar; después hay que esperar otra media hora para tener otra.',
+      '🔎 Espiar la carta: los platos que sirve y sus precios, al lado de los tuyos.',
+      'Avisos cuando te ayudan, te recomiendan o te proponen, aceptan, rechazan o rompen una alianza (también al volver, si pasó mientras no estabas), y novedades en la calle. Modo desarrollador → Sabotajes → «Ver Buen vecino», con una vecina ficticia que puede aceptar tu alianza.',
+    ],
+  },
+  {
+    version: '0.31.0',
+    fecha: '2026-12-22',
+    cambios: [
+      'Ya están los diez sabotajes: además de pintada, basura y reseña falsa, ahora puedes gastar moscas en la sala, palomas en la terraza, reservas fantasma, una rueda pinchada al proveedor, un apagón, una charanga a todo volumen y una inspección de sanidad. El diálogo de «Gastar una broma» los agrupa en tres apartados (fachada y acera, dentro del local, papeles y proveedores) y se desplaza bien en el móvil.',
+      'Cuatro minijuegos nuevos para arreglarlas tú, gratis, sin tiempo límite ni forma de fallar (y puedes dejarlos a medias): espantar las moscas a manotazos o las palomas con la escoba; desmentir la reseña falsa comparándola con tu carta, tachar las reservas inventadas o entregar a sanidad los papeles en el orden que pide; cambiar la rueda de la furgoneta (aflojar en cruz, sacar, poner y apretar); y volver a conectar los cables del apagón (cada color lleva su símbolo) o bajar los mandos de la charanga en el orden en que suenan. Si sale rápido y sin errores es «perfecto» y la protección dura el doble. La reseña dudosa de Opiniones también se desmiente jugando.',
+      'En la calle en 3D se ve cada broma: el enjambre de moscas (que salen volando al arreglarlo), las palomas picoteando (que levantan el vuelo), las tarjetas «Reservado» y un fantasma, la furgoneta ladeada con su triángulo y su intermitente, el altavoz que vibra y suelta notas, los conos y la cinta de sanidad y un globo con «★☆☆☆☆» sobre el tejado. En el apagón se apaga la luz de ese local —la sala, el rótulo, las bombillas y la puerta— pero no las del resto de la calle. Dentro del local se ven las que pasan allí (el apagón baja la luz, sin dejarte a oscuras). Con la calidad baja, la mitad de bichos y notas.',
+      'Sonidos nuevos, hechos por código: manotazo, zumbido de mosca, aleteo, papeles, chispa, tuerca, pinchazo, enchufe y los cuatro mandos del altavoz. Cada sabotaje suena a su manera al llegar.',
+      'Modo desarrollador: un botón por cada minijuego de arreglo (los diez sabotajes) y, en la consola, laCalle.minijuegos.forzar(\'espantar:palomas\') o forzar(\'apagon\'). Para ver cada efecto en 3D, recíbelo desde la sección Sabotajes.',
+    ],
+  },
+  {
+    version: '0.30.1',
+    fecha: '2026-12-22',
+    cambios: [
+      'Si te pintan la fachada o te dejan basura en la puerta, ya puedes arreglarlo tú, gratis, jugando: «🧽 Limpiar» en el aviso de arriba. Pintada: enjabona, frota y aclara (la manguera de arriba abajo, que la espuma escurre; con pintura antigrafiti te ahorras el frotado). Basura: lleva las bolsas al contenedor, barre los papeles y aclara la acera. Dura medio minuto, no hay límite de tiempo ni se puede fallar, y no da dinero: es solo un arreglo. Si sale rápido y sin mojar el rótulo es «perfecto» y tu local queda protegido el doble de tiempo. Pagar sigue siendo la otra opción.',
+      'Si cierras el minijuego a medias, no pierdes lo hecho: al volver a pulsar «Seguir» continúas por donde ibas (mientras no recargues la página y el sabotaje siga ahí). Con ratón: arrastra. Con el dedo: arrastra, con herramientas un 25 % más anchas. Con teclado: flechas o WASD mueven la herramienta, y Espacio da un restregón fuerte o coge y suelta una bolsa.',
+      'En la calle en 3D se ven las bromas y las defensas en la fachada: las manchas de pintura (que se desvanecen al limpiarlas), las bolsas, papeles y la caja de basura en la acera, la cámara de seguridad con su piloto rojo, la alarma con su luz destellante y el vigilante con su gorra. Dentro del local se ve lo que cae a ras de suelo en la acera de delante. Respeta la calidad gráfica (con la baja, menos papeles y vaho y texturas más pequeñas). Solo en la vista 3D.',
+      'Sonidos nuevos: frotar, bolsa que cae al contenedor, una risita al recibir una broma y un «limpio» al terminar el arreglo.',
+      'Modo desarrollador: botones para probar el minijuego de limpieza (pintada o basura, con o sin fase de frotar) sin dos jugadores, y en la consola, laCalle.minijuegos.forzar(\'limpieza\'). Al recibir una pintada o basura desde la sección Sabotajes, ya la ves en la calle.',
+    ],
+  },
   {
     version: '0.30.0',
     fecha: '2026-12-22',

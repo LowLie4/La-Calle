@@ -9,6 +9,7 @@ import { cargarModelos, construirObjeto, platoServido } from './modelos.js';
 import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal } from './personajes.js';
 import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
 import { aparienciaVisible } from '../aspecto.js';
+import { crearCapaSabotajeInterior } from './capaSabotajeInterior.js';
 import { opcionDe } from '../../sim/datos/apariencia.js';
 import {
   texturaSuelo, texturaCocina, texturaTerraza, texturaAcera, texturaAsfalto, texturaPared, texturaLadrillo,
@@ -148,6 +149,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   let objetos3d = new Map(); // uid → { grupo, asientos (mundo), alturaMesa, llamas, luz }
   let modelosListos = false;
   let origen = { cocina: 0, sala: 0, terraza: 0 };
+  // Sabotajes y defensas a ras de suelo en la acera de delante (S3, docs/sabotaje.md 6.5): capa propia, fuera de la firma.
+  const sabotajes3d = crearCapaSabotajeInterior(escena);
   let zonasActuales = null;
 
   cargarModelos(base).then((n) => { modelosListos = n > 0; firma = ''; });
@@ -840,16 +843,18 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   function actualizarLuz(d) {
     const noche = d.oscuridad ?? 0;
     // De noche el local tiene sus luces encendidas: luz cálida dentro y la calle en penumbra azulada.
-    hemi.intensity = 1.4 - noche * 0.35;
+    // Con un apagón (capa de sabotajes) baja la luz de este local, pero nunca a oscuras del todo: se tiene que poder jugar.
+    const apagon = 0.3 + 0.7 * sabotajes3d.luz();
+    hemi.intensity = (1.4 - noche * 0.35) * apagon;
     hemi.color.set(noche ? '#ffd9a8' : '#fff4e0');
     hemi.groundColor.set(noche ? '#2a2440' : '#6a5444');
-    sol.intensity = 2.2 - noche * 1.4;
+    sol.intensity = (2.2 - noche * 1.4) * apagon;
     sol.color.set(noche ? '#ffcf96' : '#fff1d6');
     escena.background.set(noche ? '#141420' : '#2a221d');
     const lamparas = [...objetos3d.values()].filter((o) => o.luz);
     lucesLampara.forEach((l, i) => {
       const o = lamparas[i];
-      l.intensity = o ? (noche ? 2.4 : 0.6) : 0;
+      l.intensity = o ? (noche ? 2.4 : 0.6) * apagon * apagon : 0;
       if (o) l.position.copy(o.luz);
     });
   }
@@ -1243,6 +1248,17 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     actualizarBolita(d.bolita ?? null, t);
     actualizarLuz(d);
     actualizarEfectos(dt);
+    if (zonasActuales) {
+      // Dónde están las mesas (para lo que se posa o flota sobre ellas: moscas, reservas, palomas).
+      const mesas = [], terraza = [];
+      for (const o of objetos3d.values()) {
+        if (!o.objeto?.tipo?.startsWith('mesa') || o.alturaMesa === null) continue;
+        (o.objeto.zona === 'terraza' ? terraza : mesas).push({ x: o.grupo.position.x, y: o.alturaMesa, z: o.grupo.position.z });
+      }
+      sabotajes3d.actualizar({
+        visual: d.visual ?? null, ancho: zonasActuales.sala.ancho, finTerraza: origen.terraza + zonasActuales.terraza.alto, mesas, terraza, t, dt, calidad,
+      });
+    }
     renderer.render(escena, camara);
   }
 
@@ -1257,6 +1273,6 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   return {
     dibujar, casillaEn, objetoBajo, pantallaDeCasilla, bolitaBajo, pantallaDeBolita, girar, acercar, fijarCalidad, celebrar,
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio, bolita: spriteBolita.visible }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio, bolita: spriteBolita.visible, sabotajes: sabotajes3d.info() }),
   };
 }

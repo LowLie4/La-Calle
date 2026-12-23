@@ -9,7 +9,9 @@
 //      volumenMusica(v), volumenEfectos(v), volumenAmbiente(v), estado(), alCambiar(fn).
 
 export const CLAVE_SONIDO = 'la-calle:sonido';
-export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje', 'burbuja'];
+export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje', 'burbuja', 'frotar', 'bolsa', 'risita', 'limpio',
+  // Minijuegos de arreglo de los sabotajes (S4) y avisos al recibir cada broma.
+  'manotazo', 'zumbido', 'aleteo', 'chispa', 'tuerca', 'pinchazo', 'enchufe', 'papel', 'mando1', 'mando2', 'mando3', 'mando4'];
 
 // ambiente: el murmullo de fondo del local (ruido filtrado que sube con la gente). Antes colgaba del volumen de la
 // música y con su vaivén lento sonaba a olas; ahora tiene su propio volumen, más bajo por defecto, y se puede quitar.
@@ -165,6 +167,71 @@ export function crearSonido({ contexto, almacen } = {}) {
       tono(d, { f: hz(79), t, dur: 0.14, vol: 0.12, tipo: 'sine', ataque: 0.004 });
       tono(d, { f: hz(84), t: t + 0.09, dur: 0.26, vol: 0.11, tipo: 'sine', ataque: 0.004 });
     },
+    // Frotar con esponja, cepillo o escoba (minijuego de limpieza): dos roces cortos de ruido, algo distintos cada vez.
+    frotar(d, t) {
+      const v = 0.85 + Math.random() * 0.3;
+      soplo(d, { t, dur: 0.11, vol: 0.14, frec: 2600 * v, q: 0.9 });
+      soplo(d, { t: t + 0.09, dur: 0.12, vol: 0.11, frec: 1500 * v, q: 0.8 });
+    },
+    // Una bolsa de basura que cae en el contenedor: crujido de plástico y un golpe sordo.
+    bolsa(d, t) {
+      soplo(d, { t, dur: 0.09, vol: 0.16, frec: 4200, q: 0.7 });
+      soplo(d, { t: t + 0.05, dur: 0.1, vol: 0.1, frec: 3000, q: 0.7 });
+      tono(d, { f: 130, f2: 60, t: t + 0.04, dur: 0.18, vol: 0.32, tipo: 'sine' });
+    },
+    // Te han gastado una broma: una risita traviesa (notas cortas y saltarinas), sin ser un susto.
+    risita(d, t) {
+      [72, 76, 72, 79].forEach((m, i) => tono(d, { f: hz(m), t: t + i * 0.085, dur: 0.1, vol: 0.13, tipo: 'triangle', ataque: 0.004 }));
+    },
+    // Arreglo terminado: un chorrito de agua y un arpegio limpio y brillante.
+    limpio(d, t) {
+      soplo(d, { t, dur: 0.22, vol: 0.1, frec: 5000, q: 0.6 });
+      [84, 88, 91, 96].forEach((m, i) => tono(d, { f: hz(m), t: t + 0.06 + i * 0.08, dur: 0.4, vol: 0.12, tipo: 'sine', ataque: 0.004 }));
+    },
+    // Manotazo a una mosca (o escobazo): un golpe seco y corto.
+    manotazo(d, t) {
+      soplo(d, { t, dur: 0.07, vol: 0.2, frec: 1800, q: 0.8 });
+      tono(d, { f: 190, f2: 80, t, dur: 0.1, vol: 0.28, tipo: 'sine' });
+    },
+    // Moscas: un zumbido nervioso que sube y baja (sale al recibir las moscas y al empezar a espantarlas).
+    zumbido(d, t) {
+      for (let k = 0; k < 5; k++) tono(d, { f: 220 + k * 22, f2: 250 + ((k * 37) % 5) * 12, t: t + k * 0.06, dur: 0.14, vol: 0.06, tipo: 'sawtooth', filtro: 1300, ataque: 0.01 });
+    },
+    // Palomas que levantan el vuelo: aleteo de ruido a ráfagas.
+    aleteo(d, t) {
+      for (let k = 0; k < 4; k++) soplo(d, { t: t + k * 0.07, dur: 0.08, vol: 0.13, frec: 1100 + k * 260, q: 0.6 });
+    },
+    // Chispazo de los fusibles: crepitar agudo y un zumbido eléctrico que cae.
+    chispa(d, t) {
+      soplo(d, { t, dur: 0.05, vol: 0.2, frec: 5200, q: 2 });
+      soplo(d, { t: t + 0.07, dur: 0.04, vol: 0.16, frec: 6200, q: 2 });
+      tono(d, { f: hz(100), f2: hz(72), t, dur: 0.14, vol: 0.08, tipo: 'square', filtro: 5000 });
+    },
+    // Tuerca de la rueda: tres clics de matraca.
+    tuerca(d, t) {
+      for (let k = 0; k < 3; k++) tono(d, { f: 900 + k * 120, f2: 600, t: t + k * 0.05, dur: 0.05, vol: 0.11, tipo: 'square', filtro: 3200 });
+      soplo(d, { t, dur: 0.04, vol: 0.08, frec: 2400, q: 1.5 });
+    },
+    // Rueda pinchada: un siseo largo que se apaga.
+    pinchazo(d, t) {
+      soplo(d, { t, dur: 0.55, vol: 0.12, frec: 2600, q: 0.5 });
+      tono(d, { f: 320, f2: 90, t, dur: 0.5, vol: 0.07, tipo: 'triangle' });
+    },
+    // Enchufar un cable: clac metálico y una notita de confirmación.
+    enchufe(d, t) {
+      tono(d, { f: hz(60), f2: hz(48), t, dur: 0.07, vol: 0.2, tipo: 'square', filtro: 1800 });
+      tono(d, { f: hz(84), t: t + 0.05, dur: 0.14, vol: 0.1, tipo: 'triangle' });
+    },
+    // Pasar o señalar un papel: un roce de hojas.
+    papel(d, t) {
+      soplo(d, { t, dur: 0.09, vol: 0.12, frec: 3800, q: 0.5 });
+      soplo(d, { t: t + 0.06, dur: 0.07, vol: 0.08, frec: 2800, q: 0.6 });
+    },
+    // Los cuatro mandos del altavoz: una nota distinta cada uno (do, mi, sol, la).
+    mando1(d, t) { tono(d, { f: hz(72), t, dur: 0.32, vol: 0.18, tipo: 'triangle' }); },
+    mando2(d, t) { tono(d, { f: hz(76), t, dur: 0.32, vol: 0.18, tipo: 'triangle' }); },
+    mando3(d, t) { tono(d, { f: hz(79), t, dur: 0.32, vol: 0.18, tipo: 'triangle' }); },
+    mando4(d, t) { tono(d, { f: hz(81), t, dur: 0.32, vol: 0.18, tipo: 'triangle' }); },
     error(d, t) {
       tono(d, { f: 220, f2: 150, t, dur: 0.22, vol: 0.2, tipo: 'square', filtro: 1200 });
       tono(d, { f: 165, f2: 110, t: t + 0.12, dur: 0.28, vol: 0.2, tipo: 'square', filtro: 1200 });

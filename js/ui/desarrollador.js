@@ -7,6 +7,7 @@ import { T } from '../textos.js';
 import { formatearNumero } from '../formato.js';
 import { prestigioDe } from '../sim/datos/prestigio.js';
 import { MINIJUEGOS_UI, IDS_MINIJUEGOS } from './minijuegos/index.js';
+import { ARREGLOS_UI } from './minijuegos/arreglos/index.js';
 import {
   catalogoLineas, irALocal, monedas, sumarDinero, fijarDinero, DINERO_TOPE, reponerDinero, sobreLocal,
   desbloquearRecetas, desbloquearMejoras, construirMuebles, cumplirMisiones, famaMaxima, resenasBuenas, desbloquearTodo,
@@ -25,6 +26,12 @@ const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eve
 const REFRESCO_MS = 1000;
 
 /** Número escrito por una persona («1 000», «2,5»): NaN si no lo es. */
+/** Todas las variantes de los minijuegos de arreglo, para los botones de prueba: [{ juego, variante, icono, titulo }]. */
+function variantesDeArreglos() {
+  return Object.entries(ARREGLOS_UI).flatMap(([juego, m]) => Object.entries(m.variantes ?? {})
+    .map(([variante, v]) => ({ juego, variante, icono: v.icono ?? m.icono, titulo: v.titulo ?? m.titulo })));
+}
+
 function leerNumero(texto) {
   const t = String(texto ?? '').replace(/\s/g, '').replace(',', '.');
   return t === '' ? NaN : Number(t);
@@ -38,7 +45,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
   const cuerpo = $('dev-panel-contenido');
   const dialogoClaveEl = $('dev-clave');
   const abiertas = new Set(['local']); // secciones desplegadas (se recuerdan entre aperturas)
-  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false };
+  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false };
   let temporizador = 0;
   let ocupado = false;
 
@@ -271,6 +278,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <label class="dev-check"><input type="checkbox" data-campo="conCamara"${vals.conCamara ? ' checked' : ''}> ${sa.conCamara}</label>
         <div class="dev-filas">${IDS_SABOTAJES.map((id) => boton(`${SABOTAJES[id].icono} ${esc(SABOTAJES[id].nombre)}`, 'sabotaje', id)).join('')}</div>
         <div class="dev-filas">${boton(sa.quitar, 'quitarSabotaje')}${boton(sa.sinProteccion, 'sinProteccion')}</div>
+        <h4>${sa.limpiezaTitulo}</h4>
+        <p class="nota">${sa.limpiezaNota}</p>
+        <label class="dev-check"><input type="checkbox" data-campo="sinFrotar"${vals.sinFrotar ? ' checked' : ''}> ${sa.sinFrotar}</label>
+        <div class="dev-filas">${variantesDeArreglos().map(({ juego, variante, icono, titulo }) => boton(`${icono} ${esc(titulo)}`, 'probarArreglo', `${juego}:${variante}`)).join('')}</div>
         <h4>${sa.defensas}</h4>
         <div class="dev-filas">${IDS_DEFENSAS.map((id) => boton(`${DEFENSAS[id].icono} ${esc(DEFENSAS[id].nombre)}`, 'defensa', id)).join('')}</div>
         <h4>${sa.malaFama}</h4>
@@ -279,7 +290,13 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <p class="nota">${sa.probarNota}</p>
         <label class="dev-check"><input type="checkbox" data-campo="vecinoCamara"${vals.vecinoCamara ? ' checked' : ''}> ${sa.vecinoCamara}</label>
         <label class="dev-check"><input type="checkbox" data-campo="vecinoAlarma"${vals.vecinoAlarma ? ' checked' : ''}> ${sa.vecinoAlarma}</label>
-        <div class="dev-filas">${boton(sa.probar, 'probarSabotear', '', 'principal')}</div>`),
+        <label class="dev-check"><input type="checkbox" data-campo="vecinoAliado"${vals.vecinoAliado ? ' checked' : ''}> ${sa.vecinoAliado}</label>
+        <div class="dev-filas">${boton(sa.probar, 'probarSabotear', '', 'principal')}</div>
+        <h4>${sa.vecinosTitulo}</h4>
+        <p class="nota">${sa.vecinosNota}</p>
+        <label class="dev-check"><input type="checkbox" data-campo="vecinoBroma"${vals.vecinoBroma ? ' checked' : ''}> ${sa.vecinoBroma}</label>
+        <label class="dev-check"><input type="checkbox" data-campo="vecinoPropone"${vals.vecinoPropone ? ' checked' : ''}> ${sa.vecinoPropone}</label>
+        <div class="dev-filas">${boton(sa.probarVecinos, 'probarVecinos', '', 'principal')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
         <h4>${tx.clientes.estadisticas}</h4>
@@ -500,9 +517,39 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       ganchos.aplicar(nuevo);
       decir(tx.sabotajes.hechoDefensa(DEFENSAS[id].nombre, defensaLista(localDe(nuevo), id, nuevo.intervalo)));
     },
+    /** Abre una prueba del minijuego de arreglo `juego:variante` (cualquiera de ARREGLOS_UI). La casilla «sin frotar» solo vale para la limpieza. */
+    probarArreglo(arg) {
+      const [juego, variante] = String(arg).split(':');
+      if (!Object.hasOwn(ARREGLOS_UI, juego)) { decir(tx.errorGeneral, true); return; }
+      cerrarPanel(); // con un diálogo abierto no se puede abrir el minijuego
+      const extra = { ...(variante ? { variante } : {}), ...(juego === 'limpieza' ? { antigrafiti: Boolean(vals.sinFrotar) } : {}) };
+      if (!minijuegos.probarArreglo(juego, extra)) {
+        abrirPanel();
+        decir(tx.errorGeneral, true);
+        return;
+      }
+      const v = ARREGLOS_UI[juego].variantes?.[variante] ?? ARREGLOS_UI[juego];
+      ganchos.avisar(tx.sabotajes.arregloLanzado(v.titulo), 2500);
+    },
+    probarLimpieza(variante) {
+      cerrarPanel(); // con un diálogo abierto no se puede abrir el minijuego
+      if (!minijuegos.probarArreglo('limpieza', { variante: variante === 'basura' ? 'basura' : 'mancha', antigrafiti: Boolean(vals.sinFrotar) })) {
+        abrirPanel();
+        decir(tx.errorGeneral, true);
+        return;
+      }
+      ganchos.avisar(tx.sabotajes.limpiezaLanzada, 2500);
+    },
     probarSabotear() {
       cerrarPanel(); // con un diálogo abierto no se puede abrir otro
-      if (!ganchos.probarSabotear({ conCamara: Boolean(vals.vecinoCamara), conAlarma: Boolean(vals.vecinoAlarma) })) {
+      if (!ganchos.probarSabotear({ conCamara: Boolean(vals.vecinoCamara), conAlarma: Boolean(vals.vecinoAlarma), aliado: Boolean(vals.vecinoAliado) })) {
+        abrirPanel();
+        decir(tx.errorGeneral, true);
+      }
+    },
+    probarVecinos() {
+      cerrarPanel();
+      if (!ganchos.probarVecinos({ conBroma: Boolean(vals.vecinoBroma), propone: Boolean(vals.vecinoPropone), aliado: Boolean(vals.vecinoAliado) })) {
         abrirPanel();
         decir(tx.errorGeneral, true);
       }

@@ -18,6 +18,7 @@ import {
 import { formatearMonedas } from '../../formato.js';
 import { crearAmbienteEvento } from './ambienteEvento.js';
 import { crearNieve } from './nieve3d.js';
+import { crearCapaSabotajes } from './capaSabotajes.js';
 import { leerNieve } from './nieve.js';
 import { opcionDe, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../../sim/datos/apariencia.js';
 
@@ -146,6 +147,8 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   let lucesFarola = [];
   // Ambiente del evento de calle del día (lluvia, banderines, calor): ambienteEvento.js.
   const ambiente = crearAmbienteEvento(escena, { zFondo: 0.2, zFrente: ACERA + CALZADA + ACERA_ENFRENTE - 0.2, altura: ALTO_PB + 1.1 });
+  // Sabotajes y defensas en la fachada (S3, docs/sabotaje.md 6.5): capa propia, fuera de `grupo` y de la firma de la calle.
+  const sabotajes3d = crearCapaSabotajes(escena, { calidad });
   // Nieve de Navidad (1 dic – 6 ene, ajuste «la-calle:nieve»; con `?nieve` en la URL se fuerza para probar): nieve3d.js.
   const nieve = crearNieve(escena, {
     calidad,
@@ -276,7 +279,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   let conModelos = false;
   let edificios = []; // [{ indice, x0, ancho, alto, caja, puerta, comensales: [], mesasTerraza }]
   let farolas = []; // posiciones de las farolas (para mover las luces de verdad)
-  let nocturnos = []; // [{ material, intensidad }] cuya emisión depende de la noche
+  let nocturnos = []; // [{ material, intensidad, local }] cuya emisión depende de la noche (y, con `local`, del apagón de ese local)
   let ventanasEncendibles = []; // [{ malla, umbral }] ventanas de viviendas que se encienden de noche
   let estrella = null;
 
@@ -309,8 +312,9 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     desechables.push(pbr.map);
     return mat({ ...pbr, color });
   }
-  function nocturno(material, intensidad) {
-    nocturnos.push({ material, intensidad });
+  /** Registra un material que se ilumina de noche. Con `local` (índice), un apagón de ese local lo apaga (capa de sabotajes). */
+  function nocturno(material, intensidad, local = null) {
+    nocturnos.push({ material, intensidad, local });
     return material;
   }
 
@@ -459,7 +463,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const altoSala = yVentana1 - suelaSala + 0.3;
     const sala = new THREE.BoxGeometry(anchoV, altoSala, fondoSala);
     desechables.push(sala);
-    const matSala = nocturno(mat({ color: est.sala, emissive: '#ffb060', emissiveIntensity: 0, side: THREE.BackSide }), 0.55);
+    const matSala = nocturno(mat({ color: est.sala, emissive: '#ffb060', emissiveIntensity: 0, side: THREE.BackSide }), 0.55, h.indice);
     const salaM = new THREE.Mesh(sala, matSala);
     salaM.position.set((xVentana0 + xVentana1) / 2, suelaSala + altoSala / 2, -MURO - fondoSala / 2 + 0.01);
     salaM.receiveShadow = true;
@@ -469,11 +473,14 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       (xVentana0 + xVentana1) / 2, (yVentana0 + yVentana1) / 2, -0.05);
     // Mesas con comensales detrás del cristal.
     const comensales = [];
+    const posMesasSala = []; // dónde están las mesas de la sala y de la terraza (para la capa de sabotajes)
+    const posMesasTerraza = [];
     const nMesas = Math.max(1, Math.min(e.mesas || 1, Math.floor(anchoV / 1.0)));
     const matMesa = mat({ color: n.manteles > 0 ? '#fbfaf6' : '#8a5a34' });
     for (let i = 0; i < nMesas; i++) {
       const mx = xVentana0 + (anchoV / nMesas) * (i + 0.5);
       const mz = -MURO - 0.6;
+      posMesasSala.push({ x: mx, y: suelaSala + 0.4, z: mz });
       caja(0.42, 0.04, 0.42, matMesa, mx, suelaSala + 0.38, mz, { sombra: false });
       caja(0.05, 0.36, 0.05, mat({ color: '#4a3020' }), mx, suelaSala + 0.18, mz, { sombra: false });
       for (const lado of [-1, 1]) {
@@ -486,7 +493,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
         comensales.push(p);
       }
       // Lámpara colgante.
-      const bombilla = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 2));
+      const bombilla = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 2, h.indice));
       desechables.push(bombilla.geometry);
       bombilla.position.set(mx, yVentana1 - 0.08, mz);
       grupo.add(bombilla);
@@ -494,7 +501,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
 
     // Puerta.
     caja(0.9, 1.4, MURO * 0.5, madera, xPuerta, 0.7, -MURO * 0.75);
-    plano(0.5, 0.55, nocturno(mat({ color: '#c9b48a', emissive: '#ffb060' }), 0.8), xPuerta, 1.02, -MURO * 0.5 + 0.005);
+    plano(0.5, 0.55, nocturno(mat({ color: '#c9b48a', emissive: '#ffb060' }), 0.8, h.indice), xPuerta, 1.02, -MURO * 0.5 + 0.005);
     caja(0.06, 0.06, 0.06, mat({ color: '#d9b25a', metalness: 0.6, roughness: 0.3 }), xPuerta + 0.3, 0.62, -MURO * 0.5 + 0.03, { sombra: false });
     if (e.estilo === 'japones') { // cortina noren
       const noren = mat({ color: '#2d3b6a', side: THREE.DoubleSide });
@@ -509,7 +516,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const fondo = est.rotulo;
     const texRotulo = texturaRotuloLocal(e.nombre, fondo, n.rotulo, opRotulo);
     const brilloRotulo = opRotulo ? opRotulo.brillo + n.rotulo * 0.04 : n.rotulo > 0 ? 0.35 + n.rotulo * 0.12 : 0.12;
-    const matRotulo = nocturno(mat({ map: texRotulo, emissive: '#ffffff', emissiveMap: texRotulo, roughness: 0.6 }), brilloRotulo);
+    const matRotulo = nocturno(mat({ map: texRotulo, emissive: '#ffffff', emissiveMap: texRotulo, roughness: 0.6 }), brilloRotulo, h.indice);
     const anchoRotulo = w - 0.5;
     const icono = ap.logo && ap.logo.icono !== 'ninguno' && Object.hasOwn(MAPA_ICONOS_LOGO, ap.logo.icono) ? MAPA_ICONOS_LOGO[ap.logo.icono] : null;
     caja(anchoRotulo + 0.08, 0.5, 0.06, madera, x0 + w / 2, ALTO_PB - 0.29, 0.03, { sombra: false });
@@ -519,7 +526,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       const texLogo = crearTexturaLogo(icono.emoji, colorLogo);
       desechables.push(texLogo); // se libera al reconstruir la calle
       const lado = 0.44;
-      const matLogo = nocturno(mat({ map: texLogo, emissive: '#ffffff', emissiveMap: texLogo, roughness: 0.5 }), 0.3);
+      const matLogo = nocturno(mat({ map: texLogo, emissive: '#ffffff', emissiveMap: texLogo, roughness: 0.5 }), 0.3, h.indice);
       const xLogo = x0 + 0.25 + lado / 2 + 0.02;
       const xRotulo0 = xLogo + lado / 2 + 0.04;
       const xRotulo1 = x0 + w - 0.25;
@@ -537,7 +544,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     if (anchoPlaca > 0.15) {
       const xPlaca = xPuerta + 0.45 + anchoPilar / 2;
       caja(anchoPlaca + 0.05, anchoPlaca * 1.375 + 0.05, 0.04, mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.35 }), xPlaca, 1.0, 0.02, { sombra: false });
-      plano(anchoPlaca, anchoPlaca * 1.375, nocturno(mat({ map: texPlaca, emissive: '#ffffff', emissiveMap: texPlaca, roughness: 0.4, metalness: 0.2 }), 0.35), xPlaca, 1.0, 0.045);
+      plano(anchoPlaca, anchoPlaca * 1.375, nocturno(mat({ map: texPlaca, emissive: '#ffffff', emissiveMap: texPlaca, roughness: 0.4, metalness: 0.2 }), 0.35, h.indice), xPlaca, 1.0, 0.045);
     }
     if (cat >= 2) {
       const oro = mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.3 });
@@ -548,7 +555,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       for (const lado of [-1, 1]) {
         const xf = xPuerta + lado * 0.62;
         caja(0.03, 0.3, 0.03, mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.3 }), xf, 1.55, 0.06, { sombra: false });
-        const bola = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 2.5));
+        const bola = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 2.5, h.indice));
         desechables.push(bola.geometry);
         bola.position.set(xf, 1.76, 0.09);
         grupo.add(bola);
@@ -573,7 +580,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       const bombillas = Math.round(w * (1.6 + n.luces * 0.4));
       const geo = new THREE.SphereGeometry(0.035, 6, 4);
       desechables.push(geo);
-      const matB = nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 3);
+      const matB = nocturno(mat({ color: '#fff1c0', emissive: '#ffd27a' }), 3, h.indice);
       const inst = new THREE.InstancedMesh(geo, matB, bombillas + 1);
       const m4 = new THREE.Matrix4();
       for (let k = 0; k <= bombillas; k++) {
@@ -601,6 +608,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     for (let k = 0; k < Math.min(e.terrazaMesas, maxTerraza); k++) {
       const c = construirObjeto('mesa_terraza', { estilo: e.estilo });
       const tx = xVentana0 + 0.9 + k * 2.1;
+      posMesasTerraza.push({ x: tx, y: 0.76, z: 1.45 });
       c.grupo.position.set(tx, 0, 1.45);
       c.grupo.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       grupo.add(c.grupo);
@@ -627,7 +635,9 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     zona.userData.indice = h.indice;
     grupo.add(zona);
 
-    return { ...h, techo, zona, puerta: xPuerta, comensales, mesasTerraza, ocupacion: 0 };
+    // Los puntos de la fachada que usa la capa de sabotajes (pintadas, cámara, alarma, vigilante, basura).
+    const fachada = { x0, ancho: w, xVentana0, xVentana1, xPuerta, yVentana0, yVentana1, mesas: posMesasSala, terraza: posMesasTerraza, acera: ACERA, techo };
+    return { ...h, techo, zona, puerta: xPuerta, comensales, mesasTerraza, ocupacion: 0, fachada };
   }
 
   /** Edificio de esquina sin restaurante (bajo cerrado con persiana metálica). */
@@ -979,7 +989,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       sol.intensity = 0.35;
     }
     sol.target.position.copy(objetivo);
-    for (const { material, intensidad } of nocturnos) material.emissiveIntensity = intensidad * noche;
+    for (const { material, intensidad, local } of nocturnos) material.emissiveIntensity = intensidad * noche * (local === null ? 1 : sabotajes3d.luzDe(local));
     for (const v of ventanasEncendibles) {
       const m = noche > 0.4 && v.umbral < 0.45 ? v.encendida : v.apagada;
       if (v.malla.material !== m) v.malla.material = m;
@@ -1020,6 +1030,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const noche = iluminar(e.minuto);
     ambiente.actualizar(e.evento ?? null, dt, actual.x, { hemi, sol, renderer, noche });
     nieve.actualizar(e.evento ?? null, dt, actual.x, noche);
+    sabotajes3d.actualizar(edificios, e.locales, t, dt);
 
     // Comensales visibles según la ocupación de cada local (solo se animan los que están cerca de la vista).
     const rango = mediaVista() + 3;
@@ -1120,6 +1131,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     if (!CALIDADES_CALLE[nueva] || nueva === calidad) return;
     calidad = nueva;
     nieve.fijarCalidad(nueva);
+    sabotajes3d.fijarCalidad(nueva);
     aplicarCalidad();
   }
   function ignorarClic() {
@@ -1146,6 +1158,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       triangulos: renderer.info.render.triangles,
       ambiente: ambiente.info(),
       nieve: nieve.info(),
+      sabotajes: sabotajes3d.info(),
     };
   }
 

@@ -172,6 +172,11 @@ export function anotar(estado, indice, accion, local) {
     const frustrado = local.sabotajes?.enviados?.at(-1)?.resultado === 'frustrado';
     entrada = { local: accion.objetivo, tipo: frustrado ? 'sabotaje_frustrado' : 'sabotaje', id: accion.sabotaje };
   } else if (accion.tipo === 'configurarCalle') entrada = { tipo: 'regla_sabotajes', id: accion.sabotajes ? 'si' : 'no' };
+  // Buen vecino (`con`: el otro local). Las propuestas de alianza y los «no» son cosa de dos: no se cuentan.
+  else if (accion.tipo === 'echarMano') entrada = { tipo: 'mano', id: estado.locales[accion.objetivo].sabotajes.recibidos.at(-1).id, con: accion.objetivo };
+  else if (accion.tipo === 'recomendar') entrada = { tipo: 'recomendacion', con: accion.objetivo };
+  else if (accion.tipo === 'alianza' && accion.paso === 'aceptar') entrada = { tipo: 'alianza', con: accion.objetivo };
+  else if (accion.tipo === 'alianza' && accion.paso === 'romper') entrada = { tipo: 'alianza_rota', con: accion.objetivo };
   if (!entrada) return;
   estado.registro.push({ intervalo: estado.intervalo, local: indice, ...entrada });
   if (estado.registro.length > MAX_REGISTRO) estado.registro.splice(0, estado.registro.length - MAX_REGISTRO);

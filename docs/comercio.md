@@ -877,7 +877,7 @@ barrio ×3 queda por debajo del 2,6 que pedía 4.1; no atasca ninguna misión, p
   un solo cambio salvo el número de versión (el diseño lo escribía en todas).
 - Al cambiar de línea, las diarias «Sirve N × plato» sin hacer se convierten en «Atiende a N clientes» y se vacían los contadores por plato.
 - **Sabotajes:** los comercios no entran, ni como víctima ni como autor, y no compran defensas; el servidor lo rechaza con su motivo. La
-  mala fama ganada antes sigue contando. Ver `docs/sabotaje.md`, sección 13.
+  mala fama ganada antes sigue contando. Ver `docs/sabotaje.md`, sección 16.
 - El aviso «servidor sin actualizar» de los sabotajes sale solo con un servidor anterior a la v13, que es el que no los conoce.
 
 ### 11.4 Lo que queda para después

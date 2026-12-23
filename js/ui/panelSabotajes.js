@@ -1,26 +1,29 @@
 // Interfaz de los sabotajes (fase S2 de docs/sabotaje.md, secciones 6.1 y 6.2):
 //  · el diálogo «Gastar una broma» (con un vecino humano de la calle, o con uno ficticio desde el modo desarrollador),
-//  · el aviso del HUD y el diálogo de arreglo de quien recibe una broma (en S2, solo pagando),
+//  · el aviso del HUD y el diálogo de arreglo de quien recibe una broma (pagando, o jugando el minijuego de arreglo, que es gratis),
 //  · y el aviso emergente al recibir una (anónimo, salvo que el dato `de` diga quién fue: solo existe con cámara).
 //
 // La simulación y el servidor no se tocan: aquí solo se pregunta (`motivoNoSabotear`, `costeSabotaje`…, que no mutan nada)
 // y se lanzan acciones por `ejecutar`, que las envía al servidor como cualquier otra. Todo el texto de los vecinos
 // (nombres) entra escapado.
 //
-// HUECO PARA S3 (minijuego de limpieza): ver `opcionesDeArreglo`.
+// S3 añade el minijuego de limpieza (mancha y basura): ver `opcionesDeArreglo` y `jugarArreglo`. Su avance, si se cierra a
+// medias, se guarda en memoria por sabotaje (`progresos`), no en la partida: la simulación no se entera.
 import { T } from '../textos.js';
 import { escapar } from './paneles.js';
 import { aplicarAccion } from '../sim/acciones.js';
 import {
   motivoNoSabotear, costeSabotaje, costeArreglo, sabotajeActivo, defensaLista, sabotajesPermitidos, malaFama,
 } from '../sim/sabotajes.js';
-import { SABOTAJES, MAX_ENVIADOS, VENTANA, ESPERA_TIPO, PROTECCION, MALA_FAMA_SUMA, MALA_FAMA_VETO } from '../sim/datos/sabotajes.js';
+import { SABOTAJES, MAX_ENVIADOS, VENTANA, ESPERA_TIPO, PROTECCION, PROTECCION_PERFECTO, MALA_FAMA_SUMA, MALA_FAMA_VETO } from '../sim/datos/sabotajes.js';
+import { DEFENSAS } from '../sim/datos/defensas.js';
+import { ARREGLOS_UI } from './minijuegos/arreglos/index.js';
 import { datosNegocio } from '../sim/datos/negocios.js';
 import { msDesdeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas } from '../formato.js';
 import { vecinoDePrueba } from '../dev/herramientas.js';
 import {
-  IDS_SABOTAJES_LISTOS, datosUi, explicarMotivo, MOTIVOS_UI, duracionReal, cuentaAtras, textoResultado,
+  IDS_SABOTAJES_LISTOS, GRUPOS_SABOTAJES, datosUi, explicarMotivo, MOTIVOS_UI, duracionReal, cuentaAtras, textoResultado,
 } from './textosSabotajes.js';
 
 const tx = T.sabotaje;
@@ -33,13 +36,21 @@ const nombreDe = (estado, k) => estado.locales[k]?.nombre ?? tx.vecino;
 /**
  * Formas de arreglar un sabotaje, en el orden en que se ofrecen: { modo, coste, … }.
  *
- * HUECO PARA S3 y S4 (docs/sabotaje.md, 6.4): cuando existan los minijuegos de arreglo (`limpieza`, `espantar`,
- * `desmentir`, `rueda`, `cables`), aquí se antepone `{ modo: 'minijuego', juego: SABOTAJES[activo.id].arreglo }`, gratis, que
- * abre `controlador.abrirArreglo(...)` y, al acabar, lanza `arreglarSabotaje` con `modo: 'minijuego'` y su resultado
- * ('bien' | 'perfecto'). Pagar se queda siempre como alternativa.
+ * Si existe el minijuego de arreglo del sabotaje (`ARREGLOS_UI`: en S3, `limpieza` para mancha y basura; S4 añade `espantar`,
+ * `desmentir`, `rueda` y `cables`), primero va `{ modo: 'minijuego', juego, coste: 0, variante, antigrafiti }`: gratis, abre
+ * `controlador.abrirArreglo(...)` y, al acabar, lanza `arreglarSabotaje` con `modo: 'minijuego'` y su resultado
+ * ('bien' | 'perfecto'). Pagar se queda siempre como alternativa (y como única opción si no hay minijuego).
+ * `antigrafiti`: con la pintura antigrafiti, el minijuego tiene una fase menos (las manchas duran la mitad).
  */
 export function opcionesDeArreglo(local, activo, intervalo) {
-  return [{ modo: 'pagar', coste: costeArreglo(local, intervalo) }];
+  const lista = [];
+  const juego = SABOTAJES[activo?.id]?.arreglo;
+  if (typeof juego === 'string' && Object.hasOwn(ARREGLOS_UI, juego)) {
+    const antigrafiti = local?.defensas?.antigrafiti === true && DEFENSAS.antigrafiti.mitad.includes(activo.id);
+    lista.push({ modo: 'minijuego', juego, coste: 0, variante: activo.id, antigrafiti });
+  }
+  lista.push({ modo: 'pagar', coste: costeArreglo(local, intervalo) });
+  return lista;
 }
 
 /** Resumen de lo que se ve en la fachada de un local para decidir una broma: [{ id, icono, texto }]. */
@@ -55,11 +66,12 @@ export function defensasVisibles(local, intervalo) {
  * ctx: {
  *   $ (getElementById), almacen (tipo localStorage), leerEstado() → estado, ejecutar(accion) → ¿bien?, ultimoError() → texto | null,
  *   red() → { enLinea, servidorAntiguo, sinRed }, clave() → «id de la calle» | «solo» | «desarrollo», avisar(texto, ms),
- *   registrar(texto), sonido, ahora() → ms del reloj del juego
+ *   registrar(texto), sonido, ahora() → ms del reloj del juego,
+ *   minijuegos: el controlador de js/ui/minijuegos/controlador.js (con `abrirArreglo`), si no, solo se puede pagar
  * }
  */
 export function crearPanelSabotajes(ctx) {
-  const { $, almacen, leerEstado, ejecutar, ultimoError, red, clave, avisar, registrar, sonido, ahora } = ctx;
+  const { $, almacen, leerEstado, ejecutar, ultimoError, red, clave, avisar, registrar, sonido, ahora, minijuegos = null } = ctx;
   const dlg = $('sabotear');
   const cuerpo = $('sabotear-cuerpo');
   const arreglo = $('arreglo-sabotaje');
@@ -67,6 +79,7 @@ export function crearPanelSabotajes(ctx) {
   const aviso = $('aviso-sabotaje');
   let sesion = null; // diálogo de sabotear abierto: { objetivo, prueba, simulado, fase, elegido, resultado, error, ultimoHtml }
   let htmlArreglo = '';
+  const progresos = new Map(); // uid del sabotaje → avance guardado del minijuego de arreglo (en memoria: solo este navegador)
   let uidAviso = null; // uid del sabotaje que pinta el aviso del HUD
   let avisado = 0; // último uid anunciado a su víctima
   let restoPintado = null; // cuenta atrás que pintó por última vez el diálogo de arreglo
@@ -125,6 +138,16 @@ export function crearPanelSabotajes(ctx) {
     </li>`;
   }
 
+  /** Un apartado del diálogo (fachada, sala, papeleo): su título y sus bromas. Vacío si no hay ninguna lista en él. */
+  function htmlGrupo(e, k, grupo) {
+    const ids = IDS_SABOTAJES_LISTOS.filter((id) => datosUi(id).grupo === grupo);
+    if (!ids.length) return '';
+    return `<section class="sab-grupo" aria-labelledby="sab-grupo-${grupo}">
+      <h3 class="sab-grupo-titulo" id="sab-grupo-${grupo}">${escapar(tx.dialogo.grupos[grupo])}</h3>
+      <ul class="sab-lista">${ids.map((id) => htmlItem(e, k, id)).join('')}</ul>
+    </section>`;
+  }
+
   function htmlLista(e, k) {
     const victima = e.locales[k];
     const yo = yoDe(e);
@@ -137,7 +160,7 @@ export function crearPanelSabotajes(ctx) {
         ${htmlDefensas(victima, e.intervalo)}
       </section>
       ${sesion.error ? `<p class="aviso" role="alert">${escapar(sesion.error)}</p>` : ''}
-      <ul class="sab-lista">${IDS_SABOTAJES_LISTOS.map((id) => htmlItem(e, k, id)).join('')}</ul>
+      ${GRUPOS_SABOTAJES.map((g) => htmlGrupo(e, k, g)).join('')}
       <p class="nota sab-pie">${tx.dialogo.topes(enviadas, MAX_ENVIADOS, duracionReal(VENTANA))}${mf > 0 ? ` ${tx.dialogo.tuMalaFama(mf)}` : ''}</p>
       <p class="nota sab-pie">${tx.dialogo.avisoNotara}</p>
       <div class="botones-dialogo"><button type="button" class="boton secundario" data-sab="cerrar">${tx.dialogo.cerrar} <kbd>Esc</kbd></button></div>`;
@@ -272,12 +295,16 @@ export function crearPanelSabotajes(ctx) {
     const yo = yoDe(e);
     const activo = yo.bot ? null : sabotajeActivo(yo);
     const ui = activo && sabotajesPermitidos(e) ? datosUi(activo.id) : null;
+    // El avance guardado de un sabotaje que ya no está (arreglado, caducado o de otra partida) se tira.
+    for (const uid of [...progresos.keys()]) if (uid !== activo?.uid) progresos.delete(uid);
     if (!ui) {
       if (!aviso.hidden) aviso.hidden = true;
       uidAviso = null;
       if (arreglo.open) arreglo.close();
+      cerrarMinijuegoDe(null);
       return;
     }
+    cerrarMinijuegoDe(activo.uid);
     const resto = cuentaAtras(msDesdeIntervalo(e.intervalo + activo.queda) - ms);
     if (uidAviso !== activo.uid) {
       uidAviso = activo.uid;
@@ -291,13 +318,28 @@ export function crearPanelSabotajes(ctx) {
     if (arreglo.open && resto !== restoPintado) { restoPintado = resto; pintarArreglo(resto); }
   }
 
+  /** Si hay un minijuego de arreglo abierto de un sabotaje que ya no es `uid` (o no hay ninguno), lo cierra y lo dice. */
+  function cerrarMinijuegoDe(uid) {
+    const abierto = minijuegos?.arregloAbierto?.();
+    // (con el resultado a la vista no se cierra, y el de un vecino es cosa de panelVecinos.js)
+    if (!abierto || abierto.prueba || abierto.ajeno || abierto.terminado || abierto.uid === uid) return;
+    minijuegos.cerrarArreglo();
+    avisar(tx.arreglo.yaNoEstaAviso, 3500);
+  }
+
   function htmlArregloDe(e, resto) {
     const yo = yoDe(e);
     const activo = sabotajeActivo(yo);
     const ui = datosUi(activo.id);
     const opciones = opcionesDeArreglo(yo, activo, e.intervalo);
     const pagar = opciones.find((o) => o.modo === 'pagar');
+    const juego = minijuegos ? opciones.find((o) => o.modo === 'minijuego') : null;
     const falta = pagar.coste - yo.dinero;
+    const avance = juego ? progresos.get(activo.uid) : null;
+    const pct = avance ? Math.max(1, Math.min(99, Math.round((Number(avance.fraccion) || 0) * 100))) : 0;
+    const itemJuego = juego
+      ? `<li class="sab-minijuego"><b>${tx.arreglo.minijuego}</b><br><small>${tx.arreglo.minijuegoDetalle(duracionReal(PROTECCION))}</small>${avance ? `<br><small>${tx.arreglo.ayudaGuardado(pct)}</small>` : ''}</li>`
+      : '';
     const esResena = activo.id === 'resena_falsa';
     return `<p class="arreglo-quien"><span aria-hidden="true">${ui.icono}</span> <b>${escapar(ui.victima)}</b></p>
       <p class="nota">${escapar(textoAutor(e, activo))}</p>
@@ -310,12 +352,13 @@ export function crearPanelSabotajes(ctx) {
       <ul class="sab-opciones">
         <li><b>${esResena ? tx.arreglo.desmentir : tx.arreglo.pagar}</b> · 🪙 ${formatearMonedas(pagar.coste)}<br>
           <small>${tx.arreglo.pagarDetalle(duracionReal(PROTECCION))}</small></li>
-        <li class="sab-minijuego"><b>${tx.arreglo.minijuego}</b><br><small>${tx.arreglo.minijuegoProximamente}</small></li>
+        ${itemJuego}
       </ul>
       <p id="arreglo-error" class="aviso" role="alert" hidden></p>
       <div class="botones-dialogo">
         <button type="button" class="boton secundario" data-arreglo="luego">${tx.arreglo.luego}</button>
-        <button type="button" class="boton principal comprar" data-arreglo="pagar" ${falta > 0 ? 'disabled' : ''}>
+        ${juego ? `<button type="button" class="boton principal" data-arreglo="limpiar">${avance ? tx.arreglo.seguir(ui.jugar, pct) : ui.jugar}</button>` : ''}
+        <button type="button" class="boton ${juego ? 'secundario' : 'principal'} comprar" data-arreglo="pagar" ${falta > 0 ? 'disabled' : ''}>
           <small>${falta > 0 ? tx.arreglo.faltan(formatearMonedas(falta)) : tx.arreglo.pagarBoton}</small><b>🪙 ${formatearMonedas(pagar.coste)}</b></button>
       </div>`;
   }
@@ -341,7 +384,7 @@ export function crearPanelSabotajes(ctx) {
     actualizarAviso(ahora());
     pintarArreglo(aviso.querySelector('.aviso-cuenta')?.textContent ?? '');
     arreglo.showModal();
-    (cuerpoArreglo.querySelector('button[data-arreglo="pagar"]:not(:disabled)') ?? cuerpoArreglo.querySelector('button'))?.focus();
+    (cuerpoArreglo.querySelector('button[data-arreglo="limpiar"]') ?? cuerpoArreglo.querySelector('button[data-arreglo="pagar"]:not(:disabled)') ?? cuerpoArreglo.querySelector('button'))?.focus();
     return true;
   }
 
@@ -360,10 +403,63 @@ export function crearPanelSabotajes(ctx) {
     sonido.efecto('error');
   }
 
+  /**
+   * Abre el minijuego de arreglo del sabotaje activo (cierra antes el diálogo de arreglo). Al acabar, lanza `arreglarSabotaje`
+   * con su resultado; si se cierra a medias, guarda el avance para retomarlo. Nunca hay dinero de por medio.
+   */
+  function jugarArreglo() {
+    const e = leerEstado();
+    const yo = yoDe(e);
+    const activo = sabotajeActivo(yo);
+    const opcion = activo ? opcionesDeArreglo(yo, activo, e.intervalo).find((o) => o.modo === 'minijuego') : null;
+    if (!activo || !opcion || !minijuegos) { arreglo.close(); return; }
+    const uid = activo.uid;
+    arreglo.close();
+    const abierto = minijuegos.abrirArreglo({
+      juego: opcion.juego,
+      opciones: {
+        uid,
+        variante: opcion.variante,
+        semilla: activo.semilla ?? 0,
+        antigrafiti: opcion.antigrafiti,
+        progreso: progresos.get(uid) ?? null,
+        nombre: yo.nombre,
+        alGuardar: (avance) => { if (leerEstado() && sabotajeActivo(yoDe(leerEstado()))?.uid === uid) progresos.set(uid, avance); },
+        alTerminar: (resultado) => terminarArreglo(uid, resultado),
+      },
+    });
+    if (!abierto) avisar(tx.arreglo.noSePudo, 2500);
+  }
+
+  /** El minijuego acabó: se aplica el arreglo en la simulación y se devuelve qué enseñar en el panel de resultado. */
+  function terminarArreglo(uid, resultado) {
+    const e = leerEstado();
+    const activo = sabotajeActivo(yoDe(e));
+    if (!activo || activo.uid !== uid) {
+      progresos.delete(uid);
+      return { ok: true, icono: '🤷', titulo: tx.arreglo.yaNoEsta, detalle: tx.arreglo.yaNoEstaDetalle };
+    }
+    const perfecto = resultado === 'perfecto';
+    if (ejecutar({ tipo: 'arreglarSabotaje', uid, modo: 'minijuego', resultado: perfecto ? 'perfecto' : 'bien' })) {
+      progresos.delete(uid);
+      registrar(tx.arreglo.registro(perfecto));
+      const proteccion = duracionReal(perfecto ? PROTECCION_PERFECTO : PROTECCION);
+      return {
+        ok: true,
+        icono: perfecto ? '🌟' : (datosUi(activo.id)?.iconoArreglo ?? '🧽'),
+        titulo: perfecto ? tx.arreglo.tituloPerfecto : tx.arreglo.tituloBien,
+        detalle: perfecto ? tx.arreglo.limpioPerfecto(proteccion) : tx.arreglo.limpioBien(proteccion),
+      };
+    }
+    const motivo = ultimoError() ?? tx.dialogo.noSePudo;
+    return { ok: false, titulo: tx.arreglo.noSePudo, motivo, reintentar: /fresca/i.test(motivo) };
+  }
+
   cuerpoArreglo.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-arreglo]');
     if (!b || b.disabled) return;
     if (b.dataset.arreglo === 'pagar') pagarArreglo();
+    else if (b.dataset.arreglo === 'limpiar') jugarArreglo();
     else arreglo.close();
   });
   $('arreglo-cerrar').addEventListener('click', () => arreglo.close());
@@ -413,7 +509,7 @@ export function crearPanelSabotajes(ctx) {
         const ui = datosUi(n.activo.id);
         registrar(`😈 ${ui.victima}. ${textoAutor(e, n.activo)}`);
         avisar(`😈 ${ui.victima}. ${tx.aviso.pulsa}`, 6000);
-        sonido.efecto('campanilla');
+        sonido.efecto(ui.sonidoLlegada ?? 'risita');
       } else {
         const ui = datosUi(n.frustrado.id);
         const quien = n.frustrado.de === undefined ? tx.anonimo : tx.grabado(nombreDe(e, n.frustrado.de));
@@ -432,6 +528,7 @@ export function crearPanelSabotajes(ctx) {
     abrir,
     abrirPrueba,
     abrirArreglo,
+    jugarArreglo,
     puedeOfrecer,
     reiniciar,
     /** Se llama en cada fotograma: avisos nuevos, aviso del HUD y cuentas atrás. */
