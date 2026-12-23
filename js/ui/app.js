@@ -40,6 +40,9 @@ import { zonasDelLocal } from '../sim/plano.js';
 import { redDisponible, modoPrueba } from '../red/config.js';
 import { obtenerConexion, vuelveDeEntrar } from '../red/conexion.js';
 import { crearPartidaEnLinea, conPresencia } from '../red/enLinea.js';
+import { crearPanelExpulsion } from './panelExpulsion.js';
+import { motivoSinExpulsar, avisoFuera } from './textosExpulsion.js';
+import { esAnfitrion } from '../sim/expulsion.js';
 import { renderAmigos, peticionCrearCalle } from '../red/panelAmigos.js';
 import { crearChat } from '../red/chat.js';
 import { crearPanelChat } from './panelChat.js';
@@ -117,7 +120,14 @@ function olvidarInvitacion() {
 
 // ---------- ¿Solitario o calle con amigos? ----------
 const CLAVE_MODO = 'la-calle:modo'; // calle con amigos en la que se juega ({ id, nombre, codigo, indice }); sin ella, solitario
+const CLAVE_AVISO_SALIDA = 'la-calle:aviso-salida'; // en sessionStorage: por qué has vuelto a tu partida, para contarlo tras recargar
 const avisosInicio = [];
+let avisoSalida = null; // «Has salido de la calle» o «El anfitrión te ha sacado…»: además del registro, se avisa bien visible
+try {
+  avisoSalida = sessionStorage.getItem(CLAVE_AVISO_SALIDA);
+  sessionStorage.removeItem(CLAVE_AVISO_SALIDA);
+} catch { /* sin sessionStorage: no se cuenta */ }
+if (avisoSalida) avisosInicio.push(avisoSalida);
 let enLinea = null; // partida en una calle con amigos (js/red/enLinea.js)
 let chat = null; // chat de esa calle (js/red/chat.js); null en solitario
 let estado = null;
@@ -142,10 +152,15 @@ if (calleGuardada) {
   // La primera vez se espera al servidor (como mucho unos segundos); si no contesta, se juega con lo guardado.
   const r = await Promise.race([enLinea.sincronizar(), new Promise((res) => setTimeout(() => res(null), 12000))]);
   if (r?.estado) estado = r.estado;
+  if (r?.fuera) { // ya no es de esta calle: se olvida y se sigue en solitario
+    estado = null;
+    avisoSalida = avisoFuera(r.fuera, calleGuardada.nombre);
+    try { almacen.removeItem(CLAVE_MODO); } catch { /* da igual */ }
+  }
   for (const x of r?.rechazadas ?? []) avisosInicio.push(`⚠️ El servidor no aceptó un cambio: ${x.motivo}`);
   if (!estado) {
     enLinea = null;
-    avisosInicio.push(`No se pudo entrar en la calle «${calleGuardada.nombre}» (${r?.error ?? 'el servidor no responde'}). Juegas en solitario.`);
+    avisosInicio.push(r?.fuera ? avisoSalida : `No se pudo entrar en la calle «${calleGuardada.nombre}» (${r?.error ?? 'el servidor no responde'}). Juegas en solitario.`);
   } else if (!r?.ok) {
     avisosInicio.push(`Sin conexión con la calle (${r?.error ?? 'el servidor no responde'}): juegas con lo último que viste y tus cambios se enviarán luego.`);
   }
@@ -487,10 +502,10 @@ const servidorSinSabotajes = (info) => Number.isInteger(info?.versionServidor) &
 /** ¿Ha dicho el servidor que no conoce esa acción? (solo se sabe tras intentarla) */
 const noConoce = (info, tipo) => Boolean(info?.accionesDesconocidas?.includes(tipo));
 
-/** Lo que la pestaña Calle y Local necesitan saber de la red para los sabotajes (js/ui/paneles.js). */
+/** Lo que la pestaña Calle y Local necesitan saber de la red para los sabotajes y para quitar gente (js/ui/paneles.js). */
 function opcionesSabotaje() {
   const info = enLinea?.info();
-  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion') };
+  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinExpulsar: motivoSinExpulsar(info) };
 }
 
 function renderPanel(forzar = false) {
@@ -771,6 +786,7 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'reclamarDiaria') ejecutar({ tipo: 'reclamarDiaria', id });
   else if (accion === 'comprarDefensa') ejecutar({ tipo: 'comprarDefensa', id });
   else if (accion === 'reglaSabotajes') cambiarReglaSabotajes(b.dataset.valor === 'si');
+  else if (accion === 'salirCalle') expulsion.salir();
   else if (accion === 'cederAnfitrion') anfitrion?.abrir();
   else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' });
   else if (accion === 'jugarArreglo') sabotajes.jugarArreglo(); // el minijuego de arreglo (gratis); la reseña falsa se desmiente también desde Opiniones
@@ -882,6 +898,8 @@ $('contenido').addEventListener('click', (ev) => {
   if (broma) { if (!broma.disabled) sabotajes?.abrir(Number(broma.dataset.broma)); return; }
   const vecino = ev.target.closest('button[data-vecino]');
   if (vecino) { vecinos?.abrir(Number(vecino.dataset.vecino)); return; }
+  const quitar = ev.target.closest('button[data-quitar]');
+  if (quitar) { if (!quitar.disabled) expulsion.quitar(Number(quitar.dataset.quitar)); return; }
   const fila = ev.target.closest('.fila-local');
   if (!fila) return;
   localElegido = Number(fila.dataset.local);
@@ -1302,10 +1320,47 @@ function avisarServidorAntiguo() {
   registrar(T.servidorAntiguo);
 }
 
+/**
+ * Ya no eres de la calle (te han quitado o te has ido): se olvida y se recarga en tu partida en solitario, con un aviso. La
+ * partida en línea ya no guarda nada (js/red/enLinea.js), así que la copia de la calle no puede pisar la de solitario.
+ */
+let abandonando = false;
+function abandonarCalle(motivo) {
+  if (abandonando) return;
+  abandonando = true;
+  clearTimeout(temporizadorSync);
+  clearTimeout(temporizadorChat);
+  try {
+    almacen.removeItem(CLAVE_MODO);
+    sessionStorage.setItem(CLAVE_AVISO_SALIDA, avisoFuera(motivo, calleGuardada.nombre));
+  } catch { /* sin espacio: se vuelve sin aviso */ }
+  location.reload();
+}
+
+const expulsion = crearPanelExpulsion({
+  $,
+  leerEstado: () => estado,
+  partida: () => (sesionDev.activa() ? null : enLinea),
+  avisar,
+  alQuitar: (nombre) => {
+    const texto = T.expulsion.quitar.hecho(nombre);
+    registrar(texto);
+    avisar(texto, 4000);
+    conexionCalle?.avisarCalle?.(calleGuardada.id); // que quien ya no está, y los demás, lo vean enseguida
+    sincronizarAhora();
+  },
+  alSalir: async (motivo) => {
+    // Al recargar se corta el canal: un momento para que salga el aviso a los vecinos.
+    if (motivo === 'salida') await Promise.race([conexionCalle?.avisarCalle?.(calleGuardada.id), new Promise((res) => setTimeout(res, 600))]);
+    abandonarCalle(motivo);
+  },
+});
+
 async function sincronizarAhora() {
   clearTimeout(temporizadorSync);
   if (!enLinea) return;
   const r = await enLinea.sincronizar(() => actualizarIndicadorRed('Poniendo la calle al día…'));
+  if (r.fuera) { abandonarCalle(r.fuera); return; } // sin reprogramar nada: ya no eres de esta calle
   if (r.estado) {
     const diaAntes = diaDeIntervalo(estado.intervalo - 1);
     estado = r.estado;
@@ -1386,6 +1441,7 @@ function infoAmigos() {
     prueba: modoPrueba,
     actual: enLinea ? calleGuardada : null,
     estadoRed: enLinea ? enLinea.info() : null,
+    salirCalle: enLinea && !esAnfitrion(estado, estado.jugador) ? { sinExpulsar: motivoSinExpulsar(enLinea.info()) } : null,
     nombreLocal: local().nombre,
     invitacion: leerInvitacion(),
   };
@@ -1836,6 +1892,7 @@ guardarAhora();
 actualizarEdicion();
 actualizarIndicadorRed();
 renderPanel(true);
+if (avisoSalida) avisar(avisoSalida, 8000);
 requestAnimationFrame(fotograma);
 // Al volver de entrar con el enlace o con Google, o al llegar con un enlace de invitación: abrir la pestaña
 // Amigos (y que Supabase recoja la sesión). Con invitación, el código ya va puesto en «Unirte con un código».

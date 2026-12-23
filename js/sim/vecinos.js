@@ -217,3 +217,25 @@ export function alianza(local, { paso, objetivo } = {}, contexto = {}) {
   estado.barrio.alianzas = [...enPie, { a: objetivo, b: indice, desde: i, fin: null }];
   return null;
 }
+
+// ---------- Alguien deja la calle ----------
+
+/**
+ * El jugador del local k se va (expulsion.js): se acaban sus alianzas y las propuestas que esperaban su respuesta, sin esperas
+ * para el otro, y nadie guarda ya nada que apunte a su sitio, que será de otro (`null`: alguien que ya no está). Muta el estado.
+ */
+export function olvidarEnVecindad(estado, k) {
+  const { alianzas } = estado.barrio;
+  if (alianzas) estado.barrio.alianzas = alianzas.filter((x) => x.a !== k && x.b !== k);
+  estado.locales.forEach((l, n) => {
+    const v = l.vecindad;
+    if (n === k || !v) return;
+    if (v.propuesta?.a === k) {
+      delete v.propuesta;
+      delete v.propuso;
+    }
+    if (v.rechazo?.a === k) delete v.rechazo;
+    if (v.recomienda?.a === k) v.recomienda.a = null; // lo que atrae de más, y la espera, siguen su curso
+    if (v.recomendado?.por === k) v.recomendado.por = null;
+  });
+}

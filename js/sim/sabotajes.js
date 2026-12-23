@@ -464,6 +464,32 @@ export function configurarCalle(local, { sabotajes } = {}, { estado, indice, int
   return null;
 }
 
+// ---------- Alguien deja la calle ----------
+
+/**
+ * El jugador del local k se va (expulsion.js): se retiran las bromas suyas que sigan activas en otros locales y nadie guarda ya
+ * nada que apunte a su sitio, que será de otro (`null`: alguien que ya no está). Su propio local lo cambia quien llama. Muta
+ * el estado.
+ */
+export function olvidarEnSabotajes(estado, k, i) {
+  const suyas = estado.locales[k]?.sabotajes?.enviados ?? [];
+  estado.locales.forEach((l, n) => {
+    if (n === k || l.bot || !l.sabotajes) return;
+    asegurarSabotajes(l);
+    const activo = sabotajeActivo(l);
+    if (activo && (activo.de === k || suyas.some((e) => e.a === n && e.id === activo.id && e.intervalo === activo.inicio))) {
+      cerrarSabotaje(l, i, 'retirado');
+    }
+    const { recibidos, enviados } = l.sabotajes;
+    for (const r of recibidos) {
+      if (r.de === k) r.de = null;
+      if (r.ayuda === k) r.ayuda = null;
+    }
+    for (const e of enviados) if (e.a === k) e.a = null;
+    l.sabotajes.revanchas = l.sabotajes.revanchas.filter((r) => r.contra !== k);
+  });
+}
+
 // ---------- Anonimato ----------
 
 const sinAutor = ({ de, ...resto }) => resto;

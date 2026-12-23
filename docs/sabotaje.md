@@ -126,7 +126,7 @@ bar no tiene esa misión: 500 es una estimación):
 
 ### 2.5 Encender y apagar: el anfitrión
 
-Quien crea la calle ocupa siempre el índice 0 (`crear` en `servidor/sync.js`) y nadie puede dejar una calle, así que empieza siendo el
+Quien crea la calle ocupa siempre el índice 0 (`crear` en `servidor/sync.js`) y los demás pueden irse y quitarlos (sección 18), así que empieza siendo el
 anfitrión, sin columnas nuevas. **Desde la 0.32.1 puede ceder el puesto** a otro jugador (sección 17): quién lo es lo dice siempre
 `anfitrionDe(estado)` (`js/sim/anfitrion.js`), nunca `indice === 0`.
 
@@ -889,3 +889,49 @@ a una función anterior a la 0.32.1**, el anfitrión sería otra vez el local 0 
 
 **Sin comprobar con ejecución:** los tests no se han lanzado con el resto de la batería, nadie ha visto todavía la interfaz y el SQL de `docs/supabase.md` no se ha ejecutado. La huella del
 motor sí: los 34 escenarios de antes dan el mismo hash que `main` (0.32.0), y hay dos nuevos, `anfitrion-motor` y `anfitrion-servidor`.
+
+## 18. Quitar gente de la calle (0.39.2)
+
+El anfitrión puede quitar a una persona de su calle y los demás pueden irse. Lo que le pasa a la calle está en `js/sim/expulsion.js`; quién puede,
+en `expulsar` (`servidor/sync.js`); la interfaz, en `js/ui/panelExpulsion.js`, `js/ui/textosExpulsion.js` y `js/ui/paneles.js`; las pruebas, en
+`tests/expulsion.test.js`. Cómo se usa y qué hacer en una emergencia: `docs/supabase.md`.
+
+**Servidor**
+
+- **Operación aparte**, `{ op: 'expulsar', calle, objetivo, nombre? }`, y no una acción de `sincronizar`: cambia los miembros, no solo la partida. Con uno
+  mismo de objetivo es «Salir de la calle».
+- **Quién:** el anfitrión, a cualquier otra persona, esté conectada o no. Lo decide `esAnfitrion(estado, indice)`, el **único sitio que hay que
+  cambiar** cuando el puesto se pueda ceder (hoy, el índice 0). El anfitrión no puede salir sin cederlo.
+- **Las dos cosas o ninguna:** `quitarMiembro` (en los dos almacenes) guarda el estado y borra al miembro a la vez, con el control de versión de siempre.
+- **`sincronizar` lee el estado antes de comprobar que sigues siendo miembro**, y lo repite en cada reintento. Al revés, una sincronización a medias de
+  quien acaban de quitar volvería a abrir su local, sin miembro, en un sitio que ya es de otro.
+- **Repetir es seguro:** si el sitio ya se dejó, responde bien (`yaEstaba`) sin tocar nada. `nombre` es el del local que veía el anfitrión: si ya se
+  llama de otra manera se rechaza, para no quitar a quien acaba de llegar. También arregla un local sin miembro.
+
+**El vecino que queda**
+
+- Nuevo de verdad (`crearBots`), con la semilla de la partida, el sitio y el intervalo: un nombre que no lleve nadie en la calle, tampoco quien se va, y otra
+  estrategia que las demás si puede ser. **Siempre un restaurante**, aunque el local fuera un comercio: lo son todos los vecinos de una calle.
+- Al no haber invertido nada, es el primero que `huecoLibre` da a quien se une.
+
+**Lo que tenía a medias con los demás**
+
+- **Alianzas y propuestas:** se acaban en el acto, sin preaviso ni esperas para el otro. Las esperas que alguien ya tuviera por algo suyo siguen.
+- **Bromas:** la que tuviera su local desaparece con él; las que hubiera puesto en otros se cierran como `'retirado'`. *Coste:* si se retira una broma
+  justo cuando alguien se va, se puede deducir de quién era. Se acepta porque ya no está.
+- **Recomendaciones:** lo que atrae de más sigue hasta que acabe.
+- **Nadie guarda nada que apunte a su índice**, que será de otra persona: `de`, `ayuda`, `a` y `por` pasan a `null` («un vecino»), y las revanchas y los «no»
+  contra él se borran.
+- **Novedades:** entrada nueva `{ tipo: 'salida', nombre }`: «X ha dejado la calle», igual si lo quitan que si se va. Las que ya había de él se quedan con su
+  nombre (`nombre`, `nombreCon`): si no, parecerían del vecino nuevo. Todo es opcional: el estado sigue en la v14.
+
+**Navegador**
+
+- A quien ya no es miembro el servidor le responde 403 «No juegas en esta calle.». Con ese texto exacto (no con cualquier 403), `enLinea.js` olvida su cola y
+  su copia, no vuelve a llamar y la página se recarga en solitario con un aviso. Si salió desde otro dispositivo le llega lo mismo, y el aviso lo dice.
+- Servidor sin actualizar: como en la sección 15, no se añade nada a la respuesta de `sync`. Al primer «Operación desconocida.» se explica y se apagan los
+  botones hasta recargar.
+- **No es un veto:** con el código se puede volver. Si hace falta, el siguiente paso sería poder cambiar el código de la calle.
+
+**Sin comprobar con ejecución:** la suite de pruebas no se ha lanzado, el SQL de `quitarMiembro` no se ha probado contra Postgres y nadie ha visto todavía la interfaz. Sí se
+comparó la huella del motor: los escenarios de antes dan el mismo hash.

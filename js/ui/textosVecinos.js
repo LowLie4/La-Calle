@@ -72,7 +72,7 @@ export function explicarMotivoVecino(motivo) {
 
 /** Texto de una novedad de buen vecino, o null si la entrada no es de esos tipos. `nombre` es el local de quien la hizo. */
 export function textoNovedadVecinos(estado, r, nombre) {
-  const otro = nombreDe(estado, r?.con);
+  const otro = r?.nombreCon ?? nombreDe(estado, r?.con); // nombreCon: el de alguien que ya dejó la calle
   if (r?.tipo === 'mano') return tx.novedades.mano(nombre, otro, datosUi(r.id)?.nombre.toLowerCase() ?? null);
   if (r?.tipo === 'recomendacion') return tx.novedades.recomendacion(nombre, otro);
   if (r?.tipo === 'alianza') return tx.novedades.alianza(nombre, otro);
@@ -103,7 +103,7 @@ export function avisosDeVecinos(estado) {
     if (r.ayuda !== undefined) lista.push({ clave: `mano:${r.uid}:${r.fin}`, intervalo: r.fin, texto: tx.avisos.mano(nombreDe(estado, r.ayuda)), sonido: 'mision' });
   }
   const rec = mio.vecindad?.recomendado;
-  if (rec) lista.push({ clave: `rec:${rec.por}:${rec.intervalo}`, intervalo: rec.intervalo, texto: tx.avisos.recomendado(nombreDe(estado, rec.por)), sonido: 'mision' });
+  if (rec && rec.por !== null) lista.push({ clave: `rec:${rec.por}:${rec.intervalo}`, intervalo: rec.intervalo, texto: tx.avisos.recomendado(nombreDe(estado, rec.por)), sonido: 'mision' });
   const no = mio.vecindad?.rechazo;
   if (no) lista.push({ clave: `no:${no.a}:${no.intervalo}`, intervalo: no.intervalo, texto: tx.avisos.rechazo(nombreDe(estado, no.a)), sonido: 'campanilla' });
   estado.locales.forEach((l, k) => {

@@ -414,6 +414,11 @@ y pide contraseña.
   del día y la **de carrera** (categoría y lo ingresado en todos tus locales), y puedes **ver por dentro** el local
   de cualquier vecino o amigo (solo mirar; Esc para volver). Los cambios de los demás llegan al momento (Supabase
   Realtime) y, si no, cada 8 segundos.
+- **Quitar a alguien o irse:** el anfitrión (quien creó la calle) puede **quitar de la calle** a otra persona desde la pestaña Calle, y los
+  demás pueden **salir de la calle** (pestañas Calle y Amigos), siempre con confirmación. Su local pasa a ser un vecino automático nuevo y
+  ese sitio lo ocupa la siguiente persona que se una. Quien sale vuelve a su partida en solitario y puede unirse otra vez con el código,
+  desde cero. El anfitrión no puede salir sin ceder antes el puesto. Hace falta desplegar la función `sync` de la 0.39.2
+  ([`docs/supabase.md`](docs/supabase.md)).
 - En cada calle llevas un restaurante nuevo; tu partida en solitario se queda como está y puedes volver a ella.
 - Tu navegador va por delante (las compras se ven al momento) y manda cada cambio con la hora en que lo hiciste.
   El servidor lo rehace con la misma simulación: si algo no cuadra (dinero inventado, una compra imposible),
@@ -670,6 +675,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
     `local.sabotajes` y `local.defensas`, v13): reglas, efectos, precios y lo que se oculta a los demás (`vistaParaVecino`).
   - `vecinos.js` y `datos/vecinos.js`: acciones de buen vecino (recomendar y alianza; echar una mano está en `sabotajes.js`). Estado opcional
     `barrio.alianzas` y `local.vecindad`, sin subir la versión.
+  - `expulsion.js`: quitar a alguien de una calle o salir de ella (su local pasa a ser un vecino automático) y quién es el anfitrión (`esAnfitrion`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
   - `botsComercio.js` y `datos/comercio/bots.js`: lo mismo para los vecinos que se pasan al comercio.
 - `js/ui/minijuegos/arreglos/`: minijuegos de arreglo de los sabotajes (registro `ARREGLOS_UI`, aparte del de las bolitas; `limpieza`, `espantar`, `desmentir`, `rueda` y `cables`,
@@ -679,14 +685,14 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
 - `js/ui/panelSabotajes.js` y `js/ui/textosSabotajes.js`: interfaz de los sabotajes (diálogo de sabotear, aviso y arreglo de la víctima;
   los textos puros, motivos de rechazo y novedades, comprobados en `tests/sabotajeUi.test.js`). La reseña falsa sale de la semilla
   en `js/ui/textosResenas.js` (`resenaFalsa`). `js/ui/panelVecinos.js` y `js/ui/textosVecinos.js`: el diálogo «Buen vecino» y sus textos
-  (`tests/buenVecino.test.js`).
+  (`tests/buenVecino.test.js`). `js/ui/panelExpulsion.js` y `js/ui/textosExpulsion.js`: el diálogo de quitar de la calle o salir (`tests/expulsion.test.js`).
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/dev/` y `js/ui/desarrollador.js`: modo desarrollador (partida de pruebas aparte con contraseña; ver su sección).
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
   con el servidor de prueba (`servidorPrueba.js`, solo en desarrollo con `?red-prueba`), la partida en línea con
   su cola de acciones y la conciliación con el servidor (`enLinea.js`), la pestaña Amigos (`panelAmigos.js`) y el
   chat de calle (`chat.js`: mensajes y no leídos; la pestaña está en `js/ui/panelChat.js`).
-- `servidor/`: núcleo del servidor, en JavaScript puro: `sync.js` (crear, unirse, sincronizar; rehace las acciones
+- `servidor/`: núcleo del servidor, en JavaScript puro: `sync.js` (crear, unirse, sincronizar, expulsar; rehace las acciones
   y rechaza las que no valen; también `enviarMensaje` y `listarMensajes` del chat), `textoMensaje.js` (reglas del
   texto de un mensaje, compartidas con el navegador) y `almacenPostgres.js` (lo guarda en Postgres).
 - `supabase/`: `migrations/` (tablas, RLS y funciones; los cambios de base de datos van siempre en migraciones nuevas),
@@ -706,7 +712,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   `la-calle:tutorial` (progreso del tutorial), `la-calle:sonido` (silencio y volúmenes),
   `la-calle:minijuegos` (minijuegos de ayuda: `si` o `no`), `la-calle:desarrollo` (partida de pruebas del modo desarrollador),
   `la-calle:dev-clave` (hash de su contraseña) y `la-calle:dev-intentos` (espera tras fallar), `la-calle:modo` (calle con amigos en la que juegas), `la-calle:calle:<id>` (copia de cada calle con los cambios
-  aún sin enviar) y `la-calle:chat-leido:<id de calle>` (último mensaje del chat que viste). No se renombran.
+  aún sin enviar) y `la-calle:chat-leido:<id de calle>` (último mensaje del chat que viste). En `sessionStorage`, `la-calle:aviso-salida` (por qué has dejado una calle, para contártelo tras recargar). No se renombran.
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
 - `js/ui/dispositivo.js`: detección de móvil/tableta/escritorio y del modo de controles; `js/ui/instalacion.js`: botón de instalar, registro del service worker y aviso de versión nueva.

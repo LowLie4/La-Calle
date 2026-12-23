@@ -19,10 +19,10 @@
 // ausencias en solitario; una calle con amigos a través del servidor; partidas v1 migradas; locales con la línea sin
 // poner o desconocida, y las funciones del motor llamadas una a una sobre esos estados. Los escenarios `sabotajes-*` solo
 // existen si el código que se mide tiene js/sim/sabotajes.js; los `vecinos-*`, si tiene js/sim/vecinos.js; los `anfitrion-*`, si tiene
-// js/sim/anfitrion.js; los `comercio-*` (tiendas solas, una calle mixta y otra a través del servidor), si tiene
-// js/sim/negocios/comercio.js; y los `puerta-*` (el paso de una línea a otra), si deja elegirla al prestigiar: con uno anterior,
-// salen como «no aplicable». `minijuegos-comercio` (los cuatro minijuegos propios del comercio, 0.37.0), solo con código que
-// los tenga. `bots-comercio-*` (los vecinos que se pasan al comercio), igual.
+// js/sim/anfitrion.js; los `expulsion-*`, si tiene js/sim/expulsion.js; los `comercio-*` (tiendas solas, una calle mixta y otra a través
+// del servidor), si tiene js/sim/negocios/comercio.js; y los `puerta-*` (el paso de una línea a otra), si deja elegirla al prestigiar:
+// con uno anterior, salen como «no aplicable». `minijuegos-comercio` (los cuatro minijuegos propios del comercio, 0.37.0), solo con
+// código que los tenga. `bots-comercio-*` (los vecinos que se pasan al comercio), igual.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -87,6 +87,7 @@ export async function cargarCodigo(raiz) {
   }
   if (existsSync(join(raiz, 'js/sim/vecinos.js'))) Object.assign(modulos, { vecinos: 'js/sim/vecinos.js', dVecinos: 'js/sim/datos/vecinos.js' }); // desde la 0.32.0
   if (existsSync(join(raiz, 'js/sim/anfitrion.js'))) modulos.anfitrion = 'js/sim/anfitrion.js'; // desde la 0.32.1
+  if (existsSync(join(raiz, 'js/sim/expulsion.js'))) modulos.expulsion = 'js/sim/expulsion.js'; // desde la 0.32.3
   if (existsSync(join(raiz, 'js/sim/negocios/comercio.js'))) { // desde la 0.30.0
     Object.assign(modulos, { comercio: 'js/sim/negocios/comercio.js', dNegocios: 'js/sim/datos/negocios.js' });
   }
@@ -503,6 +504,56 @@ ESCENARIOS['anfitrion-servidor'] = async (m, observar) => {
   observar('estado final', almacen.calles.get(calle).estado);
 };
 
+// Quitar gente de la calle a través del servidor: seis personas que juegan, se gastan bromas y se alían; el anfitrión quita a
+// alguien, otros se van solos y otros llegan a su sitio, con peticiones que valen y que no.
+for (const semilla of [81, 82]) {
+  ESCENARIOS[`expulsion-servidor-s${semilla}`] = async (m, observar) => {
+    const almacen = m.servidor.crearAlmacenMemoria();
+    const azar = azarDe(semilla);
+    const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+    let t = m.tiempo.EPOCA_MS + 360 * 24 * 3600000;
+    const crear = await m.servidor.atender(almacen, 'u0', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa u0', bots: semilla % 3, sabotajes: true }, t, semilla);
+    const calle = crear.calle.id;
+    const pedir = async (usuario, peticion) => {
+      try {
+        const { calle: c, ...r } = await m.servidor.atender(almacen, usuario, peticion, t);
+        return { ...r, indice: c.indice }; // sin el código de la calle, que es al azar
+      } catch (e) {
+        if (!e.estadoHttp) throw e;
+        return { error: e.message, estadoHttp: e.estadoHttp };
+      }
+    };
+    const cuenta = {};
+    for (let k = 0; k < 500; k++) {
+      t += elegir([20000, 180000, 900000, 3700000]);
+      const miembros = await almacen.miembros(calle);
+      const { usuario: u, indice } = elegir(miembros);
+      const ahora = m.tiempo.intervaloDesdeMs(t);
+      const objetivo = elegir([0, 1, 2, 3, 4, 5]);
+      const estado = almacen.calles.get(calle).estado;
+      let peticion = { op: 'sincronizar', calle, presente: azar() < 0.9, acciones: [
+        { tipo: 'comprarMejora', id: elegir(m.dMejoras.IDS_MEJORAS) },
+        elegir([
+          { tipo: 'sabotear', objetivo, sabotaje: elegir(m.dSabotajes.IDS_SABOTAJES) }, { tipo: 'recomendar', objetivo },
+          { tipo: 'alianza', paso: 'proponer', objetivo }, { tipo: 'alianza', paso: 'aceptar', objetivo },
+        ]),
+      ].map((accion) => ({ intervalo: ahora, accion })) };
+      let quien = u;
+      const que = azar();
+      if (que < 0.12) { quien = `u${elegir([1, 2, 3, 4, 5, 6, 7, 8, 9])}`; peticion = { op: 'unirse', codigo: crear.calle.codigo, nombreLocal: `Bar ${quien}` }; }
+      else if (que < 0.18) { quien = 'u0'; peticion = { op: 'expulsar', calle, objetivo, nombre: elegir([undefined, estado.locales[objetivo]?.nombre, 'Otro']) }; }
+      else if (que < 0.2) peticion = { op: 'expulsar', calle, objetivo: indice };
+      else if (que < 0.22) peticion = { op: 'expulsar', calle, objetivo: elegir([objetivo, -1, 9, '2', null]) };
+      const r = await pedir(quien, peticion);
+      const clave = `${peticion.op} ${r.error ?? (r.salida ? 'salida' : r.yaEstaba ? 'ya estaba' : 'bien')}`;
+      cuenta[clave] = (cuenta[clave] ?? 0) + 1;
+      observar(`${k} ${quien} ${peticion.op}`, r);
+    }
+    observar('final', cuenta);
+    observar('estado final', almacen.calles.get(calle).estado);
+  };
+}
+
 // Comercio (docs/comercio.md): tiendas solas, todas las acciones, una calle mixta y otra a través del servidor.
 function nuevaTienda(m, semilla, bots) {
   return m.estado.crearEstado({ semilla, nombre: 'Tienda', ahoraMs: m.tiempo.EPOCA_MS, bots, linea: 'comercio' });
@@ -895,6 +946,7 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
     if (nombre.startsWith('vecinos-') && !m.vecinos) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene buen vecino)`); continue; }
     if (nombre === 'minijuegos-comercio' && !m.minijuegos.MINIJUEGOS?.reponer) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene los minijuegos del comercio)`); continue; }
     if (nombre.startsWith('anfitrion-') && !m.anfitrion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe ceder el anfitrión)`); continue; }
+    if (nombre.startsWith('expulsion-') && !m.expulsion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe quitar gente de la calle)`); continue; }
     if (nombre.startsWith('comercio-') && !m.comercio) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene comercios)`); continue; }
     if (nombre.startsWith('puerta-') && !m.prestigio.puedeElegirLinea) { console.log(`${nombre.padEnd(20)} no aplicable (este código no deja elegir línea al prestigiar)`); continue; }
     if (nombre.startsWith('bots-comercio-') && !m.bots.pasarAlComercio) { console.log(`${nombre.padEnd(20)} no aplicable (los vecinos de este código no abren comercios)`); continue; }
