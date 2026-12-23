@@ -20,6 +20,9 @@ import { IDS_ARBOL, IDS_MEJORAS_PRESTIGIO, IDS_RAMAS, MEJORAS_PRESTIGIO, COSTE_A
 import { aplicarApertura, motivoNoPrestigiar } from '../js/sim/prestigio.js';
 import { aplicarEnLocal } from '../js/sim/acciones.js';
 import { datosNegocio } from '../js/sim/datos/negocios.js';
+import { OBJETOS } from '../js/sim/datos/objetos.js';
+import { progresoMisiones } from '../js/sim/misiones.js';
+import { autocolocar } from '../js/sim/plano.js';
 import { EPOCA_MS, INTERVALOS_POR_DIA } from '../js/sim/tiempo.js';
 import { razonable } from './politicas.mjs';
 import { calleDeComercio } from './equilibrar-comercio.mjs';
@@ -41,6 +44,23 @@ function nodosDe(caso) {
   throw new Error(`Caso desconocido: ${caso}`);
 }
 
+/**
+ * El jugador automático a veces llena una zona y se queda para siempre sin sitio para el último mueble que piden las misiones
+ * (el segundo puesto del mercadillo). Una persona quitaría algo: cuando solo falta eso y no cabe, guarda y vende un mueble de ahí.
+ */
+export function desatascar(l) {
+  const { misiones } = datosNegocio(l).categorias[l.categoria ?? 0];
+  const progreso = progresoMisiones(l);
+  const faltan = misiones.filter((m, k) => !progreso[k].hecha);
+  if (!faltan.length || faltan.some((m) => m.tipo !== 'objetos' || autocolocar(l, m.objeto))) return;
+  const pedidos = new Set(misiones.filter((m) => m.tipo === 'objetos').map((m) => m.objeto));
+  const { zona } = OBJETOS[faltan[0].objeto];
+  const sobra = l.plano.objetos.findLast((o) => o.zona === zona && !pedidos.has(o.tipo));
+  if (!sobra) return;
+  aplicarEnLocal(l, { tipo: 'guardarObjeto', uid: sobra.uid });
+  aplicarEnLocal(l, { tipo: 'venderObjeto', objeto: sobra.tipo });
+}
+
 /** Juega una vuelta y devuelve los días que tarda en cumplir las misiones de la última categoría (null si no llega). */
 function vuelta({ semilla, caso, linea, vueltas }) {
   const e0 = linea === 'comercio' ? calleDeComercio({ semilla }) : crearEstado({ semilla, nombre: 'Jugador', ahoraMs: EPOCA_MS, bots: BOTS_POR_CALLE });
@@ -58,6 +78,7 @@ function vuelta({ semilla, caso, linea, vueltas }) {
     e = avanzar(e, e.intervalo + POR_HORA).estado;
     if (conMinijuegos) aplicarEnLocal(e.locales[0], { tipo: 'cobrarMinijuego', juego, resultado: 'perfecto' }, { intervalo: e.intervalo });
     e = razonable(e);
+    desatascar(e.locales[0]);
     if (motivoNoPrestigiar(e.locales[0]) === null) return (e.intervalo - inicio) / INTERVALOS_POR_DIA;
   }
   return null;

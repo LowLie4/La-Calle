@@ -3,7 +3,7 @@
 Las estrellas de prestigio 🌟 dejan de gastarse en una lista de 8 mejoras y pasan a un **árbol horizontal de 5 ramas y 30 nodos**. El diseño
 partía de `main` 0.26.0 (estado v12, motor por negocio); se ha programado sobre 0.39.4 (estado v14, con comercio, sabotajes y minijuegos).
 
-**Estado.** T1, el motor: hecho (0.40.0). Lo que se ha decidido al programarlo y lo que ha cambiado respecto al diseño está en la [sección 13](#13-decisiones-tomadas).
+**Estado.** T1, el motor (0.40.0), y T2, la vista (0.41.0): hechos. Lo que se ha decidido al programarlo y lo que ha cambiado respecto al diseño está en la [sección 13](#13-decisiones-tomadas).
 
 **Decidido por el usuario**
 
@@ -415,6 +415,42 @@ en la marisquería y un 4,9 % en el lujo (con el árbol viejo, 0,3 / 1,0 / 2,0 %
 
 **Bots:** no llevan prestigio, `bonoPrestigio` devuelve 0 y no gastan números nuevos del generador.
 
+### 5.9 Medido con el motor de verdad (0.41.0)
+
+`herramientas/medir-arbol.mjs`, semillas 1–8, dificultad del 12 %. Desde 0.26 han cambiado la decoración, la ausencia y los vecinos, así que las cifras no son las de 5.4 al decimal.
+
+| Restaurante | Días | % de la 1.ª | Rango |
+|---|---:|---:|---:|
+| Primera vuelta | 49,1 | 100 % | |
+| Sin gastar nada | 55,1 | 112 % | 109–117 |
+| Árbol viejo entero | 28,2 | 57 % | 55–59 |
+| **Árbol entero** | **21,7** | **44,3 %** | **43–46** |
+
+**Comercio.** Con las mismas cifras que en el restaurante, el árbol entero dejaba la vuelta en el **34 %** (30–37 con 16 semillas): vende mucho con poco margen, así que un punto
+de ingresos o de coste de la mercancía vale allí el triple. Las 8 de siempre ya lo dejaban en el 48 % y no se tocan. Por eso los nodos nuevos llevan `valoresComercio`, que es
+lo que enseña la ficha cuando estás en una tienda:
+
+| Nodo | Restaurante | Tienda | | Nodo | Restaurante | Tienda |
+|---|---|---|---|---|---|---|
+| `manos_rapidas` | 4 / 8 / 12 | 1 / 3 / 5 | | `equipo_fiel` | 6 / 12 / 20 | 3 / 6 / 10 |
+| `ruta_combinada` | 15 / 30 / 50 | 6 / 12 / 20 | | `casa_grande` | 4 | 1 |
+| `fuegos_vivos` | 5 / 10 / 15 | 2 / 4 / 6 | | `buen_trato` | 3 / 6 / 10 | 2 / 3 / 5 |
+| `sala_agil` | 3 / 6 / 10 | 1 / 2 / 4 | | `boca_a_boca` | 2 / 4 | 1 / 2 |
+| `equipo_de_oro` | 5 | 2 | | `leyenda` | 3 | 1 |
+| `buen_ojo` | 2 / 4 / 6 | 1 / 2 / 3 | | `decorador` | 10 / 20 / 30 | 5 / 10 / 15 |
+| `buen_genero` | 3 / 6 / 10 | 1 / 2 / 3 | | `buen_gusto` / `pieza_unica` | 5 / 10 / 15 · 20 / 40 | 2 / 4 / 6 · 10 / 20 |
+
+| Comercio (`LINEA=comercio`) | Días | % de la 1.ª | Rango |
+|---|---:|---:|---:|
+| Primera vuelta | 41,5 | 100 % | |
+| Sin gastar nada | 49,3 | 119 % | 113–131 |
+| Árbol viejo entero | 20,2 | 49 % | 43–53 |
+| Solo los nodos nuevos | 40,2 | 97 % | 85–105 |
+| **Árbol entero** | **17,2** | **41,5 %** | **38–47** |
+
+Cumple, pero **sin margen por abajo**: en el comercio no cabe ningún nodo de economía más. El jugador automático llenaba el mercadillo y se quedaba sin sitio para el segundo
+puesto en una de cada cuatro partidas; la herramienta ahora le hace guardar un mueble (`desatascar`), como haría una persona.
+
 ---
 
 ## 6. Reiniciar el árbol
@@ -564,7 +600,7 @@ La placa y el gorro los ven también los vecinos. La vista 2D no se amplía; com
 ## 9. Con otras fases
 
 - **Comercio.** `estadisticas` y `limites` de `negocios/comercio.js` leen los mismos canales (tabla 3.3). `ruta_combinada` encaja sin forzar: `ritmoReposicion` ya usa `factorDistancia`, se cambia por `factorRuta`.
-  `limite.cajas` no anda, así que ahí solo cuenta `servicio`. C2 debe repetir 5.4 con el súper; si se sale del 40–50 %, se ajustan los valores del comercio, no los del árbol.
+  `limite.cajas` no anda, así que ahí solo cuenta `servicio`. Con las mismas cifras que el restaurante se salía del 40–50 %, así que los nodos nuevos tienen allí las suyas (5.9).
 - **Sabotaje.** `persiana` se aplica al **recibir**: `queda = max(6, floor(dura × (100 − b) / 100))`, y después el antigrafiti. Solo acorta, así que el tope del 1 % de daño se mantiene. `vigilancia` entra en el
   precio de `comprarDefensa`. `buen_vecino` cambia los puntos que se suman, no el ritmo al que bajan: un ritmo distinto cambiaría de golpe la mala fama ya acumulada. El coste de sabotear sale de los ingresos, así que
   quien tiene más árbol paga más, y la regla de tamaño (`razon > 5`) protege al pequeño.
@@ -645,3 +681,13 @@ vuelta y un comodín) y los costes se quedan como estaban. Lo demás, al program
 - **El aspecto elegido se conserva** al repartir de nuevo aunque ya no se tenga el nodo; para volver a elegirlo sí hace falta. Los objetos comprados con rebaja se quedan, y venderlos nunca da beneficio (hay un test).
 - **Servidor sin desplegar:** la web lo sabe por `arbol: 1` en las respuestas de `sync`. Sin él, los 22 nodos nuevos y «Repartir de nuevo» salen apagados con «El servidor aún no se ha actualizado»; los 8 de siempre se compran igual.
 - **`herramientas/medir-arbol.mjs`** repite las medidas de la sección 5 con el motor de verdad: `node herramientas/medir-arbol.mjs 1,2,3,4,5,6,7,8 nada,viejo,entero` (también `@ramas`, `@nodos`, el nombre de una rama o de un nodo, y `LINEA=comercio`).
+
+**Vista (T2)** · `js/ui/arbol.js` (diálogo) y `js/ui/modeloArbol.js` (lo que enseña, sin DOM)
+
+- **«Qué te frena» mira la preparación media real** de la carta, y la pestaña Local también: antes usaba 8 minutos fijos. Si casi nadie se va sin ser atendido, dice que falta clientela y no marca ningún nodo.
+- **Se puede comprar estando de visita** en otro local: el árbol es de la persona y no toca ningún plano.
+- **Se abre en lo que ya se puede comprar**, empezando por lo que alivia el freno. En táctil se ajusta al ancho.
+- **Atajos dentro del árbol:** `+` y `−` cambian el tamaño, `0` lo ajusta al ancho y `T` lo cierra. Intro o Espacio llevan del nodo al botón de su ficha; Esc vuelve al nodo y, otra vez, cierra.
+- **La confirmación** de las mejoras de 3 estrellas o más se olvida a los 4 segundos o al elegir otro nodo.
+- **«Pronto»:** un nodo con `listo: false` sale rayado con «Muy pronto.». Desde T3 no queda ninguno, pero el mecanismo se conserva.
+- **En Misiones** la lista de tarjetas pasa a ser un botón al árbol y el resumen de lo que llevas.

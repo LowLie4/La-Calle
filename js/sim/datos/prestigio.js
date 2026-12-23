@@ -70,7 +70,9 @@ export const DIFICULTAD_MAX = 12;
 //   canales: qué suma en el motor (bonoPrestigio). Las 8 de siempre no llevan: el motor las lee por su id.
 //   sabotajes: solo sirve en calles con sabotajes. cosmetico: no cambia ninguna cifra.
 //   listo: false → aún no se puede comprar («Muy pronto»).
-//   comercio: icono, nombre o descripción que cambian en una tienda (hace lo mismo, con la misma cifra).
+//   comercio: icono, nombre o descripción que cambian en una tienda.
+//   valoresComercio: los valores en una tienda, si son otros. Allí se vende mucho con poco margen, así que cada punto se nota más:
+//   con las cifras del restaurante, una vuelta con el árbol entero se quedaba en el 34 % de la primera (docs/arbol-prestigio.md, 5.9).
 
 /** Ramas del árbol, en el orden en que se dibujan. Los ids no se renombran. */
 export const RAMAS = [
@@ -112,55 +114,55 @@ const LISTA = [
 
   // --- Servicio
   nodo('servicio', 1, 1, 'manos_rapidas', '🏃', 'Manos rápidas', 'Tus camareros van más ligeros: cada uno atiende a más gente.',
-    [1, 1, 2], [0, 4, 8, 12], { canales: ['servicio'], comercio: { descripcion: 'En las cajas se cobra más deprisa: cada una atiende a más gente.' } }),
+    [1, 1, 2], [0, 4, 8, 12], { canales: ['servicio'], valoresComercio: [0, 1, 3, 5], comercio: { descripcion: 'En las cajas se cobra más deprisa: cada una atiende a más gente.' } }),
   nodo('servicio', 2, 2, 'ruta_combinada', '🔁', 'Ruta combinada',
     'Llevan un plato, toman nota en la mesa de al lado y vuelven una sola vez. Cada camarero atiende a más gente, sobre todo si las mesas están lejos.',
     [1, 2, 2], [0, 15, 30, 50], {
-      canales: ['ruta'], exige: ['manos_rapidas', 1],
+      canales: ['ruta'], valoresComercio: [0, 6, 12, 20], exige: ['manos_rapidas', 1],
       comercio: { descripcion: 'Los reponedores llevan género de varias secciones en cada viaje: reponen más, sobre todo si la trastienda queda lejos.' },
     }),
   nodo('servicio', 1, 2, 'fuegos_vivos', '🔥', 'Fuegos vivos', 'La cocina prepara cada plato más deprisa.',
-    [1, 1, 2], [0, 5, 10, 15], { canales: ['produccion'], comercio: { icono: '📦', nombre: 'Baldas llenas', descripcion: 'Los reponedores colocan el género más deprisa.' } }),
+    [1, 1, 2], [0, 5, 10, 15], { canales: ['produccion'], valoresComercio: [0, 2, 4, 6], comercio: { icono: '📦', nombre: 'Baldas llenas', descripcion: 'Los reponedores colocan el género más deprisa.' } }),
   nodo('servicio', 3, 1, 'sala_agil', '🪑', 'Sala ágil', 'Las mesas se quedan libres antes: caben más clientes en las mismas sillas.',
     [1, 2, 2], [0, 3, 6, 10], {
-      canales: ['aforo'], exige: ['manos_rapidas', 2],
+      canales: ['aforo'], valoresComercio: [0, 1, 2, 4], exige: ['manos_rapidas', 2],
       comercio: { icono: '🧭', nombre: 'Pasillos ágiles', descripcion: 'La gente encuentra antes lo que busca: caben más clientes en los mismos pasillos.' },
     }),
   nodo('servicio', 1, 3, 'manitas', '🧤', 'Manitas', 'Más premio por cada minijuego de ayuda (los cobros al día siguen siendo los mismos).',
     [1, 1], [0, 25, 50], { canales: ['minijuegos'] }),
   nodo('servicio', 4, 1, 'equipo_de_oro', '🏅', 'Equipo de oro', 'Camareros, cocina y mesas rinden más. Y tus cocineros estrenan gorro dorado.',
     [3], [0, 5], {
-      canales: ['servicio', 'produccion', 'aforo'], exige: ['sala_agil', 2], enRama: 12,
+      canales: ['servicio', 'produccion', 'aforo'], valoresComercio: [0, 2], exige: ['sala_agil', 2], enRama: 12,
       comercio: { descripcion: 'Cajas, reposición y pasillos rinden más. Y en tus restaurantes, los cocineros llevan gorro dorado.' },
     }),
 
   // --- Negocio
   nodo('negocio', 2, 1, 'buen_ojo', '🧾', 'Buen ojo para la caja', 'Ingresas algo más por cada cliente.',
-    [1, 2, 3], [0, 2, 4, 6], { canales: ['ingresos'], exige: ['propinas', 2] }),
+    [1, 2, 3], [0, 2, 4, 6], { canales: ['ingresos'], valoresComercio: [0, 1, 2, 3], exige: ['propinas', 2] }),
   nodo('negocio', 2, 2, 'buen_genero', '🧺', 'Buen género', 'Los ingredientes de cada plato te salen más baratos.',
-    [1, 1, 2], [0, 3, 6, 10], { canales: ['genero'], exige: ['proveedores', 1], comercio: { descripcion: 'La mercancía que vendes te sale más barata.' } }),
+    [1, 1, 2], [0, 3, 6, 10], { canales: ['genero'], valoresComercio: [0, 1, 2, 3], exige: ['proveedores', 1], comercio: { descripcion: 'La mercancía que vendes te sale más barata.' } }),
   nodo('negocio', 2, 3, 'equipo_fiel', '🤲', 'Equipo fiel', 'Tu gente te sigue de un local a otro y cobra menos.',
-    [1, 1, 2], [0, 6, 12, 20], { canales: ['sueldos'], exige: ['ahorros', 2] }),
+    [1, 1, 2], [0, 6, 12, 20], { canales: ['sueldos'], valoresComercio: [0, 3, 6, 10], exige: ['ahorros', 2] }),
   nodo('negocio', 4, 1, 'casa_grande', '🏛️', 'Casa grande', 'Una casa con historia: ingresas más por cada cliente.',
-    [4], [0, 4], { canales: ['ingresos'], exige: ['buen_ojo', 2], enRama: 20 }),
+    [4], [0, 4], { canales: ['ingresos'], valoresComercio: [0, 1], exige: ['buen_ojo', 2], enRama: 20 }),
 
   // --- Clientela
   nodo('clientela', 2, 1, 'buen_trato', '😊', 'Buen trato', 'Los clientes salen más contentos: mejor valoración, mejores reseñas y más fama.',
-    [1, 2, 2], [0, 3, 6, 10], { canales: ['trato'], exige: ['fama_inicial', 1] }),
+    [1, 2, 2], [0, 3, 6, 10], { canales: ['trato'], valoresComercio: [0, 2, 3, 5], exige: ['fama_inicial', 1] }),
   nodo('clientela', 2, 2, 'boca_a_boca', '🗣️', 'Boca a boca', 'Unos se lo cuentan a otros: la fachada atrae a más paseantes.',
-    [1, 2], [0, 2, 4], { canales: ['atractivo'], exige: ['nombre_conocido', 2] }),
+    [1, 2], [0, 2, 4], { canales: ['atractivo'], valoresComercio: [0, 1, 2], exige: ['nombre_conocido', 2] }),
   nodo('clientela', 4, 1, 'leyenda', '👑', 'Leyenda del barrio', 'Vienen a verte a ti: más paseantes y mejor valoración.',
-    [3], [0, 3], { canales: ['atractivo', 'trato'], exige: ['buen_trato', 2], enRama: 14 }),
+    [3], [0, 3], { canales: ['atractivo', 'trato'], valoresComercio: [0, 1], exige: ['buen_trato', 2], enRama: 14 }),
 
   // --- Aspecto
   nodo('aspecto', 1, 1, 'decorador', '🛋️', 'Decorador', 'La decoración, los cambios de aspecto y el logo cuestan menos (los exclusivos, no).',
-    [1, 1, 1], [0, 10, 20, 30], { canales: ['decoracion'] }),
+    [1, 1, 1], [0, 10, 20, 30], { canales: ['decoracion'], valoresComercio: [0, 5, 10, 15] }),
   nodo('aspecto', 2, 1, 'buen_gusto', '🖼️', 'Buen gusto', 'Lo que decora tu local da más ambiente.',
-    [1, 1, 1], [0, 5, 10, 15], { canales: ['ambiente'], exige: ['decorador', 1] }),
+    [1, 1, 1], [0, 5, 10, 15], { canales: ['ambiente'], valoresComercio: [0, 2, 4, 6], exige: ['decorador', 1] }),
   nodo('aspecto', 1, 2, 'coleccion', '🗝️', 'Colección', 'Abre dos opciones de aspecto por nivel, para siempre: uniformes de gala, el interior de palacio y la fachada de bulevar. Solo cambian cómo se ve.',
     [1, 1, 1], [0, 2, 4, 6], { cosmetico: true, listo: false }),
   nodo('aspecto', 2, 2, 'pieza_unica', '💎', 'Pieza única', 'Los cinco objetos exclusivos del prestigio cuestan menos.',
-    [1, 1], [0, 20, 40], { canales: ['exclusivos'], exige: ['coleccion', 1] }),
+    [1, 1], [0, 20, 40], { canales: ['exclusivos'], valoresComercio: [0, 10, 20], exige: ['coleccion', 1] }),
   nodo('aspecto', 4, 1, 'placa_oro', '🏆', 'Placa de oro', 'Una placa dorada en tu fachada con los negocios que has abierto. La ve toda la calle.',
     [2], [0, 1], { cosmetico: true, listo: false, exige: ['buen_gusto', 2], enRama: 7 }),
 
@@ -198,6 +200,12 @@ export function costeNodo(id, niveles = Infinity) {
 /** Estrellas que cuesta el árbol entero. */
 export const COSTE_ARBOL = IDS_ARBOL.reduce((t, id) => t + costeNodo(id), 0);
 
+/** Lo que da cada nivel de un nodo en una línea de negocio (índice: el nivel). */
+export function valoresNodo(id, linea = LINEA_RESTAURANTE) {
+  const m = MEJORAS_PRESTIGIO[id];
+  return (linea === LINEA_COMERCIO && m.valoresComercio) || m.valores;
+}
+
 /** Icono, nombre y descripción de un nodo en una línea de negocio (sin línea, la del restaurante). */
 export function textosMejoraPrestigio(id, linea = LINEA_RESTAURANTE) {
   const { icono, nombre, descripcion, comercio } = MEJORAS_PRESTIGIO[id];
@@ -227,9 +235,9 @@ export function nivelPrestigio(local, id) {
   return Math.min(n, m.max);
 }
 
-/** Lo que da ahora la mejora permanente `id` (su valor del nivel comprado; 0 sin ella). */
+/** Lo que da ahora en este local la mejora permanente `id` (el valor del nivel comprado en su línea; 0 sin ella). */
 export function valorPrestigio(local, id) {
-  return MEJORAS_PRESTIGIO[id].valores[nivelPrestigio(local, id)];
+  return valoresNodo(id, lineaDe(local))[nivelPrestigio(local, id)];
 }
 
 /**

@@ -1,7 +1,21 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.40.0';
+export const VERSION = '0.41.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.41.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'El árbol de habilidades ya se puede abrir y comprar: pulsa 🌟 junto al nombre del local, la tecla T o «Abrir el árbol» en Misiones. Cinco ramas de izquierda a derecha, con las líneas de lo que pide cada mejora.',
+      'La ficha de cada mejora dice lo que da ahora, lo que daría el siguiente nivel y qué cambia en tu local («Camareros: 10,6 → 11,9 clientes cada 5 min»). Las que cuestan 3 estrellas o más piden un segundo toque.',
+      '«Ahora te frena…»: el árbol mira tu local y marca con 💡 las mejoras que alivian lo que te está frenando.',
+      '«Repartir de nuevo» devuelve todas las estrellas gastadas: gratis al terminar cada vuelta, y una vez en mitad de una.',
+      'Se maneja con el ratón (arrastrando el fondo), con las flechas del teclado o con el dedo, a tres tamaños. El 🌟 de arriba lleva un punto cuando hay algo a tu alcance.',
+      'Los consejos ya no piden contratar a otro camarero si tienes todos los de tu categoría: dicen qué hacer entonces. Y en Local, los límites usan el tiempo de preparación real de tu carta.',
+      'En una tienda las mejoras nuevas llevan cifras más pequeñas que en un restaurante: con márgenes tan ajustados, cada punto se nota más. El ritmo de las vueltas queda igual en los dos negocios.',
+      '«Colección» y «Placa de oro» llegan en la próxima versión.',
+    ],
+  },
   {
     version: '0.40.0',
     fecha: '2026-12-23',

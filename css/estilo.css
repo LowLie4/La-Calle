@@ -78,6 +78,12 @@ input, select, textarea { user-select: text; }
 .insignia-prestigio[hidden] { display: none; }
 .insignia-prestigio:hover, .insignia-prestigio:focus-visible { filter: brightness(1.1); }
 body.tactil .insignia-prestigio { min-height: 2.75rem; }
+/* Un punto cuando hay algo del árbol que ya se puede comprar. */
+.insignia-prestigio { position: relative; }
+.insignia-prestigio.con-punto::after, .abrir-arbol.con-punto::after {
+  content: ""; position: absolute; top: -0.25rem; right: -0.1rem; width: 0.8rem; height: 0.8rem; border-radius: 50%;
+  background: var(--oro); border: 2px solid #fff;
+}
 .recursos { display: flex; gap: 0.5rem; }
 .recurso, .reloj, .en-linea {
   display: inline-flex; align-items: center; gap: 0.45rem; color: #fff; background: var(--hud);
@@ -527,8 +533,9 @@ body.tactil .muestra { min-height: 2.75rem; min-width: 2.75rem; }
 .prestigio-ganas { margin: 0; font-size: 1rem; }
 .prestigio-ganas small { display: block; color: var(--gris); font-size: 0.78rem; }
 .boton.comprar.traspaso.prestigiar:not(:disabled) { background: linear-gradient(#b493e6, #7a55b8); color: #fff; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 #4f3482; }
-.arbol-prestigio { display: flex; flex-direction: column; gap: 0.5rem; }
-.mejora.prestigio-mejora .pip.lleno { background: radial-gradient(circle at 35% 30%, #d9c6f5, #8f6bc8); box-shadow: 0 1px 0 #5c3f91; }
+.abrir-arbol { position: relative; width: 100%; min-height: 2.75rem; }
+.bonos-arbol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; font-size: 0.85rem; }
+.bonos-arbol li { background: #f6f0ff; border: 2px solid #c9b3ea; border-radius: 999px; padding: 0.1rem 0.6rem; }
 .desbloqueos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; }
 .desbloqueos li { padding: 0.3rem 0.55rem; border-radius: 10px; background: #faf6ee; border: 2px solid var(--borde); color: var(--gris); }
 .desbloqueos li.listo { background: #f6f0ff; border-color: #c9b3ea; color: var(--tinta); }
@@ -582,6 +589,8 @@ dialog form { margin-top: 0.8rem; }
   box-shadow: var(--sombra-fuerte); border: 2px solid rgba(255, 255, 255, 0.15); opacity: 0; visibility: hidden;
 }
 .aviso-flotante.visible { transform: translateX(-50%) translateY(0); opacity: 1; visibility: visible; }
+.aviso-flotante.con-boton { pointer-events: auto; width: max-content; max-width: min(34rem, 94vw); }
+.aviso-flotante.con-boton .boton { min-height: 2.75rem; margin-left: 0.4rem; }
 
 /* En pantallas muy anchas, con un menú abierto: la barra se centra en el mundo y la ventana llega hasta abajo. */
 @media (min-width: 1280px) {
@@ -1314,3 +1323,116 @@ dialog.dialogo-paso { max-width: 38rem; position: relative; overflow: hidden; }
 .prestigio-reabrir .paso-espera { margin: 0.2rem 0; padding-left: 1.1rem; font-size: 0.92rem; }
 .prestigio-reabrir .prestigio-destino { margin: 0.3rem 0; }
 .icono-linea { display: inline-block; min-width: 1.2em; text-align: center; }
+
+/* ---------- Árbol de habilidades del prestigio (js/ui/arbol.js) ---------- */
+/* Un color por rama; en el mapa las medidas van en em, porque el tamaño de letra del mapa es el zoom. */
+.rama-servicio { --rama: #b8682a; --rama-suave: #fff1e0; }
+.rama-negocio { --rama: #6b7a3a; --rama-suave: #f3f6e2; }
+.rama-clientela { --rama: #a8416a; --rama-suave: #fdeaf2; }
+.rama-aspecto { --rama: #6a4a9a; --rama-suave: #f4edfd; }
+.rama-resistencia { --rama: #2f6f86; --rama-suave: #e5f4f8; }
+dialog.dialogo-arbol { width: min(1200px, 96vw); max-width: none; height: 92dvh; max-height: none; padding: 0; overflow: hidden; flex-direction: column; }
+dialog.dialogo-arbol[open] { display: flex; }
+.arbol-cabecera {
+  display: flex; align-items: center; gap: 0.8rem; flex: none; padding: 0.6rem 0.8rem 0.6rem 1rem; color: #fff;
+  background: linear-gradient(#7a5aae, #4b3278); border-bottom: 3px solid var(--madera);
+}
+.arbol-cabecera h2 { margin: 0; font-size: 1.15rem; white-space: nowrap; }
+.arbol-mandos { display: flex; align-items: center; gap: 0.8rem; flex: 1; justify-content: flex-end; }
+.arbol-saldo { margin-right: auto; display: flex; flex-direction: column; line-height: 1.2; }
+.arbol-saldo b { font-size: 1.05rem; color: #ffe9a0; }
+.arbol-saldo small { opacity: 0.9; }
+.arbol-zoom { display: flex; gap: 0.2rem; }
+.arbol-boton {
+  min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.7rem; border-radius: 10px; cursor: pointer; color: #fff; font-weight: 600;
+  background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.3); white-space: nowrap;
+}
+.arbol-boton:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+.arbol-boton:disabled { opacity: 0.45; cursor: default; }
+.arbol-cerrar { width: 2.75rem; height: 2.75rem; flex: none; }
+.arbol-cuerpo { flex: 1; min-height: 0; display: flex; }
+.arbol-lienzo { flex: 1; min-width: 0; overflow: auto; overscroll-behavior: contain; cursor: grab; background: #f3e9d6; }
+.arbol-lienzo.agarrado { cursor: grabbing; }
+.arbol-mapa { width: max-content; min-width: 100%; padding: 0.8em; display: flex; flex-direction: column; gap: 0.9em; }
+.arbol-rama { background: var(--rama-suave); border: 2px solid var(--rama); border-radius: 1em; padding: 0.5em 0.8em 0.9em; }
+.arbol-rama-titulo { position: sticky; left: 0.8em; width: max-content; display: flex; align-items: baseline; gap: 0.7em; margin-bottom: 0.5em; }
+.arbol-rama-titulo h3 { margin: 0; font-size: 1.05em; color: var(--rama); }
+.arbol-rama-titulo small { font-size: 0.8em; color: var(--tinta); }
+.arbol-frena { position: sticky; left: 0.8em; width: max-content; max-width: min(41em, 84vw); margin: 0 0 0.7em; padding: 0.35em 0.7em; font-size: 0.88em; background: #fff8dc; border: 2px solid var(--oro); border-radius: 0.7em; }
+.arbol-rejilla { position: relative; display: grid; grid-template-columns: repeat(4, 9.25em); grid-auto-rows: 4em; gap: 0.8em 3.2em; width: max-content; }
+.arbol-lineas { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.arbol-lineas path { fill: none; stroke: #b9ab95; stroke-width: 0.16; }
+.arbol-lineas path.abierta { stroke: var(--rama); stroke-width: 0.24; }
+.arbol-lineas path.recien { stroke-dasharray: 1; stroke-dashoffset: 1; animation: arbol-linea 0.4s ease-out forwards; }
+@keyframes arbol-linea { to { stroke-dashoffset: 0; } }
+.arbol-nodo {
+  position: relative; display: grid; grid-template-columns: 2.1em 1fr; grid-template-rows: 1fr auto; align-items: center; column-gap: 0.35em;
+  width: 9.25em; height: 4em; padding: 0.25em 0.5em; text-align: left; cursor: pointer; color: var(--tinta);
+  background: #fff; border: 0.15em solid #cdbfa8; border-radius: 0.8em; box-shadow: 0 0.18em 0 #cdbfa8;
+}
+.arbol-icono { grid-row: 1 / span 2; font-size: 1.5em; text-align: center; }
+.arbol-nombre { font-size: 0.82em; font-weight: 600; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.arbol-pie { display: flex; justify-content: space-between; align-items: center; font-size: 0.78em; }
+.arbol-nivel { color: #6f6358; font-variant-numeric: tabular-nums; }
+.arbol-coste.corto { color: #b3261e; }
+.arbol-nodo.bloqueado { background: #ece6da; border-style: dashed; border-color: #b3a690; color: #6b6156; box-shadow: none; }
+.arbol-nodo.bloqueado .arbol-icono { filter: grayscale(1); opacity: 0.7; }
+.arbol-nodo.empezado { border-color: var(--rama); box-shadow: 0 0.18em 0 var(--rama); }
+.arbol-nodo.maximo { background: linear-gradient(#ffeeb5, #f3cd62); border-color: #b98a1e; box-shadow: 0 0.18em 0 #b98a1e; }
+.arbol-nodo.comprable { border-color: var(--oro); box-shadow: 0 0.18em 0 #c18f14, 0 0 0 0.18em rgba(242, 182, 50, 0.35); animation: arbol-pulso 2.4s ease-in-out infinite; }
+@keyframes arbol-pulso { 50% { box-shadow: 0 0.18em 0 #c18f14, 0 0 0 0.35em rgba(242, 182, 50, 0.15); } }
+.arbol-nodo.final { border-radius: 1.6em; border-width: 0.22em; }
+.arbol-nodo[aria-current="true"] { outline: 0.2em solid #2b5fb3; outline-offset: 0.12em; }
+.arbol-nodo:focus-visible { outline: 0.25em solid #1d4ed8; outline-offset: 0.15em; }
+.arbol-nodo.recien { animation: arbol-bote 0.45s ease-out; }
+@keyframes arbol-bote { 30% { transform: scale(1.12); } 60% { transform: scale(0.97); } }
+.arbol-bombilla { position: absolute; top: -0.55em; left: -0.45em; font-size: 1em; }
+.arbol-hitos { margin-top: 0.8em; max-width: min(47em, 88vw); position: sticky; left: 0.8em; }
+.arbol-hitos h4 { margin: 0 0 0.3em; font-size: 0.88em; }
+.arbol-hitos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35em; }
+.arbol-hitos li { font-size: 0.8em; padding: 0.2em 0.6em; border-radius: 0.7em; border: 2px dashed #c0b3cf; color: #6b6156; }
+.arbol-hitos li.listo { background: #fff; border-style: solid; border-color: var(--rama); color: var(--tinta); }
+.arbol-hitos small { display: block; }
+.arbol-ficha { flex: none; width: 20rem; overflow-y: auto; padding: 0.9rem; background: var(--papel); border-left: 3px solid var(--borde); display: flex; flex-direction: column; gap: 0.7rem; }
+.arbol-ficha h3 { margin: 0; font-size: 1.1rem; color: var(--rama, var(--tinta)); }
+.arbol-ficha h3 small { color: var(--tinta); font-weight: 400; font-size: 0.8rem; white-space: nowrap; }
+.arbol-ficha p { margin: 0.4rem 0 0; font-size: 0.92rem; line-height: 1.4; }
+.arbol-ficha .arbol-nota { background: #f1e7d6; border-radius: 8px; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
+.arbol-valores span { display: block; }
+.arbol-efecto { margin: 0.5rem 0 0; padding: 0.45rem 0.6rem; background: #eef4dc; border: 2px solid var(--oliva-claro); border-radius: 10px; font-size: 0.9rem; }
+.arbol-efecto dt { font-weight: 600; }
+.arbol-efecto dd { margin: 0 0 0.2rem; }
+.arbol-ficha .arbol-motivo { font-weight: 600; color: var(--terracota-oscuro); }
+.arbol-ficha-compra { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.arbol-ficha-compra .boton { flex: 1; min-height: 2.75rem; }
+.arbol-comprar[aria-disabled="true"] { filter: grayscale(0.9); opacity: 0.65; cursor: default; }
+.arbol-comprar.seguro { background: linear-gradient(#f7cf5a, #d99a1c); color: #4a2f04; }
+.arbol-lleno { margin: 0; font-weight: 700; color: #7a5a06; }
+.arbol-resumen { border-top: 2px solid var(--borde); padding-top: 0.6rem; }
+.arbol-resumen h4 { margin: 0 0 0.3rem; font-size: 0.85rem; color: #6f6358; }
+.arbol-resumen ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.7rem; font-size: 0.85rem; }
+/* Solo para lectores de pantalla: lo que se acaba de comprar o por qué no se puede. */
+.arbol-anuncio { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Móvil: pantalla completa y la ficha, abajo. */
+@media (max-width: 899px) {
+  dialog.dialogo-arbol { width: 100vw; height: 100dvh; max-width: 100vw; border-radius: 0; border: none; margin: 0; padding: 0; }
+  .arbol-cabecera { flex-wrap: wrap; gap: 0.4rem 0.6rem; padding: max(0.4rem, env(safe-area-inset-top)) 0.6rem 0.4rem; }
+  .arbol-cabecera h2 { flex: 1; font-size: 1.05rem; }
+  .arbol-mandos { order: 3; flex: 1 0 100%; gap: 0.4rem; }
+  .arbol-cuerpo { flex-direction: column; }
+  .arbol-ficha { width: auto; max-height: 42%; border-left: none; border-top: 3px solid var(--borde); padding: 0.6rem 0.8rem max(0.6rem, env(safe-area-inset-bottom)); gap: 0.5rem; }
+  .arbol-ficha-compra { position: sticky; bottom: 0; }
+  .arbol-ficha .arbol-resumen { display: none; }
+}
+/* Móvil tumbado: la ficha vuelve a un lado y la cabecera cabe en una fila. */
+@media (max-height: 520px) and (orientation: landscape) {
+  dialog.dialogo-arbol { width: 100vw; height: 100dvh; max-width: 100vw; border-radius: 0; border: none; margin: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .arbol-cabecera { flex-wrap: nowrap; padding-top: 0.2rem; padding-bottom: 0.2rem; }
+  .arbol-cabecera h2 { flex: none; font-size: 0.95rem; }
+  .arbol-mandos { order: 0; flex: 1; }
+  .arbol-cuerpo { flex-direction: row; }
+  .arbol-ficha { width: 17rem; max-height: none; border-top: none; border-left: 3px solid var(--borde); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arbol-nodo.comprable, .arbol-nodo.recien, .arbol-lineas path.recien { animation: none; stroke-dasharray: none; }
+}

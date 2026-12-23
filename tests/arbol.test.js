@@ -15,7 +15,7 @@ import { OBJETOS, IDS_OBJETOS, IDS_OBJETOS_PRESTIGIO } from '../js/sim/datos/obj
 import { IDS_OBJETOS_COMERCIO } from '../js/sim/datos/comercio/objetos.js';
 import {
   MEJORAS_PRESTIGIO, IDS_ARBOL, IDS_MEJORAS_PRESTIGIO, IDS_RAMAS, RAMAS, CANALES, COSTE_ARBOL, REGLAS_ARBOL, LINEA_COMERCIO,
-  bonoPrestigio, costeNodo, estrellasGastadas, nivelPrestigio, prestigioInicial, textosMejoraPrestigio,
+  bonoPrestigio, costeNodo, estrellasGastadas, nivelPrestigio, prestigioInicial, textosMejoraPrestigio, valorPrestigio, valoresNodo,
 } from '../js/sim/datos/prestigio.js';
 import { motivoNoMejorar, motivoNoReiniciar, modoReinicio } from '../js/sim/prestigio.js';
 import { recompensaMinijuego, MAX_POR_DIA } from '../js/sim/minijuegos.js';
@@ -357,6 +357,19 @@ test('en una tienda: servicio a las cajas, ruta y producción a la reposición, 
   assert.deepEqual(cambia({ equipo_de_oro: 1 }), ['cajas', 'pasillos', 'reposicion']);
   for (const id of IDS_ARBOL) assert.ok(textosMejoraPrestigio(id, LINEA_COMERCIO).nombre, id);
   assert.doesNotMatch(textosMejoraPrestigio('ruta_combinada', LINEA_COMERCIO).descripcion, /mesa|plato|camarero/);
+});
+
+test('en una tienda los nodos nuevos dan una cifra menor, siempre creciente; las 8 de siempre, la misma', () => {
+  for (const id of IDS_ARBOL) {
+    const aqui = valoresNodo(id, LINEA_COMERCIO), { valores, valoresComercio, max } = MEJORAS_PRESTIGIO[id];
+    assert.equal(valoresNodo(id), valores, id);
+    assert.equal(aqui.length, max + 1, id);
+    for (let n = 0; n < max; n++) assert.ok(aqui[n + 1] > aqui[n] && aqui[n + 1] <= valores[n + 1], id);
+    if (IDS_MEJORAS_PRESTIGIO.includes(id)) assert.equal(valoresComercio, undefined, id);
+    assert.equal(valorPrestigio(local({ [id]: max }, 1, LINEA_COMERCIO), id), aqui[max], id);
+    assert.equal(valorPrestigio(local({ [id]: max }, 1), id), valores[max], id);
+  }
+  assert.equal(textosMejoraPrestigio('manos_rapidas', LINEA_COMERCIO).valoresComercio, undefined);
 });
 
 // ---------- Repartir de nuevo ----------

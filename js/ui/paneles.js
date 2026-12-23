@@ -14,17 +14,18 @@ import {
   motivoObjetoBloqueado, motivoOpcionBloqueada,
 } from '../sim/acciones.js';
 import {
-  LINEA_COMERCIO, MEJORAS_PRESTIGIO, IDS_MEJORAS_PRESTIGIO, textosMejoraPrestigio, prestigioDe, nivelPrestigio, valorPrestigio, factorCostesPrestigio, TOPE_VUELTA,
+  LINEA_COMERCIO, prestigioDe, valorPrestigio, factorCostesPrestigio, TOPE_VUELTA,
 } from '../sim/datos/prestigio.js';
 import {
-  motivoNoPrestigiar, estrellasPorPrestigio, ingresosParaSiguiente, costeMejoraPrestigio, textoCambioDeLinea,
+  motivoNoPrestigiar, estrellasPorPrestigio, ingresosParaSiguiente, textoCambioDeLinea,
 } from '../sim/prestigio.js';
 import { CATALOGO_APARIENCIA, ICONOS_LOGO, COLORES_DE_LOGO, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../sim/datos/apariencia.js';
 import { aparienciaVisible } from './aspecto.js';
 import { anuncioPrestigio, esperaEstrellas } from './pasoALinea.js';
+import { consejoAlMaximo, nodosComprables, preparacionMedia, resumenBonos } from './modeloArbol.js';
 import {
   estadisticasLocal, limitesCapacidad, cumpleRequisito, precioReferencia, costePlato, costeInvestigacion, sueldoMejora,
-  maxMejora, maxNivelObjeto, FAMA_INICIAL,
+  maxMejora, maxNivelObjeto,
 } from '../sim/local.js';
 import { zonasDelLocal } from '../sim/plano.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
@@ -34,7 +35,7 @@ import {
 import { INTERVALOS_POR_DIA, MS_POR_INTERVALO, diaDeIntervalo } from '../sim/tiempo.js';
 import { formatearMonedas, formatearNumero, formatearEstrellas } from '../formato.js';
 import { T, textoDuracion } from '../textos.js';
-import { GRACIA_INTERVALOS, FACTOR_AUSENCIA, factorAusencia } from '../sim/ausencia.js';
+import { GRACIA_INTERVALOS, factorAusencia } from '../sim/ausencia.js';
 import { ESTRATEGIAS } from '../sim/datos/bots.js';
 import { redDisponible } from '../red/config.js';
 import { diagnostico, notaMedia } from '../sim/resenas.js';
@@ -60,6 +61,7 @@ import { textoNovedadSabotaje, estadoRegla, datosUi, duracionReal, textoFinal } 
 // Los paneles recorren los catálogos del negocio de cada local (datosNegocio). Lo propio del comercio tiene aquí solo un
 // respaldo para verlo con el modo desarrollador: su interfaz de verdad llega con la fase C3 (docs/comercio.md).
 const esComercio = (local) => local.linea === LINEA_COMERCIO;
+export { textoValorPrestigio } from './modeloArbol.js';
 const categoriaDe = (local) => datosNegocio(local).categorias[local.categoria ?? 0] ?? datosNegocio(local).categorias[0];
 
 // «Amigos» y «Chat» solo aparecen si esta copia del juego tiene servidor (js/red/config.js); el Chat, además, solo
@@ -610,7 +612,7 @@ function bloqueSuperiorComercio(estado, local, stats) {
 function panelLocal(estado, local, stats, opciones = {}) {
   const a = stats.analisis;
   const comercio = esComercio(local);
-  const lim = comercio ? {} : limitesCapacidad(local, 8, a);
+  const lim = comercio ? {} : limitesCapacidad(local, preparacionMedia(local, stats), a);
   const minimo = comercio ? 0 : Math.min(...['mesas', 'cocina', 'sala', 'fregado'].map((k) => lim[k]));
   const filasLim = Object.entries(lim).map(([k, v]) =>
     `<dt>${T.limites[k]}</dt><dd class="${v === minimo ? 'cuello' : ''}">${v.toFixed(1)}${v === minimo ? ' ← te frena' : ''}</dd>`).join('');
@@ -1048,7 +1050,7 @@ function tarjetaDiarias(local, intervalo) {
   </section>`;
 }
 
-function panelMisiones(local, analisis, intervalo = 0) {
+function panelMisiones(local, analisis, intervalo = 0, opciones = {}) {
   const actual = local.categoria ?? 0;
   const { categorias, ultimaCategoria } = datosNegocio(local);
   const cat = categorias[actual];
@@ -1085,55 +1087,11 @@ function panelMisiones(local, analisis, intervalo = 0) {
     <h4 class="seccion">Misiones de la categoría (${hechas}/${misiones.length})</h4>
     <div class="misiones">${misiones.map(filaMision).join('')}</div>
     ${cierre}
-    ${seccionPrestigio(local, analisis)}
+    ${seccionPrestigio(local, analisis, opciones)}
     ${historial}`;
 }
 
 // ---------- Prestigio: «Abrir un nuevo negocio» (js/sim/prestigio.js) ----------
-
-/** Texto de lo que da una mejora permanente con un valor (datos/prestigio.js: valores). */
-export function textoValorPrestigio(id, v, linea = 'restaurante') {
-  const comercio = linea === LINEA_COMERCIO;
-  switch (id) {
-    case 'ahorros': return v ? `+🪙 ${formatearMonedas(v)} al abrir (en ${comercio ? 'una tienda de barrio' : 'un bar'}; más en las categorías altas)` : 'Sin ahorros';
-    case 'fama_inicial': return `abres con ${formatearEstrellas(FAMA_INICIAL + v / 100)} de fama`;
-    case 'propinas': return v ? `+${v} % de lo que cobras` : 'sin propina extra';
-    case 'sin_conexion': return `sin ti ganas el ${FACTOR_AUSENCIA + v} %`;
-    case 'proveedores': return v ? `−${v} % en mejoras, muebles, ${comercio ? 'proveedores' : 'recetas'} y sueldos` : 'precios de siempre';
-    case 'diarias': return v ? `+${v} % de premio en las misiones diarias` : 'premios de siempre';
-    case 'recetario':
-      if (comercio) return v ? `fichar proveedores −${v} % y abres con el de pasta y arroz` : 'proveedores a precio normal';
-      return v ? `recetas −${v} % y abres con el guiso de lentejas` : 'recetas a precio normal';
-    case 'nombre_conocido': return v ? `+${v} % de atractivo de la fachada` : 'atractivo de siempre';
-    default: return String(v);
-  }
-}
-
-function tarjetaMejoraPrestigio(local, id) {
-  const linea = idLinea(local);
-  const m = { ...MEJORAS_PRESTIGIO[id], ...textosMejoraPrestigio(id, linea) }; // icono, nombre y descripción de la línea del local
-  const p = prestigioDe(local);
-  const nivel = nivelPrestigio(local, id);
-  const alMaximo = nivel >= m.max;
-  const coste = costeMejoraPrestigio(id, nivel);
-  const puede = !alMaximo && p.estrellas >= coste && !local.bot;
-  const pips = Array.from({ length: m.max }, (_, i) => `<span class="pip${i < nivel ? ' lleno' : ''}"></span>`).join('');
-  const ahora = textoValorPrestigio(id, m.valores[nivel], linea);
-  const siguiente = alMaximo ? '' : ` · ${T.prestigio.siguiente}: ${textoValorPrestigio(id, m.valores[nivel + 1], linea)}`;
-  // Las estrellas no son dinero: el botón no lleva data-coste (actualizarBotones solo mira las monedas).
-  const boton = alMaximo
-    ? `<button class="boton comprar maximo" disabled><small>Nivel</small><b>${T.maximo}</b></button>`
-    : `<button class="boton comprar" data-accion="mejorarPrestigio" data-id="${escapar(id)}" ${puede ? '' : 'disabled'}
-        aria-label="${escapar(`${m.nombre}: mejorar al nivel ${nivel + 1} por ${coste} estrellas de prestigio`)}"><small>${T.prestigio.mejorar}</small><b>🌟 ${coste}</b></button>`;
-  return `<article class="mejora prestigio-mejora${alMaximo ? ' maxima' : puede ? ' asequible' : ''}" data-prestigio="${escapar(id)}">
-    <div class="mejora-icono" style="--tono:#f4dc96" aria-hidden="true">${m.icono}</div>
-    <h3>${escapar(m.nombre)}</h3>
-    <div class="niveles" title="${T.nivel} ${nivel} de ${m.max}">${pips}<span class="texto-nivel">${nivel}/${m.max}</span></div>
-    <p>${escapar(m.descripcion)}</p>
-    <p class="sueldo">${T.prestigio.ahora}: ${escapar(ahora)}${escapar(siguiente)}</p>
-    <div class="mejora-compra">${boton}</div>
-  </article>`;
-}
 
 /** Lista de lo que desbloquea el prestigio: objetos exclusivos (por estrellas ganadas) y opciones del aspecto (por vueltas). */
 function desbloqueosPrestigio(local) {
@@ -1154,15 +1112,18 @@ function desbloqueosPrestigio(local) {
 
 /**
  * Sección «Prestigio» de la pestaña Misiones: estrellas que tienes, qué ganarías al reabrir (en la última categoría),
- * el botón «Abrir un nuevo negocio», las mejoras permanentes y lo que desbloquea. Visible siempre (los bots no la ven).
+ * el botón «Abrir un nuevo negocio», el del árbol de habilidades (js/ui/arbol.js) con lo que llevas y lo que desbloquea.
+ * Visible siempre (los bots no la ven).
  */
-function seccionPrestigio(local, analisis) {
+function seccionPrestigio(local, analisis, opciones = {}) {
   if (local.bot) return '';
   const p = prestigioDe(local);
   const { categorias, ultimaCategoria } = datosNegocio(local);
   const ultima = categorias[ultimaCategoria];
   const dificultad = factorCostesPrestigio(local) - 100 + valorPrestigio(local, 'proveedores');
   const anuncio = anuncioPrestigio(local); // adónde lleva (o que se elige) según lo que ya has terminado
+  const comprables = nodosComprables(local, { sinServidor: opciones.sinArbol });
+  const bonos = resumenBonos(local);
   let reabrir;
   if ((local.categoria ?? 0) >= ultimaCategoria) {
     const motivo = motivoNoPrestigiar(local, analisis);
@@ -1192,9 +1153,10 @@ function seccionPrestigio(local, analisis) {
       <p>${T.prestigio.resumen(p.total, p.vueltas, dificultad)}</p>
     </div>
     ${reabrir}
-    <h4 class="seccion">${T.prestigio.tituloArbol}</h4>
-    <p class="nota">${T.prestigio.notaArbol}</p>
-    <div class="arbol-prestigio">${IDS_MEJORAS_PRESTIGIO.map((id) => tarjetaMejoraPrestigio(local, id)).join('')}</div>
+    <h4 class="seccion">🌳 ${T.arbol.titulo}</h4>
+    <p class="nota">${T.arbol.nota}</p>
+    <button type="button" class="boton principal abrir-arbol${comprables ? ' con-punto' : ''}" data-accion="abrirArbol">🌳 ${comprables ? T.arbol.abrirCon(comprables) : T.arbol.abrir}</button>
+    ${bonos.length ? `<ul class="bonos-arbol" aria-label="${T.arbol.llevas}">${bonos.map((x) => `<li>${escapar(x)}</li>`).join('')}</ul>` : `<p class="nota">${T.arbol.sinBonos}</p>`}
     <h4 class="seccion">${T.prestigio.tituloDesbloqueos}</h4>
     ${desbloqueosPrestigio(local)}
   </section>`;
@@ -1230,11 +1192,11 @@ function detalleConsejo(causa, local, stats) {
     return s ? `${s.icono} ${s.nombre.toLowerCase()}` : null;
   }
   if (causa === 'espera') {
-    if (esComercio(local)) return CONSEJO_ESPERA_COMERCIO;
-    const lim = limitesCapacidad(local, 8, stats.analisis);
+    if (esComercio(local)) return consejoAlMaximo(local, 'cajas') ?? CONSEJO_ESPERA_COMERCIO;
+    const lim = limitesCapacidad(local, preparacionMedia(local, stats), stats.analisis);
     let cuello = 'mesas';
     for (const k of ['cocina', 'sala', 'fregado']) if (lim[k] < lim[cuello]) cuello = k;
-    return CONSEJO_ESPERA[cuello];
+    return consejoAlMaximo(local, cuello) ?? CONSEJO_ESPERA[cuello]; // sin nadie más que contratar, qué hacer entonces
   }
   return null;
 }
@@ -1311,7 +1273,7 @@ export function renderPestana(id, estado, modo = null, elegido = null, opcionesC
       (ahora <b>×${stats.visibilidad.toFixed(2).replace('.', ',')}</b>) entran más clientes. Los cambios se ven en la calle.</p>${listaMejoras(local, 'fachada')}`;
     case 'local': return panelLocal(estado, local, stats, opcionesCalle);
     case 'calle': return panelCalle(estado, elegido, opcionesCalle);
-    case 'misiones': return panelMisiones(local, stats.analisis, estado.intervalo);
+    case 'misiones': return panelMisiones(local, stats.analisis, estado.intervalo, opcionesCalle);
     case 'opiniones': return panelOpiniones(local, stats, estado);
     default: return '';
   }
