@@ -3,7 +3,6 @@ import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
 import { PLATOS } from '../sim/datos/platos.js';
 import { datosNegocio } from '../sim/datos/negocios.js';
 import { SECCIONES } from '../sim/datos/comercio/productos.js';
-import { OBJETOS_COMERCIO } from '../sim/datos/comercio/objetos.js';
 import { PERFILES } from '../sim/datos/perfiles.js';
 import { PERFILES_COMERCIO } from '../sim/datos/comercio/perfiles.js';
 import {
@@ -230,14 +229,10 @@ export function edicionNivelMueble(local, o) {
   return `${pips}${efecto ? `<small class="efecto-nivel">${efecto}</small>` : ''}${boton}`;
 }
 
-/** Foto cuadrada del objeto (renderizada de su modelo 3D con herramientas/miniaturas.mjs). */
+/** Foto cuadrada del objeto (renderizada de su modelo 3D con herramientas/miniaturas.mjs; todos los muebles tienen la suya). */
 function fotoObjeto(id, extra = '') {
   const def = OBJETOS[id];
-  // Los exclusivos del prestigio y la decoración nueva (0.22.0) y los muebles de comercio (hasta la fase C4)
-  // aún no tienen miniatura (herramientas/miniaturas.mjs): se enseña su icono.
-  const imagen = def.requierePrestigio || esDecoracionNueva(id) || Object.hasOwn(OBJETOS_COMERCIO, id)
-    ? `<span class="foto-emoji" role="img" aria-label="${escapar(def.nombre)}">${def.icono}</span>`
-    : `<img src="${BASE}miniaturas/${id}.png" alt="${escapar(def.nombre)}" width="256" height="256" loading="lazy" draggable="false">`;
+  const imagen = `<img src="${BASE}miniaturas/${id}.png" alt="${escapar(def.nombre)}" width="256" height="256" loading="lazy" draggable="false">`;
   return `<div class="articulo-foto">
     ${imagen}
     <span class="tamano" title="Casillas que ocupa">${def.ancho}×${def.alto}</span>${extra}
