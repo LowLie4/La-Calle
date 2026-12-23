@@ -22,7 +22,7 @@ import { exportarTexto, importarTexto } from '../dev/sandbox.js';
 
 const tx = T.desarrollador;
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eventos', 'sabotajes', 'clientes', 'guardado'];
+const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eventos', 'graficos', 'sabotajes', 'clientes', 'guardado'];
 const REFRESCO_MS = 1000;
 
 /** Número escrito por una persona («1 000», «2,5»): NaN si no lo es. */
@@ -45,7 +45,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
   const cuerpo = $('dev-panel-contenido');
   const dialogoClaveEl = $('dev-clave');
   const abiertas = new Set(['local']); // secciones desplegadas (se recuerdan entre aperturas)
-  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false };
+  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false, temporadaCalle: 'auto', climaCalle: 'auto' };
   let temporizador = 0;
   let ocupado = false;
 
@@ -226,6 +226,8 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     const ev = tx.eventos;
     const sa = tx.sabotajes;
     const g = tx.guardado;
+    const gr = tx.graficos;
+    const opcionesDe = (mapa, actual) => Object.entries(mapa).map(([k, t]) => `<option value="${k}"${k === actual ? ' selected' : ''}>${esc(t)}</option>`).join('');
     return [
       seccion('local', tx.secciones.local, `
         <label class="campo">${tx.local.linea}
@@ -280,6 +282,13 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <h4>${ev.minijuegos}</h4>
         <p class="nota">${ev.notaMinijuegos}</p>
         <div class="dev-filas">${IDS_MINIJUEGOS.map((id) => boton(`${MINIJUEGOS_UI[id].icono} ${esc(MINIJUEGOS_UI[id].titulo)}`, 'minijuego', id)).join('')}</div>`),
+      seccion('graficos', tx.secciones.graficos, `
+        <p class="nota">${gr.nota}</p>
+        <label class="campo">${gr.temporada}<select data-campo="temporadaCalle">${opcionesDe(gr.temporadas, vals.temporadaCalle)}</select></label>
+        <div class="dev-filas">${boton(gr.poner, 'temporadaCalle', '', 'principal')}</div>
+        <label class="campo">${gr.clima}<select data-campo="climaCalle">${opcionesDe(gr.climas, vals.climaCalle)}</select></label>
+        <div class="dev-filas">${boton(gr.poner, 'climaCalle', '', 'principal')}${boton(gr.nieveYa, 'nieveYa')}${boton(gr.sinNieve, 'sinNieve')}${boton(gr.sueloMojado, 'sueloMojado')}</div>
+        <div class="dev-filas">${boton(gr.cine, 'cineCalle')}${boton(gr.foto, 'fotoCalle')}</div>`),
       seccion('sabotajes', tx.secciones.sabotajes, `
         <p class="nota">${sa.nota}</p>
         <label class="dev-check"><input type="checkbox" data-campo="conCamara"${vals.conCamara ? ' checked' : ''}> ${sa.conCamara}</label>
@@ -516,6 +525,35 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       sesion.cambiarAjustes({ programado });
       ganchos.aplicar(nuevo);
       decir(tx.eventos.hechoHoy(nombreEvento(id)));
+    },
+    // Gráficos de la calle en 3D (la vista lo hace en app.js con `ganchos.vistaCalle`): solo se ven en la vista de la calle.
+    temporadaCalle() {
+      if (!ganchos.vistaCalle?.({ temporada: vals.temporadaCalle })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoTemporada(tx.graficos.temporadas[vals.temporadaCalle] ?? vals.temporadaCalle));
+    },
+    climaCalle() {
+      if (!ganchos.vistaCalle?.({ clima: vals.climaCalle === 'auto' ? null : vals.climaCalle })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoClima(tx.graficos.climas[vals.climaCalle] ?? vals.climaCalle));
+    },
+    nieveYa() {
+      if (!ganchos.vistaCalle?.({ nieve: 1 })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoNieve);
+    },
+    sinNieve() {
+      if (!ganchos.vistaCalle?.({ nieve: 0 })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoSinNieve);
+    },
+    sueloMojado() {
+      if (!ganchos.vistaCalle?.({ humedad: 1 })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoSuelo);
+    },
+    cineCalle() {
+      cerrarPanel(); // se ve mejor sin el panel delante
+      if (!ganchos.vistaCalle?.({ cine: true })) { abrirPanel(); decir(tx.graficos.sinCalle3d, true); }
+    },
+    fotoCalle() {
+      cerrarPanel();
+      if (!ganchos.vistaCalle?.({ foto: true })) { abrirPanel(); decir(tx.graficos.sinCalle3d, true); }
     },
     eventoManana() {
       const id = vals.manana === '' ? null : vals.manana;

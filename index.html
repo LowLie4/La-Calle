@@ -83,6 +83,8 @@
     <button class="boton-redondo solo-tactil" data-camara="acercar" title="Acercar (+)" aria-label="Acercar">+</button>
     <button class="boton-redondo" data-camara="izquierda" title="Girar la cámara a la izquierda (Z)" aria-label="Girar a la izquierda">⟲</button>
     <button class="boton-redondo" data-camara="derecha" title="Girar la cámara a la derecha (X)" aria-label="Girar a la derecha">⟳</button>
+    <button class="boton-redondo" data-camara="cine" data-solo="calle" title="Plano de presentación de la calle (C)" aria-label="Plano de presentación de la calle">🎬</button>
+    <button class="boton-redondo" data-camara="foto" data-solo="calle" title="Hacer una foto de la calle (V)" aria-label="Hacer una foto de la calle">📷</button>
   </div>
 
   <dialog id="ajustes" class="dialogo">
@@ -117,6 +119,24 @@
         <option value="no">No: sin minijuegos</option>
       </select>
     </label>
+    <label class="campo">Decoración de temporada
+      <select id="decoracion-ajuste">
+        <option value="si">Sí: guirnaldas, flores, farolillos, calabazas y banderines según la época del año</option>
+        <option value="no">No: la calle siempre igual</option>
+      </select>
+    </label>
+    <label class="campo">Vida en la calle
+      <select id="vida-ajuste">
+        <option value="si">Sí: bicis, perros, palomas, un gato y sonidos lejanos</option>
+        <option value="no">No: solo peatones y coches</option>
+      </select>
+    </label>
+    <label class="campo">Plano de presentación
+      <select id="presentacion-ajuste">
+        <option value="si">Sí: un barrido de cámara al abrir la calle (una vez por sesión)</option>
+        <option value="no">No: la cámara no se mueve sola</option>
+      </select>
+    </label>
     <label class="campo" id="nieve-campo" hidden>Nieve de Navidad
       <select id="nieve-ajuste">
         <option value="si">Sí: nieva de vez en cuando en la calle</option>
@@ -137,7 +157,7 @@
     <ul class="ayuda ayuda-teclado">
       <li><kbd>1</kbd>–<kbd><span id="teclas-pestanas">6</span></kbd> abren y cierran los menús · <kbd>Esc</kbd> cierra<span id="ayuda-chat" hidden> · <kbd>0</kbd> abre el Chat (con amigos)</span></li>
       <li><kbd>E</kbd> entrar o salir del local · <kbd>M</kbd> sonido (sin mueble elegido)</li>
-      <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca</li>
+      <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca · <kbd>C</kbd> plano de cámara 🎬 · <kbd>V</kbd> foto 📷</li>
       <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza</li>
       <li>Muebles: clic para colocar, <kbd>R</kbd> gira, <kbd>M</kbd> mueve, <kbd>Supr</kbd> guarda</li>
       <li>Cuando aparece una burbuja 🫧 de ayuda: clic en ella o <kbd>B</kbd> para ayudar · <kbd>Esc</kbd> cierra el minijuego</li>

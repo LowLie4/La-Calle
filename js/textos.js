@@ -552,6 +552,42 @@ export const T = {
     novedad: (nombre) => `${nombre} ha dejado la calle.`,
     fallo: 'No se ha podido: prueba otra vez.',
   },
+  // La calle en 3D: plano de presentación, foto y ajustes de lo gráfico (js/ui/calle3d, js/ui/fotoLocal.js).
+  calle3d: {
+    cine: { titulo: '🎬 Plano de presentación de la calle (C)', etiqueta: 'Plano de presentación de la calle' },
+    foto: {
+      titulo: '📷 Hacer una foto de la calle (V)',
+      etiqueta: 'Hacer una foto de la calle',
+      dialogo: '📷 Foto de la calle',
+      alt: 'Vista previa de la foto de la calle',
+      descargar: '⬇️ Descargar',
+      compartir: '📤 Compartir',
+      cerrar: 'Cerrar',
+      descargada: '📷 Foto guardada.',
+      compartida: '📷 Foto compartida.',
+      texto: 'Mi calle en La Calle',
+      error: 'No se ha podido hacer la foto.',
+    },
+    ajustes: {
+      decoracion: {
+        etiqueta: 'Decoración de temporada',
+        si: 'Sí: guirnaldas, flores, farolillos, calabazas y banderines según la época del año',
+        no: 'No: la calle siempre igual',
+      },
+      vida: {
+        etiqueta: 'Vida en la calle',
+        si: 'Sí: bicis, perros, palomas, un gato y sonidos lejanos',
+        no: 'No: solo peatones y coches',
+      },
+      presentacion: {
+        etiqueta: 'Plano de presentación',
+        si: 'Sí: un barrido de cámara al abrir la calle (una vez por sesión)',
+        no: 'No: la cámara no se mueve sola',
+      },
+    },
+    ayudaTeclas: 'plano de cámara y foto',
+  },
+
   // Modo desarrollador (js/dev y js/ui/desarrollador.js): una partida de pruebas aparte, protegida con una contraseña.
   desarrollador: {
     titulo: 'Modo desarrollador',
@@ -605,6 +641,7 @@ export const T = {
       prestigio: '🌟 Prestigio',
       tiempo: '⏱️ Tiempo',
       eventos: '🎲 Eventos y minijuegos',
+      graficos: '🎬 Gráficos de la calle',
       sabotajes: '😈 Sabotajes',
       clientes: '🧑‍🤝‍🧑 Clientes y estadísticas',
       guardado: '💾 Partida de pruebas',
@@ -620,6 +657,28 @@ export const T = {
       notaCalle: 'Añade vecinos automáticos al final de la calle o quita los últimos. Una calle con amigos llega a 8 locales: aquí la ves sin reunirlos.',
       locales: (n) => (n === 1 ? 'Solo el tuyo' : `${n} locales`),
       hechoCalle: (n) => `🏘️ La calle tiene ahora ${n === 1 ? 'un local' : `${n} locales`}.`,
+    },
+    graficos: {
+      nota: 'Solo se ve en la calle en 3D. Fuerza la temporada de la decoración y el tiempo para probarlos sin esperar al calendario.',
+      temporada: 'Temporada de la decoración',
+      temporadas: {
+        auto: 'Automática (la de la fecha de hoy)', ninguna: 'Sin decoración', navidad: '🎄 Navidad', primavera: '🌸 Primavera',
+        verano: '☀️ Verano', otono: '🍂 Otoño', fiestas: '🎉 Fiestas del barrio',
+      },
+      clima: 'Tiempo en la calle',
+      climas: { auto: 'El del juego', lluvia: '🌧️ Lluvia', nieve: '❄️ Nieve', despejado: '☀️ Despejado' },
+      poner: 'Poner',
+      nieveYa: '❄️ Nieve ya acumulada',
+      sueloMojado: '💧 Suelo mojado',
+      sinNieve: '🧹 Quitar la nieve',
+      cine: '🎬 Plano de presentación',
+      foto: '📷 Foto de la calle',
+      hechoTemporada: (t) => `🎬 Temporada de la decoración: ${t}.`,
+      hechoClima: (t) => `🎬 Tiempo en la calle: ${t}.`,
+      hechoNieve: '❄️ Nieve acumulada en la calle.',
+      hechoSinNieve: '🧹 Sin nieve en la calle.',
+      hechoSuelo: '💧 Suelo mojado.',
+      sinCalle3d: 'La calle en 3D no está disponible (sin WebGL).',
     },
     dinero: {
       mas: (texto) => `+ ${texto}`,
