@@ -10,6 +10,7 @@ import { VERSION_ESTADO } from '../sim/estado.js';
 import { aplicarAccion } from '../sim/acciones.js';
 import { migrarEstado } from '../sim/migraciones.js';
 import { avanzarCalle, marcarPresencia } from '../sim/sinConexion.js';
+import { ERROR_NO_ES_DE_LA_CALLE } from '../sim/expulsion.js';
 
 export const PREFIJO_CACHE = 'la-calle:calle:'; // + id de la calle (claves nuevas: no tocar la partida en solitario)
 export const MAX_POR_ENVIO = 60; // igual que MAX_ACCIONES del servidor
@@ -42,9 +43,13 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
   let faltanAcciones = false; // ¿ha dicho el servidor que no conoce alguna acción de esta web? (hasta recargar)
   const desconocidas = new Set(); // y cuáles: los tipos de esas acciones
   let versionServidor = null; // versión del estado que habla el servidor (null hasta la primera respuesta)
+  let sinExpulsar = false; // ¿ha dicho el servidor que no conoce la operación `expulsar`? (hasta recargar)
+  let fuera = null; // ya no eres de esta calle: 'expulsado' (te han quitado) o 'salida' (te has ido); no tiene vuelta atrás
+  let salidaEnDuda = false; // se pidió salir y no llegó la respuesta: si resulta que ya no estás, es que te fuiste tú
   let desfaseReloj = 0; // ms que va adelantado este navegador respecto al servidor
 
   function guardar(estado) {
+    if (fuera) return false; // lo que quede de esa partida ya no le sirve a nadie
     try {
       almacen.setItem(clave, JSON.stringify({ version: VERSION_ESTADO, guardadoEn: Date.now(), calle, estado, cola }));
       return true;
@@ -65,7 +70,16 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     }
   }
 
+  /** Ya no eres de la calle: se olvida su copia y su cola, y no se vuelve a llamar al servidor. */
+  function dejarla(motivo) {
+    fuera = motivo;
+    cola = [];
+    try { almacen.removeItem?.(clave); } catch { /* da igual */ }
+  }
+  const yaNoEstoy = (r) => r?.estadoHttp === 403 && r.error === ERROR_NO_ES_DE_LA_CALLE;
+
   function anotar(intervalo, accion) {
+    if (fuera) return;
     cola.push({ intervalo, accion: structuredClone(accion) });
     if (cola.length > MAX_COLA) cola.splice(0, cola.length - MAX_COLA);
   }
@@ -92,7 +106,9 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
   async function unaVuelta() {
     const enviadas = cola.slice(0, MAX_POR_ENVIO);
     const r = await llamar({ op: 'sincronizar', calle: calle.id, acciones: enviadas, presente: presente() !== false });
-    if (!r?.ok) return { ok: false, error: r?.error ?? 'Error del servidor.', estadoHttp: r?.estadoHttp, sinRed: r?.sinRed };
+    if (yaNoEstoy(r)) dejarla(salidaEnDuda ? 'salida' : 'expulsado');
+    if (!r?.ok) return { ok: false, ...(fuera ? { fuera } : {}), error: r?.error ?? 'Error del servidor.', estadoHttp: r?.estadoHttp, sinRed: r?.sinRed };
+    salidaEnDuda = false; // sigues dentro: aquella petición no llegó
     const siguen = new Set(r.noProcesadas ?? []);
     const estadoServidor = recibir(r.estado);
     // Esta web solo manda acciones que conoce: si el servidor no, es que está sin actualizar, tenga la versión de estado que
@@ -115,10 +131,12 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
    * Manda la cola y trae el estado del servidor. Devuelve
    * { ok, estado (ya con la cola reaplicada), rechazadas: [{ accion, motivo }], aceptadas (cuántas acciones tuyas
    * ha aceptado el servidor: si hay alguna, conviene avisar a los vecinos) } o { ok: false, error, ... }.
+   * Si ya no eres de la calle, { ok: false, fuera: 'expulsado' | 'salida', estado: null }: hay que dejarla (y no insiste más).
    * Si hay otra en marcha, espera a esa y hace otra después (para no perder acciones recién hechas).
    */
   async function sincronizar(alAvanzar = null) {
     while (enviando) await enviando.catch(() => {});
+    if (fuera) return { ok: false, fuera, error: ERROR_NO_ES_DE_LA_CALLE, rechazadas: [], estado: null };
     const trabajo = (async () => {
       const rechazadas = [];
       let aceptadas = 0;
@@ -127,7 +145,7 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
         const r = await unaVuelta();
         if (!r.ok) {
           ultimoError = r.error;
-          return { ...r, rechazadas, estado: estadoServidor ? reaplicar(estadoServidor, cola) : null };
+          return { ...r, rechazadas, estado: estadoServidor && !fuera ? reaplicar(estadoServidor, cola) : null };
         }
         estadoServidor = r.estadoServidor;
         rechazadas.push(...r.rechazadas);
@@ -147,14 +165,55 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     }
   }
 
+  /**
+   * Pide al servidor que el local `objetivo` deje la calle. Espera su turno, como una sincronización más. Devuelve { ok: true },
+   * { ok: false, error } o, si quien ya no está eres tú, { ok, fuera }.
+   */
+  async function pedirSalida(objetivo, nombre, meVoy) {
+    while (enviando) await enviando.catch(() => {});
+    if (fuera) return { ok: false, fuera, error: ERROR_NO_ES_DE_LA_CALLE };
+    const trabajo = (async () => {
+      let r;
+      try {
+        r = await llamar({ op: 'expulsar', calle: calle.id, objetivo, ...(nombre === null ? {} : { nombre }) });
+      } catch {
+        r = null;
+      }
+      if (r?.ok) {
+        if (meVoy) dejarla('salida');
+        return { ok: true, ...(fuera ? { fuera } : {}) };
+      }
+      if (yaNoEstoy(r)) { // si lo que se repite es una salida cuya respuesta se perdió, también acaba aquí
+        dejarla(meVoy ? 'salida' : 'expulsado');
+        return { ok: false, fuera, error: r.error };
+      }
+      if (r?.error === 'Operación desconocida.') {
+        sinExpulsar = true;
+        return { ok: false, error: AVISO_SERVIDOR_ANTIGUO };
+      }
+      if (meVoy && !(r?.estadoHttp >= 400 && r.estadoHttp < 500)) salidaEnDuda = true; // sin respuesta clara: puede que sí
+      return { ok: false, error: r?.error ?? 'No se pudo hablar con el servidor.' };
+    })();
+    enviando = trabajo;
+    try {
+      return await trabajo;
+    } finally {
+      if (enviando === trabajo) enviando = null;
+    }
+  }
+
   return {
     calle,
     cargar,
     guardar,
     anotar,
     sincronizar,
+    /** Quita de la calle a quien lleva el local `objetivo` (solo el anfitrión). nombre: el de su local, para no quitar a otro. */
+    quitar: (objetivo, nombre = null) => pedirSalida(objetivo, nombre, false),
+    /** Deja la calle (cualquiera menos el anfitrión). indice: el de tu local. */
+    salir: (indice) => pedirSalida(indice, null, true),
     /** Miembros de la calle con su última conexión, ya pasada al reloj de este navegador. */
     miembros: () => miembros.map((m) => ({ ...m, ultimaConexion: m.ultimaConexion === null ? null : m.ultimaConexion + desfaseReloj })),
-    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo(), faltanAcciones, accionesDesconocidas: [...desconocidas] }),
+    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo(), faltanAcciones, accionesDesconocidas: [...desconocidas], sinExpulsar, fuera }),
   };
 }

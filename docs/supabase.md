@@ -64,6 +64,8 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
    `20261222120000_ocultar_estados.sql` quita a los jugadores la lectura directa de `estados` y `acciones`: el juego no la
    usa (la calle le llega por `sync`) y ahí consta quién ha saboteado a quién.
    **La 0.30.0 (comercio, estado v14) también exige desplegar antes la función**, por lo mismo; no trae migraciones de la base de datos.
+   **La 0.39.2 (quitar gente de la calle) necesita la función nueva** para que funcionen sus botones. Con la anterior se puede jugar:
+   al pulsarlos, el juego dice que el servidor no está actualizado y los apaga. No trae migraciones.
    **La 0.32.1 (ceder el anfitrión) exige desplegar la función antes de usar el botón**: una anterior rechaza la acción (el juego lo explica y no cambia
    nada). Tampoco trae migraciones.
    **La 0.39.3 (calles de 8 locales) exige desplegar la función para que quepan 8**: el sitio lo reparte el servidor, así que con una
@@ -187,7 +189,7 @@ de la calle (el 96 % en una pantalla de 16:9). Con la cámara a 34 o menos se ve
 amigos: modo desarrollador → «Ir a un local» → «Locales en la calle».
 
 **Huellas del motor:** todos los escenarios de `herramientas/huella-motor.mjs` salen idénticos menos los que unen a gente a una calle que
-ya tenía 6 locales, que ahora crece (`bots-comercio-servidor`). Con `MAX_LOCALES = 6` ese también sale idéntico. Escenarios nuevos:
+ya tenía 6 locales, que ahora crece (`bots-comercio-servidor` y los `expulsion-servidor-*`). Con `MAX_LOCALES = 6` esos también salen idénticos. Escenarios nuevos:
 `calle-ocho-motor` y `calle-ocho-servidor`.
 
 ## Avisos al momento (Realtime)
@@ -198,6 +200,43 @@ configurar nada. El aviso no lleva nada de la partida: el estado siempre llega p
 comprueba quién eres. Si Realtime no funciona (o en **Project Settings → Realtime** se desactiva el acceso a
 canales públicos), el juego sigue igual: sincroniza cada 8 segundos con la pestaña a la vista y cada minuto si
 está oculta.
+
+## Quitar a alguien de una calle
+
+**Desde el juego (0.39.2 o posterior).** El anfitrión (quien creó la calle) tiene en la pestaña **Calle**, junto a cada persona, el botón
+**«🚪 Quitar de la calle»**. Los demás tienen **«Salir de la calle»** (pestañas Calle y Amigos). Antes de usarlo hay que **desplegar la
+función `sync`** (sección 4).
+
+Qué hace, todo en la misma escritura (operación `expulsar` de `servidor/sync.js`):
+
+- el local de esa persona pasa a ser un **vecino automático** nuevo, y su partida en esa calle se pierde;
+- se borra su fila de `miembros`: deja de ver la calle y el chat, y su juego vuelve a la partida en solitario con un aviso;
+- queda sitio para otra persona aunque la calle estuviera llena: la siguiente que se una con el código ocupa ese local. Si aún no hay 8
+  locales, quien se une abre el suyo al final y el vecino automático se queda.
+
+No es un veto: **quien tenga el código puede volver a unirse** si hay sitio. Sus mensajes del chat se quedan.
+
+**A mano, solo en una emergencia** (por ejemplo, si el anfitrión no puede entrar). **No basta con borrar su fila de `miembros`:** el
+local sigue dentro de `estados.estado` (un JSON) como local de una persona, sin nadie que lo lleve, y el servidor solo da a quien llega
+los sitios de vecinos automáticos: la calle seguiría «llena». Tampoco conviene editar ese JSON a mano. Lo que hay que hacer:
+
+1. En **Table Editor → `calles`**, busca la calle por su `codigo` y copia su `id`.
+2. En **SQL Editor**, mira quién es quién (el `indice` 0 es el anfitrión: a ese no lo borres):
+
+   ```sql
+   select m.indice, p.nombre, m.usuario_id, m.ultima_conexion
+   from public.miembros m left join public.perfiles p on p.id = m.usuario_id
+   where m.calle_id = 'ID-DE-LA-CALLE' order by m.indice;
+   ```
+
+3. Borra solo esa fila. Esa persona ya no puede entrar:
+
+   ```sql
+   delete from public.miembros where calle_id = 'ID-DE-LA-CALLE' and usuario_id = 'ID-DEL-USUARIO';
+   ```
+
+4. Para que otra persona pueda ocupar el sitio, el anfitrión pulsa después «Quitar de la calle» en ese local, que sigue en la lista: el
+   servidor ve que ya no es de nadie y lo convierte en un vecino automático.
 
 ## Probar en local
 

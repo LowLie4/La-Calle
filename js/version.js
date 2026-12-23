@@ -14,6 +14,17 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.39.2',
+    fecha: '2026-12-23',
+    cambios: [
+      'El anfitrión de una calle con amigos ya puede quitar a alguien desde el juego: pestaña Calle → «🚪 Quitar de la calle», junto a cada persona, con confirmación. Su local pasa a ser un vecino automático nuevo y ese sitio lo ocupa la siguiente persona que se una con el código, aunque la calle estuviera llena.',
+      'Los demás pueden «Salir de la calle» cuando quieran (pestañas Calle y Amigos). El anfitrión no: antes tiene que ceder el puesto.',
+      'A quien sale, o a quien quitan, el juego se lo dice y le devuelve a su partida en solitario, que no se toca. Podrá volver a unirse con el código y empezará de cero.',
+      'Sus alianzas y propuestas se acaban sin esperas para el otro, las bromas que tuviera puestas se retiran y las novedades cuentan solo que ha dejado la calle.',
+      'Hay que volver a desplegar la función de Supabase antes de usarlo; con el servidor anterior, el juego lo explica y apaga los botones. Sin cambios en la base de datos ni en las partidas guardadas.',
+    ],
+  },
+  {
     version: '0.39.1',
     fecha: '2026-12-23',
     cambios: [

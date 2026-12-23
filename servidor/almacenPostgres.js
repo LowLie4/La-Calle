@@ -51,6 +51,16 @@ export function crearAlmacenPostgres(sql) {
       const [f] = await sql`select public.guardar_estado(${calle}, ${sql.json(estado)}, ${versionAnterior}) as hecho`;
       return f.hecho === true;
     },
+    async quitarMiembro(calle, usuario, estado, versionAnterior) {
+      // Una sola sentencia (y por tanto una transacción): al miembro solo se le borra si el estado se ha guardado.
+      const [f] = await sql`
+        with guardado as materialized (select public.guardar_estado(${calle}, ${sql.json(estado)}, ${versionAnterior}) as hecho),
+          quitado as (
+            delete from public.miembros m using guardado g
+            where g.hecho and m.calle_id = ${calle} and m.usuario_id = ${usuario} returning m.indice)
+        select hecho from guardado`;
+      return f.hecho === true;
+    },
     async registrarAcciones(calle, usuario, lista) {
       if (!lista.length) return;
       const filas = lista.map((a) => ({

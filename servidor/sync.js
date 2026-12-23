@@ -14,6 +14,8 @@
 //   anadirMiembro(calleId, usuario, indice) → true | false (false si el hueco o el usuario ya estaban)
 //   leerEstado(calleId) → { version, estado } | null
 //   guardarEstado(calleId, estado, versionAnterior) → true | false (false si otro lo cambió antes)
+//   quitarMiembro(calleId, usuario, estado, versionAnterior) → true | false  (guarda el estado y borra al miembro, las dos
+//     cosas o ninguna: false, y nadie se va, si otro cambió la calle antes)
 //   registrarAcciones(calleId, usuario, [{ intervalo, accion, aceptada, motivo }])
 //   callesDe(usuario) → [{ id, nombre, codigo, indice }]
 //   guardarMensaje(calleId, usuario, texto, ahoraMs, esperaMs) → { id, creado (ms), nombre } | null  (null: ese usuario
@@ -32,6 +34,7 @@ import { migrarEstado } from '../js/sim/migraciones.js';
 import { limpiarMensaje } from './textoMensaje.js';
 import { prestigioInicial } from '../js/sim/datos/prestigio.js';
 import { estrenarSabotajes, vistaParaVecino } from '../js/sim/sabotajes.js';
+import { convertirEnBot, ERROR_NO_ES_DE_LA_CALLE, esAnfitrion, sitioDejado } from '../js/sim/expulsion.js';
 
 export const MAX_ACCIONES = 60; // por llamada
 export const PRESUPUESTO_INTERVALOS = 6000; // intervalos simulados como mucho por llamada, en una calle de hasta 6 locales (presupuestoDe)
@@ -261,12 +264,15 @@ function abrirLocalSiHaceFalta(estado, indice, nombre) {
 
 async function sincronizar(almacen, usuario, { calle, acciones = [], presente = true }, ahoraMs, nombreNuevo = null) {
   if (typeof calle !== 'string' || !calle) throw malaPeticion('Falta la calle.');
-  const m = await almacen.conectar(calle, usuario, ahoraMs);
-  if (!m) throw prohibido('No juegas en esta calle.');
-  const lista = validarAcciones(acciones);
   const ahora = intervaloDesdeMs(ahoraMs);
+  let lista = null;
   for (let intento = 0; intento < INTENTOS; intento++) {
+    // Primero el estado y después si sigue siendo miembro, y en cada intento: si lo quitan de la calle entre medias (expulsar),
+    // o no es miembro o la versión leída ya no vale. Al revés, abriría otra vez su local en un sitio que ya no es suyo.
     const leido = await almacen.leerEstado(calle);
+    const m = await almacen.conectar(calle, usuario, ahoraMs);
+    if (!m) throw prohibido(ERROR_NO_ES_DE_LA_CALLE);
+    lista ??= validarAcciones(acciones);
     if (!leido) throw new ErrorServidor(404, 'Esa calle ya no existe.');
     let estado = actualizar(structuredClone(leido.estado));
     if (!estado.locales[m.indice] || estado.locales[m.indice].bot) {
@@ -291,11 +297,64 @@ async function sincronizar(almacen, usuario, { calle, acciones = [], presente = 
   throw new ErrorServidor(503, 'La calle está muy ocupada. Prueba otra vez.');
 }
 
+/**
+ * Quita de la calle a quien lleva el local `objetivo` (solo el anfitrión) o, si es el propio, lo deja (cualquiera menos el
+ * anfitrión). Su local pasa a ser un vecino automático nuevo (convertirEnBot) y él deja de ser miembro, en la misma escritura.
+ *   · `nombre` (opcional): cómo se llamaba el local que veía el anfitrión. Si ya es otro, no se quita a nadie: entre medias
+ *     puede haberse ido uno y haber llegado otro al mismo sitio.
+ *   · Repetir la petición no hace nada más: responde bien, con `yaEstaba`.
+ *   · También arregla un local de persona sin miembro (alguien borró su fila de `miembros` a mano) y un miembro que nunca
+ *     llegó a abrir su local.
+ */
+async function expulsar(almacen, usuario, { calle, objetivo, nombre }, ahoraMs) {
+  if (typeof calle !== 'string' || !calle) throw malaPeticion('Falta la calle.');
+  if (!Number.isInteger(objetivo) || objetivo < 0 || objetivo >= MAX_LOCALES) throw malaPeticion('Ese local no existe.');
+  if (nombre !== undefined && nombre !== null && typeof nombre !== 'string') throw malaPeticion('El nombre del local no es válido.');
+  const ahora = intervaloDesdeMs(ahoraMs);
+  for (let intento = 0; intento < INTENTOS; intento++) {
+    const leido = await almacen.leerEstado(calle); // antes que los miembros, como en sincronizar
+    const miembros = await almacen.miembros(calle);
+    const yo = miembros.find((m) => m.usuario === usuario);
+    if (!yo) throw prohibido(ERROR_NO_ES_DE_LA_CALLE);
+    if (!leido) throw new ErrorServidor(404, 'Esa calle ya no existe.');
+    let estado = actualizar(structuredClone(leido.estado));
+    const meVoy = objetivo === yo.indice;
+    const anfitrion = esAnfitrion(estado, yo.indice);
+    if (meVoy && anfitrion) throw new ErrorServidor(409, 'El anfitrión no puede salir de su calle: antes tiene que ceder el puesto a otra persona.');
+    if (!meVoy && !anfitrion) throw prohibido('Solo el anfitrión puede quitar a alguien de la calle.');
+    const suyo = miembros.find((m) => m.indice === objetivo) ?? null;
+    const local = estado.locales[objetivo];
+    const persona = Boolean(local) && !local.bot;
+    const responder = async (version, extra) => ({
+      ok: true, calle: { id: calle, indice: yo.indice }, version, estado: vistaPara(estado, yo.indice), ...extra,
+      miembros: await listaMiembros(almacen, calle), horaServidor: ahoraMs,
+    });
+    if (!persona && !suyo) {
+      if (sitioDejado(estado, objetivo)) return responder(leido.version, { yaEstaba: true });
+      throw malaPeticion(local ? 'Ese local lo lleva un vecino automático: no hay nadie a quien quitar.' : 'Ese local no existe.');
+    }
+    if (!meVoy && local && typeof nombre === 'string' && nombre !== local.nombre) {
+      throw new ErrorServidor(409, `Ese local ahora se llama «${local.nombre}»: mira la calle otra vez antes de quitar a nadie.`);
+    }
+    // La calle, al día antes de cambiarla (pedirlo cuenta como que el anfitrión está; irse, no).
+    const r = procesar(estado, yo.indice, [], ahora, presupuestoDe(estado), { presente: !meVoy });
+    estado = r.estado;
+    convertirEnBot(estado, objetivo);
+    const hecho = suyo
+      ? await almacen.quitarMiembro(calle, suyo.usuario, estado, leido.version)
+      : await almacen.guardarEstado(calle, estado, leido.version);
+    if (!hecho) continue; // otro ha cambiado la calle: se vuelve a mirar todo desde el principio
+    if (meVoy) return { ok: true, calle: { id: calle }, salida: true, horaServidor: ahoraMs }; // ya no es quién para ver la calle
+    return responder(leido.version + 1, { pendiente: r.pendiente });
+  }
+  throw new ErrorServidor(503, 'La calle está muy ocupada. Prueba otra vez.');
+}
+
 /** Quién es miembro de la calle (403 si no): el chat es solo para quien juega en ella. */
 async function miembroDe(almacen, usuario, calle) {
   if (typeof calle !== 'string' || !calle) throw malaPeticion('Falta la calle.');
   const m = await almacen.miembro(calle, usuario);
-  if (!m) throw prohibido('No juegas en esta calle.');
+  if (!m) throw prohibido(ERROR_NO_ES_DE_LA_CALLE);
   return m;
 }
 
@@ -330,9 +389,11 @@ async function listarMensajes(almacen, usuario, { calle, desde, limite }) {
  * Atiende una petición de un usuario ya autenticado.
  * peticion: { op: 'crear', nombreCalle, nombreLocal, bots?, sabotajes? } | { op: 'unirse', codigo, nombreLocal }
  *         | { op: 'sincronizar', calle, acciones: [{ intervalo, accion }], presente? } | { op: 'calles' }
+ *         | { op: 'expulsar', calle, objetivo (índice del local; el propio: salir de la calle), nombre? }
  *         | { op: 'enviarMensaje', calle, texto } | { op: 'listarMensajes', calle, desde?, limite? }
  * Devuelve { ok: true, ... } o lanza ErrorServidor. crear, unirse y sincronizar devuelven también
- * miembros: [{ indice, nombre, ultimaConexion }] y horaServidor (ms), para saber quién está conectado.
+ * miembros: [{ indice, nombre, ultimaConexion }] y horaServidor (ms), para saber quién está conectado; expulsar, lo mismo
+ * que sincronizar (o { ok, calle, salida: true } si quien se va es uno mismo).
  * enviarMensaje devuelve { ok, mensaje } y listarMensajes { ok, mensajes: [{ id, indice, nombre, texto, creado, mio }] }.
  */
 export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), semilla = null) {
@@ -342,6 +403,7 @@ export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), 
     case 'crear': return crear(almacen, usuario, peticion, ahoraMs, semilla ?? crypto.getRandomValues(new Uint32Array(1))[0]);
     case 'unirse': return unirse(almacen, usuario, peticion, ahoraMs);
     case 'sincronizar': return sincronizar(almacen, usuario, peticion, ahoraMs);
+    case 'expulsar': return expulsar(almacen, usuario, peticion, ahoraMs);
     case 'calles': return { ok: true, calles: await almacen.callesDe(usuario) };
     case 'enviarMensaje': return enviarMensaje(almacen, usuario, peticion, ahoraMs);
     case 'listarMensajes': return listarMensajes(almacen, usuario, peticion);
@@ -398,6 +460,15 @@ export function crearAlmacenMemoria() {
       if (!c || c.version !== versionAnterior) return false;
       c.estado = copia(estado);
       c.version += 1;
+      return true;
+    },
+    async quitarMiembro(id, usuario, estado, versionAnterior) {
+      const c = calles.get(id);
+      if (!c || c.version !== versionAnterior) return false;
+      c.estado = copia(estado);
+      c.version += 1;
+      c.miembros.delete(usuario);
+      if (c.conexiones) delete c.conexiones[usuario];
       return true;
     },
     async registrarAcciones(id, usuario, lista) {
