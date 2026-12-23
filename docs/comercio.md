@@ -723,7 +723,7 @@ aire libre), tienda grande (techo con carriles de luz), súper (suelo pulido, ca
   carros, 450) y `suelo`, compartido. El test exige que las listas de interfaz y de simulación coincidan: ambas van en el mismo PR.
 - **2D:** no se amplía. Debe cargar sin errores: `vistaInterior.js` dibuja los tipos desconocidos como una caja con su icono y
   llama a `servicio.js` con 0 camareros en un comercio (inofensivo). Comprobado en C4 con un script (ver 13.7).
-- **Miniaturas:** `herramientas/miniaturas.mjs` genera los 16 PNG nuevos; hasta entonces, el icono del catálogo.
+- **Miniaturas:** `herramientas/miniaturas.mjs` genera los 16 PNG nuevos (hechos en la 0.39.1).
 
 ---
 
@@ -1098,7 +1098,7 @@ cada una de las cuatro categorías a la fuerza, sin tocar las existencias ni la 
 - Medir fps y llamadas de dibujo en un móvil real; si no llega, bajar `clientesTienda` de `media` (28 → 20) o fundir las mallas de los
   carriles y los banderines.
 - Un camión en la calle: hoy solo suena (`camion`); no hay modelo de furgoneta de reparto delante de la tienda.
-- Miniaturas de los 16 muebles (`herramientas/miniaturas.mjs`): sigue el icono del catálogo.
+- Miniaturas de los 16 muebles: hechas en la 0.39.1 (`herramientas/miniaturas.mjs`).
 
 ---
 

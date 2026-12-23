@@ -5,6 +5,10 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { IDS_OBJETOS } from '../js/sim/datos/objetos.js';
+import { IDS_OBJETOS_COMERCIO } from '../js/sim/datos/comercio/objetos.js';
+
+// Los muebles de las dos líneas de negocio (los compartidos no se repiten).
+const TODOS = [...new Set([...IDS_OBJETOS, ...IDS_OBJETOS_COMERCIO])];
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const PUERTO = 5195;
@@ -20,7 +24,7 @@ try {
   const modelos = await pagina.evaluate(() => window.listo);
   console.log(`${modelos} modelos cargados`);
   mkdirSync('public/miniaturas', { recursive: true });
-  for (const id of IDS_OBJETOS) {
+  for (const id of TODOS) {
     if (!TODAS && existsSync(`public/miniaturas/${id}.png`)) continue;
     const datos = await pagina.evaluate((t) => window.fotografiar(t), id);
     writeFileSync(`public/miniaturas/${id}.png`, Buffer.from(datos.split(',')[1], 'base64'));
