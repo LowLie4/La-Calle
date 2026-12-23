@@ -45,6 +45,7 @@ import { renderAmigos, peticionCrearCalle } from '../red/panelAmigos.js';
 import { crearChat } from '../red/chat.js';
 import { crearPanelChat } from './panelChat.js';
 import { crearTutorial } from './tutorial.js';
+import { escenaDe, escenaCalleDe } from './escena.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 import { crearControlador } from './minijuegos/controlador.js';
@@ -1582,10 +1583,7 @@ function fotograma() {
       local: visto,
       analisis: sv.analisis,
       ocupacion: ocupacionVista,
-      manteles: visto.niveles.manteles > 0,
-      // Un comercio no tiene cocina ni mesas: hasta la fase C4 se ve la tienda montada, sin gente dentro.
-      cocineros: sv.cocineros ?? 0,
-      camareros: Math.min(6, sv.analisis.mesas.some((m) => m.usable) ? 1 + visto.niveles.camarero : 0),
+      ...escenaDe(visto, sv), // por línea: cocineros, camareros y manteles; o cajeros, reponedores y baldas (js/ui/escena.js)
       modo: editable ? modo : null,
       raton: editable ? raton : null,
       motivo,
@@ -1613,8 +1611,7 @@ function fotograma() {
           estilo: x.estilo,
           apariencia: aparienciaVisible(x), // paredes, toldo, rótulo, logo… (los vecinos automáticos, con variedad derivada de su nombre)
           categoria: x.categoria ?? 0,
-          mesas: s.mesas,
-          terrazaMesas: s.analisis.colocados.mesa_terraza ?? 0,
+          ...escenaCalleDe(x, s), // línea, mesas y mesas de terraza (o, en un comercio, cuánto género hay)
           ocupacion: s.capacidad > 0 ? Math.min(1, c / s.capacidad) : 0,
           esJugador: k === estado.jugador,
           visual: visualDeLocal(estado, x, estado.intervalo), // sabotaje activo y defensas que se ven en la fachada (capa 3D aparte)
