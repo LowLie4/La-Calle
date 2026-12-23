@@ -1,7 +1,9 @@
 # Árbol de habilidades del prestigio · Diseño
 
-Las estrellas de prestigio 🌟 dejan de gastarse en una lista de 8 mejoras y pasan a un **árbol horizontal de 5 ramas y 30 nodos**. Documento
-para implementar por fases; no hay código todavía. Parte de `main` 0.26.0 (estado v12, motor por negocio).
+Las estrellas de prestigio 🌟 dejan de gastarse en una lista de 8 mejoras y pasan a un **árbol horizontal de 5 ramas y 30 nodos**. El diseño
+partía de `main` 0.26.0 (estado v12, motor por negocio); se ha programado sobre 0.39.4 (estado v14, con comercio, sabotajes y minijuegos).
+
+**Estado.** T1, el motor: hecho (0.40.0). Lo que se ha decidido al programarlo y lo que ha cambiado respecto al diseño está en la [sección 13](#13-decisiones-tomadas).
 
 **Decidido por el usuario**
 
@@ -57,7 +59,7 @@ y una vuelta siguiente distinta de la anterior.
 
 ```
               COLUMNA 1               COLUMNA 2                 COLUMNA 3               COLUMNA 4
-🛎️ SERVICIO   Manos rápidas ×3 🌟4 ─┬─▶ Ruta combinada ×3 🌟5
+🛎️ SERVICIO   Manos rápidas ×3 🌟4 ─┬─▶ Ruta combinada ×3 🌟5   (en pantalla, una fila más abajo: 13)
    🌟23                             └───────────────────────────▶ Sala ágil ×3 🌟5 ─────▶ ★ Equipo de oro 🌟3 (12 en la rama)
               Fuegos vivos ×3 🌟4
               Manitas ×2 🌟2
@@ -629,3 +631,17 @@ Si no se dice nada, se hace lo recomendado.
    La alternativa es dar el nivel 1 a todo el mundo (≈ +7 % de capacidad de sala): cambia un poco la economía de las partidas actuales. *Recomendado: solo con prestigio, y que el consejo explique qué hacer antes (acercar las mesas al pase).*
 2. **Repartir de nuevo.** ¿Bien gratis, una vez al final de cada vuelta y un comodín? *Recomendado: sí.*
 3. **¿Cuánto debe durar llenar el árbol?** Con estos costes, unas 12 vueltas esperando 4 días: 220–265 horas reales de juego. *Recomendado: dejarlo así; es para largo y desde la vuelta 5 ya se nota.*
+
+## 13. Decisiones tomadas
+
+De las preguntas de la sección 12, siempre lo recomendado: los camareros solo mejoran con prestigio, repartir de nuevo es gratis (una vez al final de cada
+vuelta y un comodín) y los costes se quedan como estaban. Lo demás, al programarlo:
+
+**Motor (T1)**
+
+- **`ruta_combinada` se dibuja en la fila 2**, no en la 1. En la 1 su línea quedaba encima de la que va a `sala_agil` y parecía que una pedía la otra. No cambia requisitos ni costes.
+- **Repartir dos veces.** Si ya se ha repartido en esta vuelta y no queda comodín, el motivo es «Ya has repartido tus estrellas en esta vuelta: podrás hacerlo otra vez al terminar la próxima.»
+- **La persiana** nunca deja un sabotaje por debajo de 6 intervalos (`DURACION_MINIMA_PERSIANA`), media hora de juego.
+- **El aspecto elegido se conserva** al repartir de nuevo aunque ya no se tenga el nodo; para volver a elegirlo sí hace falta. Los objetos comprados con rebaja se quedan, y venderlos nunca da beneficio (hay un test).
+- **Servidor sin desplegar:** la web lo sabe por `arbol: 1` en las respuestas de `sync`. Sin él, los 22 nodos nuevos y «Repartir de nuevo» salen apagados con «El servidor aún no se ha actualizado»; los 8 de siempre se compran igual.
+- **`herramientas/medir-arbol.mjs`** repite las medidas de la sección 5 con el motor de verdad: `node herramientas/medir-arbol.mjs 1,2,3,4,5,6,7,8 nada,viejo,entero` (también `@ramas`, `@nodos`, el nombre de una rama o de un nodo, y `LINEA=comercio`).

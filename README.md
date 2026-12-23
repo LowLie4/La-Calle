@@ -294,9 +294,9 @@ el estilo del local nuevo. Al terminar el **supermercado** se prestigia igual, y
   En el aspecto: marco dorado del rótulo (1 vuelta) y toldo oro y marfil (2 vueltas).
 - Las estrellas para gastar salen junto al nombre del local (🌟 N, lleva a Misiones) y las ganadas de cada vecino, en la
   pestaña Calle. Abrir un negocio nuevo sale en las novedades de la calle.
-- **Acciones**: `prestigiar { estilo?, linea? }` (`linea` se rechaza si todavía no toca elegir) y `mejorarPrestigio { id }`, validadas y rehechas por el servidor. Los vecinos
+- **Acciones**: `prestigiar { estilo?, linea? }` (`linea` se rechaza si todavía no toca elegir), `mejorarPrestigio { id }` y `reiniciarArbol`, validadas y rehechas por el servidor. Los vecinos
   automáticos no prestigian, no tienen prestigio y no compran exclusivos.
-- **Estado (v12)**: `local.prestigio = { estrellas, total, vueltas, mejoras: { id: nivel } }` (solo personas) y
+- **Estado (v12)**: `local.prestigio = { estrellas, total, vueltas, mejoras: { id: nivel }, reinicio? }` (solo personas) y
   `local.linea` (línea de negocio; todos los locales). `destinoPrestigio` decide a qué línea se va al prestigiar: la primera vez,
   siempre a la tienda de barrio (ver [Comercio](#comercio)); terminado el comercio una vez, a la que elija la persona o, si no, a la otra.
 
@@ -345,7 +345,7 @@ y pide contraseña.
     repone si baja de mil millones).
   - 🔓 *Desbloquear todo*: recetas, mejoras al máximo, muebles, misiones cumplidas (marca los récords y construye lo que
     piden), fama máxima y 120 reseñas de nota media 4,5; cada una por separado o todo de golpe.
-  - 🌟 *Prestigio*: estrellas para gastar, total ganado y vueltas, para probar el árbol, los exclusivos y las opciones
+  - 🌟 *Prestigio*: llenar el árbol o una rama, estrellas para gastar, total ganado y vueltas, para probar el árbol, los exclusivos y las opciones
     del aspecto bloqueadas; también los ingresos acumulados del local (de ellos salen las estrellas al abrir un negocio) y tres botones que terminan una
     línea de golpe (primer lujo, lujo con el comercio ya hecho y supermercado) para probar el paso de una a otra.
   - ⏱️ *Tiempo*: pausar y reanudar, avanzar horas o días (hasta 14 de golpe) **simulándolos de verdad** con `avanzar`, e ir
@@ -633,6 +633,7 @@ node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato d
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
 node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría (SIN_DIARIAS=1: sin cobrar las misiones diarias;
                                  # SIN_MUEBLES=1: sin mejorar muebles; MUEBLES_AGRESIVO=1: mejorándolos de más)
+node herramientas/medir-arbol.mjs      # cuánto acorta una vuelta el árbol del prestigio (nada, el viejo, entero, por ramas…; LINEA=comercio)
 node herramientas/medir-sabotaje.mjs   # cuánto quita cada sabotaje a la peor hora (unos 10 minutos con las 8 semillas)
 BARRIO=2.2 node herramientas/equilibrar-comercio.mjs 1,2,3 90   # lo mismo para el comercio (BARRIO: lo crecida que está la calle)
 node herramientas/equilibrar-carrera.mjs 1,2,3 8   # la carrera con cambio de línea: restaurante → comercio → restaurante (8: días de espera antes de prestigiar)
@@ -670,7 +671,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   - `minijuegos.js`: minijuegos de ayuda: ids, recompensas y límites diarios que valida el servidor (acción `cobrarMinijuego`).
   - `datos/apariencia.js`: catálogo cerrado del aspecto del local (acción `personalizar`; estado `local.apariencia`, v11). Su vista está en `js/ui/aspecto.js`.
   - `prestigio.js` y `datos/prestigio.js`: prestigio («Abrir un nuevo negocio»): cuándo se puede, fórmula de las
-    estrellas, destino (`destinoPrestigio`), árbol de mejoras permanentes, dificultad por vuelta y líneas de negocio
+    estrellas, destino (`destinoPrestigio`), árbol de habilidades (`MEJORAS_PRESTIGIO`, `bonoPrestigio`: qué suma cada canal del motor), dificultad por vuelta y líneas de negocio
     (estado `local.prestigio` y `local.linea`, v12). Los exclusivos están en `datos/objetos.js` (`requierePrestigio`) y
     `datos/apariencia.js` (`requiereVueltas`).
   - `sabotajes.js`, `datos/sabotajes.js` y `datos/defensas.js`: sabotajes entre jugadores (estado `barrio.sabotaje`,

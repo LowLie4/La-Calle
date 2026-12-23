@@ -4,7 +4,7 @@
 // recompensa en dinero (sin tocar las estadísticas de ingresos, como las misiones diarias).
 //
 // Recompensa: base del minijuego (céntimos de un bar de barrio) × multiplicador de la categoría (escalar con
-// multiplicadorLocal, como los ingresos); «perfecto» paga un 50 % más. No hay penalización por fallar: simplemente no se cobra.
+// multiplicadorLocal, como los ingresos); «perfecto» paga un 50 % más y «Manitas» (árbol del prestigio), hasta otro tanto. No hay penalización por fallar: simplemente no se cobra.
 //
 // Cada línea de negocio tiene los suyos (idsMinijuegos en datos/negocios.js): solo se cobran los del negocio del local. El
 // restaurante conserva sus seis; el comercio, `suelo` (compartido) y los cuatro propios (reponer, escaner, fruta y carritos,
@@ -19,6 +19,7 @@
 import { escalar, multiplicadorLocal } from './local.js';
 import { diaDeIntervalo } from './tiempo.js';
 import { datosNegocio } from './datos/negocios.js';
+import { bonoPrestigio } from './datos/prestigio.js';
 
 /** base: lo que paga «bien» en un bar de barrio (céntimos). Los ids no se renombran: viajan en las acciones. */
 export const MINIJUEGOS = {
@@ -58,7 +59,9 @@ export function recompensaMinijuego(local, juego, resultado) {
   if (!esMinijuegoDe(local, juego) || !RESULTADOS.includes(resultado)) return 0;
   const base = MINIJUEGOS[juego].base;
   const bruto = resultado === 'perfecto' ? Math.floor((base * BONUS_PERFECTO) / 100) : base;
-  return escalar(bruto, multiplicadorLocal(local));
+  const premio = escalar(bruto, multiplicadorLocal(local));
+  const extra = bonoPrestigio(local, 'minijuegos'); // «Manitas», del árbol del prestigio: más premio, los mismos cobros al día
+  return extra > 0 ? escalar(premio, 100 + extra) : premio;
 }
 
 /** Cobros hechos hoy (el día de juego de `intervalo`). */

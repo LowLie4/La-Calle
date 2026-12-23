@@ -1,7 +1,19 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.39.4';
+export const VERSION = '0.40.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.40.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'El prestigio estrena por dentro su árbol de habilidades: las 8 mejoras de siempre (iguales, al mismo precio) y 22 nuevas en cinco ramas (Servicio, Negocio, Clientela, Aspecto y Resistencia), 126 estrellas en total. Se verá en la próxima versión; de momento se prueba desde el modo desarrollador.',
+      'La mejora «Ruta combinada» hace que los camareros se ahorren parte del paseo: cada uno atiende a más gente, sobre todo si las mesas están lejos. En una tienda, lo mismo con los reponedores.',
+      'Las estrellas gastadas se podrán repartir de nuevo gratis: una vez al terminar cada vuelta y un comodín para toda la partida.',
+      'Quien no compre nada nuevo no nota ningún cambio: dinero, clientes, fama, vecinos y precios siguen exactamente igual.',
+      'Modo desarrollador: en Prestigio se puede llenar el árbol entero o una sola rama.',
+      'Hay que volver a desplegar la función de Supabase antes de usar las mejoras nuevas en una calle con amigos. Sin cambios en la base de datos ni en las partidas guardadas.',
+    ],
+  },
   {
     version: '0.39.4',
     fecha: '2026-12-23',

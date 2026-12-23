@@ -22,6 +22,7 @@ import {
   NEUTRO, efectosSabotaje, analisisConSabotaje, factorMalaFama, pasarSabotajes,
 } from './sabotajes.js';
 import { factorVecindad } from './vecinos.js';
+import { bonoPrestigio } from './datos/prestigio.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
 /** Afluencia relativa (0–1) interpolada entre horas (curva: 24 valores, 0–100; por defecto, la del restaurante). */
@@ -153,6 +154,11 @@ export function simularIntervalo(estado) {
     const espera = factorEspera(ev);
     let coste = factorCoste(ev);
     if (sab !== NEUTRO) { extra += sab.valoracion; coste *= sab.coste; }
+    // Árbol del prestigio: mejor trato (centésimas de estrella) y género más barato. Sin esos nodos, ni una operación de más.
+    const trato = bonoPrestigio(local, 'trato');
+    if (trato > 0) extra += trato / 100;
+    const genero = bonoPrestigio(local, 'genero');
+    if (genero > 0) coste *= 1 - genero / 100;
     const servidos = Math.min(enCola, cap);
     const proporcion = enCola > 0 ? servidos / enCola : 0;
 
