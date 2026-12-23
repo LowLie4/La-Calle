@@ -255,10 +255,20 @@ export function crearCaminos(local, zonas) {
     ];
   }
 
+  /** De donde se esté de vuelta al pase (por la puerta si está en la acera). */
+  function alPase(desde) {
+    if (desde.zona === 'sala' || !entrada) return hastaCasilla('sala', celda('sala', desde), [pase.x, pase.y]);
+    return [
+      ...hastaCasilla('terraza', celda('terraza', desde), [entrada.x, entrada.y]),
+      ...cruce.slice().reverse(),
+      ...hastaCasilla('sala', [puerta.x, puerta.y], [pase.x, pase.y]),
+    ];
+  }
+
   return {
     paseAMesa, calleAMesa, esperas, pase: p('sala', pase.x, pase.y),
     // tienda
-    desdeHasta, haciaCalle, desdeCalle, hastaObjeto, hastaCasilla, celda, libres, puerta: p('sala', puerta.x, puerta.y),
+    desdeHasta, haciaCalle, desdeCalle, alPase, hastaObjeto, hastaCasilla, celda, libres, puerta: p('sala', puerta.x, puerta.y),
   };
 }
 
