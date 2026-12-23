@@ -303,6 +303,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <div class="dev-filas">${boton(sa.probarVecinos, 'probarVecinos', '', 'principal')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
+        <h4>${tx.clientes.tienda.titulo}</h4>
+        <p class="nota">${tx.clientes.tienda.nota}</p>
+        <div class="dev-filas">${tx.clientes.tienda.llenado.map(([v, t]) => boton(t, 'vistaTiendaLlenado', v)).join('')}</div>
+        <div class="dev-filas">${tx.clientes.tienda.ambientes.map((t, i) => boton(t, 'vistaTiendaAmbiente', String(i))).join('')}</div>
         <h4>${tx.clientes.estadisticas}</h4>
         <table class="dev-tabla"><tbody id="dev-stats">${htmlStats()}</tbody></table>`),
       seccion('guardado', tx.secciones.guardado, `
@@ -578,6 +582,16 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     malaFama(arg) {
       ganchos.aplicar(fijarMalaFama(estado(), Number(arg)));
       decir(tx.sabotajes.hechoMalaFama(arg));
+    },
+    vistaTiendaLlenado(arg) { // solo se ve en la vista 3D del interior de un comercio
+      ganchos.vistaTienda?.({ llenado: arg === 'real' ? null : Number(arg) });
+      decir(tx.clientes.tienda.hechoLlenado(arg));
+    },
+    vistaTiendaAmbiente(arg) {
+      const i = Number(arg);
+      const real = i >= tx.clientes.tienda.ambientes.length - 1;
+      ganchos.vistaTienda?.({ ambiente: real ? null : i });
+      decir(tx.clientes.tienda.hechoAmbiente(tx.clientes.tienda.ambientes[i]));
     },
     llenarClientes() {
       ganchos.aplicar(llenarClientes(estado()));

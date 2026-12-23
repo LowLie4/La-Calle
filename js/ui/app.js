@@ -1770,6 +1770,10 @@ const dev = crearDesarrollador({
     enLinea: () => Boolean(enLinea), leerEstado: () => estado, entrar: entrarPruebas, salir: salirPruebas, aplicar: aplicarPruebas, avisar,
     probarSabotear: (opciones) => sabotajes.abrirPrueba(opciones), // diálogo de sabotear con un vecino ficticio (solo de prueba)
     probarVecinos: (opciones) => vecinos.abrirPrueba(opciones), // y el de buen vecino
+    vistaTienda: ({ llenado, ambiente }) => { // vista 3D del comercio: baldas llenas o vacías y ambiente de cada categoría (solo se ve)
+      if (llenado !== undefined) vista3d?.forzarLlenado(llenado);
+      if (ambiente !== undefined) vista3d?.forzarAmbiente(ambiente);
+    },
     probarPaso: ({ linea }) => abrirPasoALinea({ origen: local(), destino: { linea, categoria: 0 }, prueba: true }), // «Próxima apertura»: solo se ve, no cambia la partida
   },
 });

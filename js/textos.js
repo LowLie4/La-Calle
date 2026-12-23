@@ -659,6 +659,15 @@ export const T = {
       llenar: '🧑‍🤝‍🧑 Llenar las colas de clientes',
       hecho: '🧑‍🤝‍🧑 Colas llenas.',
       estadisticas: 'Estadísticas internas (solo lectura)',
+      // Vista 3D de un comercio (C4): llenado de las baldas y ambiente de cada categoría, sin tocar la partida.
+      tienda: {
+        titulo: 'Vista 3D del comercio',
+        nota: 'Solo cambia lo que se ve dentro de una tienda en 3D (no toca las existencias ni la partida): el género de las baldas y el ambiente de cada categoría.',
+        llenado: [['0', 'Baldas vacías'], ['0.5', 'Al 50 %'], ['1', 'Llenas'], ['real', 'Las reales']],
+        ambientes: ['🏪 Tienda de barrio', '⛺ Mercadillo', '🛒 Tienda grande', '🏬 Supermercado', 'El de la categoría'],
+        hechoLlenado: (v) => (v === 'real' ? '📦 Baldas: las existencias reales.' : `📦 Baldas fijadas al ${Math.round(Number(v) * 100)} %.`),
+        hechoAmbiente: (nombre) => `🏪 Ambiente: ${nombre}.`,
+      },
     },
     guardado: {
       nota: 'La partida de pruebas se guarda aparte (clave la-calle:desarrollo) y se conserva para la próxima vez. No se envía nada al servidor.',
