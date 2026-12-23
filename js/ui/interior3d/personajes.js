@@ -3,7 +3,7 @@
 // Son el respaldo de los personajes con modelo (personajesModelo.js): las funciones de animación de aquí
 // sirven para los dos tipos y delegan en el módulo del modelo cuando el personaje lo es (userData.modelo).
 import * as THREE from 'three';
-import { sentarModelo, andarModelo, quietoModelo, comensalModelo } from './personajesModelo.js';
+import { sentarModelo, andarModelo, quietoModelo, comensalModelo, poseModelo } from './personajesModelo.js';
 
 const ROPA = ['#4a6fa5', '#c0583a', '#6b7a3a', '#8a5a9a', '#d9a23a', '#3a8a8a', '#7a4a24', '#a53a4a', '#e07a8a', '#5a7a9a'];
 const PIEL = ['#f1d2b4', '#e8c4a0', '#d3a27c', '#b47c57', '#8d5a3b', '#f6dcc4'];
@@ -22,6 +22,10 @@ const geo = {
   gorroCopa: new THREE.SphereGeometry(0.13, 12, 8),
   bandeja: new THREE.CylinderGeometry(0.11, 0.11, 0.015, 14),
   vaso: new THREE.CylinderGeometry(0.02, 0.018, 0.06, 8),
+  chaleco: new THREE.BoxGeometry(0.2, 0.15, 0.022),
+  gorraCopa: new THREE.CylinderGeometry(0.11, 0.12, 0.05, 12),
+  gorraVisera: new THREE.BoxGeometry(0.15, 0.01, 0.09),
+  cartonCaja: new THREE.BoxGeometry(0.2, 0.13, 0.15),
 };
 
 const materiales = new Map();
@@ -38,7 +42,7 @@ function malla(g, m) {
 }
 
 /**
- * Crea un personaje. tipo: 'cliente' | 'camarero' | 'cocinero'. semilla elige colores.
+ * Crea un personaje. tipo: 'cliente' | 'camarero' | 'cocinero' | 'cajero' | 'reponedor' (los dos últimos, del comercio). semilla elige colores.
  * Devuelve un grupo con userData { piernas, brazos, cuerpo, cabeza, bandeja } para animarlo.
  */
 export function crearPersonaje(tipo, semilla = 0, colorUniforme = null) {
@@ -47,7 +51,8 @@ export function crearPersonaje(tipo, semilla = 0, colorUniforme = null) {
   const piel = material(PIEL[s % PIEL.length]);
   // colorUniforme (aspecto del local): la ropa del personal de sala y de cocina, y el gorro del cocinero.
   const personal = tipo === 'camarero' || tipo === 'cocinero';
-  const ropa = material(personal && colorUniforme ? colorUniforme : tipo === 'camarero' ? '#222226' : tipo === 'cocinero' ? '#f6f6f2' : ROPA[(s >> 2) % ROPA.length]);
+  const tienda = tipo === 'cajero' || tipo === 'reponedor'; // personal del comercio: vestido de camarero, con chaleco y gorra
+  const ropa = material(personal && colorUniforme ? colorUniforme : tipo === 'camarero' || tienda ? '#222226' : tipo === 'cocinero' ? '#f6f6f2' : ROPA[(s >> 2) % ROPA.length]);
   const pantalon = material(tipo === 'cocinero' ? '#3a3a40' : PANTALON[(s >> 4) % PANTALON.length]);
   const pelo = material(PELO[(s >> 6) % PELO.length]);
 
@@ -112,6 +117,24 @@ export function crearPersonaje(tipo, semilla = 0, colorUniforme = null) {
   }
 
   let bandeja = null;
+  if (tienda) {
+    const color = material(colorUniforme ?? (tipo === 'cajero' ? '#2f6fb0' : '#e0802a'));
+    const chaleco = malla(geo.chaleco, color);
+    chaleco.position.set(0, 0.1, 0.1);
+    cuerpo.add(chaleco);
+    const copa = malla(geo.gorraCopa, color);
+    copa.position.y = 0.15;
+    const visera = malla(geo.gorraVisera, color);
+    visera.position.set(0, 0.125, 0.12);
+    cabeza.add(copa, visera);
+  }
+  if (tipo === 'reponedor') { // la caja de género que lleva en brazos (visible solo mientras la lleva)
+    bandeja = new THREE.Group();
+    bandeja.add(malla(geo.cartonCaja, material('#b98a54')));
+    bandeja.position.set(0, 0.3, 0.2);
+    bandeja.visible = false;
+    cuerpo.add(bandeja);
+  }
   if (tipo === 'camarero') {
     bandeja = new THREE.Group();
     bandeja.add(malla(geo.bandeja, material('#b8bcc2', { metalness: 0.5, roughness: 0.4 })));
@@ -175,4 +198,36 @@ export function animarComensal(p, t) {
   cabeza.rotation.y = Math.sin((t + fase) * 0.7) * 0.4;
   cabeza.rotation.x = 0.15 + Math.sin((t + fase) * 1.3) * 0.08;
   brazos[1].rotation.x = -0.9 + Math.max(0, Math.sin((t + fase) * 2.1)) * 0.5;
+}
+
+/**
+ * Poses del comercio. pose: 'escanear' (cajero), 'buscar' (cliente que elige género con el brazo estirado),
+ * 'colocar' (reponedor, manos arriba) o 'empujar' (andando con el carro). Con modelo, ver poseModelo.
+ */
+export function animarPose(p, pose, t) {
+  if (p.userData.modelo) { poseModelo(p, pose, t); return; }
+  const { piernas, brazos, cuerpo, cabeza, fase } = p.userData;
+  const f = t + fase;
+  if (pose === 'empujar') {
+    animarAndar(p, t);
+    brazos[0].rotation.x = -1.2; brazos[1].rotation.x = -1.2;
+    return;
+  }
+  piernas[0].rotation.x = 0; piernas[1].rotation.x = 0;
+  cuerpo.position.y = 0.2;
+  if (pose === 'escanear') {
+    brazos[0].rotation.x = -0.6;
+    brazos[1].rotation.x = -0.9 - Math.max(0, Math.sin(f * 4.2)) * 0.5;
+    cabeza.rotation.x = 0.3;
+    cabeza.rotation.y = Math.sin(f * 0.8) * 0.15;
+  } else if (pose === 'buscar') {
+    brazos[0].rotation.x = 0;
+    brazos[1].rotation.x = -1.5 + Math.sin(f * 2.4) * 0.12;
+    cabeza.rotation.x = -0.12;
+    cabeza.rotation.y = Math.sin(f * 1.1) * 0.3;
+  } else { // colocar
+    brazos[0].rotation.x = -1.3 + Math.sin(f * 3) * 0.1;
+    brazos[1].rotation.x = -1.3 + Math.sin(f * 3 + 1) * 0.1;
+    cabeza.rotation.x = -0.2;
+  }
 }

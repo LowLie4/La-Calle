@@ -18,6 +18,7 @@ import { CATEGORIAS } from '../sim/datos/categorias.js';
 import { formatearMonedas } from '../formato.js';
 import { vecinoDePrueba } from '../dev/herramientas.js';
 import { datosUi, duracionReal } from './textosSabotajes.js';
+import { avisosDeAnfitrion } from './textosAnfitrion.js';
 import {
   vecinoValido, relacionCon, explicarMotivoVecino, MOTIVOS_VECINOS, textoHecho, avisosDeVecinos, compararCartas,
 } from './textosVecinos.js';
@@ -333,18 +334,18 @@ export function crearPanelVecinos(ctx) {
     try { almacen.setItem(claveAlmacen(), JSON.stringify([...avisados])); } catch { /* sin espacio: se repetirá al recargar */ }
   }
 
-  /** Anuncia una sola vez lo nuevo que te han hecho (una ayuda, una propuesta…). Solo mira cuando cambia el estado. */
+  /** Anuncia una sola vez lo nuevo que te han hecho (una ayuda, una propuesta, cederte el anfitrión…). Solo mira cuando cambia el estado. */
   function revisar() {
     const e = leerEstado();
     if (e === estadoRevisado || !red().enLinea) return;
     estadoRevisado = e;
     const primera = avisados === null && (avisados = leerAvisados()) === null;
     if (primera) avisados = new Set();
-    const nuevos = avisosDeVecinos(e).filter((a) => !avisados.has(a.clave));
+    const nuevos = [...avisosDeVecinos(e), ...avisosDeAnfitrion(e)].filter((a) => !avisados.has(a.clave));
     if (!nuevos.length) return;
     for (const a of nuevos) {
       avisados.add(a.clave);
-      if (primera && e.intervalo - a.intervalo > RECIENTE) continue;
+      if (primera && e.intervalo - a.intervalo > (a.vigencia ?? RECIENTE)) continue;
       registrar(a.texto);
       avisar(a.texto, 5000);
       sonido.efecto(a.sonido);

@@ -6,7 +6,10 @@
 // Recompensa: base del minijuego (céntimos de un bar de barrio) × multiplicador de la categoría (escalar con
 // multiplicadorLocal, como los ingresos); «perfecto» paga un 50 % más. No hay penalización por fallar: simplemente no se cobra.
 //
-// Cada línea de negocio tiene los suyos (idsMinijuegos en datos/negocios.js): solo se cobran los del negocio del local.
+// Cada línea de negocio tiene los suyos (idsMinijuegos en datos/negocios.js): solo se cobran los del negocio del local. El
+// restaurante conserva sus seis; el comercio, `suelo` (compartido) y los cuatro propios (reponer, escaner, fruta y carritos,
+// desde la 0.37.0). Un juego de la otra línea se rechaza («Ese minijuego no existe.»), en el navegador y en el servidor. El
+// cupo diario y la espera entre cobros son comunes: no dependen de la línea.
 //
 // Límites (por local, guardados en local.minijuegos = { dia, hechos, ultimo }):
 //   · como mucho MAX_POR_DIA cobros por día de juego (dia = día de juego del último cobro; hechos = cobros de ese día);
@@ -25,8 +28,16 @@ export const MINIJUEGOS = {
   cliente: { base: 400 },
   suelo: { base: 400 },
   sarten: { base: 500 },
+  // Los propios del comercio (docs/comercio.md, 8.4 y 16): solo se cobran en una tienda.
+  reponer: { base: 500 },
+  escaner: { base: 500 },
+  fruta: { base: 450 },
+  carritos: { base: 450 },
 };
+/** Todos los ids (de todas las líneas). Lo que se cobra en cada una lo dice `idsMinijuegos` de su negocio. */
 export const IDS_MINIJUEGOS = Object.keys(MINIJUEGOS);
+/** Los cuatro que solo existen en el comercio (el restaurante los rechaza). */
+export const MINIJUEGOS_PROPIOS_COMERCIO = Object.freeze(['reponer', 'escaner', 'fruta', 'carritos']);
 export const RESULTADOS = ['bien', 'perfecto'];
 export const BONUS_PERFECTO = 150; // «perfecto» paga el 150 % de «bien» (tantos por cien)
 export const MAX_POR_DIA = 4; // cobros por día de juego

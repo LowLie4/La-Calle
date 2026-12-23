@@ -6,14 +6,13 @@ import { ponerseAlDia, factorAusencia, GRACIA_INTERVALOS } from '../sim/sinConex
 import { estadisticasLocal } from '../sim/local.js';
 import { datosNegocio } from '../sim/datos/negocios.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
-import { motivoNoPrestigiar, estrellasPorPrestigio, destinoPrestigio } from '../sim/prestigio.js';
-import { MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio } from '../sim/datos/prestigio.js';
+import { motivoNoPrestigiar, destinoPrestigio } from '../sim/prestigio.js';
+import { MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio, textosMejoraPrestigio } from '../sim/datos/prestigio.js';
 import { diariaPorReclamar, textoDiaria, premioDiaria } from '../sim/diarias.js';
 import { momentosDestacados, cambiosClasificacion } from './resumenAusencia.js';
 import { tarjetaEvento, textoInicioDia } from './textosEventos.js';
 import { curvaEnMinuto } from '../sim/intervalo.js';
-import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
-import { PERFILES } from '../sim/datos/perfiles.js';
+import { MEJORAS } from '../sim/datos/mejoras.js';
 import { PLATOS } from '../sim/datos/platos.js';
 import { OBJETOS, nivelObjeto } from '../sim/datos/objetos.js';
 import { opcionDe, MAPA_ICONOS_LOGO } from '../sim/datos/apariencia.js';
@@ -30,7 +29,7 @@ import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
 import { sonido } from './sonido.js';
 import {
-  PESTANAS, TECLAS_PESTANAS, pestanaDeTecla, ICONOS_PESTANA, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
+  PESTANAS, TECLAS_PESTANAS, pestanaDeTecla, iconoDePestana, nombrePestana, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, iconoNovedad, escapar,
   edicionNivelMueble, textoBonoEstilo,
 } from './paneles.js';
 import { notaMedia } from '../sim/resenas.js';
@@ -48,11 +47,15 @@ import { renderAmigos, peticionCrearCalle } from '../red/panelAmigos.js';
 import { crearChat } from '../red/chat.js';
 import { crearPanelChat } from './panelChat.js';
 import { crearTutorial } from './tutorial.js';
+import { escenaDe, escenaCalleDe } from './escena.js';
+import { abrirPasoALinea, accionPrestigio, htmlEstilos, datosEstilos } from './pasoALinea.js';
+import { idLinea, textosDe, datosMejora, nombreFranja, categoriaConArticulo } from './negocio.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 import { crearControlador } from './minijuegos/controlador.js';
 import { crearPanelSabotajes } from './panelSabotajes.js';
 import { crearPanelVecinos } from './panelVecinos.js';
+import { crearPanelAnfitrion } from './panelAnfitrion.js';
 import { textoBoton, textoHecho, relacionCon } from './textosVecinos.js';
 import { visualDeLocal } from './sabotajeVisual.js';
 import { textoResultado, duracionReal } from './textosSabotajes.js';
@@ -186,6 +189,8 @@ const interior = crearVistaInterior($('calle')); // vista 2D de reserva (sin Web
 // Vista 3D del interior: se carga aparte (three.js pesa) y, si el navegador no tiene WebGL, se queda la 2D.
 const CLAVE_CALIDAD = 'la-calle:calidad';
 let calidad = ['baja', 'media', 'alta'].includes(almacen.getItem(CLAVE_CALIDAD)) ? almacen.getItem(CLAVE_CALIDAD) : 'media';
+// Qué suena con cada suceso del servicio de la vista 3D (restaurante: cobro y campanilla; comercio: caja, lector, carro, camión…).
+const SONIDO_DE_EVENTO = { pago: 'cobro', pago_tienda: 'caja_registradora', escaner: 'escaner', carrito: 'carrito', camion: 'camion', reponer: 'reponer' };
 let vista3d = null;
 const hayWebGL = (() => {
   try { const c = document.createElement('canvas'); return Boolean(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
@@ -193,7 +198,7 @@ const hayWebGL = (() => {
 (hayWebGL ? import('./interior3d/vista3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
   try {
     vista3d = m.crearVista3D($('interior3d'), { base: import.meta.env?.BASE_URL ?? './', calidad,
-      alEvento: (t) => sonido.efecto(t === 'pago' ? 'cobro' : 'campanilla') });
+      alEvento: (t) => sonido.efecto(SONIDO_DE_EVENTO[t] ?? 'campanilla') });
   } catch (e) {
     console.info('Sin WebGL: el interior se verá en 2D.', e?.message ?? e);
   }
@@ -220,6 +225,7 @@ let ventaPendiente = null; // uid del mueble cuya venta espera el segundo toque
 let largoPulsado = false; // un toque largo acaba de cancelar: el clic que le sigue se ignora
 let visitando = null; // índice del local que se está visitando por dentro (solo mirar), o null en el tuyo
 let sabotajes = null; // diálogos y avisos de los sabotajes entre jugadores (js/ui/panelSabotajes.js); se crea más abajo
+let anfitrion = null; // diálogo de ceder el anfitrión (js/ui/panelAnfitrion.js); se crea más abajo
 let vecinos = null; // diálogo y avisos de buen vecino (js/ui/panelVecinos.js); se crea más abajo
 let ultimoErrorAccion = null; // por qué rechazó la última acción el simulador (el diálogo de sabotear lo enseña dentro)
 const local = () => estado.locales[estado.jugador];
@@ -268,7 +274,7 @@ function revisarMisiones(avisos = true) {
   if (nuevas.length || anunciarTodas) { sonido.efecto('mision'); vista3d?.celebrar(); }
   for (const m of nuevas) registrar(`🎯 Misión cumplida: ${m.texto}.`);
   if (anunciarTodas && ultima) {
-    registrar(T.prestigio.avisoListo);
+    registrar(idLinea(l) === 'comercio' ? T.negocio.comercio.prestigio.avisoListo : T.prestigio.avisoListo);
     avisar(T.prestigio.avisoListoCorto, 4000);
   } else if (anunciarTodas) {
     registrar(`🎉 ¡Has cumplido todas las misiones! Ya puedes subir de categoría (pestaña Misiones).`);
@@ -309,7 +315,7 @@ function revisarResenas(enDirecto) {
   if (malas.length && !(ventanaAbierta && pestana === 'opiniones')) avisoResena = true;
   if (enDirecto) {
     const peor = malas[malas.length - 1];
-    if (peor) registrar(`💬 Reseña de ${estrellasTexto(peor.estrellas)}: «${textoResena(peor)}» — ${autorResena(peor)}`);
+    if (peor) registrar(`💬 Reseña de ${estrellasTexto(peor.estrellas)}: «${textoResena(peor, idLinea(local()))}» — ${autorResena(peor)}`);
     const hasta = Date.now() + 45000;
     colaResenas = [...colaResenas.filter((c) => c.hasta > Date.now()), ...nuevas.map((r) => ({ r, hasta }))].slice(-3);
   }
@@ -319,7 +325,7 @@ function revisarResenas(enDirecto) {
 function sacarResena() {
   while (colaResenas.length && colaResenas[0].hasta < Date.now()) colaResenas.shift();
   const c = colaResenas.shift();
-  return c ? resenaBreve(c.r) : null;
+  return c ? resenaBreve(c.r, idLinea(local())) : null;
 }
 
 // ---------- Simulación ----------
@@ -416,7 +422,7 @@ function contarNovedades() {
   const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad);
   if (!nuevas.length) return;
   ultimaNovedad = nuevas[nuevas.length - 1].intervalo;
-  for (const r of nuevas.filter((x) => x.local !== estado.jugador).slice(-4)) registrar(`🏪 ${textoNovedad(estado, r)}`);
+  for (const r of nuevas.filter((x) => x.local !== estado.jugador).slice(-4)) registrar(`${iconoNovedad(r) || '🏪'} ${textoNovedad(estado, r)}`);
 }
 
 function ponerAlDia(ahora) {
@@ -486,21 +492,25 @@ function actualizarBarra(ahora) {
   const hh = String(Math.floor(min / 60)).padStart(2, '0');
   const mm = String(Math.floor(min % 60)).padStart(2, '0');
   $('reloj').textContent = `Día ${dia} · ${hh}:${mm}`;
-  $('franja').textContent = T.franjas[franjaDeMinuto(Math.floor(min))];
+  $('franja').textContent = nombreFranja(franjaDeMinuto(Math.floor(min)), l); // «🍽️ Comidas» en un restaurante, «🛒 Mediodía» en una tienda
   actualizarEvento();
 }
 
 /** ¿El servidor de la calle es de antes de los sabotajes (estado v13)? Uno al que solo le falte el comercio (v14) sí los conoce. */
 const servidorSinSabotajes = (info) => Number.isInteger(info?.versionServidor) && info.versionServidor < 13;
 
+/** ¿Ha dicho el servidor que no conoce esa acción? (solo se sabe tras intentarla) */
+const noConoce = (info, tipo) => Boolean(info?.accionesDesconocidas?.includes(tipo));
+
 /** Lo que la pestaña Calle y Local necesitan saber de la red para los sabotajes y para quitar gente (js/ui/paneles.js). */
 function opcionesSabotaje() {
   const info = enLinea?.info();
-  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinExpulsar: motivoSinExpulsar(info) };
+  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinExpulsar: motivoSinExpulsar(info) };
 }
 
 function renderPanel(forzar = false) {
-  if (!sesionDev.activa()) tutorial.actualizar(estado, ventanaAbierta ? pestana : null); // tutorial por objetivos (js/ui/tutorial.js); la partida de pruebas no lo toca
+  // Tutorial por objetivos (js/ui/tutorial.js): el de cada línea. La partida de pruebas no toca el de verdad (el de una tienda se prueba en memoria).
+  tutorial.actualizar(estado, ventanaAbierta ? pestana : null, sesionDev.activa());
   actualizarBotones($('estado-edicion'), local().dinero); // «Mejorar» del mueble elegido, según el dinero
   const botonVecino = visitando === null ? null : $('estado-edicion').querySelector('[data-edicion="vecinos"]');
   if (botonVecino && botonVecino.textContent !== textoBoton(estado, visitando)) botonVecino.textContent = textoBoton(estado, visitando);
@@ -527,13 +537,13 @@ function renderPanel(forzar = false) {
   if (sinLeer > 0) { avisos.chat = T.chat.sinLeer(sinLeer); numeros.chat = sinLeer; }
   // Solo se redibuja la barra si cambió: si no, un toque que empieza justo antes de un redibujado (cada intervalo del juego)
   // pierde su botón y no llega a hacer clic.
-  const htmlPestanas = renderPestanas(ventanaAbierta ? pestana : null, avisos, numeros, [...(enLinea ? [] : ['chat']), ...(sesionDev.activa() ? ['amigos'] : [])]);
+  const htmlPestanas = renderPestanas(ventanaAbierta ? pestana : null, avisos, numeros, [...(enLinea ? [] : ['chat']), ...(sesionDev.activa() ? ['amigos'] : [])], idLinea(local()));
   if (htmlPestanas !== ultimoHtmlPestanas) { $('pestanas').innerHTML = htmlPestanas; ultimoHtmlPestanas = htmlPestanas; }
   $('ventana').hidden = !ventanaAbierta;
   document.body.classList.toggle('con-ventana', ventanaAbierta);
   if (!ventanaAbierta) { filtroVisto = null; return; }
-  $('ventana-icono').textContent = ICONOS_PESTANA[pestana] ?? '';
-  $('ventana-titulo').textContent = T.pestanas[pestana];
+  $('ventana-icono').textContent = iconoDePestana(pestana, idLinea(local()));
+  $('ventana-titulo').textContent = nombrePestana(pestana, idLinea(local())); // «Muebles» o «Surtido» en un comercio
   if (pestana === 'chat') {
     panelChat.montar(contenido); // idempotente: si ya está montado solo se completa
     panelChat.actualizar();
@@ -629,23 +639,22 @@ function mensajeExito(accion, nuevo) {
   switch (accion.tipo) {
     case 'comprarMejora': {
       const m = MEJORAS[accion.id];
-      const verbo = m.categoria === 'personal' && accion.id !== 'jefe' ? 'Has contratado' : 'Has mejorado';
-      return `${verbo}: ${m.nombre} (nivel ${l.niveles[accion.id]}).`;
+      const verbo = m.categoria === 'personal' && accion.id !== 'jefe' && accion.id !== 'jefe_tienda' ? 'Has contratado' : 'Has mejorado';
+      return `${verbo}: ${datosMejora(accion.id, l).nombre} (nivel ${l.niveles[accion.id]}).`;
     }
-    case 'investigarPlato': return `Nueva receta en la carta: ${PLATOS[accion.id].nombre}.`;
+    case 'investigarPlato': return textosDe(l).investigado(PLATOS[accion.id].nombre);
     case 'subirCategoria': {
       const c = datosNegocio(l).categorias[l.categoria ?? 0];
       return `🎉 ¡Enhorabuena! Has traspasado el local y abres como ${c.nombre.toLowerCase()} ${c.icono}: empiezas de cero, pero ahora ganas más.`;
     }
     case 'prestigiar': {
       const ganadas = l.historial?.at(-1)?.estrellas ?? 0;
-      return T.prestigio.exito(ganadas, datosNegocio(l).categorias[l.categoria ?? 0].nombre.toLowerCase());
+      return T.prestigio.exito(ganadas, categoriaConArticulo(datosNegocio(l).categorias[l.categoria ?? 0]));
     }
     case 'mejorarPrestigio': {
-      const m = MEJORAS_PRESTIGIO[accion.id];
-      return m ? T.prestigio.exitoMejora(m.nombre, nivelPrestigio(l, accion.id)) : null;
+      return MEJORAS_PRESTIGIO[accion.id] ? T.prestigio.exitoMejora(textosMejoraPrestigio(accion.id, idLinea(l)).nombre, nivelPrestigio(l, accion.id)) : null;
     }
-    case 'renombrar': return `Tu restaurante ahora se llama «${l.nombre}».`;
+    case 'renombrar': return textosDe(l).renombrado(l.nombre);
     case 'reclamarDiaria': return accion.id === 'bonus' ? '🎁 Has cobrado el premio extra de las tres misiones diarias.' : '📅 Has cobrado el premio de una misión diaria.';
     case 'cobrarMinijuego': {
       const ui = MINIJUEGOS_UI[accion.juego];
@@ -661,6 +670,7 @@ function mensajeExito(accion, nuevo) {
       return op ? `🎨 ${T.aspecto.campos[accion.campo]}: ${op.nombre.toLowerCase()}.` : null;
     }
     case 'configurarCalle': return accion.sabotajes ? T.sabotaje.regla.hechoSi : T.sabotaje.regla.hechoNo;
+    case 'cederAnfitrion': return `👑 ${T.anfitrion.hecho(nuevo.locales[accion.objetivo]?.nombre ?? T.anfitrion.alguien)}`;
     case 'comprarDefensa': return `🛡️ Has comprado: ${DEFENSAS[accion.id]?.nombre.toLowerCase() ?? 'una defensa'}.`;
     case 'sabotear': {
       const r = textoResultado(l.sabotajes?.enviados?.at(-1), nuevo.locales[accion.objetivo]?.nombre ?? T.sabotaje.vecino);
@@ -684,17 +694,17 @@ const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'personaliza
 function sonidoDeAccion(tipo, accion = null) {
   if (tipo === 'arreglarSabotaje' && accion?.modo === 'minijuego') return; // arreglarlo jugando no cuesta nada: ya suena el «limpio» del minijuego
   if (tipo === 'subirCategoria' || tipo === 'prestigiar') { sonido.efecto('categoria'); vista3d?.celebrar(); }
-  else if (tipo === 'mejorarPrestigio' || tipo === 'recomendar' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
+  else if (tipo === 'mejorarPrestigio' || tipo === 'recomendar' || tipo === 'cederAnfitrion' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
   else if (ACCIONES_GASTO.has(tipo)) sonido.efecto('cobro');
 }
 
 // De visita en otro local solo se mira, salvo lo que se hace entre vecinos (gastarle una broma, echarle una mano,
-// recomendarlo, aliarse) y arreglar la broma que te hayan gastado: nada de eso toca tu plano ni el suyo.
-const ACCIONES_DE_VISITA = new Set(['sabotear', 'arreglarSabotaje', 'echarMano', 'recomendar', 'alianza']);
+// recomendarlo, aliarse, cederle el anfitrión) y arreglar la broma que te hayan gastado: nada de eso toca tu plano ni el suyo.
+const ACCIONES_DE_VISITA = new Set(['sabotear', 'arreglarSabotaje', 'echarMano', 'recomendar', 'alianza', 'cederAnfitrion']);
 // Las que se lanzan desde un diálogo que ya enseña el motivo si no se puede: no hace falta además un aviso flotante.
-const ERRORES_EN_DIALOGO = new Set(['sabotear', 'echarMano', 'recomendar', 'alianza']);
+const ERRORES_EN_DIALOGO = new Set(['sabotear', 'echarMano', 'recomendar', 'alianza', 'cederAnfitrion']);
 
 function ejecutar(accion) {
   ultimoErrorAccion = null;
@@ -777,6 +787,7 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'comprarDefensa') ejecutar({ tipo: 'comprarDefensa', id });
   else if (accion === 'reglaSabotajes') cambiarReglaSabotajes(b.dataset.valor === 'si');
   else if (accion === 'salirCalle') expulsion.salir();
+  else if (accion === 'cederAnfitrion') anfitrion?.abrir();
   else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' });
   else if (accion === 'jugarArreglo') sabotajes.jugarArreglo(); // el minijuego de arreglo (gratis); la reseña falsa se desmiente también desde Opiniones
 });
@@ -809,38 +820,36 @@ $('traspaso').addEventListener('close', () => {
   $('traspaso').returnValue = '';
 });
 
-/** Opciones de estilo para el local nuevo (traspaso y prestigio), con el de ahora marcado. */
+/** Opciones de estilo para el local nuevo del traspaso, con el de ahora marcado (el del prestigio está en la pantalla de paso). */
 function opcionesEstilo(l) {
-  const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
-  return `<legend>🎨 Estilo del nuevo local (después ya no se cambia)</legend>`
-    + Object.values(ESTILOS).map((e) => `<label><input type="radio" name="estilo" value="${e.id}"${e.id === l.estilo ? ' checked' : ''}> <b>${e.nombre}</b> <small>gusta más a: ${gustan(e)}</small></label>`).join('');
+  return htmlEstilos(datosEstilos(l, idLinea(l)));
 }
 
-// Prestigio («Abrir un nuevo negocio»): se pide confirmación con un diálogo que dice qué se pierde, qué se conserva y
-// cuántas estrellas ganas, y deja elegir el estilo del nuevo local (como al traspasar).
+// Prestigio («Abrir un nuevo negocio»): la pantalla de «Próxima apertura» (js/ui/pasoALinea.js) dice qué se cierra, qué se abre, qué te
+// llevas y qué dejas atrás, y cuántas estrellas ganas hoy y esperando; deja elegir el estilo del local nuevo y, si ya has terminado
+// el comercio una vez, también la línea del negocio nuevo (solo entonces se manda `linea` en la acción). Al confirmar baja la persiana
+// y se ejecuta `prestigiar`; si se cancela, no pasa nada.
+let pasoAbierto = false;
 function pedirPrestigio() {
+  if (pasoAbierto) return;
   const l = local();
   const motivo = motivoNoPrestigiar(l);
   if (motivo) { avisar(motivo); sonido.efecto('error'); return; }
-  const e = estrellasPorPrestigio(l);
-  const d = destinoPrestigio(l);
-  const destino = datosNegocio(d).categorias[d.categoria];
-  const p = prestigioDe(l);
-  $('prestigio-texto').textContent = `Vas a cerrar «${l.nombre}» (${datosNegocio(l).categorias[l.categoria ?? 0].nombre.toLowerCase()}) y a empezar de nuevo en un ${destino.nombre.toLowerCase()} ${destino.icono}.`;
-  $('prestigio-estrellas').innerHTML = `Ganas <b>🌟 ${e.total}</b> ${e.total === 1 ? 'estrella' : 'estrellas'} de prestigio (tendrás 🌟 ${p.estrellas + e.total} para gastar).`;
-  $('prestigio-detalle').innerHTML = `
-    <li><b>Pierdes todo lo del local:</b> el dinero, los muebles y lo guardado, las mejoras, las recetas, la categoría, las misiones y las estadísticas de este local.</li>
-    <li><b>Conservas lo tuyo:</b> el nombre, el aspecto (paredes, logo, uniformes…), las misiones diarias y la racha, los minijuegos de hoy, tu historial de locales y tus vecinos de la calle.</li>
-    <li><b>Y el prestigio:</b> las estrellas, las mejoras permanentes que ya tienes y lo que desbloquean (decoración exclusiva y opciones del aspecto).</li>
-    <li>Cada negocio nuevo es algo más difícil (todo cuesta un poco más), pero tus mejoras permanentes te ayudan desde el primer día.</li>`;
-  $('prestigio-confirmar').textContent = `Abrir el nuevo negocio (+🌟 ${e.total})`;
-  $('prestigio-estilos').innerHTML = opcionesEstilo(l);
-  $('prestigio').showModal();
+  pasoAbierto = true;
+  try {
+    abrirPasoALinea({
+      origen: l,
+      destino: destinoPrestigio(l), // con elección, sale marcada la otra línea
+      elegir: true,
+      estilo: true,
+      alConfirmar: (elegido) => ejecutar(accionPrestigio(local(), elegido)), // con el local de ahora, no el de cuando se abrió
+      alCerrar: () => { pasoAbierto = false; },
+    });
+  } catch (error) {
+    pasoAbierto = false;
+    throw error;
+  }
 }
-$('prestigio').addEventListener('close', () => {
-  if ($('prestigio').returnValue === 'confirmar') ejecutar({ tipo: 'prestigiar', estilo: $('prestigio').querySelector('input[name="estilo"]:checked')?.value });
-  $('prestigio').returnValue = '';
-});
 $('prestigio-hud').addEventListener('click', () => cambiarPestana('misiones'));
 $('categoria-local').addEventListener('click', () => cambiarPestana('misiones'));
 $('evento-calle').addEventListener('click', () => cambiarPestana('calle'));
@@ -856,7 +865,7 @@ $('contenido').addEventListener('change', (ev) => {
 });
 
 $('nombre-local').addEventListener('click', () => {
-  const nombre = window.prompt('¿Cómo se llama tu restaurante?', local().nombre);
+  const nombre = window.prompt(textosDe(local()).renombrar, local().nombre);
   if (nombre !== null) ejecutar({ tipo: 'renombrar', nombre });
 });
 
@@ -997,9 +1006,16 @@ function resenasDeVisita(l) {
   const rs = l.opiniones.resenas;
   let mejor = rs[0], peor = rs[0];
   for (const r of rs) { if (r.estrellas >= mejor.estrellas) mejor = r; if (r.estrellas <= peor.estrellas) peor = r; }
-  const cita = (r) => `<q title="${escapar(autorResena(r))}">${estrellasTexto(r.estrellas)} ${escapar(textoResena(r))}</q>`;
+  const cita = (r) => `<q title="${escapar(autorResena(r))}">${estrellasTexto(r.estrellas)} ${escapar(textoResena(r, idLinea(l)))}</q>`;
   return `<span class="resenas-visita">💬 <b>${formatearEstrellas(media)} ★</b> (${formatearNumero(l.opiniones.total)})
     ${cita(mejor)}${peor !== mejor ? ` ${cita(peor)}` : ''}</span>`;
+}
+
+/** Línea del local que se visita, si no es un restaurante («🛒 Comercio»): así se sabe por qué no hay bromas ni buen vecino. */
+function etiquetaVisita(l) {
+  if (!l || idLinea(l) === 'restaurante') return '';
+  const t = textosDe(l);
+  return ` <small class="linea-visita" title="${escapar(t.visita.sinBromas)}">${t.visita.linea(t.icono, t.nombre)}</small>`;
 }
 
 function actualizarEdicion() {
@@ -1019,7 +1035,7 @@ function actualizarEdicion() {
   el.classList.toggle('visitando', vistaActual === 'interior' && visitando !== null);
   if (vistaActual !== 'interior') { el.innerHTML = ''; return; }
   if (visitando !== null) {
-    el.innerHTML = `<span>👀 Visitando: <b>${escapar(estado.locales[visitando]?.nombre ?? '')}</b> · solo mirar</span>
+    el.innerHTML = `<span>👀 Visitando: <b>${escapar(estado.locales[visitando]?.nombre ?? '')}</b>${etiquetaVisita(estado.locales[visitando])} · solo mirar</span>
       ${resenasDeVisita(estado.locales[visitando])}
       ${sabotajes?.puedeOfrecer(visitando) ? `<button class="boton principal" data-edicion="sabotear" ${sabotajesPermitidos(estado) ? '' : `disabled title="${T.sabotaje.botonApagado}"`}>${T.sabotaje.boton}</button>` : ''}
       ${vecinos?.puedeOfrecer(visitando) ? `<button class="boton secundario" data-edicion="vecinos">${textoBoton(estado, visitando)}</button>` : ''}
@@ -1061,8 +1077,8 @@ function actualizarEdicion() {
     return;
   }
   el.innerHTML = tactil
-    ? '<span>Toca un mueble para editarlo, o compra muebles en la <b>Tienda</b>.</span>'
-    : '<span>Haz clic en un objeto para editarlo, o compra muebles en la <b>Tienda</b>.</span>';
+    ? `<span>Toca un mueble para editarlo, o compra muebles en la <b>${nombrePestana('mobiliario', idLinea(local()))}</b>.</span>`
+    : `<span>Haz clic en un objeto para editarlo, o compra muebles en la <b>${nombrePestana('mobiliario', idLinea(local()))}</b>.</span>`;
 }
 
 $('cambiar-vista').addEventListener('click', () => cambiarVista());
@@ -1601,6 +1617,7 @@ Object.defineProperty(window, 'laCalle', {
       ayudar: (objetivo, resultado = 'bien') => ejecutar({ tipo: 'echarMano', objetivo, uid: sabotajeActivo(estado.locales[objetivo])?.uid ?? 0, resultado }),
       recomendar: (objetivo) => ejecutar({ tipo: 'recomendar', objetivo }),
       alianza: (paso, objetivo) => ejecutar({ tipo: 'alianza', paso, objetivo }),
+      ceder: (objetivo) => ejecutar({ tipo: 'cederAnfitrion', objetivo }), // el anfitrión de la calle
     }) } : {}),
     dispositivo: () => ({ ...dispositivo.actual(), controlesElegidos: dispositivo.controles() }),
     instalacion: () => ({ hayEvento: instalacion.hayEvento() }),
@@ -1618,6 +1635,7 @@ function fotograma() {
   minijuegos.actualizar(); // bolitas de ayuda: aparecen, caducan y muestran su aviso
   sabotajes?.actualizar(ahora); // sabotajes: avisos nuevos, aviso fijo del HUD y cuenta atrás
   vecinos?.actualizar(); // buen vecino: avisos nuevos (una propuesta, una ayuda…) y su diálogo
+  anfitrion?.actualizar(); // diálogo de ceder el anfitrión
   const l = local();
   const stats = estadisticasLocal(l);
   const minuto = minutoActual(ahora);
@@ -1638,10 +1656,7 @@ function fotograma() {
       local: visto,
       analisis: sv.analisis,
       ocupacion: ocupacionVista,
-      manteles: visto.niveles.manteles > 0,
-      // Un comercio no tiene cocina ni mesas: hasta la fase C4 se ve la tienda montada, sin gente dentro.
-      cocineros: sv.cocineros ?? 0,
-      camareros: Math.min(6, sv.analisis.mesas.some((m) => m.usable) ? 1 + visto.niveles.camarero : 0),
+      ...escenaDe(visto, sv), // por línea: cocineros, camareros y manteles; o cajeros, reponedores y baldas (js/ui/escena.js)
       modo: editable ? modo : null,
       raton: editable ? raton : null,
       motivo,
@@ -1669,8 +1684,7 @@ function fotograma() {
           estilo: x.estilo,
           apariencia: aparienciaVisible(x), // paredes, toldo, rótulo, logo… (los vecinos automáticos, con variedad derivada de su nombre)
           categoria: x.categoria ?? 0,
-          mesas: s.mesas,
-          terrazaMesas: s.analisis.colocados.mesa_terraza ?? 0,
+          ...escenaCalleDe(x, s), // línea, mesas y mesas de terraza (o, en un comercio, cuánto género hay)
           ocupacion: s.capacidad > 0 ? Math.min(1, c / s.capacidad) : 0,
           esJugador: k === estado.jugador,
           visual: visualDeLocal(estado, x, estado.intervalo), // sabotaje activo y defensas que se ven en la fachada (capa 3D aparte)
@@ -1711,7 +1725,8 @@ const contextoVecindario = {
   ultimoError: () => ultimoErrorAccion,
   red: () => {
     const info = enLinea?.info();
-    return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinVecinos: Boolean(info?.faltanAcciones), sinRed: Boolean(info?.ultimoError) };
+    return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinVecinos: ['echarMano', 'recomendar', 'alianza'].some((tipo) => noConoce(info, tipo)),
+      sinCeder: noConoce(info, 'cederAnfitrion'), sinRed: Boolean(info?.ultimoError) };
   },
   clave: () => (sesionDev.activa() ? 'desarrollo' : enLinea ? calleGuardada.id : 'solo'),
   avisar,
@@ -1722,6 +1737,7 @@ const contextoVecindario = {
 };
 sabotajes = crearPanelSabotajes(contextoVecindario);
 vecinos = crearPanelVecinos(contextoVecindario); // buen vecino (js/ui/panelVecinos.js; docs/sabotaje.md, sección 15)
+anfitrion = crearPanelAnfitrion(contextoVecindario); // ceder el anfitrión (docs/sabotaje.md, sección 17)
 // Nieve de Navidad (solo en temporada, 1 dic – 6 ene): ajuste «la-calle:nieve» con efecto inmediato en la calle en 3D.
 if (enTemporadaNavidena()) {
   $('nieve-campo').hidden = false;
@@ -1759,6 +1775,7 @@ function reiniciarSeguimiento() {
   ausenciaAntes = null;
   sabotajes?.reiniciar(); // otra partida: se vuelve a mirar qué sabotajes estaban ya anunciados
   vecinos?.reiniciar();
+  anfitrion?.reiniciar();
   revisarMisiones(false);
   revisarDiarias();
   anunciarEvento(false);
@@ -1817,6 +1834,12 @@ const dev = crearDesarrollador({
     enLinea: () => Boolean(enLinea), leerEstado: () => estado, entrar: entrarPruebas, salir: salirPruebas, aplicar: aplicarPruebas, avisar,
     probarSabotear: (opciones) => sabotajes.abrirPrueba(opciones), // diálogo de sabotear con un vecino ficticio (solo de prueba)
     probarVecinos: (opciones) => vecinos.abrirPrueba(opciones), // y el de buen vecino
+    vistaTienda: ({ llenado, ambiente }) => { // vista 3D del comercio: baldas llenas o vacías y ambiente de cada categoría (solo se ve)
+      if (llenado !== undefined) vista3d?.forzarLlenado(llenado);
+      if (ambiente !== undefined) vista3d?.forzarAmbiente(ambiente);
+    },
+    probarPaso: ({ linea }) => abrirPasoALinea({ origen: local(), destino: { linea, categoria: 0 }, prueba: true }), // «Próxima apertura»: solo se ve, no cambia la partida
+    probarAnfitrion: () => anfitrion.abrirPrueba(), // y el de ceder el anfitrión
   },
 });
 $('minijuegos-ajuste').value = minijuegos.activado() ? 'si' : 'no';

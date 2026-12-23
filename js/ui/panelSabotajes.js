@@ -13,7 +13,7 @@ import { T } from '../textos.js';
 import { escapar } from './paneles.js';
 import { aplicarAccion } from '../sim/acciones.js';
 import {
-  motivoNoSabotear, costeSabotaje, costeArreglo, sabotajeActivo, defensaLista, sabotajesPermitidos, malaFama,
+  motivoNoSabotear, costeSabotaje, costeArreglo, sabotajeActivo, defensaLista, sabotajesPermitidos, malaFama, admiteSabotajes,
 } from '../sim/sabotajes.js';
 import { SABOTAJES, MAX_ENVIADOS, VENTANA, ESPERA_TIPO, PROTECCION, PROTECCION_PERFECTO, MALA_FAMA_SUMA, MALA_FAMA_VETO } from '../sim/datos/sabotajes.js';
 import { DEFENSAS } from '../sim/datos/defensas.js';
@@ -93,7 +93,9 @@ export function crearPanelSabotajes(ctx) {
     const e = leerEstado();
     const l = e.locales[k];
     const r = red();
-    return Boolean(r.enLinea) && !r.servidorAntiguo && Boolean(l) && !l.bot && k !== e.jugador;
+    // Un comercio no gasta bromas ni las recibe (admiteSabotajes), ni como bromista ni como víctima.
+    return Boolean(r.enLinea) && !r.servidorAntiguo && Boolean(l) && !l.bot && k !== e.jugador
+      && admiteSabotajes(l) && admiteSabotajes(e.locales[e.jugador]);
   }
 
   /** Lo que apaga todos los botones antes de preguntarle al motor (solo con la calle de verdad). */

@@ -1,4 +1,4 @@
-// Diálogo de confirmación para quitar a alguien de la calle o salir de ella (docs/sabotaje.md, sección 17). No es una acción
+// Diálogo de confirmación para quitar a alguien de la calle o salir de ella (docs/sabotaje.md, sección 18). No es una acción
 // de la partida: es una petición aparte al servidor, que decide. Mientras contesta, el diálogo espera; si no puede ser, lo
 // explica dentro y se puede reintentar (repetirla no hace nada dos veces).
 import { T } from '../textos.js';

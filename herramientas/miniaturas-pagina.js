@@ -33,7 +33,7 @@ let actual = null;
 window.listo = cargarModelos('/').then((n) => n);
 window.fotografiar = (tipo) => {
   if (actual) escena.remove(actual);
-  const { grupo } = construirObjeto(tipo, { estilo: 'taberna', manteles: false });
+  const { grupo } = construirObjeto(tipo, { estilo: 'taberna', manteles: false, llenado: 1 });
   grupo.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   actual = grupo;
   escena.add(grupo);

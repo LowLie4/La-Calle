@@ -1,5 +1,5 @@
 // Quitar a alguien de la calle y salir de ella: a quién se le puede ofrecer, por qué no se puede ahora y qué dice el diálogo.
-// Sin DOM (el diálogo está en js/ui/panelExpulsion.js). Quién puede de verdad lo decide el servidor (docs/sabotaje.md, sección 17).
+// Sin DOM (el diálogo está en js/ui/panelExpulsion.js). Quién puede de verdad lo decide el servidor (docs/sabotaje.md, sección 18).
 import { T } from '../textos.js';
 import { esAnfitrion } from '../sim/expulsion.js';
 

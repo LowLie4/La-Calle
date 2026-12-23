@@ -192,18 +192,7 @@
     </form>
   </dialog>
 
-  <!-- Prestigio: «Abrir un nuevo negocio» (js/sim/prestigio.js). Lo rellena app.js (pedirPrestigio). -->
-  <dialog id="prestigio" class="dialogo" aria-labelledby="prestigio-titulo">
-    <h2 id="prestigio-titulo">🏪 Abrir un nuevo negocio</h2>
-    <p id="prestigio-texto"></p>
-    <p class="prestigio-ganas" id="prestigio-estrellas"></p>
-    <ul class="ayuda" id="prestigio-detalle"></ul>
-    <fieldset class="estilos-traspaso" id="prestigio-estilos"><legend>🎨 Estilo del nuevo local</legend></fieldset>
-    <form method="dialog" class="botones-dialogo">
-      <button class="boton secundario" value="cancelar" autofocus>Todavía no</button>
-      <button class="boton principal" value="confirmar" id="prestigio-confirmar">Abrir el nuevo negocio</button>
-    </form>
-  </dialog>
+  <!-- Prestigio: «Abrir un nuevo negocio» (js/sim/prestigio.js). Su pantalla se crea desde js/ui/pasoALinea.js (la abre pedirPrestigio, en app.js). -->
 
   <dialog id="ausencia" class="dialogo">
     <h2>🌙 Mientras no estabas</h2>
@@ -255,6 +244,15 @@
       <button type="button" class="boton secundario" id="expulsion-no">Cancelar <kbd>Esc</kbd></button>
       <button type="button" class="boton peligro" id="expulsion-si"></button>
     </div>
+  </dialog>
+
+  <!-- Ceder el anfitrión de la calle (js/ui/panelAnfitrion.js): elegir a otro jugador y confirmarlo. -->
+  <dialog id="anfitrion" class="dialogo dialogo-sabotaje dialogo-vecinos" aria-labelledby="anfitrion-titulo">
+    <header class="sab-cabecera">
+      <h2 id="anfitrion-titulo"></h2>
+      <button type="button" class="cerrar sab-cerrar" id="anfitrion-cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
+    </header>
+    <div id="anfitrion-cuerpo"></div>
   </dialog>
 
   <!-- Minijuego de ayuda: el controlador rellena el título y el área de juego. -->

@@ -11,7 +11,11 @@
 export const CLAVE_SONIDO = 'la-calle:sonido';
 export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'categoria', 'error', 'mensaje', 'burbuja', 'frotar', 'bolsa', 'risita', 'limpio',
   // Minijuegos de arreglo de los sabotajes (S4) y avisos al recibir cada broma.
-  'manotazo', 'zumbido', 'aleteo', 'chispa', 'tuerca', 'pinchazo', 'enchufe', 'papel', 'mando1', 'mando2', 'mando3', 'mando4'];
+  'manotazo', 'zumbido', 'aleteo', 'chispa', 'tuerca', 'pinchazo', 'enchufe', 'papel', 'mando1', 'mando2', 'mando3', 'mando4',
+  // Minijuegos propios del comercio (C6b): escáner, báscula, balda y carros.
+  'pitido', 'bascula', 'estante', 'encaje',
+  // Comercio (C4): lector de la caja, caja registradora, carro, camión de reparto y mercancía repuesta.
+  'escaner', 'caja_registradora', 'carrito', 'camion', 'reponer'];
 
 // ambiente: el murmullo de fondo del local (ruido filtrado que sube con la gente). Antes colgaba del volumen de la
 // música y con su vaivén lento sonaba a olas; ahora tiene su propio volumen, más bajo por defecto, y se puede quitar.
@@ -121,6 +125,38 @@ export function crearSonido({ contexto, almacen } = {}) {
   }
 
   const RECETAS = {
+    // Lector de la caja: un pitido agudo y seco de 60 ms (como máximo uno cada 0,4 s, ver SEPARACION).
+    escaner(d, t) {
+      tono(d, { f: 2350, t, dur: 0.06, vol: 0.12, tipo: 'square', filtro: 5200, ataque: 0.002 });
+    },
+    // Caja registradora: «ka-ching». Un tecleo seco, el timbre del cajón y la bandeja al abrirse.
+    caja_registradora(d, t) {
+      tono(d, { f: 900, f2: 600, t, dur: 0.04, vol: 0.12, tipo: 'square', filtro: 3000 });
+      soplo(d, { t: t + 0.05, dur: 0.07, vol: 0.12, frec: 2600, q: 1.4 });
+      tono(d, { f: hz(96), t: t + 0.1, dur: 0.55, vol: 0.14, tipo: 'sine', ataque: 0.002 });
+      tono(d, { f: hz(103), t: t + 0.1, dur: 0.35, vol: 0.07, tipo: 'triangle', ataque: 0.002 });
+      soplo(d, { t: t + 0.12, dur: 0.1, vol: 0.08, frec: 1400, q: 0.8 });
+    },
+    // Carro de la compra que se suelta de la fila: choque metálico de rejillas y una rueda que rueda.
+    carrito(d, t) {
+      soplo(d, { t, dur: 0.1, vol: 0.16, frec: 3600, q: 2.2 });
+      tono(d, { f: 420, f2: 300, t, dur: 0.09, vol: 0.08, tipo: 'square', filtro: 2000 });
+      soplo(d, { t: t + 0.1, dur: 0.35, vol: 0.05, frec: 900, q: 0.7 });
+    },
+    // Camión de reparto: motor grave que llega, frenada con siseo y un bocinazo corto.
+    camion(d, t) {
+      tono(d, { f: 62, f2: 48, t, dur: 0.9, vol: 0.2, tipo: 'sawtooth', filtro: 380 });
+      tono(d, { f: 31, f2: 27, t, dur: 0.9, vol: 0.12, tipo: 'sine' });
+      soplo(d, { t: t + 0.85, dur: 0.45, vol: 0.14, frec: 5200, q: 0.6 });
+      tono(d, { f: hz(58), t: t + 1.0, dur: 0.14, vol: 0.12, tipo: 'square', filtro: 1200 });
+      tono(d, { f: hz(54), t: t + 1.0, dur: 0.14, vol: 0.1, tipo: 'square', filtro: 1200 });
+    },
+    // Mercancía repuesta: la caja de cartón se deja en la balda y se alisa el género.
+    reponer(d, t) {
+      tono(d, { f: 190, f2: 110, t, dur: 0.12, vol: 0.24, tipo: 'sine' });
+      soplo(d, { t: t + 0.02, dur: 0.08, vol: 0.1, frec: 1500, q: 0.8 });
+      soplo(d, { t: t + 0.2, dur: 0.16, vol: 0.05, frec: 2500, q: 0.5 });
+    },
     // Clinc de moneda: dos notas agudas brillantes.
     cobro(d, t) {
       tono(d, { f: hz(88), t, dur: 0.16, vol: 0.22, tipo: 'square', filtro: 6000 });
@@ -221,6 +257,26 @@ export function crearSonido({ contexto, almacen } = {}) {
     enchufe(d, t) {
       tono(d, { f: hz(60), f2: hz(48), t, dur: 0.07, vol: 0.2, tipo: 'square', filtro: 1800 });
       tono(d, { f: hz(84), t: t + 0.05, dur: 0.14, vol: 0.1, tipo: 'triangle' });
+    },
+    // Escáner de la caja: un pitido agudo y seco de 60 ms (el lector de códigos de barras).
+    pitido(d, t) {
+      tono(d, { f: 2350, t, dur: 0.06, vol: 0.14, tipo: 'square', filtro: 5200, ataque: 0.002 });
+    },
+    // Báscula: un «tic» corto de plástico, para cada vez que cae un puñado de fruta en el plato.
+    bascula(d, t) {
+      tono(d, { f: 1300, f2: 900, t, dur: 0.035, vol: 0.09, tipo: 'triangle', ataque: 0.002 });
+      soplo(d, { t, dur: 0.03, vol: 0.06, frec: 2800, q: 1.2 });
+    },
+    // Producto que se deja en la balda: un golpecito sordo de cartón y un roce.
+    estante(d, t) {
+      tono(d, { f: 210, f2: 120, t, dur: 0.1, vol: 0.26, tipo: 'sine' });
+      soplo(d, { t, dur: 0.05, vol: 0.1, frec: 1700, q: 0.9 });
+    },
+    // Un carro que encaja en la fila: choque metálico de rejillas y una notita de confirmación.
+    encaje(d, t) {
+      soplo(d, { t, dur: 0.08, vol: 0.18, frec: 3400, q: 2.5 });
+      tono(d, { f: 520, f2: 380, t, dur: 0.12, vol: 0.14, tipo: 'square', filtro: 2400 });
+      tono(d, { f: hz(88), t: t + 0.08, dur: 0.2, vol: 0.09, tipo: 'triangle' });
     },
     // Pasar o señalar un papel: un roce de hojas.
     papel(d, t) {
@@ -327,12 +383,16 @@ export function crearSonido({ contexto, almacen } = {}) {
     }
   }
 
+  // Separación mínima (segundos) entre dos veces el mismo efecto, cuando 0,04 s se queda corto: con cinco cajas escaneando
+  // a la vez el lector sonaría como una ametralladora.
+  const SEPARACION = { escaner: 0.4, carrito: 0.25 };
+
   function efecto(nombre) {
     if (!ctx || ajustes.silencio || ctx.state === 'closed') return false;
     const receta = RECETAS[nombre];
     if (!receta) return false;
     const t = ctx.currentTime;
-    if (t - (ultimoEfecto[nombre] ?? -1) < 0.04) return false; // evita acumular el mismo sonido
+    if (t - (ultimoEfecto[nombre] ?? -1) < (SEPARACION[nombre] ?? 0.04)) return false; // evita acumular el mismo sonido
     ultimoEfecto[nombre] = t;
     try { receta(nodos.efectos, t + 0.01); } catch { return false; }
     return true;

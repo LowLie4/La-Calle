@@ -8,6 +8,7 @@ import {
   RAZON_MAXIMA,
 } from '../sim/datos/sabotajes.js';
 import { MS_POR_INTERVALO } from '../sim/tiempo.js';
+import { anfitrionDe } from '../sim/anfitrion.js';
 import { formatearMonedas } from '../formato.js';
 
 /**
@@ -241,7 +242,7 @@ export const TIPOS_DE_MOTIVO = MOTIVOS.map((m) => m.tipo);
 // ---------- Regla de la calle ----------
 
 /**
- * Estado de la regla «Permitir sabotajes» para el jugador: quién manda (el anfitrión es siempre el local 0), si está
+ * Estado de la regla «Permitir sabotajes» para el jugador: quién manda (el anfitrión, js/sim/anfitrion.js), si está
  * encendida y, si se apagó hace poco, cuánto falta para poder volver a encenderla.
  */
 export function estadoRegla(estado, intervalo = estado?.intervalo ?? 0) {
@@ -249,11 +250,12 @@ export function estadoRegla(estado, intervalo = estado?.intervalo ?? 0) {
   const activo = regla.activo === true;
   const cambio = Number.isInteger(regla.cambio) ? regla.cambio : null;
   const faltan = !activo && cambio !== null ? Math.max(0, ESPERA_REGLA - (intervalo - cambio)) : 0;
-  const esAnfitrion = estado?.jugador === 0;
+  const quien = anfitrionDe(estado);
+  const esAnfitrion = estado?.jugador === quien;
   return {
     activo,
     esAnfitrion,
-    anfitrion: estado?.locales?.[0]?.nombre ?? 'El anfitrión',
+    anfitrion: estado?.locales?.[quien]?.nombre ?? 'El anfitrión',
     faltan, // intervalos hasta poder volver a encenderla
     espera: faltan > 0 ? duracionReal(faltan) : null,
     puedeCambiar: esAnfitrion && (activo || faltan === 0),

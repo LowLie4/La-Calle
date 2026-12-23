@@ -1,4 +1,4 @@
-// Quitar a alguien de una calle con amigos, o irse uno mismo (docs/sabotaje.md, sección 17; docs/supabase.md). Aquí está lo
+// Quitar a alguien de una calle con amigos, o irse uno mismo (docs/sabotaje.md, sección 18; docs/supabase.md). Aquí está lo
 // que le pasa a la calle; quién puede pedirlo y el borrado del miembro son cosa del servidor (`op: 'expulsar'` en
 // servidor/sync.js).
 //
@@ -7,6 +7,7 @@
 //
 // Sin campos nuevos obligatorios en el estado: solo entradas del registro { tipo: 'salida', nombre } y el nombre de quien se
 // fue en las que ya había (`nombre` y `nombreCon`), porque su sitio lo ocupará otro. Todo es determinista.
+import { anfitrionDe } from './anfitrion.js';
 import { statsIniciales } from './estado.js';
 import { crearBots, MAX_REGISTRO } from './bots.js';
 import { NOMBRES_BOTS } from './datos/bots.js';
@@ -20,11 +21,11 @@ const SAL_EXPULSION = 0xad105; // distingue esta semilla de la de los vecinos co
 export const ERROR_NO_ES_DE_LA_CALLE = 'No juegas en esta calle.';
 
 /**
- * ¿Es el local `indice` el del anfitrión de la calle? Hoy, siempre el 0 (quien la creó).
- * ÚNICO sitio que hay que tocar cuando el anfitrión se pueda ceder: `return indice === anfitrionDe(estado)`.
+ * ¿Es el local `indice` el del anfitrión de la calle? El 0 (quien la creó) mientras no se haya cedido; si se cedió, el que
+ * dice `anfitrionDe` (js/sim/anfitrion.js).
  */
 export function esAnfitrion(estado, indice) {
-  return Boolean(estado) && indice === 0;
+  return Boolean(estado) && Number.isInteger(indice) && indice === anfitrionDe(estado);
 }
 
 const normalizado = (nombre) => String(nombre ?? '').trim().toLowerCase();

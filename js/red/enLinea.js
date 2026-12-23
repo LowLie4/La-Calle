@@ -41,6 +41,7 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
   let ultimoError = null;
   let miembros = []; // [{ indice, nombre, ultimaConexion }] de la última respuesta (quién está conectado)
   let faltanAcciones = false; // ¿ha dicho el servidor que no conoce alguna acción de esta web? (hasta recargar)
+  const desconocidas = new Set(); // y cuáles: los tipos de esas acciones
   let versionServidor = null; // versión del estado que habla el servidor (null hasta la primera respuesta)
   let sinExpulsar = false; // ¿ha dicho el servidor que no conoce la operación `expulsar`? (hasta recargar)
   let fuera = null; // ya no eres de esta calle: 'expulsado' (te han quitado) o 'salida' (te has ido); no tiene vuelta atrás
@@ -115,6 +116,7 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     const rechazadas = (r.rechazadas ?? []).map(({ n, motivo }) => {
       const desconocida = motivo === 'Acción desconocida.';
       faltanAcciones ||= desconocida;
+      if (desconocida && enviadas[n]?.accion?.tipo) desconocidas.add(enviadas[n].accion.tipo);
       return { accion: enviadas[n]?.accion, motivo: desconocida ? AVISO_SERVIDOR_ANTIGUO : motivo };
     });
     if (Array.isArray(r.miembros)) miembros = r.miembros;
@@ -212,6 +214,6 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     salir: (indice) => pedirSalida(indice, null, true),
     /** Miembros de la calle con su última conexión, ya pasada al reloj de este navegador. */
     miembros: () => miembros.map((m) => ({ ...m, ultimaConexion: m.ultimaConexion === null ? null : m.ultimaConexion + desfaseReloj })),
-    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo(), faltanAcciones, sinExpulsar, fuera }),
+    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo(), faltanAcciones, accionesDesconocidas: [...desconocidas], sinExpulsar, fuera }),
   };
 }

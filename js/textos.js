@@ -71,7 +71,15 @@ export const T = {
     comoSube: (monedas, siguiente) => `Con 🪙 ${monedas} más de ingresos en este local ganarías 🌟 ${siguiente}.`,
     enElTope: (tope) => `Ya ganarías el máximo de una vuelta (🌟 ${tope}).`,
     explicacion: 'Cuanto más tardes en reabrir, más estrellas, aunque cada una cuesta más que la anterior.',
-    antesDelUltimo: (ultimo) => `Cuando cumplas las misiones del ${ultimo} podrás abrir un nuevo negocio: vuelves a empezar desde un bar, pero con estrellas de prestigio para mejoras que duran para siempre. Cuanto más esperes antes de reabrir, más estrellas.`,
+    // `plan`: lo que podrás hacer (T.prestigio.planes), según adónde te lleve de verdad el prestigio.
+    antesDelUltimo: (ultimo, plan) => `Cuando cumplas las misiones del ${ultimo} podrás ${plan}: vuelves a empezar con estrellas de prestigio para mejoras que duran para siempre. Cuanto más esperes antes de reabrir, más estrellas.`,
+    planes: {
+      cambia: (cierra, abre) => `cerrar ${cierra} y abrir ${abre}`,
+      elige: 'abrir un nuevo negocio y elegir entre volver a la hostelería o dar otra vuelta al comercio',
+    },
+    // En la pestaña Misiones, bajo el botón: adónde lleva ahora (sin elección) o que se elige (con ella).
+    notaDestino: (destino) => `Vas a abrir ${destino}.`,
+    notaElige: 'Al abrir el negocio nuevo eliges si vuelves a la hostelería o das otra vuelta al comercio.',
     enhorabuenaListo: 'Ahora puedes seguir haciendo caja o abrir un nuevo negocio (abajo): cuanto más esperes, más estrellas de prestigio.',
     enhorabuenaFalta: 'Cumple sus misiones y podrás abrir un nuevo negocio con estrellas de prestigio (abajo).',
     tituloArbol: 'Mejoras permanentes',
@@ -89,7 +97,8 @@ export const T = {
     novedad: (nombre, vueltas) => `${nombre} ha abierto un negocio nuevo y vuelve a empezar con estrellas de prestigio${vueltas > 1 ? ` (ya van ${vueltas})` : ''}.`,
     etiquetaCalle: (total, vueltas) => `Prestigio: ${total} estrellas ganadas · ${vueltas} ${vueltas === 1 ? 'negocio nuevo' : 'negocios nuevos'}`,
     hud: (n) => `Estrellas de prestigio para gastar: ${n}. Pulsa para ver el prestigio.`,
-    exito: (n, nombre) => `🌟 ¡Has abierto un negocio nuevo! Ganas ${n} ${n === 1 ? 'estrella' : 'estrellas'} de prestigio y vuelves a empezar en ${nombre}.`,
+    // `destino`: con su artículo («la tienda de barrio», «el bar de barrio»).
+    exito: (n, destino) => `🌟 ¡Has abierto un negocio nuevo! Ganas ${n} ${n === 1 ? 'estrella' : 'estrellas'} de prestigio y vuelves a empezar en ${destino}.`,
     exitoMejora: (nombre, nivel) => `🌟 Mejora permanente: ${nombre} (nivel ${nivel}).`,
     avisoListo: '🌟 ¡Misiones del lujo completas! Ya puedes abrir un nuevo negocio (pestaña Misiones).',
     avisoListoCorto: '🌟 ¡Ya puedes abrir un nuevo negocio!',
@@ -324,7 +333,7 @@ export const T = {
       hechoSi: '😈 Has permitido los sabotajes en la calle.',
       hechoNo: '🕊️ Has apagado los sabotajes en la calle.',
       casilla: 'Permitir sabotajes entre jugadores',
-      casillaAyuda: 'Bromas suaves y anónimas entre los jugadores (nunca con vecinos automáticos). Después, solo tú, como anfitrión, podrás encenderlas y apagarlas desde la pestaña Calle.',
+      casillaAyuda: 'Bromas suaves y anónimas entre los jugadores (nunca con vecinos automáticos). Después, solo tú, como anfitrión, podrás encenderlas y apagarlas desde la pestaña Calle (o ceder el puesto a otro jugador).',
     },
     // Local → Seguridad.
     seguridad: {
@@ -363,6 +372,32 @@ export const T = {
       desmentirJugando: '🗣️ Desmentirla jugando (gratis)',
       desmentirJugandoTitulo: 'Derecho de réplica: un minijuego corto, sin dinero',
     },
+  },
+  // El anfitrión de la calle y ceder el puesto (docs/sabotaje.md, sección 17).
+  anfitrion: {
+    alguien: 'un vecino',
+    quien: (nombre, eres) => `👑 Anfitrión: ${nombre}${eres ? ' (tú)' : ''}`,
+    boton: '👑 Ceder el anfitrión',
+    espera: (t) => `El anfitrión ha cambiado hace poco: podrás ceder el puesto dentro de ${t}.`,
+    sinCandidatos: 'Cuando haya otro jugador en la calle podrás cederle el puesto (los vecinos automáticos no valen).',
+    servidorAntiguo: 'El servidor aún no se ha actualizado: de momento no se puede ceder el anfitrión.',
+    sinRed: 'Sin conexión: ahora no se puede ceder el anfitrión.',
+    titulo: '👑 Ceder el anfitrión',
+    prueba: '🧪 PRUEBA del modo desarrollador: el vecino es ficticio. Lo que hagas aquí no llega al servidor ni cambia tu partida.',
+    explicacion: 'El anfitrión es quien puede cambiar las reglas de la calle. Elige a quién le cedes el puesto: es gratis, y las reglas se quedan como están.',
+    elegir: 'Elegir',
+    elegirA: (nombre) => `Ceder el anfitrión a ${nombre}`,
+    confirmarTitulo: (nombre) => `¿Ceder el anfitrión a ${nombre}?`,
+    confirmar: (t) => `Podrá cambiar las reglas de la calle y tú dejarás de poder. Solo esa persona podrá devolverte el puesto, y no antes de ${t}. Se anotará en las novedades de la calle.`,
+    mejorNo: 'Mejor no',
+    siCeder: 'Sí, ceder',
+    cerrar: 'Cerrar',
+    noSePudo: 'No se ha podido ceder el anfitrión.',
+    hecho: (nombre) => `${nombre} es ahora el anfitrión de la calle.`,
+    confirma: 'Lo confirma el servidor en unos segundos.',
+    pruebaAviso: (nombre, aviso) => `A ${nombre} le saldría este aviso: «${aviso}»`,
+    aviso: (nombre) => `👑 Ahora eres el anfitrión de la calle: te ha cedido el puesto ${nombre}. Puedes cambiar las reglas en la pestaña Calle.`,
+    novedad: (nombre, otro) => `${nombre} ha cedido el anfitrión de la calle a ${otro}.`,
   },
   // Buen vecino (docs/sabotaje.md, sección 15): lo bueno que se puede hacer por otro jugador de la calle. Nada mueve dinero.
   vecinos: {
@@ -481,7 +516,7 @@ export const T = {
       alianzaRota: (nombre, otro) => `${nombre} rompe su alianza con ${otro}.`,
     },
   },
-  // Quitar a alguien de una calle con amigos o salir de ella (docs/sabotaje.md, sección 17). Nunca se dice de quién es la culpa.
+  // Quitar a alguien de una calle con amigos o salir de ella (docs/sabotaje.md, sección 18). Nunca se dice de quién es la culpa.
   expulsion: {
     quitar: {
       boton: '🚪 Quitar de la calle',
@@ -619,6 +654,15 @@ export const T = {
       nota: 'Sirve para probar el árbol, los exclusivos de la Tienda y las opciones del aspecto que piden prestigio.',
       hecho: '🌟 Prestigio actualizado.',
       hechoMejoras: '🌟 Mejoras permanentes quitadas.',
+      notaPuerta: 'Terminar una línea de golpe, para probar el paso de una a otra: local nuevo de la última categoría, con sus misiones cumplidas y los ingresos de una partida normal. Después, pestaña Misiones → «Abrir un nuevo negocio».',
+      terminar: {
+        lujo: '🍽️ Lujo terminado, la primera vez',
+        lujoOtraVez: '🍽️ Lujo terminado, con el comercio ya hecho',
+        super: '🛒 Supermercado terminado',
+      },
+      hechoTerminar: '🌟 Línea terminada: ya puedes abrir un negocio nuevo (pestaña Misiones).',
+      notaPaso: 'La pantalla del paso de un negocio a otro («Próxima apertura»), solo para verla: no cambia nada de la partida de pruebas.',
+      probarPaso: { comercio: '🧪 Ver el paso: abrir una tienda', restaurante: '🧪 Ver el paso: abrir un restaurante' },
       invalido: 'Escribe números enteros mayores o iguales que 0.',
     },
     tiempo: {
@@ -681,11 +725,23 @@ export const T = {
       vecinoBroma: 'Le han gastado una broma (para echarle una mano)',
       vecinoPropone: 'Me ha propuesto una alianza',
       probarVecinos: '🧪 Ver «Buen vecino»',
+      anfitrionTitulo: 'Probar «Ceder el anfitrión»',
+      anfitrionNota: 'Abre el diálogo para ceder el puesto a la misma vecina ficticia y enseña el aviso que le saldría. También es solo de prueba.',
+      probarAnfitrion: '🧪 Ver «Ceder el anfitrión»',
     },
     clientes: {
       llenar: '🧑‍🤝‍🧑 Llenar las colas de clientes',
       hecho: '🧑‍🤝‍🧑 Colas llenas.',
       estadisticas: 'Estadísticas internas (solo lectura)',
+      // Vista 3D de un comercio (C4): llenado de las baldas y ambiente de cada categoría, sin tocar la partida.
+      tienda: {
+        titulo: 'Vista 3D del comercio',
+        nota: 'Solo cambia lo que se ve dentro de una tienda en 3D (no toca las existencias ni la partida): el género de las baldas y el ambiente de cada categoría.',
+        llenado: [['0', 'Baldas vacías'], ['0.5', 'Al 50 %'], ['1', 'Llenas'], ['real', 'Las reales']],
+        ambientes: ['🏪 Tienda de barrio', '⛺ Mercadillo', '🛒 Tienda grande', '🏬 Supermercado', 'El de la categoría'],
+        hechoLlenado: (v) => (v === 'real' ? '📦 Baldas: las existencias reales.' : `📦 Baldas fijadas al ${Math.round(Number(v) * 100)} %.`),
+        hechoAmbiente: (nombre) => `🏪 Ambiente: ${nombre}.`,
+      },
     },
     guardado: {
       nota: 'La partida de pruebas se guarda aparte (clave la-calle:desarrollo) y se conserva para la próxima vez. No se envía nada al servidor.',
@@ -776,6 +832,299 @@ export const T = {
       calle: { titulo: 'Asómate a la calle', texto: 'Abre Calle (tecla 6) para ver cómo te va frente a tus vecinos; si hay servidor, en Amigos juegas con otras personas.',
         textoTactil: 'Abre Calle (abajo) para ver cómo te va frente a tus vecinos; si hay servidor, en Amigos juegas con otras personas.' },
     },
+  },
+  // Lo propio de cada línea de negocio (docs/comercio.md, 8.1). Lo que no está aquí vale lo de siempre (el restaurante): el
+  // código lo busca con textosDe(local) (js/ui/negocio.js) y, si falta, usa el texto de arriba.
+  negocio: {
+    restaurante: {
+      id: 'restaurante', nombre: 'Restaurante', icono: '🍽️', cierra: 'el restaurante', abre: 'un restaurante', locales: 'restaurantes',
+      oficios: { sala: 'camareros', cocina: 'cocineros' },
+      renombrar: '¿Cómo se llama tu restaurante?',
+      renombrado: (nombre) => `Tu restaurante ahora se llama «${nombre}».`,
+      investigado: (nombre) => `Nueva receta en la carta: ${nombre}.`,
+    },
+    comercio: {
+      id: 'comercio', nombre: 'Comercio', icono: '🛒', cierra: 'la tienda', abre: 'una tienda', locales: 'tiendas',
+      oficios: { sala: 'cajeros', cocina: 'reponedores' },
+      renombrar: '¿Cómo se llama tu tienda?',
+      renombrado: (nombre) => `Tu tienda ahora se llama «${nombre}».`,
+      investigado: (nombre) => `Nuevo proveedor fichado: ${nombre}.`,
+      pestanas: { mobiliario: 'Muebles', menu: 'Surtido' },
+      pestanasCortas: { mobiliario: 'Muebles', personal: 'Equipo', menu: 'Surtido' },
+      iconosPestana: { menu: '🥫', personal: '🧾' },
+      // Las siete mejoras que valen en las dos líneas se llaman aquí de otra manera.
+      mejoras: {
+        ampliacion: { nombre: 'Ampliar la tienda', descripcion: 'Alquilas más local: la tienda y la trastienda crecen. Nada de lo colocado se mueve.' },
+        terraza: { nombre: 'Permiso de puesto en la acera', descripcion: 'Una fila más de puestos en la acera (máximo 3).' },
+        escaparate: { nombre: 'Escaparate', descripcion: 'Un escaparate con las ofertas de la semana.' },
+        luces: { nombre: 'Luces', descripcion: 'Guirnaldas y focos: atraen el doble por la noche.' },
+      },
+      estilos: { taberna: 'De toda la vida', moderno: 'Moderno', rustico: 'Granja', japones: 'Minimalista' },
+      // El reloj de arriba: las mismas franjas de siempre con nombres de tienda (docs/comercio.md, 3.3).
+      franjas: {
+        noche: '🌙 Noche', desayuno: '☕ Primera hora', entrehoras: '🕐 Entre horas',
+        comida: '🛒 Mediodía', merienda: '🌤️ Tarde', cena: '🌆 Última hora',
+      },
+      aspecto: {
+        campos: { uniformeSala: 'Uniforme de cajero', uniformeCocina: 'Uniforme de reponedor' },
+        notaParedes: 'Se ven dentro, en la tienda.',
+        notaSuelo: 'Se ve en la tienda (la trastienda y la acera no cambian).',
+        notaUniformes: 'Cómo van vestidos tus cajeros (chaleco) y tus reponedores (gorra y chaleco).',
+      },
+      // Causas de queja de las reseñas (js/sim/datos/negocios.js: causasQueja) con nombre e icono de tienda.
+      causas: {
+        precio: { nombre: 'Precio', icono: '💸' },
+        surtido: { nombre: 'Surtido', icono: '🕳️' },
+        espera: { nombre: 'Cola', icono: '⏳' },
+        agobio: { nombre: 'Pasillos', icono: '😵' },
+        calidad: { nombre: 'Género', icono: '🥬' },
+        gracia: { nombre: 'Graciosa', icono: '😄' },
+        todoBien: { nombre: 'Contentos', icono: '😊' },
+      },
+      // Pestaña Muebles (la «Tienda» del restaurante). Los ids de los filtros son solo de interfaz.
+      muebles: {
+        filtros: [
+          { id: 'venta', icono: '🥫', nombre: 'Venta' },
+          { id: 'cajas', icono: '🧾', nombre: 'Cajas' },
+          { id: 'trastienda', icono: '📦', nombre: 'Trastienda' },
+          { id: 'acera', icono: '🍎', nombre: 'Acera' },
+          { id: 'decoracion', icono: '🪴', nombre: 'Decoración' },
+          { id: 'obras', icono: '🏗️', nombre: 'Obras' },
+          { id: 'equipo', icono: '📟', nombre: 'Equipo' },
+          { id: 'estilo', icono: '🎨', nombre: 'Aspecto' },
+          { id: 'almacen', icono: '🗄️', nombre: 'Almacén' },
+        ],
+        notas: {
+          venta: 'Cada mueble de venta es de una sección: es donde se pone el género de esa sección (una nevera es de bebidas).',
+          cajas: 'Tú atiendes una caja; las demás necesitan un cajero. Las cajas rápidas y de autoservicio llegan con las tiendas grandes.',
+          trastienda: 'Aquí espera lo que trae el camión hasta que los reponedores lo pasan a la tienda.',
+          acera: 'Puestos en la acera: hace falta el permiso (Muebles → Obras). Venden como un mueble más, pero sin gastar tienda.',
+          decoracion: 'Da ambiente, pero con más de la mitad de la tienda ocupada la gente se agobia: deja pasillos.',
+        },
+        necesitas: 'Permiso',
+        sinAcceso: (n) => (n === 1 ? 'Hay 1 mueble' : `Hay ${n} muebles`),
+        sinAccesoResto: 'sin paso desde la puerta o la trastienda: están en rojo y no se usan.',
+        guardado: 'En el almacén',
+        tituloObras: '🏗️ Obras',
+        tituloEquipo: '📟 Equipo',
+        tituloAlmacen: '📦 Almacén',
+        sinGuardar: 'No tienes nada guardado.',
+        desdeCategoria: (nombre) => `Desde ${nombre.toLowerCase()}`,
+        efectos: {
+          caja: { normal: '🧾 +1 caja', rapida: '⚡ vale 1,3 cajas', auto: '🤖 vale 0,6 cajas, sin cajero' },
+          frio: '🧊 refrigerado',
+        },
+      },
+      // Pestaña Personal.
+      personal: {
+        intro: (sueldos) => `Tú atiendes una caja y repones a ratos. Cada <b>cajero</b> atiende otra caja; cada <b>reponedor</b> pasa el género de la trastienda a las estanterías; el <b>jefe de tienda</b> hace a todos más rápidos. Ahora pagas <b>🪙 ${sueldos}</b> al día en sueldos.`,
+      },
+      // Pestaña Surtido (la «Menú» del restaurante).
+      surtido: {
+        intro: 'Cada producto es de una sección y la sección la da el mueble donde se vende. Cerrar trato con un proveedor es lo que «investiga» un producto; el género se paga al venderse, no al llegar el camión.',
+        sinProductos: '⚠️ No tienes ningún producto a la venta: nadie puede comprar en tu tienda.',
+        aLaVenta: 'A la venta',
+        productosDe: (activos, total) => `${activos} de ${total} a la venta`,
+        porFichar: 'Proveedores por fichar',
+        fichar: 'Fichar proveedor',
+        existencias: (e, c) => `${e} / ${c} u`,
+        etiquetaBarra: (nombre, pct) => `Existencias de ${nombre}: ${pct} %`,
+        sinMueble: (nombre) => `No tienes ningún mueble de ${nombre.toLowerCase()} que se pueda usar: sin él no se vende nada de esta sección.`,
+        avisoVacia: (pct) => `📦 Casi sin género (${pct} %): los clientes se van con la cesta a medias.`,
+        consejos: {
+          sinReservas: (hora) => `La trastienda está vacía: el próximo camión llega a las ${hora}. Más estanterías de almacén o más repartos al día te dejan un colchón.`,
+          reponer: 'Hay género en la trastienda pero no llega a la balda: un reponedor más (o un jefe de tienda) lo pasa antes.',
+          pocoSitio: 'La sección se vacía en cuanto entra gente: más muebles de venta de esta sección dan más sitio.',
+        },
+        margen: (pct) => `margen ${pct} %`,
+        sugerido: 'sugerido',
+        coste: 'coste',
+        requisitos: {
+          mueble: (seccion) => `un mueble de ${seccion.toLowerCase()} colocado`,
+          objeto: (n, nombre, plural) => (n > 1 ? `${n} × ${plural}` : nombre),
+          mejora: (nombre, nivel) => (nivel > 1 ? `${nombre} nivel ${nivel}` : nombre),
+          prefijo: 'Para fichar a este proveedor necesitas',
+          solo: 'Para fichar a este proveedor no necesitas nada más.',
+          precio: (monedas) => `Precio orientativo ${monedas}.`,
+        },
+      },
+      // Pestaña Local.
+      local: {
+        capacidad: 'Capacidad (clientes cada 5 minutos)',
+        notaCapacidad: 'Las cajas y los pasillos topan la entrada de clientes; la reposición y la trastienda se notan en las cestas a medias.',
+        teFrena: '← te frena',
+        cuelloTitulo: 'Lo que más te frena ahora',
+        cuello: {
+          clientela: 'Ahora no frena nada: lo que falta es gente en la tienda (fachada, ambiente, fama).',
+          cajas: 'Hay cola en caja: otra caja con su cajero, o escáneres.',
+          pasillos: 'Los pasillos van justos: quita algún mueble o amplía la tienda.',
+          trastienda: 'La trastienda se queda corta para lo que se vende: más estanterías de almacén o más repartos.',
+          reposicion: 'Los reponedores no dan abasto en la hora punta: otro reponedor o un jefe de tienda.',
+          seccion: (nombre) => `Se vacía ${nombre.toLowerCase()}: más muebles de venta de esa sección, o reponedores.`,
+        },
+        almacen: 'Trastienda y reparto',
+        camion: (hora) => `Próximo camión a las ${hora}`,
+        camiones: 'Camiones al día',
+        trastienda: 'En la trastienda',
+        distribucion: 'Distribución',
+        mueblesSinPaso: 'Muebles sin paso',
+        distanciaMedia: 'Distancia media de la trastienda',
+        distanciaUnidad: (n) => `${n} casillas`,
+        ocupacion: 'Tienda ocupada',
+        ocupacionNota: (pct, agobio) => `${pct} %${agobio < 1 ? ` · agobio ×${String(agobio.toFixed(2)).replace('.', ',')}` : ''}`,
+        encontrado: 'Lo que se encuentra',
+        encontradoHoy: 'Hoy se ha encontrado',
+        encontradoAyer: 'Ayer se encontró',
+        encontradoRecord: 'Mejor día',
+        encontradoDe: 'de lo que se buscaba',
+        sinDatos: 'Aún no hay ventas',
+        tuTienda: 'Tu tienda',
+        calidad: 'Calidad del género',
+        sinComprar: 'Se fueron sin comprar',
+        encontraron: 'Encontraron lo que buscaban',
+      },
+      // Pestaña Calle y novedades.
+      calle: {
+        etiquetaLinea: (nombre) => `Línea: ${nombre}`,
+        sinPlazas: 'tienda',
+        novedades: {
+          terraza: (nombre) => `${nombre} saca más puestos a la acera.`,
+          receta: (nombre, producto) => `${nombre} ficha a un proveedor nuevo: ${producto}.`,
+          ampliacion: (nombre) => `${nombre} ha ampliado la tienda.`,
+        },
+      },
+      // Visitando a un vecino comerciante.
+      visita: {
+        linea: (icono, nombre) => `${icono} ${nombre}`,
+        sinBromas: 'Es un comercio: aquí no hay bromas ni buen vecino, solo mirar.',
+      },
+      // Prestigio: lo que se lee en un comercio.
+      prestigio: {
+        avisoListo: '🌟 ¡Misiones del supermercado completas! Ya puedes abrir un nuevo negocio (pestaña Misiones).',
+        objetoTienda: 'decoración exclusiva de Muebles',
+        opcionAspecto: 'en Muebles → Aspecto',
+      },
+      // Eventos de calle en una tienda (docs/comercio.md, 6.3): sustituyen nombre, descripción y consejo del catálogo.
+      eventos: {
+        futbol: { nombre: 'Partido de fútbol', descripcion: 'Esta noche hay partido: se compra antes, a la hora de la merienda, y salen las bebidas frías y los congelados.', consejo: 'Neveras y arcones llenos antes de la merienda.' },
+        lluvia: { nombre: 'Lluvia', descripcion: 'Llueve: sale menos gente, los puestos de la acera casi no venden y se prefiere comprar bajo techo.', consejo: 'Muebles de venta dentro de la tienda; la acera no te salvará hoy.' },
+        fiesta: { nombre: 'Fiesta del barrio', descripcion: 'Fiestas en la calle: un 25 % más de gente, pero con prisa: la cola penaliza más y se marchan antes.', consejo: 'Cajas con holgura y baldas llenas: que nadie espere.' },
+        sanidad: { nombre: 'Inspección de sanidad', descripcion: 'Pasa la inspección: las tiendas con frío de sobra para sus neveras caen mejor; las que van al límite pierden valoración.', consejo: 'Cámaras frías de sobra para tus neveras y congeladores.' },
+        calor: { nombre: 'Ola de calor', descripcion: 'Hace un calor horrible: a mediodía sale menos gente, triunfan las bebidas frías y los helados, y sin cámara fría se nota.', consejo: 'Neveras y arcones llenos y una cámara fría.' },
+        turistas: { nombre: 'Llegan turistas', descripcion: 'Ha llegado un autobús de turistas: muchos más turistas y algún gourmet, con ganas de gastar.', consejo: 'Buen ambiente, un puesto en la acera y fama: es lo que miran.' },
+        mercado: { nombre: 'Día de mercado', descripcion: 'Hay mercado en la plaza: el género sale un 10 % más barato para todos.', consejo: 'Buen día para vender mucho: el margen es mayor.' },
+        critico: { nombre: 'Prensa del barrio', descripcion: 'Un periodista recorre la calle con su libreta: vienen más gourmets y las tiendas con fama de 4 ⭐ o más atraen más.', consejo: 'Fama alta, género de calidad y frescos de primera.' },
+      },
+      // Cómo le afecta el evento de hoy a la tienda del jugador (`comoTeAfecta`).
+      eventoEfecto: {
+        futbol: { con: 'Tienes neveras y arcones: hoy se vacían antes, repón a media tarde.', sin: 'No vendes bebidas: una nevera te traería más gente hoy.' },
+        lluvia: { con: (pct) => `Tus puestos de la acera (el ${pct} % de lo que puedes vender) hoy casi no se usan.`, sin: 'No tienes puestos en la acera: la lluvia te afecta menos que a otros.' },
+        sanidad: {
+          holgura: '✅ Tienes frío de sobra para tus neveras: la inspección te dará un pequeño plus.',
+          justo: '➖ Vas justo de frío: la inspección ni te premia ni te castiga.',
+          limite: '⚠️ Tus neveras tienen poca cámara fría: la inspección te bajará la valoración. ¡Una cámara fría en la trastienda!',
+          sinFrio: 'No tienes muebles refrigerados: la inspección te deja en paz.',
+        },
+        calor: { con: '🧊 Tienes cámara fría: aguantas bien el calor.', sin: 'Sin cámara fría, el calor te pasa factura.' },
+        critico: { con: '⭐ Tu fama llega: la prensa te tiene en cuenta.', sin: 'Con 4 ⭐ de fama o más atraerías a la prensa.' },
+      },
+      // Consejos de la pestaña Opiniones.
+      consejos: {
+        seccion: (nombre, icono) => `sobre todo en ${icono} ${nombre.toLowerCase()}`,
+      },
+    },
+  },
+  // El tutorial corto de comercio (se enseña solo la primera vez que se abre una tienda; js/ui/tutorial.js).
+  tutorialComercio: {
+    titulo: 'Tu primera tienda',
+    pasos: {
+      seccion: {
+        titulo: 'Rellena una sección',
+        texto: 'Abre Muebles (tecla 1), elige «Venta» y compra un mueble: una estantería más, o uno de otra sección (la nevera es de bebidas, el expositor de frescos). Más muebles, más género y más cestas llenas.',
+        textoTactil: 'Abre Muebles (abajo), elige «Venta», pulsa «Comprar» en un mueble y toca una casilla de la tienda; confirma con «✔ Colocar aquí».',
+      },
+      caja: {
+        titulo: 'Pon otra caja',
+        texto: 'En Muebles → Cajas compra una caja y colócala cerca de la puerta. Tú atiendes una; para las demás necesitas un cajero. Sin caja libre se forman colas.',
+        textoTactil: 'En Muebles → Cajas pulsa «Comprar» en una caja y toca una casilla cerca de la puerta; confirma con «✔ Colocar aquí».',
+      },
+      reponedor: {
+        titulo: 'Contrata a un reponedor',
+        texto: 'En Personal (tecla 2) contrata a tu primer reponedor: pasa el género de la trastienda a las estanterías. Sin él, las baldas se vacían en la hora punta.',
+        textoTactil: 'En Equipo (abajo) contrata a tu primer reponedor: pasa el género de la trastienda a las estanterías.',
+      },
+      proveedor: {
+        titulo: 'Ficha un proveedor',
+        texto: 'En Surtido (tecla 3) cierra trato con un proveedor nuevo: así vendes más productos y las cestas son más grandes. Algunos piden un mueble de su sección.',
+        textoTactil: 'En Surtido (abajo) pulsa «Fichar proveedor» en un producto: así vendes más y las cestas son más grandes.',
+      },
+    },
+    terminado: '¡Tutorial de la tienda completado! Ahora, a llenar esas baldas.',
+  },
+  // «Próxima apertura»: el paso de una línea de negocio a otra (js/ui/pasoALinea.js; lo abre pedirPrestigio en js/ui/app.js).
+  paso: {
+    titulo: (cierra, abre) => `Cerrar ${cierra} y abrir ${abre}`,
+    cartel: 'Próxima apertura',
+    cartelDe: (nombre) => `«${nombre}»`,
+    intro: (nombre, categoriaOrigen, destino) => `Vas a cerrar «${nombre}» (${categoriaOrigen}) y a empezar de nuevo en ${destino}.`,
+    llevas: 'Te llevas',
+    dejas: 'Dejas atrás',
+    estrellas: 'Estrellas de prestigio',
+    estrellasHoy: (n) => `Hoy ganarías 🌟 ${n}`,
+    esperando: 'Y esperando un poco más antes de cerrar…',
+    esperandoDias: (dias, n, extra) => `${dias === 1 ? '1 día' : `${dias} días`} más: 🌟 ${n}${extra > 0 ? ` (+${extra})` : ''}`,
+    esperandoNota: 'Cálculo con lo que ingresas ahora al día: cuanto más esperas, más estrellas, pero cada una cuesta más ganarla.',
+    sinEspera: 'Aún no hay ventas para calcularlo: juega un día y vuelve a mirar.',
+    nombreLocal: 'el nombre del local',
+    pruebaAviso: '🧪 PRUEBA del modo desarrollador: esta pantalla no cambia nada en tu partida.',
+    confirmar: (abre) => `Cerrar y abrir ${abre}`,
+    cancelar: 'Todavía no',
+    cerrar: 'Cerrar',
+    persiana: 'Bajando la persiana…',
+    hecho: 'Listo',
+    cerrado: (nombre) => `«${nombre}» cierra hoy.`,
+    columnas: 'Lo que te llevas y lo que dejas atrás',
+    llevaLista: [
+      '🌟 Tus estrellas de prestigio y todo el árbol de mejoras permanentes',
+      '🏷️ El nombre del local',
+      '🎨 El aspecto: paredes, suelo, toldo, rótulo, logo y uniformes',
+      '📅 Las misiones diarias y la racha',
+      '🫧 El cupo de minijuegos de hoy',
+      '👥 Tu sitio en la calle y a tus amigos',
+      '📜 El historial de locales',
+    ],
+    // Lo que se deja atrás: lo común y, aparte, lo propio de la línea que se cierra (la carta o el surtido).
+    dejaLista: [
+      '🪙 El dinero',
+      '🪑 Los muebles y lo guardado en el almacén',
+      '⬆️ Las mejoras y el personal del local',
+      '⭐ La fama del local y sus reseñas',
+      '🎯 Las misiones de la categoría',
+    ],
+    dejaPropio: {
+      restaurante: '🍽️ La carta: las recetas que investigaste',
+      comercio: '🥫 El surtido: los proveedores que fichaste',
+    },
+    // «Hoy ganarías» cuando no hay cambio de línea o ya se ve en el desglose
+    desglose: (base, raiz, fama, resenas) => `${base} de base + ${String(raiz).replace('.', ',')} por lo ingresado${fama ? ` + ${String(fama).replace('.', ',')} por la fama` : ''}${resenas ? ` + ${resenas} por las reseñas` : ''}`,
+    tope: (n) => `Es el máximo de una vuelta (🌟 ${n}).`,
+    uniformes: (de, a) => `Tus uniformes se quedan, pero cambian de oficio: ${de.sala} pasan a ser ${a.sala} y ${de.cocina}, ${a.cocina}.`,
+    mismaLinea: 'Es otro negocio de la misma línea: todo lo de arriba, igual.',
+    // La elección de la línea (cuando ya has terminado el comercio una vez) y el estilo del negocio nuevo.
+    eleccion: {
+      leyenda: '¿Qué negocio abres ahora?',
+      nota: 'Puedes volver a la hostelería o dar otra vuelta al comercio: lo que elijas es lo que se abre.',
+      volver: { restaurante: 'Volver a la hostelería', comercio: 'Volver al comercio' },
+      otra: { restaurante: 'Otra vuelta a la hostelería', comercio: 'Otra vuelta al comercio' },
+      detalle: (destino) => `Abres ${destino}`,
+    },
+    estiloLeyenda: '🎨 Estilo del nuevo local (después ya no se cambia)',
+    estiloGusta: (gustan) => `gusta más a: ${gustan}`,
+  },
+  // Género de cada categoría de negocio (para «el bar», «la tienda de barrio»): m = masculino, f = femenino. Sin entrada, masculino.
+  generoCategoria: {
+    bar: 'm', casa_comidas: 'f', marisqueria: 'f', autor: 'f', lujo: 'm',
+    tienda: 'f', mercadillo: 'm', tienda_grande: 'f', supermercado: 'm',
   },
   ausenciaCalle: (n) => (n === 1 ? 'En la calle ha habido 1 novedad.' : `En la calle ha habido ${n} novedades.`),
 };

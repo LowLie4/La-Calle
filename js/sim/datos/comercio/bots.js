@@ -1,5 +1,9 @@
 // Vecinos automáticos con un comercio: estrategias (los campos, en datos/bots.js) y nombres inventados. Los ids se guardan
-// en la partida: no se renombran nunca. Todavía no abre ninguno por su cuenta: eso llega con la fase C6 (docs/comercio.md).
+// en la partida: no se renombran nunca. Abren cuando alguna persona pasa al comercio (pasarAlComercio, bots.js) y compran con
+// el criterio de botsComercio.js. Hay nombres de sobra: en una calle, como mucho, son dos.
+//
+// Campo propio: ofertas { precio, secciones }, las secciones que esa estrategia vende a otro precio (tantos por cien del de
+// referencia). Con todo al 88 % no hay margen para crecer: en 60 días ganaba la octava parte que los demás.
 
 export const NOMBRES_BOTS_COMERCIO = [
   'Ultramarinos Remedios', 'El Colmado de Rosa', 'La Despensa de Pilar', 'Casa Fermín', 'Mantequerías Olmo',
@@ -8,10 +12,10 @@ export const NOMBRES_BOTS_COMERCIO = [
 
 export const ESTRATEGIAS_COMERCIO = {
   descuento: {
-    id: 'descuento', nombre: 'Todo rebajado', descripcion: 'Precios bajos, muchas cajas y estanterías llenas.',
-    precio: 88, estilo: 'taberna',
-    pesos: { caja: 2, cajero: 2, reponedor: 2, estanteria: 2, gondola: 2, estanteria_almacen: 1.5, escaner: 1.5,
-      climatizacion: 0.3, cartel_ofertas: 0.6, degustacion: 0.2, camara_fria: 0.5, receta: 1, turno_noche: 0 },
+    id: 'descuento', nombre: 'Todo rebajado', descripcion: 'El pan y la leche, más baratos que nadie, y cajas de sobra.',
+    precio: 100, ofertas: { precio: 88, secciones: ['basicos'] }, estilo: 'taberna',
+    pesos: { caja: 1.3, cajero: 1.3, reponedor: 1.3, estanteria_hogar: 2, expositor_fresco: 1.5, gondola: 1.5,
+      congelador: 1.5, escaner: 1.3, receta: 3, ampliacion: 1.5, carritos: 2, climatizacion: 1.3, turno_noche: 0 },
   },
   ultramarinos: {
     id: 'ultramarinos', nombre: 'Ultramarinos finos', descripcion: 'Género del bueno, bien presentado y a su precio.',

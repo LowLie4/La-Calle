@@ -16,7 +16,7 @@ import { OBJETOS, IDS_OBJETOS_PRESTIGIO } from '../js/sim/datos/objetos.js';
 import { CATALOGO_APARIENCIA } from '../js/sim/datos/apariencia.js';
 import {
   MEJORAS_PRESTIGIO, IDS_MEJORAS_PRESTIGIO, ESTRELLAS_BASE, ESCALA_INGRESOS, TOPE_VUELTA, DIFICULTAD_POR_VUELTA, DIFICULTAD_MAX,
-  LINEA_RESTAURANTE, prestigioInicial, factorCostesPrestigio,
+  LINEA_RESTAURANTE, LINEA_COMERCIO, prestigioInicial, factorCostesPrestigio,
 } from '../js/sim/datos/prestigio.js';
 import {
   motivoNoPrestigiar, estrellasPorPrestigio, ingresosParaSiguiente, destinoPrestigio, costeMejoraPrestigio,
@@ -45,6 +45,8 @@ function lujoListo(opciones = {}) {
   l.stats.ingresosTotales = 70000000; // 700 000 monedas en el local final
   return e;
 }
+/** Entrada del historial de quien ya terminó el comercio: desde entonces puede elegir línea, también otro restaurante. */
+const COMERCIO_TERMINADO = { linea: LINEA_COMERCIO, categoria: 3, clientes: 10, ingresos: 20, invertido: 30, estrellas: 9 };
 const prestigiar = (e, accion = {}) => aplicarAccion(e, { tipo: 'prestigiar', ...accion });
 const mejorar = (e, id) => aplicarAccion(e, { tipo: 'mejorarPrestigio', id });
 
@@ -121,8 +123,11 @@ test('solo se prestigia desde la última categoría, con todas sus misiones y si
   for (const estilo of ['marciano', 'constructor', '__proto__', 7]) assert.equal(prestigiar(listo, { estilo }).ok, false, String(estilo));
 });
 
-test('el destino del prestigio es hoy el bar de barrio de la línea del restaurante', () => {
-  assert.deepEqual(destinoPrestigio(lujoListo().locales[0]), { linea: LINEA_RESTAURANTE, categoria: 0 });
+test('el destino del prestigio es la tienda de barrio; con el comercio ya terminado, se puede volver al bar (puerta.test.js)', () => {
+  const l = lujoListo().locales[0];
+  assert.deepEqual(destinoPrestigio(l), { linea: LINEA_COMERCIO, categoria: 0 });
+  l.historial = [COMERCIO_TERMINADO];
+  assert.deepEqual(destinoPrestigio(l, LINEA_RESTAURANTE), { linea: LINEA_RESTAURANTE, categoria: 0 });
 });
 
 // ---------- Fórmula ----------
@@ -196,7 +201,7 @@ test('al prestigiar se pierde todo lo del local y se conserva lo de la persona y
   const l = e.locales[0];
   l.nombre = 'Casa Lola';
   l.estilo = 'moderno';
-  l.historial = [{ categoria: 3, clientes: 10, ingresos: 20, invertido: 30 }];
+  l.historial = [COMERCIO_TERMINADO]; // para poder abrir otro restaurante (el paso a la tienda, en puerta.test.js)
   l.apariencia.paredes = 'salvia';
   l.diaria = { dia: 7, misiones: [], cuenta: { clientes: 1, ingresos: 2, sumaValoraciones: 3, platos: {} }, bonus: false };
   l.racha = { dias: 4, ultimoDia: 6 };
@@ -207,7 +212,7 @@ test('al prestigiar se pierde todo lo del local y se conserva lo de la persona y
   l.prestigio = { estrellas: 2, total: 5, vueltas: 1, mejoras: { propinas: 1 } };
   const ganadas = estrellasPorPrestigio(l).total;
   const invertido = inversionBase(l);
-  const r = prestigiar(e, { estilo: 'japones' });
+  const r = prestigiar(e, { estilo: 'japones', linea: LINEA_RESTAURANTE });
   assert.equal(r.ok, true, r.error);
   const s = r.estado.locales[0];
   // Lo del local: como un bar recién abierto.
@@ -247,7 +252,7 @@ test('al prestigiar se pierde todo lo del local y se conserva lo de la persona y
   assert.ok(despues.locales[0].stats.clientesTotales > 0);
 });
 
-test('tras prestigiar, la inversión que mira el techo de los bots vuelve a contar desde el bar', () => {
+test('tras prestigiar, la inversión que mira el techo de los bots vuelve a contar desde el local nuevo', () => {
   const r = prestigiar(lujoListo());
   const s = r.estado.locales[0];
   assert.equal(inversionCarrera(s), inversionBase(s));
@@ -450,7 +455,7 @@ test('el servidor rehace «prestigiar» y «mejorarPrestigio» igual que el nave
   const plan = [
     { intervalo: t + 3, accion: { tipo: 'mejorarPrestigio', id: 'propinas' }, ok: false }, // aún sin estrellas
     { intervalo: t + 4, accion: { tipo: 'prestigiar', estilo: 'rustico' }, ok: true },
-    { intervalo: t + 5, accion: { tipo: 'prestigiar' }, ok: false }, // ya es un bar
+    { intervalo: t + 5, accion: { tipo: 'prestigiar' }, ok: false }, // ya es una tienda
     { intervalo: t + 6, accion: { tipo: 'mejorarPrestigio', id: 'propinas' }, ok: true },
     { intervalo: t + 6, accion: { tipo: 'mejorarPrestigio', id: 'proveedores' }, ok: true },
     { intervalo: t + 7, accion: { tipo: 'mejorarPrestigio', id: 'inventada' }, ok: false },

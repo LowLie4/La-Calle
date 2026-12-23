@@ -19,7 +19,7 @@ import { pedidoMedio, puntuacion } from '../js/sim/clientes.js';
 import { CAUSAS, CAUSAS_QUEJA, motivosQueja, faltaLimpieza } from '../js/sim/resenas.js';
 import { holguraFregado } from '../js/sim/eventos.js';
 import { progresoMisiones } from '../js/sim/misiones.js';
-import { MINIJUEGOS, IDS_MINIJUEGOS, recompensaMinijuego } from '../js/sim/minijuegos.js';
+import { MINIJUEGOS, IDS_MINIJUEGOS, MINIJUEGOS_PROPIOS_COMERCIO, recompensaMinijuego } from '../js/sim/minijuegos.js';
 import { aplicarAccion } from '../js/sim/acciones.js';
 import { simularIntervalo } from '../js/sim/intervalo.js';
 import { crearEstado, avanzar, statsIniciales } from '../js/sim/estado.js';
@@ -78,7 +78,7 @@ test('registro: el restaurante, con los catálogos de siempre, y el comercio', (
   assert.equal(d.idsProductos, IDS_PLATOS);
   assert.equal(d.perfiles, PERFILES);
   assert.equal(d.tamanos, TAMANOS);
-  assert.deepEqual([...d.idsMinijuegos].sort(), [...IDS_MINIJUEGOS].sort());
+  assert.deepEqual([...d.idsMinijuegos].sort(), IDS_MINIJUEGOS.filter((id) => !MINIJUEGOS_PROPIOS_COMERCIO.includes(id)).sort()); // los cuatro del comercio no son suyos (C6b)
   assert.deepEqual(CAUSAS_QUEJA, ['precio', 'espera', 'agobio', 'calidad', 'limpieza']);
   assert.deepEqual(CAUSAS, [...CAUSAS_QUEJA, 'gracia', 'todoBien']);
   for (const [k, v] of Object.entries(d)) assert.equal(restaurante[k], v, `el negocio lleva también sus datos: ${k}`);

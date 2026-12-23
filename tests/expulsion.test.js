@@ -1,5 +1,5 @@
 // Quitar a alguien de una calle con amigos y salir de ella (js/sim/expulsion.js, `op: 'expulsar'` de servidor/sync.js,
-// js/red/enLinea.js y los textos de la interfaz; docs/sabotaje.md, sección 17). El diálogo se comprueba a mano.
+// js/red/enLinea.js y los textos de la interfaz; docs/sabotaje.md, sección 18). El diálogo se comprueba a mano.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -62,9 +62,12 @@ async function calleConTratos() {
 
 // ---------- js/sim/expulsion.js ----------
 
-test('esAnfitrion: hoy, solo el local 0', () => {
-  const e = { locales: [{}, {}] };
+test('esAnfitrion: el local 0 mientras no se ceda; después, el cedido', () => {
+  const e = { locales: [{}, {}, {}], barrio: {} };
   assert.equal(esAnfitrion(e, 0), true);
+  e.barrio.anfitrion = 2;
+  assert.deepEqual([esAnfitrion(e, 0), esAnfitrion(e, 2)], [false, true]);
+  e.barrio.anfitrion = undefined;
   for (const k of [1, 5, -1, null, undefined, '0']) assert.equal(esAnfitrion(e, k), false, String(k));
   assert.equal(esAnfitrion(null, 0), false);
 });

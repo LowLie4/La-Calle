@@ -281,6 +281,33 @@ export function fijarIngresosLocal(estado, centimos) {
   return sobreLocal(estado, (l) => { l.stats.ingresosTotales = centimos; });
 }
 
+/** Ingresos acumulados (céntimos) con los que un jugador normal termina cada línea: dan las estrellas de una partida de verdad. */
+const INGRESOS_AL_TERMINAR = { [LINEA_RESTAURANTE]: 70000000, [LINEA_COMERCIO]: 155000000 };
+
+/**
+ * Lleva la partida al final de una línea (última categoría, misiones cumplidas e ingresos de una partida normal), lista para
+ * abrir un negocio nuevo. `yaComercio` dice si la persona ya terminó antes el comercio: false borra del historial los
+ * comercios terminados (el siguiente negocio es, por fuerza, una tienda) y true apunta uno si falta (se puede elegir línea).
+ * Sin él, el historial no se toca.
+ */
+export function terminarLinea(estado, { linea = LINEA_RESTAURANTE, yaComercio } = {}) {
+  const ultima = DATOS_NEGOCIOS[linea]?.ultimaCategoria;
+  if (ultima === undefined) throw new Error(`No existe la línea «${linea}».`);
+  const esFin = (h) => h.linea === LINEA_COMERCIO && h.estrellas !== undefined;
+  return sobreLocal(irALocal(estado, { linea, categoria: ultima }), (l) => {
+    cumplirMisiones(l);
+    l.stats.ingresosTotales = Math.max(l.stats.ingresosTotales, INGRESOS_AL_TERMINAR[linea] ?? 0);
+    l.historial ??= [];
+    if (yaComercio === false) l.historial = l.historial.filter((h) => !esFin(h));
+    else if (yaComercio === true && !l.historial.some(esFin)) {
+      l.historial.push({
+        linea: LINEA_COMERCIO, categoria: DATOS_NEGOCIOS[LINEA_COMERCIO].ultimaCategoria, clientes: 40000,
+        ingresos: INGRESOS_AL_TERMINAR[LINEA_COMERCIO], invertido: 0, estrellas: 9,
+      });
+    }
+  });
+}
+
 // ---------- Tiempo ----------
 
 export const INTERVALOS_POR_HORA = 60 / MINUTOS_POR_INTERVALO;
@@ -456,6 +483,8 @@ export function vecinoDePrueba(estado, { conCamara = false, conAlarma = false, c
   const i = copia.intervalo;
   delete vecino.vecindad;
   delete copia.barrio.alianzas;
+  copia.barrio.anfitrion = copia.jugador; // para probar a ceder el puesto
+  delete copia.barrio.cesion;
   if (conBroma) ponerSabotaje(copia, indice, 'mancha', i - SABOTAJES.mancha.minimo); // ya se puede limpiar
   if (aliado) copia.barrio.alianzas = [{ a: indice, b: copia.jugador, desde: i, fin: null }];
   else if (propone) vecino.vecindad = { propuesta: { a: copia.jugador, intervalo: i }, propuso: i };

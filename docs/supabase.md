@@ -64,8 +64,10 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
    `20261222120000_ocultar_estados.sql` quita a los jugadores la lectura directa de `estados` y `acciones`: el juego no la
    usa (la calle le llega por `sync`) y ahí consta quién ha saboteado a quién.
    **La 0.30.0 (comercio, estado v14) también exige desplegar antes la función**, por lo mismo; no trae migraciones de la base de datos.
-   **La 0.32.3 (quitar gente de la calle) necesita la función nueva** para que funcionen sus botones. Con la anterior se puede jugar:
+   **La 0.39.2 (quitar gente de la calle) necesita la función nueva** para que funcionen sus botones. Con la anterior se puede jugar:
    al pulsarlos, el juego dice que el servidor no está actualizado y los apaga. No trae migraciones.
+   **La 0.32.1 (ceder el anfitrión) exige desplegar la función antes de usar el botón**: una anterior rechaza la acción (el juego lo explica y no cambia
+   nada). Tampoco trae migraciones.
 2. **Actions → Publicar en GitHub Pages → Run workflow** (o cualquier push a `main`): el juego publicado ya lleva
    la URL y la clave, y aparece la pestaña **Amigos**.
 3. Comprueba el despliegue (sección siguiente).
@@ -91,6 +93,51 @@ Escribe una línea por comprobación (✔ bien, ✘ hay que arreglarlo, · opcio
 falla. Si ya tienes `.env.local`, también vale `export $(cat .env.local | xargs)` y lanzarlo sin más (lee
 `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`).
 
+## Quién es el anfitrión de una calle
+
+El anfitrión es quien puede cambiar las reglas de la calle (hoy, permitir o no los sabotajes). **Se cambia desde el juego**: el anfitrión actual abre
+la pestaña Calle → «Reglas de la calle» → «👑 Ceder el anfitrión». No hace falta tocar la base de datos.
+
+Dónde está guardado, y dónde no:
+
+- **`estados.estado -> 'barrio' -> 'anfitrion'`**: el índice del local del anfitrión. Si el campo no existe, es el **local 0**, el de quien creó la calle.
+- **`calles.creada_por` no decide nada en el juego**: solo apunta quién creó la calle, y cambiarlo no cambia el anfitrión. Su único efecto es en la base de datos: si
+  se borra la cuenta que figura ahí, se borra la calle entera (`on delete cascade`). Haberlo cambiado por otro jugador no estropea nada.
+- **`miembros.indice` no se toca nunca**: es la posición del local de cada jugador dentro del estado de la calle. Si se cambia, los jugadores se
+  intercambian los locales (o se quedan sin el suyo).
+
+Para ver quién es quién en cada calle (**SQL Editor**):
+
+```sql
+select c.id, c.nombre as calle, c.codigo, m.indice, p.nombre as jugador,
+       e.estado -> 'locales' -> m.indice::int ->> 'nombre' as local,
+       m.indice = coalesce((e.estado -> 'barrio' ->> 'anfitrion')::int, 0) as es_anfitrion
+from public.calles c
+join public.estados e on e.calle_id = c.id
+join public.miembros m on m.calle_id = c.id
+left join public.perfiles p on p.id = m.usuario_id
+order by c.nombre, m.indice;
+```
+
+**Solo en una emergencia** (por ejemplo, el anfitrión ya no juega y nadie más puede cederlo) se puede fijar a mano, **con la función `sync` de la 0.32.1 o posterior ya desplegada**
+(una anterior no mira ese campo). Cambia el id de la calle y pon en los **tres** sitios el índice del nuevo anfitrión (aquí, el 2):
+
+```sql
+update public.estados
+set estado = jsonb_set(estado, '{barrio,anfitrion}', '2'::jsonb),
+    version = version + 1,
+    actualizado = now()
+where calle_id = '00000000-0000-0000-0000-000000000000'
+  and exists (select 1 from public.miembros m where m.calle_id = estados.calle_id and m.indice = 2)
+  and not (estado -> 'locales' -> 2 ? 'bot');
+```
+
+- Tiene que decir que ha cambiado **1 fila**. Si dice 0, el id no es ese o en ese sitio no hay un jugador.
+- **`version = version + 1` es imprescindible**: así, si alguien estaba jugando en ese instante, el servidor nota que la calle ha cambiado, la vuelve a leer y repite su
+  jugada encima. Sin eso, podría guardar su copia y borrar el cambio.
+- No hay que reiniciar nada: cada jugador lo ve en la siguiente sincronización (unos segundos). A mano no salen ni el aviso ni la novedad.
+- Si el índice no fuera válido, el juego no se rompe: vuelve a contar como anfitrión el local 0.
+
 ## Avisos al momento (Realtime)
 
 Cuando un jugador cambia algo, avisa a los demás de su calle por **Supabase Realtime** (un mensaje *broadcast*
@@ -102,7 +149,7 @@ está oculta.
 
 ## Quitar a alguien de una calle
 
-**Desde el juego (0.32.3 o posterior).** El anfitrión (quien creó la calle) tiene en la pestaña **Calle**, junto a cada persona, el botón
+**Desde el juego (0.39.2 o posterior).** El anfitrión (quien creó la calle) tiene en la pestaña **Calle**, junto a cada persona, el botón
 **«🚪 Quitar de la calle»**. Los demás tienen **«Salir de la calle»** (pestañas Calle y Amigos). Antes de usarlo hay que **desplegar la
 función `sync`** (sección 4).
 
