@@ -548,7 +548,11 @@ export function construirObjetoComercio(tipo, { llenado = 1, calidad = 'media', 
   res.fijarAtendida = (si) => {
     if (indicador) indicador.material = si || tipo === 'caja_auto' ? matIndicador.verde : matIndicador.rojo;
   };
-  res.dispose = () => { res.genero?.dispose(); };
+  const propia = tipo === 'camara_fria'; // su plantilla no se guarda: la geometría es solo de este mueble
+  res.dispose = () => {
+    res.genero?.dispose();
+    if (propia) base.grupo.traverse((o) => o.geometry?.dispose());
+  };
   res.fijarLlenado(llenado);
   res.fijarAtendida(atendida);
   return res;
