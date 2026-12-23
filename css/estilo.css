@@ -631,6 +631,13 @@ dialog form { margin-top: 0.8rem; }
 .tutorial footer { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .tutorial .enlace { font-size: 0.8rem; color: var(--gris); }
 .tutorial .tut-boton { padding: 0.25rem 0.8rem; }
+/* Móvil estrecho: la cabecera pasa a dos filas (título y cerrar; saldo y mandos) para que «Repartir de nuevo» no se corte. */
+@media (max-width: 560px) {
+  .arbol-cabecera { flex-wrap: wrap; row-gap: 0.4rem; }
+  .arbol-cabecera h2 { flex: 1; min-width: 0; white-space: normal; font-size: 1.05rem; }
+  .arbol-cerrar { order: 2; }
+  .arbol-mandos { order: 3; flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; }
+}
 @media (max-width: 899px) {
   .tutorial { top: 7.2rem; left: 0.5rem; width: calc(100vw - 1rem); padding: 0.5rem 0.7rem; }
   .tutorial p { font-size: 0.8rem; margin-bottom: 0.3rem; }
