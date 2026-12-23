@@ -173,6 +173,8 @@ const interior = crearVistaInterior($('calle')); // vista 2D de reserva (sin Web
 // Vista 3D del interior: se carga aparte (three.js pesa) y, si el navegador no tiene WebGL, se queda la 2D.
 const CLAVE_CALIDAD = 'la-calle:calidad';
 let calidad = ['baja', 'media', 'alta'].includes(almacen.getItem(CLAVE_CALIDAD)) ? almacen.getItem(CLAVE_CALIDAD) : 'media';
+// Qué suena con cada suceso del servicio de la vista 3D (restaurante: cobro y campanilla; comercio: caja, lector, carro, camión…).
+const SONIDO_DE_EVENTO = { pago: 'cobro', pago_tienda: 'caja_registradora', escaner: 'escaner', carrito: 'carrito', camion: 'camion', reponer: 'reponer' };
 let vista3d = null;
 const hayWebGL = (() => {
   try { const c = document.createElement('canvas'); return Boolean(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
@@ -180,7 +182,7 @@ const hayWebGL = (() => {
 (hayWebGL ? import('./interior3d/vista3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
   try {
     vista3d = m.crearVista3D($('interior3d'), { base: import.meta.env?.BASE_URL ?? './', calidad,
-      alEvento: (t) => sonido.efecto(t === 'pago' ? 'cobro' : 'campanilla') });
+      alEvento: (t) => sonido.efecto(SONIDO_DE_EVENTO[t] ?? 'campanilla') });
   } catch (e) {
     console.info('Sin WebGL: el interior se verá en 2D.', e?.message ?? e);
   }
