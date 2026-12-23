@@ -839,7 +839,7 @@ export function seccionRegla(estado, { enLinea = false, servidorAntiguo = false 
 function etiquetaLinea(local) {
   if (!esComercio(local)) return '';
   const t = textosDe(local);
-  return `<span class="etiqueta linea-negocio" title="${escapar(T.negocio.comercio.calle.etiquetaLinea(t.nombre))}">${t.icono} ${escapar(t.nombre)}</span>`;
+  return ` <span class="etiqueta linea-negocio" title="${escapar(T.negocio.comercio.calle.etiquetaLinea(t.nombre))}">${t.icono} ${escapar(t.nombre)}</span>`;
 }
 
 /**
@@ -879,7 +879,7 @@ function panelCalle(estado, elegido, opciones = {}) {
     return `<li class="fila-local${tuyo ? ' tuyo' : ''}${elegido === f.k ? ' elegida' : ''}" data-local="${f.k}">
       <span class="puesto">${puesto + 1}</span>
       <div>
-        <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta} ${etiquetaLinea(f.l)} ${etiquetaMala} ${deVecino} ${conexion}
+        <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta}${etiquetaLinea(f.l)} ${etiquetaMala} ${deVecino} ${conexion}
         <span class="categoria-fila" title="${escapar(categoriaDe(f.l).nombre)}">${categoriaDe(f.l).icono} ${escapar(categoriaDe(f.l).nombre)}</span>
         <div class="barra-cuota" title="${cuota} % de los clientes de la calle hoy"><span style="width:${cuota}%"></span></div>
         <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
