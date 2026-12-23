@@ -424,7 +424,14 @@ en la marisquería y un 4,9 % en el lujo (con el árbol viejo, 0,3 / 1,0 / 2,0 %
 | Primera vuelta | 49,1 | 100 % | |
 | Sin gastar nada | 55,1 | 112 % | 109–117 |
 | Árbol viejo entero | 28,2 | 57 % | 55–59 |
+| Solo los nodos nuevos | 38,7 | 79 % | 77–82 |
 | **Árbol entero** | **21,7** | **44,3 %** | **43–46** |
+| Entero, con 4 minijuegos perfectos al día | 21,6 | 44 % | 43–46 |
+| Entero, jugador que llena la sala | 16,4 | 39 % | 37–41 |
+| El mismo jugador, árbol viejo | 23,6 | 56 % | 55–58 |
+
+**Aviso:** el objetivo es para el jugador razonable y se cumple. Quien llena el local de mesas se queda en el 39 %, un punto por debajo (en 5.4 era el 41 %). Si en la práctica se hace corto,
+lo primero que hay que rebajar es `sala_agil` o `ruta_combinada`.
 
 **Comercio.** Con las mismas cifras que en el restaurante, el árbol entero dejaba la vuelta en el **34 %** (30–37 con 16 semillas): vende mucho con poco margen, así que un punto
 de ingresos o de coste de la mercancía vale allí el triple. Las 8 de siempre ya lo dejaban en el 48 % y no se tocan. Por eso los nodos nuevos llevan `valoresComercio`, que es
@@ -448,7 +455,16 @@ lo que enseña la ficha cuando estás en una tienda:
 | Solo los nodos nuevos | 40,2 | 97 % | 85–105 |
 | **Árbol entero** | **17,2** | **41,5 %** | **38–47** |
 
-Cumple, pero **sin margen por abajo**: en el comercio no cabe ningún nodo de economía más. El jugador automático llenaba el mercadillo y se quedaba sin sitio para el segundo
+Por ramas enteras, en % de la primera vuelta:
+
+| | Ninguna | Servicio | Negocio | Clientela | Aspecto | Resistencia |
+|---|---:|---:|---:|---:|---:|---:|
+| Restaurante | 112 | 96 | 55 | 96 | 120 | 112 |
+| Comercio | 119 | 112 | 45 | 111 | 118 | 119 |
+
+Resistencia no acorta la vuelta porque aquí se mide a alguien siempre presente y sin sabotajes; Aspecto, por lo que se cuenta en 5.5.
+
+En el comercio cumple, pero **sin margen por abajo**: allí no cabe ningún nodo de economía más. El jugador automático llenaba el mercadillo y se quedaba sin sitio para el segundo
 puesto en una de cada cuatro partidas; la herramienta ahora le hace guardar un mueble (`desatascar`), como haría una persona.
 
 ---
