@@ -656,7 +656,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
 
   function vaciarPersonajes() {
     for (const sp of [...bocadillos.values(), ...avisosTienda.values(), ...avisosCliente.values()]) sp.material.dispose();
-    capaPersonajes.clear();
+    for (const hijo of [...capaPersonajes.children]) if (hijo !== spriteBolita) capaPersonajes.remove(hijo); // la bolita de los minijuegos se queda
     mallasClientes.clear(); platos.clear(); bocadillos.clear(); avisosTienda.clear(); avisosCliente.clear();
     cocineros.length = 0; camarerosMallas.length = 0; cajerosMallas.length = 0; reponedoresMallas.length = 0;
     servicioT.reiniciar();
