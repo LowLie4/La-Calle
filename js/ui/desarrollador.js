@@ -253,7 +253,9 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         ${campo(pr.ingresos, 'ingresosLocal', Math.floor((l.stats?.ingresosTotales ?? 0) / 100), 'inputmode="decimal"')}
         <div class="dev-filas">${boton(pr.aplicar, 'ingresosLocal')}</div>
         <p class="nota">${pr.notaPuerta}</p>
-        <div class="dev-filas">${['lujo', 'lujoOtraVez', 'super'].map((k) => boton(pr.terminar[k], 'terminarLinea', k)).join('')}</div>`),
+        <div class="dev-filas">${['lujo', 'lujoOtraVez', 'super'].map((k) => boton(pr.terminar[k], 'terminarLinea', k)).join('')}</div>
+        <p class="nota">${pr.notaPaso}</p>
+        <div class="dev-filas">${['comercio', 'restaurante'].map((k) => boton(pr.probarPaso[k], 'probarPaso', k)).join('')}</div>`),
       seccion('tiempo', tx.secciones.tiempo, `
         <p class="nota">${ti.nota}</p>
         <div class="dev-filas">${boton(reloj.pausado() ? ti.reanudar : ti.pausar, 'pausa', '', 'secundario')}</div>
@@ -446,6 +448,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     quitarMejoras() {
       ganchos.aplicar(quitarMejorasPrestigio(estado()));
       decir(tx.prestigio.hechoMejoras);
+    },
+    probarPaso(arg) { // la pantalla de «Próxima apertura» con el local de ahora (solo se ve: no cambia la partida)
+      cerrarPanel();
+      ganchos.probarPaso({ linea: arg });
     },
     async terminarLinea(arg) {
       const casos = {

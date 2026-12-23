@@ -46,6 +46,7 @@ import { crearChat } from '../red/chat.js';
 import { crearPanelChat } from './panelChat.js';
 import { crearTutorial } from './tutorial.js';
 import { escenaDe, escenaCalleDe } from './escena.js';
+import { abrirPasoALinea } from './pasoALinea.js';
 import { idLinea, textosDe, datosMejora } from './negocio.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
@@ -1769,6 +1770,7 @@ const dev = crearDesarrollador({
     enLinea: () => Boolean(enLinea), leerEstado: () => estado, entrar: entrarPruebas, salir: salirPruebas, aplicar: aplicarPruebas, avisar,
     probarSabotear: (opciones) => sabotajes.abrirPrueba(opciones), // diálogo de sabotear con un vecino ficticio (solo de prueba)
     probarVecinos: (opciones) => vecinos.abrirPrueba(opciones), // y el de buen vecino
+    probarPaso: ({ linea }) => abrirPasoALinea({ origen: local(), destino: { linea, categoria: 0 }, prueba: true }), // «Próxima apertura»: solo se ve, no cambia la partida
   },
 });
 $('minijuegos-ajuste').value = minijuegos.activado() ? 'si' : 'no';

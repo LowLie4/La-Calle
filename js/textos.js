@@ -590,6 +590,8 @@ export const T = {
         super: '🛒 Supermercado terminado',
       },
       hechoTerminar: '🌟 Línea terminada: ya puedes abrir un negocio nuevo (pestaña Misiones).',
+      notaPaso: 'La pantalla del paso de un negocio a otro («Próxima apertura»), solo para verla: no cambia nada de la partida de pruebas.',
+      probarPaso: { comercio: '🧪 Ver el paso: abrir una tienda', restaurante: '🧪 Ver el paso: abrir un restaurante' },
       invalido: 'Escribe números enteros mayores o iguales que 0.',
     },
     tiempo: {
@@ -753,12 +755,14 @@ export const T = {
   negocio: {
     restaurante: {
       id: 'restaurante', nombre: 'Restaurante', icono: '🍽️', cierra: 'el restaurante', abre: 'un restaurante', locales: 'restaurantes',
+      oficios: { sala: 'camareros', cocina: 'cocineros' },
       renombrar: '¿Cómo se llama tu restaurante?',
       renombrado: (nombre) => `Tu restaurante ahora se llama «${nombre}».`,
       investigado: (nombre) => `Nueva receta en la carta: ${nombre}.`,
     },
     comercio: {
       id: 'comercio', nombre: 'Comercio', icono: '🛒', cierra: 'la tienda', abre: 'una tienda', locales: 'tiendas',
+      oficios: { sala: 'cajeros', cocina: 'reponedores' },
       renombrar: '¿Cómo se llama tu tienda?',
       renombrado: (nombre) => `Tu tienda ahora se llama «${nombre}».`,
       investigado: (nombre) => `Nuevo proveedor fichado: ${nombre}.`,
@@ -992,7 +996,6 @@ export const T = {
     persiana: 'Bajando la persiana…',
     hecho: 'Listo',
     cerrado: (nombre) => `«${nombre}» cierra hoy.`,
-    uniformes: (sala, cocina) => `el uniforme de ${sala} pasa a ser el de ${cocina}`,
     columnas: 'Lo que te llevas y lo que dejas atrás',
     llevaLista: [
       '🌟 Tus estrellas de prestigio y todo el árbol de mejoras permanentes',
@@ -1003,14 +1006,23 @@ export const T = {
       '👥 Tu sitio en la calle y a tus amigos',
       '📜 El historial de locales',
     ],
+    // Lo que se deja atrás: lo común y, aparte, lo propio de la línea que se cierra (la carta o el surtido).
     dejaLista: [
       '🪙 El dinero',
       '🪑 Los muebles y lo guardado en el almacén',
       '⬆️ Las mejoras y el personal del local',
-      '🍽️ La carta o el surtido (recetas o proveedores)',
       '⭐ La fama del local y sus reseñas',
       '🎯 Las misiones de la categoría',
     ],
+    dejaPropio: {
+      restaurante: '🍽️ La carta: las recetas que investigaste',
+      comercio: '🥫 El surtido: los proveedores que fichaste',
+    },
+    // «Hoy ganarías» cuando no hay cambio de línea o ya se ve en el desglose
+    desglose: (base, raiz, fama, resenas) => `${base} de base + ${String(raiz).replace('.', ',')} por lo ingresado${fama ? ` + ${String(fama).replace('.', ',')} por la fama` : ''}${resenas ? ` + ${resenas} por las reseñas` : ''}`,
+    tope: (n) => `Es el máximo de una vuelta (🌟 ${n}).`,
+    uniformes: (de, a) => `Tus uniformes se quedan, pero cambian de oficio: ${de.sala} pasan a ser ${a.sala} y ${de.cocina}, ${a.cocina}.`,
+    mismaLinea: 'Es otro negocio de la misma línea: todo lo de arriba, igual.',
   },
   ausenciaCalle: (n) => (n === 1 ? 'En la calle ha habido 1 novedad.' : `En la calle ha habido ${n} novedades.`),
 };
