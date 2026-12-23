@@ -408,10 +408,11 @@ body.tactil .muestra { min-height: 2.75rem; min-width: 2.75rem; }
 .barra-cuota { height: 7px; background: #efe6d4; border-radius: 4px; margin-top: 0.3rem; overflow: hidden; }
 .barra-cuota span { display: block; height: 100%; background: linear-gradient(90deg, var(--oliva-claro), var(--oliva)); }
 .fila-local > div:not(.fila-botones) { flex: 1; min-width: 0; }
-.fila-local .ver-dentro, .fila-local .broma, .fila-local .vecino { padding: 0.2rem 0.55rem; font-size: 0.75rem; flex-shrink: 0; }
+.fila-local .ver-dentro, .fila-local .broma, .fila-local .vecino, .fila-local .quitar { padding: 0.2rem 0.55rem; font-size: 0.75rem; flex-shrink: 0; }
 /* Botones de la fila (ver por dentro, gastar una broma): en columna a la derecha; en el móvil, a todo el ancho. */
 .fila-local > .fila-botones { flex: 0 0 auto; align-self: center; display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; }
-.fila-local .broma:disabled { opacity: 0.6; }
+.fila-local .broma:disabled, .fila-local .quitar:disabled { opacity: 0.6; }
+.boton.salir-calle { min-height: 2.75rem; }
 .fila-local > .etiqueta { flex-shrink: 0; align-self: center; }
 /* Quién está conectado (calles con amigos) */
 .conexion { font-size: 0.72rem; color: var(--gris); white-space: nowrap; }

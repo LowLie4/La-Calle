@@ -89,6 +89,38 @@ test('calles con amigos sobre Postgres: crear, unirse, sincronizar y choques de 
   }
 });
 
+test('quitar a alguien de la calle sobre Postgres: el estado y el miembro, los dos o ninguno', { skip: !URL_BD && 'sin BD_PRUEBA' }, async () => {
+  const { default: postgres } = await import('postgres');
+  const sql = postgres(URL_BD, { max: 2, onnotice: () => {} });
+  try {
+    const [ana, beto, cris] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    await sql`insert into auth.users (id, email) values (${ana}, 'ana-quita@prueba.test'), (${beto}, 'beto-quita@prueba.test'), (${cris}, 'cris-quita@prueba.test')`;
+    const almacen = crearAlmacenPostgres(sql);
+    const c = await atender(almacen, ana, { op: 'crear', nombreCalle: 'Calle Corta', nombreLocal: 'Casa Ana', bots: 0 }, T0, 3);
+    const calle = c.calle.id;
+    await atender(almacen, beto, { op: 'unirse', codigo: c.calle.codigo, nombreLocal: 'Bar Beto' }, T0);
+    const { version, estado } = await almacen.leerEstado(calle);
+    // Con una versión vieja no pasa nada.
+    assert.equal(await almacen.quitarMiembro(calle, beto, { ...estado, semilla: 1 }, version - 1), false);
+    assert.equal((await almacen.miembro(calle, beto)).indice, 1);
+    assert.deepEqual(await almacen.leerEstado(calle), { version, estado });
+    const r = await atender(almacen, ana, { op: 'expulsar', calle, objetivo: 1, nombre: 'Bar Beto' }, T0 + 5 * MS_POR_INTERVALO);
+    assert.equal(r.version, version + 1);
+    assert.ok(r.estado.locales[1].bot);
+    assert.deepEqual(r.miembros.map((m) => m.indice), [0]);
+    assert.equal(await almacen.miembro(calle, beto), null);
+    assert.ok((await almacen.leerEstado(calle)).estado.locales[1].bot);
+    await assert.rejects(atender(almacen, beto, { op: 'sincronizar', calle, acciones: [] }, T0 + 6 * MS_POR_INTERVALO), { estadoHttp: 403 });
+    // Otra persona entra y se va sola.
+    const k = await atender(almacen, cris, { op: 'unirse', codigo: c.calle.codigo, nombreLocal: 'Bar Cris' }, T0 + 7 * MS_POR_INTERVALO);
+    const s = await atender(almacen, cris, { op: 'expulsar', calle, objetivo: k.calle.indice }, T0 + 8 * MS_POR_INTERVALO);
+    assert.equal(s.salida, true);
+    assert.deepEqual((await atender(almacen, cris, { op: 'calles' }, T0)).calles, []);
+  } finally {
+    await sql.end();
+  }
+});
+
 test('chat de calle sobre Postgres: guardar, listar, límite de frecuencia y permisos', { skip: !URL_BD && 'sin BD_PRUEBA' }, async () => {
   const { default: postgres } = await import('postgres');
   const sql = postgres(URL_BD, { max: 2, onnotice: () => {} });

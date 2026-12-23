@@ -481,6 +481,42 @@ export const T = {
       alianzaRota: (nombre, otro) => `${nombre} rompe su alianza con ${otro}.`,
     },
   },
+  // Quitar a alguien de una calle con amigos o salir de ella (docs/sabotaje.md, sección 17). Nunca se dice de quién es la culpa.
+  expulsion: {
+    quitar: {
+      boton: '🚪 Quitar de la calle',
+      botonTitulo: (nombre) => `Quitar a ${nombre} de la calle`,
+      dialogo: {
+        titulo: (nombre) => `¿Quitar a «${nombre}» de la calle?`,
+        texto: 'Su local pasará a ser un vecino automático y se pierde su partida en esta calle. Podrá volver a unirse con el código, en un sitio nuevo.',
+        confirmar: 'Quitar de la calle',
+        haciendo: 'Quitando…',
+      },
+      hecho: (nombre) => `🚪 «${nombre}» ya no está en la calle: su sitio queda libre para otra persona.`,
+    },
+    salir: {
+      titulo: '🚪 Salir de la calle',
+      boton: 'Salir de la calle',
+      nota: 'Tu local pasará a ser un vecino automático y otra persona podrá ocupar tu sitio.',
+      anfitrion: 'Eres el anfitrión: puedes quitar a otras personas de la calle, pero para salir tú antes tendrías que ceder el puesto.',
+      dialogo: {
+        titulo: '¿Salir de la calle?',
+        texto: 'Tu local pasará a ser un vecino automático y se pierde tu partida en esta calle. Podrás volver a unirte con el código, si queda sitio, y empezarás de cero. Tu partida en solitario no se toca.',
+        confirmar: 'Salir de la calle',
+        haciendo: 'Saliendo…',
+      },
+    },
+    motivos: {
+      sinRed: 'Sin conexión con la calle: ahora no se puede quitar a nadie ni salir.',
+      servidorAntiguo: 'El servidor aún no se ha actualizado: de momento no se puede quitar a nadie ni salir de la calle.',
+    },
+    avisos: {
+      expulsado: (calle) => `🚪 El anfitrión te ha sacado de esta calle («${calle}»), o saliste desde otro dispositivo. Vuelves a tu partida en solitario.`,
+      salida: (calle) => `🚪 Has salido de la calle («${calle}»). Vuelves a tu partida en solitario.`,
+    },
+    novedad: (nombre) => `${nombre} ha dejado la calle.`,
+    fallo: 'No se ha podido: prueba otra vez.',
+  },
   // Modo desarrollador (js/dev y js/ui/desarrollador.js): una partida de pruebas aparte, protegida con una contraseña.
   desarrollador: {
     titulo: 'Modo desarrollador',

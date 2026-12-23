@@ -1,6 +1,6 @@
 // Pestaña «Amigos»: cuenta, calles con amigos, crear una calle o unirse con un código. Devuelve HTML;
 // app.js atiende los clics y los formularios (data-amigos).
-import { escapar } from '../ui/paneles.js';
+import { botonSalir, escapar } from '../ui/paneles.js';
 import { BOTS_POR_CALLE } from '../sim/datos/bots.js';
 import { T } from '../textos.js';
 
@@ -30,6 +30,7 @@ function hace(ms) {
 /**
  * info: { cargando, prueba, sesion: { nombre, email } | null, calles: [...] | null, actual: { id, nombre, codigo } | null,
  *         estadoRed: { pendientes, ultimaSync, ultimoError } | null, mensaje, error, ocupado, nombreLocal,
+ *         salirCalle: { sinExpulsar (motivo por el que ahora no se puede, o null) } | null (null: eres el anfitrión),
  *         invitacion: código de una calle a la que te han invitado (enlace ?unirse=) | null }
  */
 export function renderAmigos(info) {
@@ -62,7 +63,8 @@ export function renderAmigos(info) {
       <button class="boton secundario" data-amigos="copiar-enlace">Copiar enlace de invitación</button></p>
     <p class="nota">Última sincronización: ${hace(red?.ultimaSync ?? null)}${red?.pendientes ? ` · ${red.pendientes} cambios por enviar` : ''}
       ${red?.ultimoError ? ` · <span class="error">${escapar(red.ultimoError)}</span>` : ''}
-      <button class="boton secundario" data-amigos="sincronizar">Sincronizar ya</button></p>` : `
+      <button class="boton secundario" data-amigos="sincronizar">Sincronizar ya</button></p>
+    ${info.salirCalle ? botonSalir(info.salirCalle.sinExpulsar) : ''}` : `
     <p class="nota">Ahora juegas <b>en solitario</b>. Tu partida en solitario se queda como está aunque juegues en calles con amigos.</p>`;
   const calles = info.calles === null ? '<li>Cargando…</li>' : info.calles.length === 0 ? '<li>Aún no estás en ninguna calle.</li>'
     : info.calles.map((c) => `<li class="fila-calle">

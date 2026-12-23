@@ -246,6 +246,17 @@
     <div id="vecinos-cuerpo"></div>
   </dialog>
 
+  <!-- Quitar a alguien de la calle o salir de ella (js/ui/panelExpulsion.js). -->
+  <dialog id="expulsion" class="dialogo" aria-labelledby="expulsion-titulo" aria-describedby="expulsion-texto">
+    <h2 id="expulsion-titulo"></h2>
+    <p id="expulsion-texto"></p>
+    <p id="expulsion-error" class="aviso" role="alert"></p>
+    <div class="botones-dialogo">
+      <button type="button" class="boton secundario" id="expulsion-no">Cancelar <kbd>Esc</kbd></button>
+      <button type="button" class="boton peligro" id="expulsion-si"></button>
+    </div>
+  </dialog>
+
   <!-- Minijuego de ayuda: el controlador rellena el título y el área de juego. -->
   <dialog id="minijuego" class="dialogo minijuego" aria-labelledby="minijuego-titulo">
     <header class="mj-cabecera">

@@ -46,6 +46,8 @@ import { sabotajesPermitidos, sabotajeActivo, defensaLista, malaFama, costeDefen
 import { DEFENSAS, IDS_DEFENSAS } from '../sim/datos/defensas.js';
 import { MALA_FAMA_SUMA, MALA_FAMA_VETO } from '../sim/datos/sabotajes.js';
 import { vecinoValido, relacionCon, textoBoton, etiquetasVecino, textoNovedadVecinos } from './textosVecinos.js';
+import { puedeQuitar } from './textosExpulsion.js';
+import { esAnfitrion } from '../sim/expulsion.js';
 import { textoNovedadSabotaje, estadoRegla, datosUi, duracionReal, textoFinal } from './textosSabotajes.js';
 
 // Los paneles recorren los catálogos del negocio de cada local (datosNegocio). Lo propio del comercio tiene aquí solo un
@@ -562,7 +564,7 @@ ${comercio ? filasDistribucionComercio(local, a) : `      <dt>Mesas en uso · pl
 
 /** Texto de una novedad de la calle (lo que ha hecho un vecino). */
 export function textoNovedad(estado, r) {
-  const nombre = estado.locales[r.local]?.nombre ?? 'Un vecino';
+  const nombre = r.nombre ?? estado.locales[r.local]?.nombre ?? 'Un vecino'; // r.nombre: el de alguien que ya dejó la calle
   if (r.tipo === 'mejora') {
     const m = MEJORAS[r.id];
     if (r.id === 'ampliacion') return `${nombre} ha ampliado el local.`;
@@ -572,6 +574,7 @@ export function textoNovedad(estado, r) {
   }
   if (r.tipo === 'receta') return `${nombre} estrena receta: ${PLATOS[r.id].nombre.toLowerCase()}.`;
   if (r.tipo === 'llegada') return `${nombre} ha abierto en la calle.`;
+  if (r.tipo === 'salida') return T.expulsion.novedad(nombre);
   if (r.tipo === 'categoria') {
     const c = datosNegocio(estado.locales[r.local]).categorias.find((x) => x.id === r.id);
     return c ? `${nombre} se ha traspasado y abre como ${c.nombre.toLowerCase()} ${c.icono}.` : `${nombre} sube de categoría.`;
@@ -736,11 +739,29 @@ export function seccionRegla(estado, { enLinea = false, servidorAntiguo = false 
 }
 
 /**
+ * Final de la pestaña Calle → «Salir de la calle» (en una calle con amigos). El anfitrión no puede: se le dice por qué.
+ * opciones: { enLinea, sinExpulsar (motivo por el que ahora no se puede, o null) }
+ */
+export function seccionSalir(estado, { enLinea = false, sinExpulsar = null } = {}) {
+  if (!enLinea) return '';
+  const t = T.expulsion.salir;
+  return `<h4 class="seccion">${t.titulo}</h4>
+    ${esAnfitrion(estado, estado.jugador) ? `<p class="nota">${t.anfitrion}</p>` : `<p class="nota">${t.nota}</p>${botonSalir(sinExpulsar)}`}`;
+}
+
+/** Botón «Salir de la calle» (pestañas Calle y Amigos), apagado y con su motivo a la vista si ahora no se puede. */
+export function botonSalir(sinExpulsar = null) {
+  return `${sinExpulsar ? `<p class="aviso" id="motivo-salir">${escapar(sinExpulsar)}</p>` : ''}
+    <button type="button" class="boton secundario salir-calle" data-accion="salirCalle" ${sinExpulsar ? 'disabled aria-describedby="motivo-salir"' : ''}>${T.expulsion.salir.boton}</button>`;
+}
+
+/**
  * opciones: { miembros: [{ indice, nombre, ultimaConexion }] (calle con amigos), ahora (ms), visitando (índice o null),
- *             enLinea (¿calle con amigos?), servidorAntiguo (el servidor aún no sabe de sabotajes) }
+ *             enLinea (¿calle con amigos?), servidorAntiguo (el servidor aún no sabe de sabotajes),
+ *             sinExpulsar (por qué no se puede ahora quitar a nadie ni salir, o null) }
  */
 function panelCalle(estado, elegido, opciones = {}) {
-  const { miembros = [], ahora = Date.now(), visitando = null, enLinea = false, servidorAntiguo = false } = opciones;
+  const { miembros = [], ahora = Date.now(), visitando = null, enLinea = false, servidorAntiguo = false, sinExpulsar = null } = opciones;
   const permitidos = sabotajesPermitidos(estado);
   const porIndice = new Map(miembros.map((m) => [m.indice, m]));
   const filas = estado.locales.map((l, k) => ({ l, k, hoy: l.stats.hoy.clientes, ayer: l.stats.ayer?.clientes ?? 0, cat: l.categoria ?? 0 }));
@@ -764,6 +785,10 @@ function panelCalle(estado, elegido, opciones = {}) {
     const vecino = enLinea && !servidorAntiguo && vecinoValido(estado, f.k)
       ? `<button type="button" class="boton ${relacionCon(estado, f.k).propone ? 'principal' : 'secundario'} vecino" data-vecino="${f.k}"
           aria-label="${escapar(T.vecinos.botonTitulo(textoBoton(estado, f.k), f.l.nombre))}">${textoBoton(estado, f.k)}</button>` : '';
+    // Solo para el anfitrión: quitar de la calle a otra persona (pide confirmación, js/ui/panelExpulsion.js).
+    const quitar = enLinea && puedeQuitar(estado, f.k)
+      ? `<button type="button" class="boton secundario quitar" data-quitar="${f.k}" ${sinExpulsar ? `disabled title="${escapar(sinExpulsar)}" aria-describedby="motivo-quitar"` : ''}
+          aria-label="${escapar(T.expulsion.quitar.botonTitulo(f.l.nombre))}">${T.expulsion.quitar.boton}</button>` : '';
     const deVecino = etiquetasVecino(estado, f.k)
       .map((x) => `<span class="etiqueta vecino-${x.id}" title="${escapar(x.titulo)}">${escapar(x.texto)}</span>`).join(' ');
     const mf = permitidos && !f.l.bot ? malaFama(f.l, estado.intervalo) : 0;
@@ -777,9 +802,11 @@ function panelCalle(estado, elegido, opciones = {}) {
         <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
           · precio medio 🪙 ${formatearMonedas(Math.round(precioMedio(f.l)))}${esComercio(f.l) ? '' : ` · ${plazas} plazas`} · estilo ${ESTILOS[f.l.estilo]?.nombre.toLowerCase() ?? ''}</small>
       </div>
-      <div class="fila-botones">${ver}${broma}${vecino}</div>
+      <div class="fila-botones">${ver}${broma}${vecino}${quitar}</div>
     </li>`;
   }).join('');
+  // El motivo, también a la vista: en el móvil no hay `title` que mirar.
+  const avisoQuitar = enLinea && sinExpulsar && filas.some((f) => puedeQuitar(estado, f.k)) ? `<p class="aviso" id="motivo-quitar">${escapar(sinExpulsar)}</p>` : '';
   // Clasificación de carrera: categoría y, a igual categoría, lo ingresado en toda la carrera (también en los
   // locales ya traspasados).
   const carrera = estado.locales.map((l, k) => ({ l, k, cat: l.categoria ?? 0, total: ingresosCarrera(l) }))
@@ -801,11 +828,13 @@ function panelCalle(estado, elegido, opciones = {}) {
     ${seccionEvento(estado)}
     <h4 class="seccion">Hoy en la calle</h4>
     <ol class="clasificacion">${lista}</ol>
+    ${avisoQuitar}
     <h4 class="seccion">Clasificación de carrera</h4>
     <p class="nota">Por categoría y, a igual categoría, por lo ingresado en toda la carrera (también en los locales traspasados).</p>
     <ol class="clasificacion-carrera">${carrera}</ol>
     <h4 class="seccion">Novedades de los vecinos</h4>
-    <ul class="novedades">${novedades}</ul>`;
+    <ul class="novedades">${novedades}</ul>
+    ${seccionSalir(estado, opciones)}`;
 }
 
 
