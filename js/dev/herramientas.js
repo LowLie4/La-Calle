@@ -282,7 +282,7 @@ export function fijarIngresosLocal(estado, centimos) {
 }
 
 /** Ingresos acumulados (céntimos) con los que un jugador normal termina cada línea: dan las estrellas de una partida de verdad. */
-const INGRESOS_AL_TERMINAR = { [LINEA_RESTAURANTE]: 100000000, [LINEA_COMERCIO]: 280000000 };
+const INGRESOS_AL_TERMINAR = { [LINEA_RESTAURANTE]: 70000000, [LINEA_COMERCIO]: 155000000 };
 
 /**
  * Lleva la partida al final de una línea (última categoría, misiones cumplidas e ingresos de una partida normal), lista para

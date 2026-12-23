@@ -14,13 +14,14 @@
 // entran los campos de los sabotajes (v13) mientras estén sin estrenar (sinEstrenar); en cuanto hay algo en ellos, sí.
 //
 // Qué cubre: calles con y sin vecinos; un jugador que no hace nada, el razonable y el codicioso (politicas.mjs); la
-// carrera entera del bar al lujo con prestigio y otra vuelta; misiones diarias, reseñas y todos los eventos de calle;
+// carrera entera del bar al lujo con prestigio y 20 días del negocio siguiente (desde la 0.35.0, una tienda); misiones diarias, reseñas y todos los eventos de calle;
 // minijuegos, aspecto y todas las acciones, también con datos que no valen (sus mensajes de error entran en el hash);
 // ausencias en solitario; una calle con amigos a través del servidor; partidas v1 migradas; locales con la línea sin
 // poner o desconocida, y las funciones del motor llamadas una a una sobre esos estados. Los escenarios `sabotajes-*` solo
 // existen si el código que se mide tiene js/sim/sabotajes.js; los `vecinos-*`, si tiene js/sim/vecinos.js; y los `comercio-*` (tiendas
-// solas, una calle mixta y otra a través del servidor), si tiene js/sim/negocios/comercio.js: con uno anterior, salen como
-// «no aplicable». `minijuegos-comercio` (los cuatro minijuegos propios del comercio, 0.37.0), solo con código que los tenga.
+// solas, una calle mixta y otra a través del servidor), si tiene js/sim/negocios/comercio.js; y los `puerta-*` (el paso de una
+// línea a otra), si deja elegirla al prestigiar: con uno anterior, salen como «no aplicable». `minijuegos-comercio` (los cuatro minijuegos propios del comercio, 0.37.0), solo con código que los tenga.
+// `bots-comercio-*` (los vecinos que se pasan al comercio), igual.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -137,7 +138,7 @@ for (const semilla of [1, 7, 42]) {
 
 ESCENARIOS['codicioso-s3-b5'] = (m, observar) => { jugarDias(m, nueva(m, 3, 5), 15, m.politicas.codicioso, observar); };
 
-// La carrera entera: del bar al lujo con el jugador razonable, unos días más, prestigio y otra vuelta con el árbol.
+// La carrera entera: del bar al lujo con el jugador razonable, unos días más, prestigio y otro negocio con el árbol.
 for (const semilla of [1, 2, 3]) {
   ESCENARIOS[`carrera-s${semilla}`] = (m, observar) => {
     let e = nueva(m, semilla, 5);
@@ -184,6 +185,9 @@ ESCENARIOS.acciones = (m, observar) => {
   const { IDS_OBJETOS, ZONAS } = m.dObjetos;
   let e = nueva(m, 99, 3);
   e.locales[0].dinero = 1e8;
+  // Con el comercio ya terminado puede elegir restaurante al prestigiar (un código anterior al 0.35.0 no mira `linea` y va
+  // siempre al bar): así todo el escenario es de restaurante y se puede comparar.
+  e.locales[0].historial.push({ linea: 'comercio', categoria: 3, clientes: 40000, ingresos: 155000000, invertido: 1000, estrellas: 9 });
   const uidAlAzar = (l) => uno(l.plano.objetos.map((o) => o.uid));
   const fabricas = [
     () => ({ tipo: 'comprarMejora', id: uno(IDS_MEJORAS) }),
@@ -201,7 +205,7 @@ ESCENARIOS.acciones = (m, observar) => {
     () => ({ tipo: 'mejorarObjeto', uid: uidAlAzar(e.locales[0]) }),
     () => ({ tipo: 'venderObjeto', objeto: uno(IDS_OBJETOS) }),
     () => ({ tipo: 'subirCategoria', estilo: uno(Object.keys(ESTILOS)) }),
-    () => ({ tipo: 'prestigiar', estilo: uno(Object.keys(ESTILOS)) }),
+    () => ({ tipo: 'prestigiar', estilo: uno(Object.keys(ESTILOS)), linea: 'restaurante' }),
     () => ({ tipo: 'mejorarPrestigio', id: uno(m.dPrestigio.IDS_MEJORAS_PRESTIGIO) }),
     () => ({ tipo: 'reclamarDiaria', id: uno(['d0', 'd1', 'd2', 'bonus']) }),
     () => ({ tipo: 'cobrarMinijuego', juego: uno(MINIJUEGOS_BASE), resultado: uno(['bien', 'perfecto']) }),
@@ -552,6 +556,181 @@ ESCENARIOS['comercio-servidor'] = async (m, observar) => {
   observar('final', almacen.calles.get(calle).estado);
 };
 
+// La puerta de entrada al comercio (docs/comercio.md, 7 y 14). `otra-vuelta` vale para cualquier código: quien ya terminó el
+// comercio y elige restaurante tiene que jugar exactamente lo mismo que cuando el prestigio llevaba siempre al bar (un código
+// anterior no mira `linea`). Los `puerta-*` solo existen si hay elección de línea.
+const PASOS_PRESTIGIO = ['propinas', 'recetario', 'ahorros', 'proveedores', 'nombre_conocido', 'fama_inicial', 'diarias', 'sin_conexion'];
+
+ESCENARIOS['otra-vuelta-s1'] = (m, observar) => {
+  let e = nueva(m, 1, 5);
+  e.locales[0].historial.push({ linea: 'comercio', categoria: 3, clientes: 40000, ingresos: 280000000, invertido: 1000, estrellas: 9 });
+  let quedan = 130 * 24;
+  for (let h = 0; h < quedan; h++) {
+    e = jugarDias(m, e, 1 / 24, m.politicas.razonable, observar);
+    if (m.prestigio.motivoNoPrestigiar(e.locales[0]) !== null) continue;
+    const r = m.acciones.aplicarAccion(e, { tipo: 'prestigiar', estilo: 'moderno', linea: 'restaurante' });
+    observar('prestigiar', r);
+    e = r.estado;
+    for (const id of PASOS_PRESTIGIO) {
+      const mejora = m.acciones.aplicarAccion(e, { tipo: 'mejorarPrestigio', id });
+      if (mejora.ok) e = mejora.estado;
+    }
+    quedan = h + 20 * 24;
+  }
+  observar('final', { categoria: e.locales[0].categoria, vueltas: e.locales[0].prestigio.vueltas });
+};
+
+// La carrera entera restaurante → comercio → restaurante, jugada; en cada puerta se prueban antes las elecciones que no valen.
+ESCENARIOS['puerta-motor'] = (m, observar) => {
+  let e = nueva(m, 1, 5);
+  const aplicar = (accion) => {
+    const r = m.acciones.aplicarAccion(e, accion);
+    observar(`${accion.tipo} ${JSON.stringify(accion.linea ?? null)}`, r.ok ? r.estado : r.error);
+    return r.ok ? r.estado : null;
+  };
+  const destinos = [undefined, 'restaurante'];
+  let quedan = 170 * 24;
+  for (let h = 0; h < quedan; h++) {
+    e = jugarDias(m, e, 1 / 24, m.politicas.razonable, observar);
+    if (h % 400 === 0) aplicar({ tipo: 'prestigiar', linea: 'comercio' });
+    const l = e.locales[0];
+    if (!destinos.length || m.prestigio.motivoNoPrestigiar(l) !== null) continue;
+    observar('puerta', [m.prestigio.estrellasPorPrestigio(l), m.prestigio.puedeElegirLinea(l), m.prestigio.destinoPrestigio(l), m.prestigio.destinoPrestigio(l, 'restaurante')]);
+    for (const linea of ['floristeria', 'constructor', '', null, 7, {}, 'restaurante', 'comercio']) aplicar({ tipo: 'prestigiar', linea });
+    aplicar({ tipo: 'prestigiar', estilo: 'marciano' });
+    e = aplicar({ tipo: 'prestigiar', estilo: 'moderno', linea: destinos.shift() });
+    m.bots.anotar(e, 0, { tipo: 'prestigiar' }, e.locales[0]);
+    for (const id of PASOS_PRESTIGIO) e = aplicar({ tipo: 'mejorarPrestigio', id }) ?? e;
+    if (!destinos.length) quedan = h + 15 * 24;
+  }
+  observar('final', { linea: e.locales[0].linea, categoria: e.locales[0].categoria, historial: e.locales[0].historial });
+};
+
+/** Deja un local en la última categoría de su línea con las misiones cumplidas (a mano). */
+function terminarLocal(m, local) {
+  const { linea } = local;
+  const datos = m.dNegocios.datosNegocio(local);
+  const fin = m.local.crearLocal(local.nombre, datos.ultimaCategoria, linea);
+  for (const k of ['niveles', 'platos', 'plano', 'almacen', 'poseidos', 'categoria', 'records', 'dinero', 'existencias', 'reservas', 'reparto']) if (fin[k] !== undefined) local[k] = fin[k];
+  for (const id of datos.idsMejoras) local.niveles[id] = m.local.maxMejora(id, local);
+  for (const id of datos.idsProductos) Object.assign(local.platos[id], { desbloqueado: true, activo: true });
+  Object.assign(local.records, { mejorDiaClientes: 9999, mejorDiaIngresos: 9e7, mejorFama: 4.6 });
+  if (linea === 'comercio') local.records.mejorSurtido = 100;
+  local.stats.clientesTotales = 99999;
+  for (let k = 0; k < 60; k++) {
+    const analisis = m.plano.analizarPlano(local);
+    const falta = m.misiones.progresoMisiones(local, analisis).find((x) => !x.hecha);
+    if (!falta) break;
+    const mision = datos.categorias[local.categoria].misiones.find((x) => x.id === falta.id);
+    const muebles = { objetos: [mision.objeto], plazas: ['mesa_6', 'mesa_4', 'mesa_2'], secciones: datos.idsObjetos.filter((t) => m.dObjetos.OBJETOS[t].efectos.seccion && !analisis.colocados[t]) }[mision.tipo] ?? [];
+    for (const tipo of muebles) {
+      const p = m.plano.autocolocar(local, tipo);
+      if (!p) continue;
+      m.plano.insertarObjeto(local, tipo, p.zona, p.x, p.y, p.rot);
+      local.poseidos[tipo] = (local.poseidos[tipo] ?? 0) + 1;
+      break;
+    }
+  }
+  local.stats.ingresosTotales = 120000000;
+}
+
+// Con amigos: tres personas y un vecino. Todas pasan por la puerta varias veces, con bromas, alianzas y ausencias por medio.
+ESCENARIOS['puerta-servidor'] = async (m, observar) => {
+  const almacen = m.servidor.crearAlmacenMemoria();
+  const azar = azarDe(35);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  let t = m.tiempo.EPOCA_MS + 360 * 24 * 3600000;
+  const crear = await m.servidor.atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa Ana', bots: 1, sabotajes: true }, t, 3535);
+  const calle = crear.calle.id;
+  const quienes = ['ana', 'beto', 'cris'];
+  for (const u of ['beto', 'cris']) await m.servidor.atender(almacen, u, { op: 'unirse', codigo: crear.calle.codigo, nombreLocal: `Bar ${u}` }, t);
+  const cuenta = {};
+  for (let k = 0; k < 500; k++) {
+    t += k % 80 === 79 ? 5 * 3600000 : [30000, 120000, 300000, 900000][Math.floor(azar() * 4)];
+    const u = elegir(quienes);
+    const { indice } = await almacen.miembro(calle, u);
+    const { estado } = almacen.calles.get(calle);
+    const l = estado.locales[indice];
+    if (k % 25 === 10) terminarLocal(m, l);
+    const datos = m.dNegocios.datosNegocio(l);
+    const ahora = m.tiempo.intervaloDesdeMs(t);
+    const objetivo = elegir([0, 1, 2, 3]);
+    const propuesta = estado.locales.findIndex((x) => x.vecindad?.propuesta?.a === indice);
+    const acciones = [
+      { tipo: 'prestigiar', linea: elegir([undefined, 'restaurante', 'comercio', 'floristeria', null]), estilo: elegir([undefined, 'rustico']) },
+      { tipo: 'prestigiar' },
+      { tipo: 'mejorarPrestigio', id: elegir(PASOS_PRESTIGIO) },
+      { tipo: 'comprarMejora', id: elegir(datos.idsMejoras) },
+      { tipo: 'investigarPlato', id: elegir(datos.idsProductos) },
+      propuesta >= 0 ? { tipo: 'alianza', paso: 'aceptar', objetivo: propuesta } : { tipo: 'alianza', paso: elegir(['proponer', 'proponer', 'romper', 'retirar']), objetivo },
+      { tipo: 'recomendar', objetivo },
+      { tipo: 'sabotear', objetivo, sabotaje: elegir(m.dSabotajes.IDS_SABOTAJES) },
+      { tipo: 'cobrarMinijuego', juego: elegir(['suelo', 'cocina']), resultado: 'bien' },
+      ...['d0', 'd1', 'd2'].map((id) => ({ tipo: 'reclamarDiaria', id })),
+    ].slice(azar() < 0.5 ? 2 : 0);
+    const { codigo, ...r } = await m.servidor.atender(almacen, u, {
+      op: 'sincronizar', calle, presente: azar() < 0.8, acciones: acciones.map((accion, n) => ({ intervalo: ahora - 12 + n, accion })),
+    }, t);
+    acciones.forEach((a, n) => {
+      if (a.tipo !== 'prestigiar' && a.tipo !== 'alianza') return;
+      const clave = `${a.tipo} ${a.linea ?? a.paso ?? '-'} desde ${datos.id}: ${r.rechazadas.find((x) => x.n === n)?.motivo ?? 'sí'}`;
+      cuenta[clave] = (cuenta[clave] ?? 0) + 1;
+    });
+    observar(`sincronizar ${k} ${u}`, r);
+  }
+  observar('final', cuenta);
+  observar('estado final', almacen.calles.get(calle).estado);
+};
+
+// Vecinos comerciantes (js/sim/bots.js y botsComercio.js): abren cuando una persona pasa al comercio. Las dos semillas dan las
+// tres estrategias; en la primera, la persona tiene unos días un restaurante y cambia después.
+ESCENARIOS['bots-comercio-motor'] = (m, observar) => {
+  let e = jugarDias(m, nueva(m, 1, 5), 6, m.politicas.razonable, observar);
+  ponerTienda(m, e, 0);
+  e = jugarDias(m, e, 30, m.politicas.razonable, observar);
+  observar('final', [e, m.bots.techoBots(e), m.bots.techoBots(e, 'comercio')]);
+  e = jugarDias(m, nuevaTienda(m, 2, 5), 30, m.politicas.razonable, observar);
+  observar('final', e);
+};
+// Lo mismo a través del servidor: uno abre una tienda, dos vecinos le siguen y después llegan amigos a ocupar sus huecos.
+ESCENARIOS['bots-comercio-servidor'] = async (m, observar) => {
+  const almacen = m.servidor.crearAlmacenMemoria();
+  const azar = azarDe(606);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  let t = m.tiempo.EPOCA_MS + 370 * 24 * 3600000;
+  const crear = await m.servidor.atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa Ana', bots: 5 }, t, 606);
+  const calle = crear.calle.id;
+  const quienes = ['ana'];
+  for (let k = 0; k < 400; k++) {
+    t += [300000, 900000, 1800000, 200000, 3 * 3600000][Math.floor(azar() * 5)];
+    if (k === 40) ponerTienda(m, almacen.calles.get(calle).estado, 0);
+    if (k === 150 || k === 250) {
+      const u = k === 150 ? 'beto' : 'cris';
+      const { calle: suya, ...r } = await m.servidor.atender(almacen, u, { op: 'unirse', codigo: crear.calle.codigo, nombreLocal: `Local ${u}` }, t);
+      observar(`unirse ${u}`, [suya.indice, r]);
+      quienes.push(u);
+      continue;
+    }
+    const u = elegir(quienes);
+    const { indice } = await almacen.miembro(calle, u);
+    const l = almacen.calles.get(calle).estado.locales[indice];
+    const datos = m.dNegocios.datosNegocio(l);
+    const ahora = m.tiempo.intervaloDesdeMs(t);
+    const acciones = [];
+    for (let n = 0; n < 5; n++) {
+      const objeto = elegir(datos.idsObjetos);
+      const posicion = m.plano.autocolocar(l, objeto);
+      acciones.push({ tipo: 'comprarMejora', id: elegir(datos.idsMejoras) }, { tipo: 'investigarPlato', id: elegir(datos.idsProductos) });
+      if (posicion) acciones.push({ tipo: 'comprarObjeto', objeto, posicion });
+    }
+    const r = await m.servidor.atender(almacen, u, {
+      op: 'sincronizar', calle, presente: azar() < 0.8, acciones: acciones.map((accion, n) => ({ intervalo: ahora - 30 + n, accion })),
+    }, t);
+    observar(`sincronizar ${k} ${u}`, r);
+  }
+  observar('final', almacen.calles.get(calle).estado);
+};
+
 /** Llama una a una a las funciones del motor sobre los locales de un estado (también a las que solo usa la interfaz). */
 function observarFunciones(m, e, observar) {
   const { IDS_PERFILES, PERFILES } = m.dPerfiles;
@@ -656,6 +835,8 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
     if (nombre.startsWith('vecinos-') && !m.vecinos) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene buen vecino)`); continue; }
     if (nombre === 'minijuegos-comercio' && !m.minijuegos.MINIJUEGOS?.reponer) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene los minijuegos del comercio)`); continue; }
     if (nombre.startsWith('comercio-') && !m.comercio) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene comercios)`); continue; }
+    if (nombre.startsWith('puerta-') && !m.prestigio.puedeElegirLinea) { console.log(`${nombre.padEnd(20)} no aplicable (este código no deja elegir línea al prestigiar)`); continue; }
+    if (nombre.startsWith('bots-comercio-') && !m.bots.pasarAlComercio) { console.log(`${nombre.padEnd(20)} no aplicable (los vecinos de este código no abren comercios)`); continue; }
     const r = await huellaEscenario(m, nombre, process.env.DETALLE === '1' ? console.log : null);
     console.log(`${nombre.padEnd(20)} ${r.hash}  (${r.observaciones} observaciones)`);
   }
