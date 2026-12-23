@@ -324,7 +324,7 @@ export const T = {
       hechoSi: '😈 Has permitido los sabotajes en la calle.',
       hechoNo: '🕊️ Has apagado los sabotajes en la calle.',
       casilla: 'Permitir sabotajes entre jugadores',
-      casillaAyuda: 'Bromas suaves y anónimas entre los jugadores (nunca con vecinos automáticos). Después, solo tú, como anfitrión, podrás encenderlas y apagarlas desde la pestaña Calle.',
+      casillaAyuda: 'Bromas suaves y anónimas entre los jugadores (nunca con vecinos automáticos). Después, solo tú, como anfitrión, podrás encenderlas y apagarlas desde la pestaña Calle (o ceder el puesto a otro jugador).',
     },
     // Local → Seguridad.
     seguridad: {
@@ -363,6 +363,32 @@ export const T = {
       desmentirJugando: '🗣️ Desmentirla jugando (gratis)',
       desmentirJugandoTitulo: 'Derecho de réplica: un minijuego corto, sin dinero',
     },
+  },
+  // El anfitrión de la calle y ceder el puesto (docs/sabotaje.md, sección 17).
+  anfitrion: {
+    alguien: 'un vecino',
+    quien: (nombre, eres) => `👑 Anfitrión: ${nombre}${eres ? ' (tú)' : ''}`,
+    boton: '👑 Ceder el anfitrión',
+    espera: (t) => `El anfitrión ha cambiado hace poco: podrás ceder el puesto dentro de ${t}.`,
+    sinCandidatos: 'Cuando haya otro jugador en la calle podrás cederle el puesto (los vecinos automáticos no valen).',
+    servidorAntiguo: 'El servidor aún no se ha actualizado: de momento no se puede ceder el anfitrión.',
+    sinRed: 'Sin conexión: ahora no se puede ceder el anfitrión.',
+    titulo: '👑 Ceder el anfitrión',
+    prueba: '🧪 PRUEBA del modo desarrollador: el vecino es ficticio. Lo que hagas aquí no llega al servidor ni cambia tu partida.',
+    explicacion: 'El anfitrión es quien puede cambiar las reglas de la calle. Elige a quién le cedes el puesto: es gratis, y las reglas se quedan como están.',
+    elegir: 'Elegir',
+    elegirA: (nombre) => `Ceder el anfitrión a ${nombre}`,
+    confirmarTitulo: (nombre) => `¿Ceder el anfitrión a ${nombre}?`,
+    confirmar: (t) => `Podrá cambiar las reglas de la calle y tú dejarás de poder. Solo esa persona podrá devolverte el puesto, y no antes de ${t}. Se anotará en las novedades de la calle.`,
+    mejorNo: 'Mejor no',
+    siCeder: 'Sí, ceder',
+    cerrar: 'Cerrar',
+    noSePudo: 'No se ha podido ceder el anfitrión.',
+    hecho: (nombre) => `${nombre} es ahora el anfitrión de la calle.`,
+    confirma: 'Lo confirma el servidor en unos segundos.',
+    pruebaAviso: (nombre, aviso) => `A ${nombre} le saldría este aviso: «${aviso}»`,
+    aviso: (nombre) => `👑 Ahora eres el anfitrión de la calle: te ha cedido el puesto ${nombre}. Puedes cambiar las reglas en la pestaña Calle.`,
+    novedad: (nombre, otro) => `${nombre} ha cedido el anfitrión de la calle a ${otro}.`,
   },
   // Buen vecino (docs/sabotaje.md, sección 15): lo bueno que se puede hacer por otro jugador de la calle. Nada mueve dinero.
   vecinos: {
@@ -645,6 +671,9 @@ export const T = {
       vecinoBroma: 'Le han gastado una broma (para echarle una mano)',
       vecinoPropone: 'Me ha propuesto una alianza',
       probarVecinos: '🧪 Ver «Buen vecino»',
+      anfitrionTitulo: 'Probar «Ceder el anfitrión»',
+      anfitrionNota: 'Abre el diálogo para ceder el puesto a la misma vecina ficticia y enseña el aviso que le saldría. También es solo de prueba.',
+      probarAnfitrion: '🧪 Ver «Ceder el anfitrión»',
     },
     clientes: {
       llenar: '🧑‍🤝‍🧑 Llenar las colas de clientes',

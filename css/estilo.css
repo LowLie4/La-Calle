@@ -1092,6 +1092,8 @@ body.modo-dev #tutorial { display: none !important; } /* la partida de pruebas n
 .regla-interruptor[aria-checked="true"] .interruptor-pista { background: var(--oliva); }
 .regla-interruptor[aria-checked="true"] .interruptor-pista span { left: 1.35rem; }
 .regla-interruptor:disabled { opacity: 0.7; }
+.regla-calle + .regla-calle { margin-top: 0.5rem; }
+.regla-ceder { min-height: 2.75rem; align-self: flex-start; }
 .casilla-regla { display: grid; gap: 0.2rem; font-size: 0.92rem; }
 .casilla-regla input[type="checkbox"] { padding: 0; border: 0; width: 1.3rem; height: 1.3rem; accent-color: var(--terracota); vertical-align: middle; margin-right: 0.4rem; }
 .casilla-regla small { color: var(--gris); line-height: 1.4; }
@@ -1135,7 +1137,7 @@ dialog.dialogo-sabotaje[open] { display: flex; }
 .sab-cabecera { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.8rem 0.7rem 1rem; color: #fff; background: linear-gradient(#7a4a63, #4a2a35); border-bottom: 3px solid var(--madera); flex: none; }
 .sab-cabecera h2 { margin: 0; flex: 1; font-size: 1.15rem; line-height: 1.25; }
 body.tactil .sab-cerrar { width: 2.75rem; height: 2.75rem; flex: none; }
-#sabotear-cuerpo, #arreglo-cuerpo, #vecinos-cuerpo { padding: 0.8rem 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+#sabotear-cuerpo, #arreglo-cuerpo, #vecinos-cuerpo, #anfitrion-cuerpo { padding: 0.8rem 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .sab-prueba { margin: 0; background: #e8f1ff; color: #1d3a63; border: 2px dashed #7aa2d8; border-radius: 10px; padding: 0.45rem 0.7rem; font-size: 0.86rem; }
 .sab-objetivo p { margin: 0; }
 .sab-defensas { list-style: none; padding: 0; margin: 0.3rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }

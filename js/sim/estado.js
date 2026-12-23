@@ -21,7 +21,8 @@ import { estrenarSabotajes, reglaSabotajes } from './sabotajes.js';
 //     la línea de negocio, en todos; datos/prestigio.js y prestigio.js).
 // 13: sabotajes entre jugadores (estado.barrio.sabotaje = { activo, cambio }; local.sabotajes y local.defensas en los de
 //     personas; sabotajes.js). Las acciones de buen vecino (vecinos.js) añaden estado.barrio.alianzas y local.vecindad sin subir
-//     la versión: son opcionales y, si faltan, nadie ha hecho nada (docs/sabotaje.md, sección 15).
+//     la versión: son opcionales y, si faltan, nadie ha hecho nada (docs/sabotaje.md, sección 15). Lo mismo el
+//     anfitrión cedido (anfitrion.js): estado.barrio.anfitrion y .cesion; si faltan, el anfitrión es el local 0.
 // 14: línea de comercio (solo en sus locales: local.existencias, local.reservas, local.reparto, stats.hoy.pedidas y
 //     .vendidas y records.mejorSurtido; negocios/comercio.js). Un restaurante no cambia.
 export const VERSION_ESTADO = 14;

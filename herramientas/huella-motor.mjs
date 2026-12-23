@@ -18,9 +18,9 @@
 // minijuegos, aspecto y todas las acciones, también con datos que no valen (sus mensajes de error entran en el hash);
 // ausencias en solitario; una calle con amigos a través del servidor; partidas v1 migradas; locales con la línea sin
 // poner o desconocida, y las funciones del motor llamadas una a una sobre esos estados. Los escenarios `sabotajes-*` solo
-// existen si el código que se mide tiene js/sim/sabotajes.js; los `vecinos-*`, si tiene js/sim/vecinos.js; y los `comercio-*` (tiendas
-// solas, una calle mixta y otra a través del servidor), si tiene js/sim/negocios/comercio.js: con uno anterior, salen como
-// «no aplicable».
+// existen si el código que se mide tiene js/sim/sabotajes.js; los `vecinos-*`, si tiene js/sim/vecinos.js; los `anfitrion-*`, si tiene
+// js/sim/anfitrion.js; y los `comercio-*` (tiendas solas, una calle mixta y otra a través del servidor), si tiene
+// js/sim/negocios/comercio.js: con uno anterior, salen como «no aplicable».
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -84,6 +84,7 @@ export async function cargarCodigo(raiz) {
     Object.assign(modulos, { sabotajes: 'js/sim/sabotajes.js', dSabotajes: 'js/sim/datos/sabotajes.js', dDefensas: 'js/sim/datos/defensas.js' });
   }
   if (existsSync(join(raiz, 'js/sim/vecinos.js'))) Object.assign(modulos, { vecinos: 'js/sim/vecinos.js', dVecinos: 'js/sim/datos/vecinos.js' }); // desde la 0.32.0
+  if (existsSync(join(raiz, 'js/sim/anfitrion.js'))) modulos.anfitrion = 'js/sim/anfitrion.js'; // desde la 0.32.1
   if (existsSync(join(raiz, 'js/sim/negocios/comercio.js'))) { // desde la 0.30.0
     Object.assign(modulos, { comercio: 'js/sim/negocios/comercio.js', dNegocios: 'js/sim/datos/negocios.js' });
   }
@@ -436,6 +437,64 @@ ESCENARIOS['vecinos-servidor'] = async (m, observar) => {
   observar('estado final', almacen.calles.get(calle).estado);
 };
 
+// Ceder el anfitrión sin servidor: el puesto va y vuelve entre dos personas, con intentos que no valen, mientras se juega.
+ESCENARIOS['anfitrion-motor'] = (m, observar) => {
+  let e = nueva(m, 19, 2);
+  const otro = structuredClone(e.locales[0]);
+  otro.nombre = 'Otra persona';
+  e.locales.push(otro);
+  const hacer = (accion, indice) => {
+    const r = m.acciones.aplicarAccion(e, accion, indice);
+    observar(`${indice} ${accion.tipo} ${accion.objetivo ?? accion.sabotajes}`, r.ok ? 'bien' : r.error);
+    if (r.ok) e = r.estado;
+  };
+  for (let dia = 0; dia < 6; dia++) {
+    for (const objetivo of [1, 0, -1, 9, '3', null, undefined]) hacer({ tipo: 'cederAnfitrion', objetivo }, 0);
+    hacer({ tipo: 'cederAnfitrion', objetivo: 3 }, 0);
+    hacer({ tipo: 'cederAnfitrion', objetivo: 0 }, 3); // el mismo día, la espera; al siguiente, puede
+    for (const indice of [0, 3]) hacer({ tipo: 'configurarCalle', sabotajes: dia % 2 === 0 }, indice);
+    e = jugarDias(m, e, 0.5, m.politicas.razonable, observar);
+    hacer({ tipo: 'cederAnfitrion', objetivo: 0 }, dia % 3 === 0 ? 3 : 0);
+    e = jugarDias(m, e, 0.5, m.politicas.razonable, observar);
+  }
+};
+
+// Ceder el anfitrión a través del servidor: tres personas que se pasan el puesto y cambian la regla, con datos buenos y malos.
+ESCENARIOS['anfitrion-servidor'] = async (m, observar) => {
+  const almacen = m.servidor.crearAlmacenMemoria();
+  const azar = azarDe(616);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  let t = m.tiempo.EPOCA_MS + 380 * 24 * 3600000;
+  const crear = await m.servidor.atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa Ana', bots: 1, sabotajes: true }, t, 83);
+  const calle = crear.calle.id;
+  const quienes = ['ana', 'beto', 'cris'];
+  for (const u of quienes.slice(1)) await m.servidor.atender(almacen, u, { op: 'unirse', codigo: crear.calle.codigo, nombreLocal: `Bar ${u}` }, t);
+  for (const l of almacen.calles.get(calle).estado.locales) if (!l.bot) l.dinero = 5e6;
+  t += 3700000;
+  const cuenta = {};
+  for (let k = 0; k < 300; k++) {
+    t += k % 100 === 99 ? 7200000 : [20000, 60000, 180000][Math.floor(azar() * 3)];
+    const ahora = m.tiempo.intervaloDesdeMs(t);
+    for (const u of quienes) {
+      if (azar() < 0.15) continue;
+      const accion = elegir([
+        { tipo: 'cederAnfitrion', objetivo: elegir([0, 1, 2, 3, 3, 2, 0, 9, '2', null]) },
+        { tipo: 'configurarCalle', sabotajes: azar() < 0.6 },
+        { tipo: 'sabotear', objetivo: elegir([0, 2, 3]), sabotaje: elegir(m.dSabotajes.IDS_SABOTAJES) },
+        { tipo: 'comprarMejora', id: 'rotulo' },
+      ]);
+      const { codigo, ...r } = await m.servidor.atender(almacen, u, {
+        op: 'sincronizar', calle, presente: azar() < 0.9, acciones: [{ intervalo: ahora - elegir([0, 0, 1, 30]), accion }],
+      }, t);
+      const clave = `${accion.tipo} ${r.rechazadas.length ? 'no' : 'sí'}`;
+      cuenta[clave] = (cuenta[clave] ?? 0) + 1;
+      observar(`${k} ${u} ${accion.tipo}`, r);
+    }
+  }
+  observar('final', cuenta);
+  observar('estado final', almacen.calles.get(calle).estado);
+};
+
 // Comercio (docs/comercio.md): tiendas solas, todas las acciones, una calle mixta y otra a través del servidor.
 function nuevaTienda(m, semilla, bots) {
   return m.estado.crearEstado({ semilla, nombre: 'Tienda', ahoraMs: m.tiempo.EPOCA_MS, bots, linea: 'comercio' });
@@ -629,6 +688,7 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
     if (!ESCENARIOS[nombre]) throw new Error(`Escenario desconocido: ${nombre} (hay ${Object.keys(ESCENARIOS).join(', ')})`);
     if (nombre.startsWith('sabotajes-') && !m.sabotajes) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene sabotajes)`); continue; }
     if (nombre.startsWith('vecinos-') && !m.vecinos) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene buen vecino)`); continue; }
+    if (nombre.startsWith('anfitrion-') && !m.anfitrion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe ceder el anfitrión)`); continue; }
     if (nombre.startsWith('comercio-') && !m.comercio) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene comercios)`); continue; }
     const r = await huellaEscenario(m, nombre, process.env.DETALLE === '1' ? console.log : null);
     console.log(`${nombre.padEnd(20)} ${r.hash}  (${r.observaciones} observaciones)`);

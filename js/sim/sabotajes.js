@@ -38,6 +38,7 @@ import { datosNegocio } from './datos/negocios.js';
 import { negocioDe } from './negocios/index.js';
 import { MANO_MALA_FAMA, ESPERA_MANO } from './datos/vecinos.js';
 import { asegurarVecindad, contextoDeCalle, motivoNoVecino, sonAliados, vistaVecindad } from './vecinos.js';
+import { anfitrionDe } from './anfitrion.js';
 import { crearPrng, mezclarSemilla } from './prng.js';
 import { diaDeIntervalo, minutoDelDia, MS_POR_INTERVALO } from './tiempo.js';
 
@@ -446,12 +447,12 @@ export function comprarDefensa(local, { id } = {}, { estado, intervalo: i } = {}
 }
 
 /**
- * Acción `configurarCalle` { sabotajes: true | false }: solo el anfitrión, que es siempre el local 0 (quien crea la calle, y
- * nadie puede dejarla). Apagar es inmediato y quita los activos; volver a encender pide ESPERA_REGLA, para que no sirva
- * de escudo de quita y pon.
+ * Acción `configurarCalle` { sabotajes: true | false }: solo el anfitrión (anfitrion.js: quien crea la calle, hasta que ceda
+ * el puesto). Apagar es inmediato y quita los activos; volver a encender pide ESPERA_REGLA, para que no sirva de escudo de
+ * quita y pon.
  */
 export function configurarCalle(local, { sabotajes } = {}, { estado, indice, intervalo: i } = {}) {
-  if (!estado || !Number.isInteger(i) || local.bot || indice !== 0) return 'Solo el anfitrión puede cambiar las reglas de la calle.';
+  if (!estado || !Number.isInteger(i) || local.bot || indice !== anfitrionDe(estado)) return 'Solo el anfitrión puede cambiar las reglas de la calle.';
   if (typeof sabotajes !== 'boolean') return 'Esa regla no es válida.';
   const regla = estado.barrio.sabotaje ?? reglaSabotajes();
   if (regla.activo === sabotajes) return sabotajes ? 'Los sabotajes ya están permitidos.' : 'Los sabotajes ya están apagados.';

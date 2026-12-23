@@ -246,6 +246,15 @@
     <div id="vecinos-cuerpo"></div>
   </dialog>
 
+  <!-- Ceder el anfitrión de la calle (js/ui/panelAnfitrion.js): elegir a otro jugador y confirmarlo. -->
+  <dialog id="anfitrion" class="dialogo dialogo-sabotaje dialogo-vecinos" aria-labelledby="anfitrion-titulo">
+    <header class="sab-cabecera">
+      <h2 id="anfitrion-titulo"></h2>
+      <button type="button" class="cerrar sab-cerrar" id="anfitrion-cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
+    </header>
+    <div id="anfitrion-cuerpo"></div>
+  </dialog>
+
   <!-- Minijuego de ayuda: el controlador rellena el título y el área de juego. -->
   <dialog id="minijuego" class="dialogo minijuego" aria-labelledby="minijuego-titulo">
     <header class="mj-cabecera">
