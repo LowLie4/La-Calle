@@ -6,6 +6,7 @@
 // así que cualquier id resuelve (si se añaden frases, alguna reseña antigua puede cambiar de texto; da igual).
 import { CAUSAS_QUEJA } from '../sim/resenas.js';
 import { nombreCausaDe, iconoCausaDe } from './negocio.js';
+import { personajeDe, textoResenaEspecial } from './textosEspeciales.js';
 
 export const FRASES = {
   precio: [
@@ -522,6 +523,8 @@ export const PREFIJOS_EVENTO_COMERCIO = {
 };
 
 export function textoResena(r, linea = 'restaurante') {
+  const especial = textoResenaEspecial(r); // la firma un cliente especial (js/sim/especiales.js)
+  if (especial) return especial;
   const texto = elegir(bancoDe(r, linea), r.frase ?? 0);
   const prefijos = r.evento ? (linea === 'comercio' ? PREFIJOS_EVENTO_COMERCIO : PREFIJOS_EVENTO)[r.evento] : null;
   if (!prefijos || Math.floor(r.autor ?? 0) % 3 !== 0) return texto;
@@ -529,7 +532,7 @@ export function textoResena(r, linea = 'restaurante') {
 }
 
 export function autorResena(r) {
-  return elegir(NOMBRES, r.autor ?? 0);
+  return personajeDe(r.especial)?.nombre ?? elegir(NOMBRES, r.autor ?? 0);
 }
 
 export function textoCorto(r, linea = 'restaurante') {

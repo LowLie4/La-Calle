@@ -20,6 +20,7 @@ import { formatearMonedas } from '../../formato.js';
 import { crearAmbienteEvento } from './ambienteEvento.js';
 import { crearNieve } from './nieve3d.js';
 import { crearCapaSabotajes } from './capaSabotajes.js';
+import { crearCapaEspeciales } from './capaEspeciales.js';
 import { leerNieve } from './nieve.js';
 import { opcionDe, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../../sim/datos/apariencia.js';
 
@@ -135,6 +136,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   const ambiente = crearAmbienteEvento(escena, { zFondo: 0.2, zFrente: ACERA + CALZADA + ACERA_ENFRENTE - 0.2, altura: ALTO_PB + 1.1 });
   // Sabotajes y defensas en la fachada (S3, docs/sabotaje.md 6.5): capa propia, fuera de `grupo` y de la firma de la calle.
   const sabotajes3d = crearCapaSabotajes(escena, { calidad });
+  const especiales3d = crearCapaEspeciales(escena); // clientes especiales que van o vienen por la acera
   // Nieve de Navidad (1 dic – 6 ene, ajuste «la-calle:nieve»; con `?nieve` en la URL se fuerza para probar): nieve3d.js.
   const nieve = crearNieve(escena, {
     calidad,
@@ -1130,6 +1132,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
 
   /**
    * escena: { minuto, afluencia, jugador, elegido, encima, evento (id del evento de calle o null),
+   *           especiales (especialesEnLaCalle: los clientes especiales que van o vienen por la acera),
    *           locales: [{ nombre, niveles, estilo, mesas, terrazaMesas, ocupacion, esJugador }] }
    */
   function dibujar(ahoraMs, e) {
@@ -1177,6 +1180,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       });
     }
     actualizarPeatones(dt, t, e.afluencia);
+    especiales3d.actualizar(edificios, e.especiales, conModelos, ajustes().sombras, t);
     actualizarCoches(dt, e.afluencia);
 
     for (const [clave, m] of Object.entries(marcas)) {
@@ -1285,6 +1289,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       ambiente: ambiente.info(),
       nieve: nieve.info(),
       sabotajes: sabotajes3d.info(),
+      especiales: especiales3d.info(),
     };
   }
 

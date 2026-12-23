@@ -22,6 +22,7 @@ import {
   NEUTRO, efectosSabotaje, analisisConSabotaje, factorMalaFama, pasarSabotajes,
 } from './sabotajes.js';
 import { factorVecindad } from './vecinos.js';
+import { factorPromo, mediaComentada, pasarEspeciales } from './especiales.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
 /** Afluencia relativa (0–1) interpolada entre horas (curva: 24 valores, 0–100; por defecto, la del restaurante). */
@@ -115,6 +116,8 @@ export function simularIntervalo(estado) {
     if (sab !== NEUTRO) { analisis = analisisConSabotaje(sab, analisis); atraccion *= sab.atraccion; }
     if (reputacion !== 1) atraccion *= reputacion;
     if (vecindad !== 1) atraccion *= vecindad;
+    const promo = factorPromo(local, i); // un cliente especial lo ha enseñado por ahí (especiales.js): 1 si no
+    if (promo !== 1) atraccion *= promo;
     return { local, mercado, stats, pedidos, persona, analisis, atraccion, sab };
   });
 
@@ -132,7 +135,7 @@ export function simularIntervalo(estado) {
   }
 
   // 3. Servicio, cobro, valoraciones y fama.
-  return datos.map(({ local, mercado, stats, pedidos, cerrado, persona, analisis, sab }, k) => {
+  const resultados = datos.map(({ local, mercado, stats, pedidos, cerrado, persona, analisis, sab }, k) => {
     const { negocio, ev } = mercado;
     const { perfiles } = ev;
     if (cerrado) { // cerrado: ni clientes ni sueldos; la cola se va
@@ -199,7 +202,7 @@ export function simularIntervalo(estado) {
     // El dinero puede quedar en negativo (deuda): los sueldos se pagan aunque no haya caja y se compensa con los ingresos.
 
     if (r.clientes > 0) {
-      const media = r.sumaValoraciones / r.clientes;
+      const media = mediaComentada(local, i, r.sumaValoraciones / r.clientes); // lo que cuente un cliente especial (especiales.js)
       local.fama += ((media - local.fama) * r.clientes) / (r.clientes + negocio.pesoFama);
     }
     let resto = 0;
@@ -231,4 +234,7 @@ export function simularIntervalo(estado) {
     pasarSabotajes(estado, local, i);
     return r;
   });
+  // 4. Clientes especiales (especiales.js), si la calle los tiene: llegan, se van y dejan lo suyo.
+  if (estado.barrio.especiales) pasarEspeciales(estado, i, datos, resultados);
+  return resultados;
 }

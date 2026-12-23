@@ -58,6 +58,8 @@
   <!-- Minijuegos de ayuda: aviso alternativo a la bolita 3D (js/ui/minijuegos/controlador.js). -->
   <!-- Sabotajes (js/ui/panelSabotajes.js): aviso fijo de quien tiene una broma activa. Va ANTES del de ayuda: el CSS lo desplaza si salen los dos. -->
   <button id="aviso-sabotaje" class="aviso-sabotaje" type="button" hidden></button>
+  <!-- Clientes especiales (js/ui/panelEspeciales.js): quién está en tu local, qué ve y cuánto le queda. -->
+  <button id="aviso-especial" class="aviso-especial" type="button" hidden></button>
   <button id="aviso-ayuda" class="aviso-ayuda" hidden title="Alguien necesita ayuda: pulsa para ayudar (B)">
     <span aria-hidden="true">🫧</span> <span class="aviso-texto">Alguien necesita ayuda</span> <kbd>B</kbd>
   </button>
@@ -140,6 +142,7 @@
       <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca</li>
       <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza</li>
       <li>Muebles: clic para colocar, <kbd>R</kbd> gira, <kbd>M</kbd> mueve, <kbd>Supr</kbd> guarda</li>
+      <li><kbd>C</kbd> abre el álbum de clientes especiales</li>
       <li>Cuando aparece una burbuja 🫧 de ayuda: clic en ella o <kbd>B</kbd> para ayudar · <kbd>Esc</kbd> cierra el minijuego</li>
     </ul>
     <ul class="ayuda ayuda-tactil">
@@ -147,6 +150,7 @@
       <li>Pellizca para acercar o alejar, arrastra con un dedo para desplazarte y usa los botones ⟲ ⟳ − + de la esquina</li>
       <li>Muebles: toca uno para elegirlo (Mover, Girar, Guardar, Vender). Al colocar o mover, toca una casilla para ver dónde queda y confirma con ✔ (o toca la misma casilla otra vez)</li>
       <li>Un toque largo cancela, como el clic derecho. Si tienes teclado, sus teclas también funcionan</li>
+      <li>Cuando viene un cliente especial, toca su ficha (arriba) para ver qué busca; el álbum está también en Calle y en Opiniones</li>
       <li>Si aparece una burbuja 🫧 sobre alguien, tócala (o toca el aviso de arriba) para ayudar y ganar monedas</li>
     </ul>
     <p class="nota"><span id="version"></span> · <button id="ver-creditos" class="enlace">Créditos</button></p>
@@ -233,6 +237,15 @@
       <button type="button" class="cerrar sab-cerrar" id="vecinos-cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
     </header>
     <div id="vecinos-cuerpo"></div>
+  </dialog>
+
+  <!-- Clientes especiales (js/ui/panelEspeciales.js): el álbum de los que has conocido. -->
+  <dialog id="especiales" class="dialogo dialogo-sabotaje dialogo-especiales" aria-labelledby="especiales-titulo">
+    <header class="sab-cabecera">
+      <h2 id="especiales-titulo"></h2>
+      <button type="button" class="cerrar sab-cerrar" id="especiales-cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
+    </header>
+    <div id="especiales-cuerpo" tabindex="0"></div>
   </dialog>
 
   <!-- Quitar a alguien de la calle o salir de ella (js/ui/panelExpulsion.js). -->

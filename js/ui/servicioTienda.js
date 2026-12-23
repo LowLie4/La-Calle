@@ -67,9 +67,10 @@ const frente = (objeto) => (objeto.rot ? { x: 1, y: 0 } : { x: 0, y: 1 });
  *   cajeros      cuántas cajas están atendidas (las de autoservicio van aparte, sin cajero)
  *   reponedores  cuántos reponedores se dibujan
  *   llenado      { sección: 0..1 } (si falta, se calcula con llenadoDe)
+ *   especiales   [{ id }] clientes especiales que están dentro (opcional): recorren la tienda hasta que salen de la lista y entonces se van
  * y devuelve lo que hay que dibujar:
  *   clientes     [{ id, semilla, zona, x, y, dx, dy, andando, pose ('buscar' | 'empujar' | null), cesta ('cesta' | 'carro' | null),
- *                   bolsa, aviso ('❓' | null) }]
+ *                   bolsa, aviso ('❓' | null), especial?, saliendo? }]
  *   cajeros      [{ uid, zona, x, y, dx, dy, pose ('escanear' | null) }]
  *   reponedores  [{ zona, x, y, dx, dy, andando, bandeja, pose ('colocar' | null), objetivo (uid del mueble) }]
  *   cajas        Map uid → { atendida, cola (personas esperando o pagando) }
@@ -93,6 +94,7 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
   let zonas0 = null;
   let llenadoActual = {};
   let local0 = null;
+  let dentroEspeciales = new Set(); // ids de los clientes especiales que están de visita
 
   // ---------- Preparar el local ----------
 
@@ -227,6 +229,13 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
     echarAAndar(c, caminos.haciaCalle(punto(c.zona, c.x, c.y), lado()).map((q) => ({ ...q })));
   }
 
+  /** Acaba la visita de un cliente especial: se va con su bolsa sin hacer cola (la cuenta la ha llevado ya la simulación). */
+  function despedirEspecial(c) {
+    c.bolsa = c.articulos > 0;
+    c.cesta = null;
+    irse(c);
+  }
+
   /** Cada uno avanza al hueco libre más cercano a la caja (si el de delante ya pagó, la cola se mueve). */
   function avanzarCola(k) {
     k.cola.forEach((c, pos) => {
@@ -254,7 +263,10 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
       case 'cogiendo':
         c.reloj -= dt;
         if (c.reloj <= 0) {
-          if (c.paradas.length) irAParada(c); else irACaja(c);
+          if (c.especial && !c.paradas.length && dentroEspeciales.has(c.especial)) c.reloj = 1; // aún no hay baldas: espera junto a la puerta
+          else if (c.especial && !dentroEspeciales.has(c.especial)) despedirEspecial(c);
+          else if (c.paradas.length) irAParada(c);
+          else irACaja(c);
         }
         break;
       case 'yendo':
@@ -274,7 +286,10 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
           if ((llenadoActual[m.seccion] ?? 0) > 0.02) c.articulos++;
           else { c.aviso = '❓'; c.avisoReloj = TIEMPOS_TIENDA.aviso; }
           c.parada++;
-          if (c.parada < c.paradas.length) irAParada(c); else irACaja(c);
+          if (c.especial && dentroEspeciales.has(c.especial)) { c.parada %= c.paradas.length; c.articulos = Math.min(c.articulos, 4); irAParada(c); } // da otra vuelta
+          else if (c.especial) despedirEspecial(c);
+          else if (c.parada < c.paradas.length) irAParada(c);
+          else irACaja(c);
         }
         break;
       }
@@ -445,6 +460,12 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
       if (objetivo > 0) { precalentar(Math.ceil(objetivo * 0.7)); arranque = 0; }
     }
 
+    // Clientes especiales: el que acaba de llegar entra por la puerta como los demás.
+    if (entrada.especiales || dentroEspeciales.size) {
+      dentroEspeciales = new Set((entrada.especiales ?? []).map((x) => x.id));
+      for (const id of dentroEspeciales) if (!clientes.some((c) => c.especial === id)) llega().especial = id;
+    }
+
     // Llegadas.
     espera -= dt;
     const dentro = clientes.filter((c) => c.estado !== 'saliendo').length;
@@ -487,6 +508,7 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
         id: c.id, semilla: c.semilla, zona: c.zona, x: c.x, y: c.y, dx: c.dx, dy: c.dy,
         andando: c.camino !== null,
         pose: c.pose, cesta: c.cesta, bolsa: c.bolsa, aviso: c.aviso, estado: c.estado,
+        ...(c.especial ? { especial: c.especial, saliendo: c.estado === 'saliendo' } : {}),
       })),
       cajeros: cajas.filter((k) => k.cajero).map((k) => k.cajero),
       reponedores: reponedores.map((r) => ({

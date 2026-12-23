@@ -55,6 +55,7 @@ import { vecinoValido, relacionCon, textoBoton, etiquetasVecino, textoNovedadVec
 import { puedeQuitar } from './textosExpulsion.js';
 import { esAnfitrion } from '../sim/expulsion.js';
 import { estadoAnfitrion, textoNovedadAnfitrion } from './textosAnfitrion.js';
+import { cuentaAlbum, iconoNovedadEspecial, personajeDe, pruebaEnLocal, textoNovedadEspecial, visitasDeHoy } from './textosEspeciales.js';
 import { textoNovedadSabotaje, estadoRegla, datosUi, duracionReal, textoFinal } from './textosSabotajes.js';
 
 // Los paneles recorren los catálogos del negocio de cada local (datosNegocio). Lo propio del comercio tiene aquí solo un
@@ -685,15 +686,18 @@ export function textoNovedad(estado, r) {
   if (deVecinos) return deVecinos;
   const deAnfitrion = textoNovedadAnfitrion(estado, r, nombre);
   if (deAnfitrion) return deAnfitrion;
+  const deEspecial = textoNovedadEspecial(r, nombre);
+  if (deEspecial) return deEspecial;
   return `${nombre} ha hecho cambios.`;
 }
 
 /**
  * Icono de la línea de negocio que abre un vecino en una novedad de la calle (🛒 si abre una tienda, 🍽️ si vuelve a la
  * hostelería); vacío si la novedad no cambia de línea. Los datos son los de la entrada del registro (`id`: línea nueva, `de`:
- * la que deja; en la de los vecinos automáticos que se pasan al comercio, `tipo: 'linea'`).
+ * la que deja; en la de los vecinos automáticos que se pasan al comercio, `tipo: 'linea'`). Las de los clientes especiales llevan el suyo.
  */
 export function iconoNovedad(r) {
+  if (r?.tipo === 'especial') return iconoNovedadEspecial(r);
   const cambia = (r?.tipo === 'prestigio' && r.de !== undefined) || r?.tipo === 'linea';
   return cambia && Object.hasOwn(T.negocio, r.id) ? T.negocio[r.id].icono : '';
 }
@@ -755,6 +759,44 @@ function seccionEvento(estado) {
       </div>
     </div>
     <p class="nota">Cada día puede pasar algo que afecta a toda la calle a la vez (también a los vecinos). El de mañana se anuncia la víspera: prepárate.</p>`;
+}
+
+// ---------- Clientes especiales (docs/clientes-especiales.md) ----------
+
+/** Las tres cosas en que se fija un personaje, con un ✅ o ❌ según cómo está el local ahora. */
+export function listaPrueba(local, personaje, intervalo, stats) {
+  return `<ul class="prueba-especial">${pruebaEnLocal(local, personaje, intervalo, stats).map((r) => `<li class="${r.ok ? 'cumple' : 'falta'}">
+    <span role="img" aria-label="${r.ok ? T.especiales.cumple : T.especiales.noCumple}">${r.ok ? '✅' : '❌'}</span>
+    <span>${escapar(r.texto)}${r.ahora ? ` <small>(${escapar(r.ahora)})</small>` : ''}</span></li>`).join('')}</ul>`;
+}
+
+/** Botón que abre el álbum de clientes conocidos (js/ui/panelEspeciales.js). */
+export function botonAlbum(local) {
+  const { n, total } = cuentaAlbum(local);
+  return `<button type="button" class="boton secundario boton-album" data-accion="albumEspeciales">${T.especiales.abrirAlbum(n, total)}</button>`;
+}
+
+/** Sección de la pestaña Calle: quién viene hoy a los locales de tu línea, qué busca y cómo lo encontraría en el tuyo. */
+export function seccionEspeciales(estado, { sinEspeciales = false } = {}) {
+  const tx = T.especiales;
+  const local = estado.locales[estado.jugador];
+  const titulo = `<h4 class="seccion">${tx.seccion}</h4>`;
+  if (!estado.barrio.especiales) return `${titulo}<p class="nota">${sinEspeciales ? tx.servidorAntiguo : tx.sinEstrenar}</p>`;
+  const stats = estadisticasLocal(local);
+  const visitas = visitasDeHoy(estado);
+  const filas = visitas.map((v) => {
+    const donde = v.situacion === 'aqui' ? tx.enTuLocal : v.situacion === 'otro' ? tx.enOtro(v.donde ?? '') : v.situacion === 'pasado' ? tx.yaHaVenido
+      : `${tx.aEsoDe(v.hora)}${v.tuyo ? ` · 💛 ${tx.vieneATuLocal}` : ''}`;
+    const prueba = v.situacion === 'aqui' || v.situacion === 'vendra';
+    return `<li class="visita-especial ${v.situacion}" data-especial="${v.id}">
+      <span class="visita-icono" aria-hidden="true">${v.personaje.icono}</span>
+      <div><b>${escapar(v.personaje.nombre)}</b>, ${escapar(tx.personajes[v.id].quien)} · <span class="visita-donde">${escapar(donde)}</span>
+        ${prueba ? listaPrueba(local, v.personaje, v.intervalo, stats) : ''}</div></li>`;
+  }).join('');
+  return `${titulo}
+    <p class="nota">${tx.intro}${filas ? ` ${tx.ahoraTuLocal}` : ''}</p>
+    ${filas ? `<ul class="visitas-especiales">${filas}</ul>` : `<p class="nota">${tx.hoyNadie}</p>`}
+    ${botonAlbum(local)}`;
 }
 
 // ---------- Sabotajes (docs/sabotaje.md, fase S2) ----------
@@ -890,7 +932,8 @@ export function botonSalir(sinExpulsar = null) {
 /**
  * opciones: { miembros: [{ indice, nombre, ultimaConexion }] (calle con amigos), ahora (ms), visitando (índice o null),
  *             enLinea (¿calle con amigos?), servidorAntiguo (el servidor aún no sabe de sabotajes),
- *             sinExpulsar (por qué no se puede ahora quitar a nadie ni salir, o null) }
+ *             sinExpulsar (por qué no se puede ahora quitar a nadie ni salir, o null),
+ *             sinEspeciales (el servidor aún no sabe de clientes especiales) }
  */
 function panelCalle(estado, elegido, opciones = {}) {
   const { miembros = [], ahora = Date.now(), visitando = null, enLinea = false, servidorAntiguo = false, sinExpulsar = null } = opciones;
@@ -959,6 +1002,7 @@ function panelCalle(estado, elegido, opciones = {}) {
     ${seccionRegla(estado, opciones)}
     <dl class="datos"><dt>Fama del barrio</dt><dd>×${estado.barrio.fama.toFixed(2).replace('.', ',')} paseantes</dd></dl>
     ${seccionEvento(estado)}
+    ${seccionEspeciales(estado, opciones)}
     <h4 class="seccion">Hoy en la calle</h4>
     <ol class="clasificacion">${lista}</ol>
     ${avisoQuitar}
@@ -1206,10 +1250,11 @@ function seccionPrestigio(local, analisis) {
 export function filaResena(r, linea = 'restaurante') {
   const seccion = linea === 'comercio' && r.causa === 'surtido' && Object.hasOwn(SECCIONES, r.seccion)
     ? ` · ${SECCIONES[r.seccion].icono} ${escapar(SECCIONES[r.seccion].nombre)}` : ''; // de qué sección echaban en falta
-  return `<li class="resena causa-${escapar(r.causa)}${r.estrellas <= 2 ? ' mala' : ''}" data-causa="${escapar(r.causa)}">
+  const especial = personajeDe(r.especial);
+  return `<li class="resena causa-${escapar(r.causa)}${r.estrellas <= 2 ? ' mala' : ''}${especial ? ' de-especial' : ''}" data-causa="${escapar(r.causa)}">
     <span class="resena-estrellas" aria-label="${r.estrellas} de 5 estrellas">${estrellasTexto(r.estrellas)}</span>
     <p>«${escapar(textoResena(r, linea))}»</p>
-    <small>— ${escapar(autorResena(r))} · ${iconoCausa(r.causa, linea)} ${escapar(nombreCausa(r.causa, linea))}${seccion}</small>
+    <small>— ${escapar(autorResena(r))} · ${especial ? `${especial.icono} ${T.especiales.causa}` : `${iconoCausa(r.causa, linea)} ${escapar(nombreCausa(r.causa, linea))}${seccion}`}</small>
   </li>`;
 }
 
@@ -1271,7 +1316,8 @@ function panelOpiniones(local, stats, estado) {
   const o = local.opiniones;
   const media = notaMedia(o);
   const dudosa = seccionResenaDudosa(estado, local);
-  if (!o || media === null) return `${dudosa}<p class="nota sin-resenas">${esComercio(local) ? SIN_RESENAS_COMERCIO : SIN_RESENAS}</p>`;
+  const album = estado.barrio.especiales ? botonAlbum(local) : '';
+  if (!o || media === null) return `${dudosa}<p class="nota sin-resenas">${esComercio(local) ? SIN_RESENAS_COMERCIO : SIN_RESENAS}</p>${album}`;
   const { causasQueja } = datosNegocio(local);
   const d = diagnostico(o, causasQueja);
   const consejos = esComercio(local) ? CONSEJOS_COMERCIO : CONSEJOS;
@@ -1294,6 +1340,7 @@ function panelOpiniones(local, stats, estado) {
     <h4 class="seccion">🩺 Diagnóstico</h4>
     <ul class="diagnostico">${barras}</ul>
     <p class="consejo${d.dominante ? '' : ' contentos'}" data-dominante="${d.dominante ?? 'ninguna'}">${d.dominante ? '💡 ' : '😊 '}${escapar(consejo)}</p>
+    ${album}
     <h4 class="seccion">Reseñas recientes</h4>
     <ul class="resenas">${recientes.map((r) => filaResena(r, linea)).join('')}</ul>`;
 }

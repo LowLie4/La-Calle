@@ -13,12 +13,15 @@ import {
   desbloquearRecetas, desbloquearMejoras, construirMuebles, cumplirMisiones, famaMaxima, resenasBuenas, desbloquearTodo,
   misionesPendientes, terminarLinea, fijarPrestigio, quitarMejorasPrestigio, fijarIngresosLocal, avanzarIntervalos, intervalosHastaHora,
   textoResumenAvance, INTERVALOS_POR_HORA, listaEventos, forzarEvento, llenarClientes, filasEstadisticas,
+  traerEspecial, despedirEspeciales,
   forzarSabotaje, quitarSabotaje, alternarDefensa, fijarMalaFama, borrarProteccion, textoSabotaje,
 } from '../dev/herramientas.js';
 import { SABOTAJES, IDS_SABOTAJES } from '../sim/datos/sabotajes.js';
 import { DEFENSAS, IDS_DEFENSAS } from '../sim/datos/defensas.js';
 import { defensaLista } from '../sim/sabotajes.js';
 import { exportarTexto, importarTexto } from '../dev/sandbox.js';
+import { ESPECIALES, especialesDe } from '../sim/datos/especiales.js';
+import { idNegocio } from '../sim/datos/negocios.js';
 
 const tx = T.desarrollador;
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,7 +48,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
   const cuerpo = $('dev-panel-contenido');
   const dialogoClaveEl = $('dev-clave');
   const abiertas = new Set(['local']); // secciones desplegadas (se recuerdan entre aperturas)
-  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false };
+  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false, especial: '' };
   let temporizador = 0;
   let ocupado = false;
 
@@ -309,6 +312,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <div class="dev-filas">${boton(sa.probarAnfitrion, 'probarAnfitrion', '', 'principal')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
+        <h4>${T.especiales.desarrollador.titulo}</h4>
+        <p class="nota">${T.especiales.desarrollador.nota}</p>
+        <label class="campo">${T.especiales.desarrollador.quien}<select data-campo="especial">${opcionesEspecial()}</select></label>
+        <div class="dev-filas">${boton(T.especiales.desarrollador.traer, 'traerEspecial', '', 'principal')}${boton(T.especiales.desarrollador.despedir, 'despedirEspecial')}</div>
         <h4>${tx.clientes.tienda.titulo}</h4>
         <p class="nota">${tx.clientes.tienda.nota}</p>
         <div class="dev-filas">${tx.clientes.tienda.llenado.map(([v, t]) => boton(t, 'vistaTiendaLlenado', v)).join('')}</div>
@@ -326,6 +333,15 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       <div class="botones-dialogo"><button type="button" class="boton secundario" data-dev="cerrarPanel">${tx.cerrar}</button>
       <button type="button" class="boton principal" data-dev="salir">🏠 ${tx.salir}</button></div>`;
   }
+
+  /** Los personajes de la línea del local de pruebas, y el elegido (el primero si el de antes es de otra línea). */
+  const especialesDelLocal = () => especialesDe(idNegocio(localDe(estado())));
+  function especialElegido() {
+    const lista = especialesDelLocal();
+    return (lista.find((p) => p.id === vals.especial) ?? lista[0]).id;
+  }
+  const opcionesEspecial = () => especialesDelLocal()
+    .map((p) => `<option value="${p.id}"${p.id === especialElegido() ? ' selected' : ''}>${p.icono} ${esc(p.nombre)}</option>`).join('');
 
   function htmlStats() {
     return filasEstadisticas(estado()).map((f) => `<tr><th scope="row">${esc(f.etiqueta)}</th><td>${esc(f.valor)}</td></tr>`).join('');
@@ -609,6 +625,15 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       const real = i >= tx.clientes.tienda.ambientes.length - 1;
       ganchos.vistaTienda?.({ ambiente: real ? null : i });
       decir(tx.clientes.tienda.hechoAmbiente(tx.clientes.tienda.ambientes[i]));
+    },
+    traerEspecial() {
+      const id = especialElegido();
+      ganchos.aplicar(traerEspecial(estado(), id));
+      decir(T.especiales.desarrollador.hecho(ESPECIALES[id].nombre));
+    },
+    despedirEspecial() {
+      ganchos.aplicar(despedirEspeciales(estado()));
+      decir(T.especiales.desarrollador.seVa);
     },
     llenarClientes() {
       ganchos.aplicar(llenarClientes(estado()));

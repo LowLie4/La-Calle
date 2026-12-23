@@ -70,6 +70,8 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
    nada). Tampoco trae migraciones.
    **La 0.39.3 (calles de 8 locales) exige desplegar la función para que quepan 8**: el sitio lo reparte el servidor, así que con una
    anterior la calle se queda en 6 y nada falla. Tampoco trae migraciones: `miembros.indice` ya admitía de 0 a 7.
+   **La 0.40.2 (clientes especiales) exige desplegar la función para que vengan**: los estrena una acción que una anterior rechaza. Entonces no
+   viene nadie, la pestaña Calle lo dice y lo demás funciona igual. Tampoco trae migraciones.
 2. **Actions → Publicar en GitHub Pages → Run workflow** (o cualquier push a `main`): el juego publicado ya lleva
    la URL y la clave, y aparece la pestaña **Amigos**.
 3. Comprueba el despliegue (sección siguiente).

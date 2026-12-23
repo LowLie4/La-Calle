@@ -357,7 +357,7 @@ y pide contraseña.
     mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas. Hay también un botón por cada
     minijuego de arreglo (los diez sabotajes) para probarlos sin sabotaje. Para ver cada efecto en 3D, recíbelo desde aquí. Y los diálogos
     de sabotear y de «Buen vecino» con una vecina ficticia.
-  - 🧑‍🤝‍🧑 *Clientes y estadísticas*: llena las colas y muestra en una tabla de solo lectura la fama, el ambiente, la
+  - 🧑‍🤝‍🧑 *Clientes y estadísticas*: llena las colas, trae a un cliente especial al momento (o hace que se vaya ya) y muestra en una tabla de solo lectura la fama, el ambiente, la
     capacidad y su cuello de botella, la cola, la espera, los ingresos del día y más.
   - 💾 *Partida de pruebas*: exportar e importar como texto, copiar tu partida real a la de pruebas y borrarla (con
     confirmación).
@@ -444,6 +444,19 @@ y pide contraseña.
     **Tras mezclar esta versión hay que volver a lanzar el workflow manual «Desplegar Supabase»** para crear la
     tabla y publicar las operaciones nuevas.
 - Para activarlo en tu copia del juego hace falta un proyecto de Supabase: mira [`docs/supabase.md`](docs/supabase.md).
+
+## Clientes especiales
+
+Catorce personajes con nombre (diez de restaurante y cuatro de tienda) que se dejan caer por la calle. El diseño, las cifras y las decisiones
+están en [`docs/clientes-especiales.md`](docs/clientes-especiales.md).
+
+- Vienen de uno a tres al día por línea de negocio, según los locales que haya. Quién y a qué hora sale de la semilla: la pestaña Calle lo anuncia.
+- Cada uno elige un local, se queda 75 segundos y se fija en **tres cosas** (platos, espera, precio, ambiente, terraza…) que se ven con su ✅ o ❌.
+  Con dos o tres se va contento y deja propina y buena reseña; con menos, una mala. Varias visitas buenas seguidas hacen un **cliente fiel**.
+- **Álbum «Clientes que has conocido»**: tecla `C`, o el botón de las pestañas Calle y Opiniones.
+- El extra ronda el 1 % de los ingresos. La visita no ocupa plaza ni entra en el reparto de clientes.
+- Los estrena la propia web al abrir la partida (acción `estrenarEspeciales`). En las calles con amigos hace falta desplegar la función `sync` de la
+  0.40.2; con una anterior no viene nadie y lo demás funciona igual.
 
 ## Sabotaje
 
@@ -636,6 +649,7 @@ node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría
 node herramientas/medir-sabotaje.mjs   # cuánto quita cada sabotaje a la peor hora (unos 10 minutos con las 8 semillas)
 BARRIO=2.2 node herramientas/equilibrar-comercio.mjs 1,2,3 90   # lo mismo para el comercio (BARRIO: lo crecida que está la calle)
 node herramientas/equilibrar-carrera.mjs 1,2,3 8   # la carrera con cambio de línea: restaurante → comercio → restaurante (8: días de espera antes de prestigiar)
+node herramientas/equilibrar-especiales.mjs 30 1,2,3,4 razonable   # cuánto dejan los clientes especiales (días, semillas, políticas)
 node herramientas/huella-motor.mjs   # hash de una batería de partidas, para demostrar que un cambio del motor no altera nada
 ```
 
@@ -677,6 +691,8 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
     `local.sabotajes` y `local.defensas`, v13): reglas, efectos, precios y lo que se oculta a los demás (`vistaParaVecino`).
   - `vecinos.js` y `datos/vecinos.js`: acciones de buen vecino (recomendar y alianza; echar una mano está en `sabotajes.js`). Estado opcional
     `barrio.alianzas` y `local.vecindad`, sin subir la versión.
+  - `especiales.js` y `datos/especiales.js`: clientes especiales (quién viene, a qué local va, qué mira y qué deja). Estado opcional
+    `barrio.especiales` y `local.especiales`, sin subir la versión.
   - `datos/calle.js`: cuántos locales caben en una calle con amigos (`MAX_LOCALES`), para el servidor y la interfaz.
   - `expulsion.js`: quitar a alguien de una calle o salir de ella (su local pasa a ser un vecino automático) y quién es el anfitrión (`esAnfitrion`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
@@ -689,6 +705,8 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   los textos puros, motivos de rechazo y novedades, comprobados en `tests/sabotajeUi.test.js`). La reseña falsa sale de la semilla
   en `js/ui/textosResenas.js` (`resenaFalsa`). `js/ui/panelVecinos.js` y `js/ui/textosVecinos.js`: el diálogo «Buen vecino» y sus textos
   (`tests/buenVecino.test.js`). `js/ui/panelExpulsion.js` y `js/ui/textosExpulsion.js`: el diálogo de quitar de la calle o salir (`tests/expulsion.test.js`).
+- `js/ui/panelEspeciales.js`, `textosEspeciales.js` y `especialesVista.js`: clientes especiales (avisos, ficha fija y álbum; textos; quién se ve en 3D y dónde).
+  En 3D: `js/ui/interior3d/personajesEspeciales.js` (aspecto) y `js/ui/calle3d/capaEspeciales.js` (la acera). `tests/clientesEspeciales.test.js`.
 - `js/guardado.js`: guardado local (clave `la-calle:partida`) con migraciones.
 - `js/dev/` y `js/ui/desarrollador.js`: modo desarrollador (partida de pruebas aparte con contraseña; ver su sección).
 - `js/red/`: juego en línea en el navegador: configuración (`config.js`), conexión con Supabase (`supabase.js`) o
@@ -746,7 +764,7 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 40 escenarios (con y sin vecinos, la carrera entera con
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 50 escenarios (con y sin vecinos, la carrera entera con
 prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 
@@ -754,7 +772,7 @@ versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes d
 mkdir -p /tmp/base && git archive origin/main js servidor herramientas package.json | tar -x -C /tmp/base
 node herramientas/huella-motor.mjs /tmp/base > /tmp/antes.txt
 node herramientas/huella-motor.mjs > /tmp/despues.txt
-diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código anterior, los `sabotajes-*`, los `vecinos-*` y los `comercio-*` salen «no aplicable»)
+diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código anterior, los `sabotajes-*`, los `vecinos-*`, los `comercio-*` y los `especiales-*` salen «no aplicable»)
 ```
 
 ## Próximas fases

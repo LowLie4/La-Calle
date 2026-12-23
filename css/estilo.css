@@ -1193,13 +1193,60 @@ body.editando-plano .aviso-sabotaje { display: none; }
   .aviso-sabotaje:not([hidden]) ~ .aviso-ayuda { top: calc(var(--alto-hud) + 3.6rem); }
 }
 
+/* Clientes especiales (js/ui/panelEspeciales.js): ficha fija de quien está en tu local. Se coloca debajo de la de sabotaje y empuja la de ayuda. */
+.aviso-especial {
+  position: fixed; top: 4.6rem; left: 0.9rem; z-index: 16; display: inline-flex; align-items: center; gap: 0.55rem; max-width: min(24rem, calc(100vw - 1.8rem));
+  cursor: pointer; font: inherit; font-size: 0.92rem; text-align: left; color: #fff; padding: 0.35rem 0.9rem 0.35rem 0.6rem;
+  border: 3px solid #3a2a1e; border-radius: 16px; background: linear-gradient(#5a7a9a, #33506b); box-shadow: 0 4px 0 #2b1d14, var(--sombra-fuerte);
+}
+.aviso-especial[hidden] { display: none; }
+.aviso-especial:hover, .aviso-especial:focus-visible { filter: brightness(1.12); }
+.aviso-especial .aviso-icono { font-size: 1.6rem; line-height: 1; }
+.aviso-especial .aviso-textos { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.aviso-especial .aviso-textos b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aviso-especial .aviso-pruebas { letter-spacing: 0.15rem; font-size: 0.85rem; }
+.aviso-especial .aviso-cuenta { font-variant-numeric: tabular-nums; font-weight: 600; opacity: 0.9; white-space: nowrap; }
+.aviso-sabotaje:not([hidden]) ~ .aviso-especial { top: 8rem; }
+.aviso-especial:not([hidden]) ~ .aviso-ayuda { top: 8.4rem; }
+.aviso-sabotaje:not([hidden]) ~ .aviso-especial:not([hidden]) ~ .aviso-ayuda { top: 11.8rem; }
+body.tactil .aviso-especial { min-height: 2.75rem; }
+body.editando-plano .aviso-especial { display: none; }
+@media (max-width: 899px), (max-height: 520px) and (orientation: landscape) {
+  .aviso-especial { top: calc(var(--alto-hud) + 0.3rem); left: 0.5rem; font-size: 0.85rem; }
+  .aviso-sabotaje:not([hidden]) ~ .aviso-especial { top: calc(var(--alto-hud) + 3.6rem); }
+  .aviso-especial:not([hidden]) ~ .aviso-ayuda { top: calc(var(--alto-hud) + 3.8rem); }
+  .aviso-sabotaje:not([hidden]) ~ .aviso-especial:not([hidden]) ~ .aviso-ayuda { top: calc(var(--alto-hud) + 7.1rem); }
+}
+
+/* Sección de la pestaña Calle y álbum «Clientes que has conocido» */
+.visitas-especiales, .album-especiales, .prueba-especial { list-style: none; margin: 0; padding: 0; }
+.visitas-especiales { display: flex; flex-direction: column; gap: 0.45rem; }
+.visita-especial { display: flex; gap: 0.6rem; align-items: flex-start; background: var(--papel); border: 2px solid var(--borde); border-radius: 14px; padding: 0.5rem 0.7rem; }
+.visita-especial .visita-icono { font-size: 1.7rem; line-height: 1.1; }
+.visita-especial.aqui, .ficha-especial.aqui { border-color: var(--oro, #e8b53a); background: #fff8e1; }
+.visita-especial.pasado { opacity: 0.7; }
+.visita-donde { font-weight: 600; }
+.prueba-especial { margin-top: 0.3rem; display: grid; gap: 0.15rem; font-size: 0.88rem; }
+.prueba-especial li { display: flex; gap: 0.4rem; align-items: baseline; }
+.prueba-especial small { color: var(--gris); }
+.boton-album { min-height: 2.75rem; margin-top: 0.5rem; white-space: normal; }
+.dialogo-especiales .sab-cabecera { background: linear-gradient(#5a7a9a, #33506b); }
+.album-especiales { display: flex; flex-direction: column; gap: 0.5rem; }
+.ficha-especial { display: grid; grid-template-columns: auto 1fr; gap: 0.7rem; align-items: start; background: #fff; border: 2px solid var(--borde); border-radius: 14px; padding: 0.6rem 0.7rem; }
+.ficha-especial.fiel { border-color: #e8cf8a; }
+.ficha-especial.sin-conocer { background: #f1e9da; border-style: dashed; }
+.ficha-especial.sin-conocer .sab-icono { opacity: 0.55; }
+.ficha-especial h3 small { display: inline; font-weight: 500; }
+.resena.de-especial { border-color: #e8cf8a; background: #fffbe9; }
+.resena.de-especial.mala { border-color: #f0b8a4; }
+
 /* Diálogos de sabotear y de arreglar */
 dialog.dialogo-sabotaje { max-width: 34rem; padding: 0; overflow: hidden; display: none; flex-direction: column; }
 dialog.dialogo-sabotaje[open] { display: flex; }
 .sab-cabecera { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.8rem 0.7rem 1rem; color: #fff; background: linear-gradient(#7a4a63, #4a2a35); border-bottom: 3px solid var(--madera); flex: none; }
 .sab-cabecera h2 { margin: 0; flex: 1; font-size: 1.15rem; line-height: 1.25; }
 body.tactil .sab-cerrar { width: 2.75rem; height: 2.75rem; flex: none; }
-#sabotear-cuerpo, #arreglo-cuerpo, #vecinos-cuerpo, #anfitrion-cuerpo { padding: 0.8rem 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+#sabotear-cuerpo, #arreglo-cuerpo, #vecinos-cuerpo, #anfitrion-cuerpo, #especiales-cuerpo { padding: 0.8rem 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .sab-prueba { margin: 0; background: #e8f1ff; color: #1d3a63; border: 2px dashed #7aa2d8; border-radius: 10px; padding: 0.45rem 0.7rem; font-size: 0.86rem; }
 .sab-objetivo p { margin: 0; }
 .sab-defensas { list-style: none; padding: 0; margin: 0.3rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
