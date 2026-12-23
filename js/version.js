@@ -1,7 +1,76 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.32.1';
+export const VERSION = '0.39.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.39.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Ya se puede llegar al comercio jugando. Al cumplir las misiones del restaurante de lujo, la pestaña Misiones dice adónde vas («Cerrar el restaurante y abrir una tienda») y el botón abre la pantalla «Próxima apertura»: qué te llevas, qué dejas atrás, las estrellas de prestigio que ganas hoy y las que ganarías esperando 4, 8 o 16 días más. Al confirmar baja la persiana, empiezas en una tienda de barrio y, la primera vez, sale el tutorial de la tienda.',
+      'Al terminar el supermercado, la misma pantalla te deja elegir el negocio nuevo: «Volver a la hostelería» u «Otra vuelta al comercio», con la otra línea marcada. Se maneja con el teclado (Tab y flechas, Esc para cancelar) y con el dedo, y al cambiar de opción se rehace todo lo que depende del negocio que abres. La elección de estilo del local nuevo está ahora en esa pantalla, con las mismas opciones de siempre.',
+      'Textos con el destino real: «vuelves a empezar en la tienda de barrio» (y no «en un bar»), las mejoras de prestigio se llaman como en la línea que juegas (en una tienda, «Clientes generosos» y «Agenda de contactos») y el reloj de una tienda dice «Primera hora», «Mediodía», «Tarde» y «Última hora» en vez de «Comidas» y «Meriendas».',
+      'En las novedades de la calle, cuando un amigo cambia de línea («Marta cierra su restaurante de lujo y abre una tienda de barrio»), el icono de la línea nueva (🛒 o 🍽️) va delante, también en la lista de la pestaña Calle.',
+      'Sin cambios en la simulación ni en el servidor: una partida de restaurante que no prestigia sale exactamente igual. Recuerda desplegar la función de Supabase antes que la web.',
+    ],
+  },
+  {
+    version: '0.38.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'La tienda ya se ve y suena en 3D (con el modo desarrollador, hasta que se pueda llegar a ella jugando). Dentro: estanterías, neveras, expositores, congeladores, góndolas, cajas, autoservicio, puestos de fruta y ropa, cámara fría y el resto de muebles, hechos por código. El género de cada balda se vacía y se llena a medida que cambian las existencias, y un 📦 avisa sobre el mueble al que le queda menos del 15 %.',
+      'Gente de tienda: los clientes entran, cogen una cesta (o un carro en la tienda grande y el súper), paran de una a cuatro veces con el brazo estirado hacia la balda, hacen cola en la caja con menos gente, pagan y se van con su bolsa; si no encuentran lo que buscaban, sale un ❓. Cada caja atendida tiene a su cajero escaneando y los reponedores, con chaleco y gorra, llevan una caja de cartón al mueble más vacío y la colocan. El cobro, las monedas y las reseñas funcionan como en el restaurante.',
+      'Cada categoría tiene su ambiente: tienda de barrio (zócalo de madera y suelo de baldosa), mercadillo (lonas, banderines y adoquín), tienda grande (carriles de luz) y supermercado (suelo pulido, carteles colgados por sección y arco de entrada).',
+      'En la calle, cada tienda tiene su fachada: escaparate con baldas y clientes de pie (el género baja con las existencias), cajones de fruta en la puerta de la tienda, dos lonas con género en el mercadillo, puerta doble en la tienda grande y puerta corredera, fila de carros y rótulo ancho en el súper. La placa de la puerta lleva una bolsa de la compra.',
+      'Sonidos nuevos, hechos por código: el pitido del escáner (como mucho uno cada 0,4 s), la caja registradora, el carro, el camión de reparto al llegar y la mercancía al reponerla.',
+      'Con calidad baja se ve un tercio del género y como mucho 12 clientes (28 en media y 48 en alta). Los muebles iguales comparten geometría y el género es una sola malla por mueble, para que el móvil no sufra.',
+      'Modo desarrollador → Clientes y estadísticas → «Vista 3D del comercio»: fijar las baldas al 0, 50 o 100 % (o dejar las reales) y ver el ambiente de cada una de las cuatro categorías. Las burbujas del minijuego de los carritos flotan sobre la puerta de la tienda.',
+    ],
+  },
+  {
+    version: '0.37.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Cuatro minijuegos propios del comercio, para ayudar a la tienda a cambio de unas monedas (los mismos límites de siempre: 4 al día y unos minutos de espera, para todos los minijuegos juntos). Salen en la tienda en vez de los del restaurante, junto con el del suelo, que es de los dos. En el restaurante no salen ni se pueden cobrar.',
+      '🥫 Reponer (500): llega una remesa de productos y hay que dejar cada uno en la balda de su sección antes de que se acabe el tiempo. Cada balda lleva número, símbolo y nombre además de su color, y un producto en la balda equivocada vuelve al carro y cuesta unos segundos. Teclas 1–4, o flechas y Espacio.',
+      '📟 Escáner (500): la cinta de la caja lleva los artículos y hay que pasar cada código por la zona verde, una sola vez. Pulsar con la zona vacía, repetir uno ya escaneado o dejar pasar un artículo son fallos (con más de tres, se pierde). A veces vienen dos casi pegados. Espacio o Intro, o el botón grande.',
+      '⚖️ Fruta (450): tres clientes piden fruta por peso. Un toque en la báscula echa poquito (o quita); mantener pulsado hace caer la fruta cada vez más deprisa, así que hay que soltar a tiempo. Después, «Entregar»: cada cliente da un margen de ±25 g y un segundo intento. Flechas o botones, y Espacio para entregar.',
+      '🛒 Carritos (450): los carros están sueltos por el aparcamiento y hay que empujarlos hasta la fila de huecos de la derecha, como un pequeño puzle. Siempre tiene solución; hay «Deshacer» (Retroceso) y «Reiniciar» (R). Flechas o WASD (mantenido, repite), botones de dirección o tocar la casilla de al lado.',
+      'Los cuatro se juegan con ratón, con el dedo o solo con el teclado, y no dependen del color. «Perfecto» paga un 50 % más. Sonidos nuevos hechos por código: pitido del escáner, báscula, balda y encaje de carros. Modo desarrollador: un botón por cada uno en «Eventos y minijuegos» y, en la consola, laCalle.minijuegos.forzar(\'reponer\') (también \'escaner\', \'fruta\' y \'carritos\').',
+    ],
+  },
+  {
+    version: '0.36.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Cuando alguien de la calle abre una tienda, dos vecinos automáticos le siguen: en un par de horas de juego, los dos restaurantes que menos han invertido echan el cierre y abren la suya, con nombre nuevo («Casa Paqui echa el cierre: ahora es Ultramarinos Remedios»). Nunca son más de dos y no vuelven atrás. Si nadie tiene una tienda, los vecinos hacen exactamente lo mismo que antes.',
+      'Tres maneras de llevar la tienda: «Todo rebajado» pone los básicos un 12 % más baratos y cajas de sobra; los ultramarinos cobran un 25 % más y cuidan el fresco y el ambiente; y la que tiene de todo va a por más secciones y más sitio.',
+      'Los vecinos comerciantes piensan como tenderos: compran lo que piden sus misiones, ahorran para lo importante y hacen sitio en la tienda cuando no cabe. Su inversión se mide con la de las personas que tienen un comercio, para que compitan contigo sin arrasar.',
+    ],
+  },
+  {
+    version: '0.35.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Después del restaurante de lujo viene el comercio: al «Abrir un nuevo negocio» desde el lujo se abre una tienda de barrio. Se pierde lo del local, como siempre, y se conserva lo tuyo: estrellas y mejoras permanentes, nombre, aspecto, racha, misiones diarias y minijuegos de hoy. Quien ya había prestigiado antes también pasa al comercio al terminar su vuelta de restaurante.',
+      'Al terminar el supermercado (o cualquier local, una vez terminado el comercio) se puede elegir si el siguiente negocio es un restaurante o un comercio. Cada línea da estrellas con su propia escala.',
+      'Las misiones diarias de «Sirve N × plato» que queden sin hacer al cambiar de línea pasan a ser de atender clientes; las ya hechas se cobran igual.',
+      'Al pasar a un comercio se cierran tu alianza y las propuestas de buen vecino pendientes, para que tu aliado pueda buscar otra. Nadie se queda con espera.',
+      'La calle lo cuenta: «Marta cierra su restaurante de lujo y abre una tienda de barrio 🏪».',
+      'Modo desarrollador → Prestigio: tres botones que dejan la partida lista para cambiar de negocio (primer lujo, lujo con el comercio ya hecho y supermercado terminado).',
+    ],
+  },
+  {
+    version: '0.33.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Interfaz del comercio: cuando juegas con una tienda, todas las pestañas hablan de tienda y no del restaurante (el restaurante no cambia). «Tienda» pasa a ser «Muebles», con filtros de Venta, Cajas, Trastienda, Acera, Decoración, Obras, Equipo, Aspecto y Almacén; «Menú» pasa a ser «Surtido», con las seis secciones, una barra de existencias en cada una y un 📦 de aviso cuando queda menos del 15 % del género; y Personal habla de cajeros, reponedores y jefe de tienda.',
+      'La pestaña Local de una tienda enseña los límites de cajas, pasillos, reposición y trastienda, qué te frena ahora y qué hacer, a qué hora llega el próximo camión, cuánto género hay en cada sección y qué parte de lo que buscaban los clientes han encontrado (hoy, ayer y tu mejor día).',
+      'Reseñas de tienda con su propio tono («Tres cajas y una abierta. La otra, de adorno», «Fui a por leche y salí con una vela»): 20 frases por causa y 5 por sección cuando echan algo en falta. En Opiniones, el consejo dice de qué sección se quejan más. Los eventos de calle tienen su versión de tienda (el crítico es la «Prensa del barrio») y «Mientras no estabas» cuenta unidades vendidas.',
+      'Un comercio no gasta ni recibe bromas: no tiene sección de Seguridad y no aparece el botón de «Gastar una broma» (ni contra él ni desde él). En la pestaña Calle, las tiendas llevan su etiqueta de línea, y al visitar una tienda se ve entera pero solo para mirar.',
+      'Tutorial corto de la primera tienda, en cuatro pasos: poner un mueble de venta, otra caja, contratar un reponedor y fichar un proveedor (clave nueva `la-calle:tutorial-comercio`; el del restaurante no cambia).',
+      'Pantalla del paso de un negocio a otro («Próxima apertura»): baja la persiana, dice lo que te llevas y lo que dejas atrás, las estrellas de prestigio de hoy y las que ganarías esperando 4, 8 o 16 días más. Por ahora solo se ve desde el modo desarrollador (Panel → Prestigio); la conexión con el juego llega con la puerta de entrada (C5).',
+    ],
+  },
   {
     version: '0.32.1',
     fecha: '2026-12-23',

@@ -192,18 +192,7 @@
     </form>
   </dialog>
 
-  <!-- Prestigio: «Abrir un nuevo negocio» (js/sim/prestigio.js). Lo rellena app.js (pedirPrestigio). -->
-  <dialog id="prestigio" class="dialogo" aria-labelledby="prestigio-titulo">
-    <h2 id="prestigio-titulo">🏪 Abrir un nuevo negocio</h2>
-    <p id="prestigio-texto"></p>
-    <p class="prestigio-ganas" id="prestigio-estrellas"></p>
-    <ul class="ayuda" id="prestigio-detalle"></ul>
-    <fieldset class="estilos-traspaso" id="prestigio-estilos"><legend>🎨 Estilo del nuevo local</legend></fieldset>
-    <form method="dialog" class="botones-dialogo">
-      <button class="boton secundario" value="cancelar" autofocus>Todavía no</button>
-      <button class="boton principal" value="confirmar" id="prestigio-confirmar">Abrir el nuevo negocio</button>
-    </form>
-  </dialog>
+  <!-- Prestigio: «Abrir un nuevo negocio» (js/sim/prestigio.js). Su pantalla se crea desde js/ui/pasoALinea.js (la abre pedirPrestigio, en app.js). -->
 
   <dialog id="ausencia" class="dialogo">
     <h2>🌙 Mientras no estabas</h2>

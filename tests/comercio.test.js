@@ -680,8 +680,8 @@ test('ausencia: la tienda sigue abierta un rato, cierra y al volver recibe el ca
   for (const id of IDS_SECCIONES) assert.ok(s.existencias[id] >= 0 && s.existencias[id] <= analizarPlano(s).capacidadSeccion[id]);
 });
 
-test('prestigio: todavía nadie llega al comercio, y las estrellas de un supermercado van con su propia escala', () => {
-  assert.deepEqual(destinoPrestigio(crearLocal('Lujo', 4)), { linea: 'restaurante', categoria: 0 }, 'la puerta de entrada llega en C5');
+test('prestigio: del restaurante se va a la tienda, y las estrellas de un supermercado van con su propia escala', () => {
+  assert.deepEqual(destinoPrestigio(crearLocal('Lujo', 4)), { linea: LINEA_COMERCIO, categoria: 0 }, 'la puerta de entrada (puerta.test.js)');
   const con = (linea, ingresos) => {
     const l = crearLocal('X', DATOS_NEGOCIOS[linea].ultimaCategoria, linea);
     l.stats = { ...statsIniciales(0), ingresosTotales: ingresos };

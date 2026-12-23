@@ -133,7 +133,7 @@ export function crearControlador({
     // De las opciones de un arreglo, el juego solo recibe lo suyo (variante, semilla, progreso…): los ganchos son de este controlador.
     const { alTerminar, alGuardar, alCerrar, uid, prueba, ajeno, ...delJuego } = actual.opciones ?? {};
     void alTerminar; void alGuardar; void alCerrar; void uid; void prueba; void ajeno;
-    const extra = actual.arreglo ? { sonido, ...delJuego } : {};
+    const extra = actual.arreglo ? { sonido, ...delJuego } : { sonido }; // los de la bolita no reciben más opciones que el sonido
     actual.instancia = actual.juego.iniciar(area, { terminar: (r) => terminar(actual, r), tactil: tactil(), ...extra });
     if (actual.terminado) { actual.instancia?.destruir?.(); actual.instancia = null; }
     area.focus({ preventScroll: true }); // el foco no debe quedar en «✕»: Espacio o Intro lo cerrarían

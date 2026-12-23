@@ -802,7 +802,7 @@ Buen vecino (0.32.0): echar una mano, recomendar, alianza y espiar la carta. Reg
 
 - `estado.barrio.alianzas = [{ a, b, desde, fin, rompe? }]`: `a` la propuso y `b` la aceptó; `fin` es `null` hasta que alguien la rompe. Las que acabaron se borran al
   formarse otra.
-- `local.vecindad = { recomienda?, recomendado?, propuesta?, propuso?, rechazo?, esperaAlianza?, mano? }`. Es de la persona: se conserva al traspasar y al prestigiar. No
+- `local.vecindad = { recomienda?, recomendado?, propuesta?, propuso?, rechazo?, esperaAlianza?, mano? }`. Es de la persona: se conserva al traspasar y al prestigiar (al pasar a un comercio, desde la 0.35.0, se cierran la alianza y las propuestas: `cerrarTratos`). No
   va dentro de `local.sabotajes` porque `asegurarSabotajes` solo conserva las claves que conoce.
 - `recibidos[].ayuda`: índice de quien arregló el sabotaje, si no fue el dueño.
 - **Lo que ven los demás** (`vistaVecindad`): una propuesta solo la ve quien la recibe, y un «no», solo quien lo recibe. La predicción del navegador no necesita nada de lo oculto.

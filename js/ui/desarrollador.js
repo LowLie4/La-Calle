@@ -5,13 +5,13 @@
 // El modo no se activa por URL ni por consola: solo con la contraseña, desde Ajustes y fuera de una calle con amigos.
 import { T } from '../textos.js';
 import { formatearNumero } from '../formato.js';
-import { prestigioDe } from '../sim/datos/prestigio.js';
+import { LINEA_COMERCIO, LINEA_RESTAURANTE, prestigioDe } from '../sim/datos/prestigio.js';
 import { MINIJUEGOS_UI, IDS_MINIJUEGOS } from './minijuegos/index.js';
 import { ARREGLOS_UI } from './minijuegos/arreglos/index.js';
 import {
   catalogoLineas, irALocal, monedas, sumarDinero, fijarDinero, DINERO_TOPE, reponerDinero, sobreLocal,
   desbloquearRecetas, desbloquearMejoras, construirMuebles, cumplirMisiones, famaMaxima, resenasBuenas, desbloquearTodo,
-  misionesPendientes, fijarPrestigio, quitarMejorasPrestigio, fijarIngresosLocal, avanzarIntervalos, intervalosHastaHora,
+  misionesPendientes, terminarLinea, fijarPrestigio, quitarMejorasPrestigio, fijarIngresosLocal, avanzarIntervalos, intervalosHastaHora,
   textoResumenAvance, INTERVALOS_POR_HORA, listaEventos, forzarEvento, llenarClientes, filasEstadisticas,
   forzarSabotaje, quitarSabotaje, alternarDefensa, fijarMalaFama, borrarProteccion, textoSabotaje,
 } from '../dev/herramientas.js';
@@ -251,7 +251,11 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         ${campo(pr.vueltas, 'vueltas', p.vueltas, 'inputmode="numeric"')}
         <div class="dev-filas">${boton(pr.aplicar, 'prestigio', '', 'principal')}${boton(pr.quitarMejoras, 'quitarMejoras')}</div>
         ${campo(pr.ingresos, 'ingresosLocal', Math.floor((l.stats?.ingresosTotales ?? 0) / 100), 'inputmode="decimal"')}
-        <div class="dev-filas">${boton(pr.aplicar, 'ingresosLocal')}</div>`),
+        <div class="dev-filas">${boton(pr.aplicar, 'ingresosLocal')}</div>
+        <p class="nota">${pr.notaPuerta}</p>
+        <div class="dev-filas">${['lujo', 'lujoOtraVez', 'super'].map((k) => boton(pr.terminar[k], 'terminarLinea', k)).join('')}</div>
+        <p class="nota">${pr.notaPaso}</p>
+        <div class="dev-filas">${['comercio', 'restaurante'].map((k) => boton(pr.probarPaso[k], 'probarPaso', k)).join('')}</div>`),
       seccion('tiempo', tx.secciones.tiempo, `
         <p class="nota">${ti.nota}</p>
         <div class="dev-filas">${boton(reloj.pausado() ? ti.reanudar : ti.pausar, 'pausa', '', 'secundario')}</div>
@@ -302,6 +306,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <div class="dev-filas">${boton(sa.probarAnfitrion, 'probarAnfitrion', '', 'principal')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
+        <h4>${tx.clientes.tienda.titulo}</h4>
+        <p class="nota">${tx.clientes.tienda.nota}</p>
+        <div class="dev-filas">${tx.clientes.tienda.llenado.map(([v, t]) => boton(t, 'vistaTiendaLlenado', v)).join('')}</div>
+        <div class="dev-filas">${tx.clientes.tienda.ambientes.map((t, i) => boton(t, 'vistaTiendaAmbiente', String(i))).join('')}</div>
         <h4>${tx.clientes.estadisticas}</h4>
         <table class="dev-tabla"><tbody id="dev-stats">${htmlStats()}</tbody></table>`),
       seccion('guardado', tx.secciones.guardado, `
@@ -448,6 +456,23 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       ganchos.aplicar(quitarMejorasPrestigio(estado()));
       decir(tx.prestigio.hechoMejoras);
     },
+    probarPaso(arg) { // la pantalla de «Próxima apertura» con el local de ahora (solo se ve: no cambia la partida)
+      cerrarPanel();
+      ganchos.probarPaso({ linea: arg });
+    },
+    async terminarLinea(arg) {
+      const casos = {
+        lujo: { linea: LINEA_RESTAURANTE, yaComercio: false },
+        lujoOtraVez: { linea: LINEA_RESTAURANTE, yaComercio: true },
+        super: { linea: LINEA_COMERCIO },
+      };
+      decir('⏳ …');
+      await dejarPintar();
+      const nuevo = terminarLinea(estado(), casos[arg]);
+      ganchos.aplicar(nuevo);
+      const n = misionesPendientes(localDe(nuevo));
+      decir(tx.prestigio.hechoTerminar + (n > 0 ? tx.desbloquear.faltan(n) : ''));
+    },
     ingresosLocal() {
       const v = numeroOError(vals.ingresosLocal, tx.prestigio.invalido);
       ganchos.aplicar(fijarIngresosLocal(estado(), monedas(v)));
@@ -567,6 +592,16 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     malaFama(arg) {
       ganchos.aplicar(fijarMalaFama(estado(), Number(arg)));
       decir(tx.sabotajes.hechoMalaFama(arg));
+    },
+    vistaTiendaLlenado(arg) { // solo se ve en la vista 3D del interior de un comercio
+      ganchos.vistaTienda?.({ llenado: arg === 'real' ? null : Number(arg) });
+      decir(tx.clientes.tienda.hechoLlenado(arg));
+    },
+    vistaTiendaAmbiente(arg) {
+      const i = Number(arg);
+      const real = i >= tx.clientes.tienda.ambientes.length - 1;
+      ganchos.vistaTienda?.({ ambiente: real ? null : i });
+      decir(tx.clientes.tienda.hechoAmbiente(tx.clientes.tienda.ambientes[i]));
     },
     llenarClientes() {
       ganchos.aplicar(llenarClientes(estado()));

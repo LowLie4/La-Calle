@@ -106,7 +106,7 @@ export const DATOS_NEGOCIOS = {
     nombresZonas: { cocina: 'trastienda', sala: 'tienda', terraza: 'acera' },
     sinTerraza: 'Aún no tienes permiso para poner puestos en la acera.',
     causasQueja: ['precio', 'surtido', 'espera', 'agobio', 'calidad'],
-    idsMinijuegos: ['suelo'], // los propios (reponer, escáner…) llegan con la fase C6
+    idsMinijuegos: ['suelo', 'reponer', 'escaner', 'fruta', 'carritos'], // `suelo` es compartido; los otros cuatro, propios (C6b)
     estrategias: IDS_ESTRATEGIAS_COMERCIO,
     nombresBots: NOMBRES_BOTS_COMERCIO,
     sabotajes: false, // las bromas están pensadas para un restaurante (docs/sabotaje.md)
