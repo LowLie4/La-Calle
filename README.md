@@ -83,7 +83,7 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   farolillos, reloj de pared, jardinera, espejo, cortinas, guirnalda), medios (🪙 85–300: banco con cojines, biombo,
   tocadiscos, lámpara colgante, mural, estufa de terraza, estantería de vinos, barra de neón, chimenea, acuario) y caros
   (🪙 400–1.200: bonsái, fuente pequeña, parasol de lujo, jardín zen, pérgola, escultura moderna). Se ven en los filtros
-  Decoración y Terraza de la Tienda, con su etiqueta de estilo y su foto (`node herramientas/miniaturas.mjs`; si a un objeto
+  Decoración y Terraza de la Tienda, con su etiqueta de estilo y su foto (todos los muebles la tienen) (`node herramientas/miniaturas.mjs`; si a un objeto
   nuevo aún le falta, se enseña su icono).
   - **Estilo**: cada objeto nuevo lleva `estilos` (1–2 de `taberna`, `moderno`, `rustico` y `japones`, o `[]` si es neutro).
     Si el estilo del local es uno de ellos, su ambiente sube un 25 % (`BONO_ESTILO`; se suma en `analizarPlano`, y la

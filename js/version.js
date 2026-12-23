@@ -1,7 +1,15 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.39.2';
+export const VERSION = '0.39.4';
 
 export const CHANGELOG = [
+  {
+    version: '0.39.4',
+    fecha: '2026-12-23',
+    cambios: [
+      'Arreglo: la tienda enseñaba un emoji en vez de la foto en la decoración nueva, en los exclusivos del prestigio y en los muebles del comercio, aunque las fotos ya existían desde la 0.39.1. Ahora todos los muebles muestran su foto en Tienda y Almacén, como los primeros.',
+      'Los exclusivos del prestigio aún bloqueados se ven con su foto en gris.',
+    ],
+  },
   {
     version: '0.39.2',
     fecha: '2026-12-23',
