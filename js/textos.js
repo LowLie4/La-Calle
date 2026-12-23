@@ -583,6 +583,13 @@ export const T = {
       nota: 'Sirve para probar el árbol, los exclusivos de la Tienda y las opciones del aspecto que piden prestigio.',
       hecho: '🌟 Prestigio actualizado.',
       hechoMejoras: '🌟 Mejoras permanentes quitadas.',
+      notaPuerta: 'Terminar una línea de golpe, para probar el paso de una a otra: local nuevo de la última categoría, con sus misiones cumplidas y los ingresos de una partida normal. Después, pestaña Misiones → «Abrir un nuevo negocio».',
+      terminar: {
+        lujo: '🍽️ Lujo terminado, la primera vez',
+        lujoOtraVez: '🍽️ Lujo terminado, con el comercio ya hecho',
+        super: '🛒 Supermercado terminado',
+      },
+      hechoTerminar: '🌟 Línea terminada: ya puedes abrir un negocio nuevo (pestaña Misiones).',
       invalido: 'Escribe números enteros mayores o iguales que 0.',
     },
     tiempo: {

@@ -3,8 +3,8 @@
 //
 // Líneas de negocio: el juego se recorre por líneas, cada una con sus categorías: la del restaurante (las cinco de
 // datos/categorias.js) y la de comercio (tienda de barrio → mercadillo → tienda grande → supermercado,
-// datos/comercio/categorias.js). Al comercio todavía no se llega jugando: destinoPrestigio (js/sim/prestigio.js) sigue
-// llevando al bar, y solo el modo desarrollador abre uno. Cada local guarda su línea en `local.linea` (id estable;
+// datos/comercio/categorias.js). Al terminar una se abre otro local en la línea que diga destinoPrestigio
+// (js/sim/prestigio.js): la primera vez, el comercio; después, la que se elija. Cada local guarda su línea en `local.linea` (id estable;
 // sin el campo, 'restaurante'). Los ids de las líneas no se renombran nunca.
 //
 // Estado (solo locales de personas; los vecinos automáticos no prestigian):
@@ -85,6 +85,21 @@ const LISTA = [
 
 export const MEJORAS_PRESTIGIO = Object.fromEntries(LISTA.map((m) => [m.id, m]));
 export const IDS_MEJORAS_PRESTIGIO = LISTA.map((m) => m.id);
+
+// Las que en un comercio se llaman de otra manera (hacen lo mismo, con la misma cifra; el resto vale tal cual).
+const TEXTOS_COMERCIO = {
+  propinas: { icono: '🪙', nombre: 'Clientes generosos', descripcion: 'Tus clientes se dejan algo más en cada compra.' },
+  recetario: {
+    icono: '📇', nombre: 'Agenda de contactos',
+    descripcion: 'Fichar proveedores cuesta menos y, desde el nivel 1, abres cada tienda con el proveedor de pasta y arroz.',
+  },
+};
+
+/** Icono, nombre y descripción de la mejora permanente `id` en una línea de negocio (sin línea, la del restaurante). */
+export function textosMejoraPrestigio(id, linea = LINEA_RESTAURANTE) {
+  const { icono, nombre, descripcion } = (linea === LINEA_COMERCIO ? TEXTOS_COMERCIO[id] : null) ?? MEJORAS_PRESTIGIO[id];
+  return { icono, nombre, descripcion };
+}
 
 /** El prestigio con el que empieza cualquier persona. Devuelve un objeto nuevo cada vez. */
 export function prestigioInicial() {

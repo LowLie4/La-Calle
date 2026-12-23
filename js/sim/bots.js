@@ -163,7 +163,11 @@ function candidatos(local, analisis, r) {
 export function anotar(estado, indice, accion, local) {
   let entrada = null;
   if (accion.tipo === 'subirCategoria') entrada = { tipo: 'categoria', id: datosNegocio(local).categorias[local.categoria].id };
-  else if (accion.tipo === 'prestigiar') entrada = { tipo: 'prestigio', id: local.linea ?? 'restaurante', nivel: local.prestigio?.vueltas ?? 1 };
+  else if (accion.tipo === 'prestigiar') {
+    entrada = { tipo: 'prestigio', id: local.linea ?? 'restaurante', nivel: local.prestigio?.vueltas ?? 1 };
+    const de = local.historial?.at(-1)?.linea ?? 'restaurante'; // la línea que deja, si cambia (textoCambioDeLinea)
+    if (de !== entrada.id) entrada.de = de;
+  }
   else if (accion.tipo === 'comprarMejora') entrada = { tipo: 'mejora', id: accion.id, nivel: local.niveles[accion.id] };
   else if (accion.tipo === 'investigarPlato') entrada = { tipo: 'receta', id: accion.id };
   else if (accion.tipo === 'comprarObjeto' && OBJETOS_NOTABLES.has(accion.objeto)) entrada = { tipo: 'objeto', id: accion.objeto };

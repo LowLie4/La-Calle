@@ -17,7 +17,7 @@ import {
   LINEA_COMERCIO, MEJORAS_PRESTIGIO, IDS_MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio, valorPrestigio, factorCostesPrestigio, TOPE_VUELTA,
 } from '../sim/datos/prestigio.js';
 import {
-  motivoNoPrestigiar, estrellasPorPrestigio, ingresosParaSiguiente, costeMejoraPrestigio,
+  motivoNoPrestigiar, estrellasPorPrestigio, ingresosParaSiguiente, costeMejoraPrestigio, textoCambioDeLinea,
 } from '../sim/prestigio.js';
 import { CATALOGO_APARIENCIA, ICONOS_LOGO, COLORES_DE_LOGO, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../sim/datos/apariencia.js';
 import { aparienciaVisible } from './aspecto.js';
@@ -577,7 +577,7 @@ export function textoNovedad(estado, r) {
     return c ? `${nombre} se ha traspasado y abre como ${c.nombre.toLowerCase()} ${c.icono}.` : `${nombre} sube de categoría.`;
   }
   if (r.tipo === 'objeto') return `${nombre} ha comprado: ${OBJETOS[r.id].nombre.toLowerCase()}.`;
-  if (r.tipo === 'prestigio') return T.prestigio.novedad(nombre, r.nivel);
+  if (r.tipo === 'prestigio') return textoCambioDeLinea(nombre, r) ?? T.prestigio.novedad(nombre, r.nivel);
   // Sabotajes: la noticia es de la víctima (o del anfitrión, en la regla) y nunca dice quién ha sido (textosSabotajes.js).
   const deSabotaje = textoNovedadSabotaje(r, nombre);
   if (deSabotaje) return deSabotaje;

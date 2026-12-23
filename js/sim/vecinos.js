@@ -149,6 +149,19 @@ export function motivoNoAlianza(estado, de, paso, a, i) {
   return null;
 }
 
+/**
+ * Al pasar a una línea sin tratos entre vecinos (un comercio), se cierra lo que la persona tuviera a medias: su alianza y las
+ * propuestas suyas y las que le habían hecho. Si no, su aliado no podría romperla (ya no es un vecino con el que tratar) ni
+ * tener otra mientras dure el comercio. No castiga a nadie con esperas. Muta el estado.
+ */
+export function cerrarTratos(estado, indice) {
+  const { alianzas } = estado.barrio;
+  if (alianzas?.some((x) => x.a === indice || x.b === indice)) estado.barrio.alianzas = alianzas.filter((x) => x.a !== indice && x.b !== indice);
+  estado.locales.forEach((l, k) => {
+    if (l.vecindad?.propuesta && (k === indice || l.vecindad.propuesta.a === indice)) delete l.vecindad.propuesta;
+  });
+}
+
 // ---------- Acciones (acciones.js) ----------
 
 /** ¿Trae la acción la calle entera y de verdad? (los vecinos automáticos las lanzan sin contexto) */

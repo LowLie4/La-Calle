@@ -17,12 +17,13 @@ import { reclamarDiaria, convertirDiaria } from './diarias.js';
 import { cobrarMinijuego } from './minijuegos.js';
 import { prestigioDe, LINEA_RESTAURANTE, LINEA_COMERCIO } from './datos/prestigio.js';
 import {
-  motivoNoPrestigiar, estrellasPorPrestigio, destinoPrestigio, aplicarApertura, asegurarPrestigio, mejorarPrestigio,
+  motivoNoPrestigiar, motivoNoElegirLinea, estrellasPorPrestigio, destinoPrestigio, aplicarApertura, asegurarPrestigio,
+  mejorarPrestigio,
 } from './prestigio.js';
 import {
   sabotajesAlReabrir, sabotear, arreglarSabotaje, echarMano, comprarDefensa, configurarCalle,
 } from './sabotajes.js';
-import { recomendar, alianza } from './vecinos.js';
+import { recomendar, alianza, admiteVecindad, cerrarTratos } from './vecinos.js';
 
 // Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
 // opcional: sin él se dan las cifras del bar de barrio.
@@ -390,22 +391,26 @@ const MANEJADORES = {
   },
   /**
    * Prestigio («Abrir un nuevo negocio», prestigio.js): con todas las misiones de la última categoría cumplidas, se
-   * cierra el local y se vuelve a empezar en el destino del prestigio (hoy, el bar de barrio otra vez), con las
-   * estrellas que da el local final (más cuanto más ha ingresado). Se pierde todo lo del local, igual que al
-   * traspasar, y se conserva lo de la persona y su prestigio. { estilo? }: el del nuevo local, como al traspasar.
+   * cierra el local y se vuelve a empezar en el destino del prestigio (destinoPrestigio: la primera vez, una tienda de
+   * barrio), con las estrellas que da el local final (más cuanto más ha ingresado). Se pierde todo lo del local, igual que
+   * al traspasar, y se conserva lo de la persona y su prestigio. { estilo?, linea? }: el estilo del nuevo local, como al
+   * traspasar, y su línea de negocio, que solo se puede mandar cuando toca elegir (si no, se rechaza).
    */
-  prestigiar(local, { estilo } = {}, contexto) {
+  prestigiar(local, { estilo, linea } = {}, contexto) {
     const motivo = motivoNoPrestigiar(local);
     if (motivo) return motivo;
     if (estilo !== undefined && (typeof estilo !== 'string' || !Object.hasOwn(ESTILOS, estilo))) return 'Ese estilo no existe.';
+    const sinEleccion = motivoNoElegirLinea(local, linea);
+    if (sinEleccion) return sinEleccion;
     const ganadas = estrellasPorPrestigio(local).total;
-    const destino = destinoPrestigio(local);
+    const destino = destinoPrestigio(local, linea);
     const p = asegurarPrestigio(local);
     local.prestigio = {
       ...p, estrellas: p.estrellas + ganadas, total: p.total + ganadas, vueltas: p.vueltas + 1, mejoras: { ...p.mejoras },
     };
     const nuevo = crearLocal(local.nombre, destino.categoria, destino.linea);
     reabrir(local, nuevo, estilo, contexto?.intervalo, { estrellas: ganadas });
+    if (contexto?.estado && !admiteVecindad(local)) cerrarTratos(contexto.estado, contexto.indice);
     return null;
   },
   /** Compra un nivel de una mejora permanente del prestigio ({ id }, datos/prestigio.js) con estrellas. */

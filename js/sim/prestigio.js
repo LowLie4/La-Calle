@@ -1,18 +1,18 @@
 // Prestigio: «Abrir un nuevo negocio». Al cumplir todas las misiones de la última categoría de una línea de negocio
-// (hoy, el restaurante de lujo), la persona puede cerrar ese local y volver a empezar con estrellas de prestigio
+// (el restaurante de lujo o el supermercado), la persona puede cerrar ese local y volver a empezar con estrellas de prestigio
 // permanentes, que gasta en un árbol de mejoras (datos/prestigio.js). Cuanto más tarde en reabrir, más ingresos lleva
 // el local final y más estrellas gana, con rendimientos decrecientes (raíz cuadrada): siempre hay que decidir si
 // seguir un poco más o reabrir ya.
 //
-// Hoy el destino del prestigio es siempre el bar de barrio de la línea del restaurante (una vuelta más). La línea de
-// comercio ya existe en la simulación, pero no se abre hasta la fase C5 (docs/comercio.md): entonces destinoPrestigio
-// decidirá a qué línea se pasa; el resto del código ya lo lee de ahí.
+// Adónde se va (docs/comercio.md, 7.1): la primera vez, siempre a la tienda de barrio de la línea de comercio, también
+// quien ya lleve varias vueltas de restaurante. Desde que se termina el comercio una vez, la persona elige cada vez en qué
+// línea abre (campo `linea` de la acción). Quién ha terminado qué sale del historial: no hay estado nuevo.
 //
 // Todo es determinista: sumas, restas, multiplicaciones, divisiones y Math.sqrt (correctamente redondeada en
 // cualquier motor), la misma cuenta en el navegador y en el servidor.
-import { datosNegocio } from './datos/negocios.js';
+import { datosNegocio, idNegocio } from './datos/negocios.js';
 import {
-  ESTRELLAS_BASE, TOPE_VUELTA, FAMA_BONUS_DESDE, FAMA_BONUS_MAX, RESENAS_MINIMAS, LINEA_RESTAURANTE,
+  ESTRELLAS_BASE, TOPE_VUELTA, FAMA_BONUS_DESDE, FAMA_BONUS_MAX, RESENAS_MINIMAS, LINEAS, LINEA_COMERCIO, lineaDe,
   MEJORAS_PRESTIGIO, prestigioInicial, prestigioDe, nivelPrestigio, valorPrestigio,
 } from './datos/prestigio.js';
 import { progresoMisiones } from './misiones.js';
@@ -76,11 +76,51 @@ export function ingresosParaSiguiente(local) {
 }
 
 /**
- * Adónde lleva el prestigio a este local: { linea, categoria }. Hoy, siempre al bar de barrio de la línea del
- * restaurante (una vuelta más). Aquí se decidirá el paso a la línea de comercio cuando exista.
+ * ¿Ha terminado esta persona la línea de negocio `linea` alguna vez? Lo dice su historial (un local de esa línea que cerró
+ * con estrellas; sin el campo `linea`, un restaurante) o el local de ahora, si es de esa línea y ya puede prestigiar.
  */
-export function destinoPrestigio() {
-  return { linea: LINEA_RESTAURANTE, categoria: 0 };
+export function lineaCompletada(local, linea) {
+  if ((local.historial ?? []).some((h) => h.estrellas !== undefined && lineaDe(h) === linea)) return true;
+  return idNegocio(local) === linea && motivoNoPrestigiar(local) === null;
+}
+
+/** ¿Elige la persona en qué línea abre su próximo negocio? Desde que ha terminado el comercio; antes, no hay elección. */
+export function puedeElegirLinea(local) {
+  return lineaCompletada(local, LINEA_COMERCIO);
+}
+
+const existeLinea = (linea) => typeof linea === 'string' && Object.hasOwn(LINEAS, linea);
+
+/** ¿Se puede pedir esta línea al prestigiar? null si sí (o si no se pide ninguna: undefined); si no, el motivo. */
+export function motivoNoElegirLinea(local, linea) {
+  if (linea === undefined) return null;
+  if (!existeLinea(linea)) return 'Esa línea de negocio no existe.';
+  if (!puedeElegirLinea(local)) return 'Todavía no puedes elegir: tu próximo negocio será una tienda de barrio.';
+  return null;
+}
+
+/**
+ * Adónde lleva el prestigio a este local: { linea, categoria }. Hasta terminar el comercio una vez, a la tienda de barrio,
+ * esté donde esté. Después, a la línea `elegida` o, sin elegir (o si no existe), a la otra. La acción rechaza antes las
+ * elecciones que no valen (motivoNoElegirLinea); aquí nunca falla, para que la interfaz pueda preguntar sin miedo.
+ */
+export function destinoPrestigio(local, elegida = null) {
+  if (!puedeElegirLinea(local)) return { linea: LINEA_COMERCIO, categoria: 0 };
+  const actual = idNegocio(local);
+  return { linea: existeLinea(elegida) ? elegida : Object.keys(LINEAS).find((id) => id !== actual), categoria: 0 };
+}
+
+/**
+ * Texto de la novedad de la calle cuando un prestigio cambia de línea («Marta cierra su restaurante de lujo y abre una tienda
+ * de barrio 🏪.»), o null si la entrada no es de esas (una vuelta más en la misma línea). `r`: la entrada del registro, con
+ * la línea nueva en `id` y la que se deja en `de`.
+ */
+export function textoCambioDeLinea(nombre, r) {
+  if (r?.tipo !== 'prestigio' || !existeLinea(r.de) || !existeLinea(r.id)) return null;
+  const antes = datosNegocio({ linea: r.de });
+  const [ahora] = datosNegocio({ linea: r.id }).categorias;
+  const un = r.id === LINEA_COMERCIO ? 'una' : 'un';
+  return `${nombre} cierra su ${antes.categorias[antes.ultimaCategoria].nombre.toLowerCase()} y abre ${un} ${ahora.nombre.toLowerCase()} ${ahora.icono}.`;
 }
 
 /** Estrellas que cuesta subir la mejora permanente `id` desde `nivel` (Infinity si ya está al máximo). */
