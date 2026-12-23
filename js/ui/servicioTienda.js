@@ -109,14 +109,16 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
     const lados = [[cx + f.y, cy + f.x], [cx - f.y, cy - f.x]];
     const delante = [cx + f.x, cy + f.y];
     const libre = ([x, y]) => celdaLibre('sala', x, y);
-    const celdaCajero = [atras, ...lados].find(libre) ?? null;
-    const celdaPago = [delante, ...lados, atras].find((c) => libre(c) && (!celdaCajero || c[0] !== celdaCajero[0] || c[1] !== celdaCajero[1])) ?? null;
+    // Primero la casilla de los clientes (delante, o al lado, o detrás si no hay otra) y luego, de las que queden, la del cajero.
+    const celdaPago = [delante, ...lados, atras].find(libre) ?? null;
+    const otra = (c) => libre(c) && (!celdaPago || c[0] !== celdaPago[0] || c[1] !== celdaPago[1]);
+    const celdaCajero = [atras, ...lados, delante].find(otra) ?? null;
     // La cola: casillas libres por orden de cercanía a la de pago (sin la del cajero).
     const huecos = [];
     if (celdaPago) {
       const { ancho, alto } = zonas0.sala;
       const vistas = new Set([celdaPago[1] * ancho + celdaPago[0]]);
-      if (celdaCajero) vistas.add(celdaCajero[1] * ancho + celdaCajero[0]);
+      if (celdaCajero) vistas.add(celdaCajero[1] * ancho + celdaCajero[0]); // la cola no se mete en el sitio del cajero
       const cola = [celdaPago];
       for (let i = 0; i < cola.length && huecos.length < HUECOS_COLA; i++) {
         const [x, y] = cola[i];
@@ -409,7 +411,7 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
       } else { // ya con su compra, camino de la caja
         c.zona = caminos.puerta.zona; c.x = caminos.puerta.x; c.y = caminos.puerta.y;
         c.parada = c.paradas.length;
-        c.articulos = c.paradas.length;
+        c.articulos = c.paradas.filter((m) => (llenadoActual[m.seccion] ?? 0) > 0.02).length; // solo se lleva lo que había
         irACaja(c);
       }
     }
