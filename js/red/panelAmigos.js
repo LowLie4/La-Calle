@@ -2,9 +2,8 @@
 // app.js atiende los clics y los formularios (data-amigos).
 import { escapar } from '../ui/paneles.js';
 import { BOTS_POR_CALLE } from '../sim/datos/bots.js';
+import { MAX_LOCALES } from '../sim/datos/calle.js';
 import { T } from '../textos.js';
-
-const MAX_LOCALES = BOTS_POR_CALLE + 1; // igual que servidor/sync.js
 
 /**
  * Petición al servidor para abrir una calle a partir de los campos del formulario. La casilla «Permitir sabotajes» sale
@@ -72,7 +71,7 @@ export function renderAmigos(info) {
       </li>`).join('');
   const nombreLocal = escapar(info.nombreLocal ?? '');
   const opcionesBots = Array.from({ length: BOTS_POR_CALLE + 1 }, (_, n) =>
-    `<option value="${n}"${n === BOTS_POR_CALLE ? ' selected' : ''}>${n}${n === BOTS_POR_CALLE ? ' (calle llena)' : n === 0 ? ' (solo amigos)' : ''}</option>`).join('');
+    `<option value="${n}"${n === BOTS_POR_CALLE ? ' selected' : ''}>${n}${n === BOTS_POR_CALLE ? ' (los de siempre)' : n === 0 ? ' (solo amigos)' : ''}</option>`).join('');
   return `${prueba}${avisoInvitacion}${avisos}
     <dl class="datos"><dt>Cuenta</dt><dd>${escapar(info.sesion.nombre)}</dd></dl>
     ${enCalle}
@@ -88,8 +87,8 @@ export function renderAmigos(info) {
         <small>${T.sabotaje.regla.casillaAyuda}</small></label>
       <button class="boton" type="submit" ${info.ocupado ? 'disabled' : ''}>Crear la calle</button>
     </form>
-    <p class="nota">Una calle tiene sitio para ${MAX_LOCALES} locales. Con menos vecinos automáticos quedan sitios libres:
-      la calle crece con cada amigo que llega. Con la calle llena, el amigo nuevo se queda el local de un vecino automático.</p>
+    <p class="nota">Una calle tiene sitio para ${MAX_LOCALES} locales: el tuyo, los vecinos automáticos que elijas y los de tus amigos.
+      La calle crece con cada amigo que llega. Con la calle llena, el amigo nuevo se queda el local de un vecino automático.</p>
     <h4 class="seccion">Unirte con un código</h4>
     <form class="formulario" data-amigos="unirse">
       <label>Código <input name="codigo" required maxlength="6" autocapitalize="characters" placeholder="ABC234" value="${invitacion}"></label>

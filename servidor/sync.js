@@ -26,6 +26,7 @@ import { crearLocal } from '../js/sim/local.js';
 import { avanzarCalle, marcarPresencia } from '../js/sim/sinConexion.js';
 import { intervaloDesdeMs } from '../js/sim/tiempo.js';
 import { BOTS_POR_CALLE } from '../js/sim/datos/bots.js';
+import { MAX_LOCALES } from '../js/sim/datos/calle.js';
 import { anotar, crearBots, MAX_REGISTRO } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
 import { limpiarMensaje } from './textoMensaje.js';
@@ -33,14 +34,14 @@ import { prestigioInicial } from '../js/sim/datos/prestigio.js';
 import { estrenarSabotajes, vistaParaVecino } from '../js/sim/sabotajes.js';
 
 export const MAX_ACCIONES = 60; // por llamada
-export const PRESUPUESTO_INTERVALOS = 6000; // intervalos simulados como mucho por llamada (≈0,3 s de CPU con la calle llena)
+export const PRESUPUESTO_INTERVALOS = 6000; // intervalos simulados como mucho por llamada, en una calle de hasta 6 locales (presupuestoDe)
 const INTENTOS = 6; // reintentos si otro jugador guarda la calle a la vez
-// Límite de jugadores: una calle tiene como mucho MAX_LOCALES locales (los mismos que una calle de solitario).
+// Límite de jugadores: una calle tiene como mucho MAX_LOCALES locales (js/sim/datos/calle.js), más que una de solitario.
 // Al crearla se eligen cuántos vecinos automáticos lleva (de 0 a BOTS_POR_CALLE); la calle empieza con esos
 // locales y crece hasta MAX_LOCALES con cada amigo que se une. Con la calle llena, el amigo nuevo ocupa el
 // hueco de un vecino automático. Así no hacen falta locales «vacíos» en la simulación: cada local trae sus
 // propios paseantes, y una calle corta está igual de equilibrada que una larga.
-export const MAX_LOCALES = BOTS_POR_CALLE + 1;
+export { MAX_LOCALES };
 // Chat de calle: no forma parte del estado de la partida ni de la simulación; son operaciones aparte de `sync`.
 export const ESPERA_MENSAJE_MS = 1000; // un mensaje por segundo y usuario como mucho
 export const MAX_HISTORIAL = 100; // mensajes que devuelve listarMensajes como mucho (los últimos)
@@ -73,6 +74,15 @@ function nombreValido(nombre, max = 32) {
 // avanzarCalle (js/sim/sinConexion.js) avanza la calle hasta un intervalo con un presupuesto de intervalos
 // simulados; si todos los locales de personas están cerrados, la calle duerme. El navegador usa la misma función.
 export { avanzarCalle };
+
+/**
+ * Presupuesto de una llamada. Simular cuesta en proporción a los locales, así que una calle más larga que la de siempre avanza
+ * menos por llamada y gasta la misma CPU (con «pendiente», el navegador vuelve a llamar hasta ponerse al día).
+ */
+export function presupuestoDe(estado) {
+  const deSiempre = BOTS_POR_CALLE + 1;
+  return { restante: Math.floor((PRESUPUESTO_INTERVALOS * deSiempre) / Math.max(deSiempre, estado.locales.length)) };
+}
 
 /** Comprueba la forma de la lista de acciones que manda el navegador. */
 export function validarAcciones(acciones) {
@@ -260,11 +270,11 @@ async function sincronizar(almacen, usuario, { calle, acciones = [], presente = 
     if (!leido) throw new ErrorServidor(404, 'Esa calle ya no existe.');
     let estado = actualizar(structuredClone(leido.estado));
     if (!estado.locales[m.indice] || estado.locales[m.indice].bot) {
-      estado = avanzarCalle(estado, ahora, { restante: PRESUPUESTO_INTERVALOS }).estado;
+      estado = avanzarCalle(estado, ahora, presupuestoDe(estado)).estado;
       abrirLocalSiHaceFalta(estado, m.indice, nombreNuevo);
     }
     // presente: false solo si el navegador dice que tiene el juego oculto (cualquier otro valor cuenta como sí).
-    const r = procesar(estado, m.indice, lista, ahora, { restante: PRESUPUESTO_INTERVALOS }, { presente: presente !== false });
+    const r = procesar(estado, m.indice, lista, ahora, presupuestoDe(estado), { presente: presente !== false });
     if (await almacen.guardarEstado(calle, r.estado, leido.version)) {
       const registro = [
         ...r.aceptadas.map((n) => ({ ...lista[n], aceptada: true, motivo: null })),

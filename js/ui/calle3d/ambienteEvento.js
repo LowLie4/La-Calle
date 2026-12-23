@@ -12,6 +12,7 @@ const LARGO_GOTA = 0.45;
 const CAJA = { ancho: 34, alto: 11, z0: -1, z1: 12 }; // volumen con lluvia alrededor del centro de la vista
 const SEPARACION_GUIRNALDAS = 7;
 const GUIRNALDAS = 5;
+const GUIRNALDAS_LEJOS = 2; // más, a los lados, cuando la cámara se aleja más que en una calle de seis locales
 const COLORES_BANDERINES = {
   fiesta: ['#e94f37', '#f6c23e', '#3f88c5', '#44bba4', '#f08ac0', '#ffffff'],
   futbol: ['#2e8b57', '#ffffff', '#2e8b57', '#ffffff', '#d9342b', '#ffffff'],
@@ -22,7 +23,8 @@ const SOL_CALOR = new THREE.Color('#ffb25e');
 
 /**
  * escena: la escena de three.js; zFondo y zFrente: de dónde a dónde cruzan las guirnaldas (las dos aceras).
- * Devuelve { actualizar(evento, dt, centroX, luces), info() }; luces = { hemi, sol, renderer, noche (0–1) } (tras iluminar()).
+ * Devuelve { actualizar(evento, dt, centroX, luces), info() }; luces = { hemi, sol, renderer, noche (0–1), lejania (1 o más: factorLejania, disposicion.js) }
+ * (tras iluminar()).
  */
 export function crearAmbienteEvento(escena, { zFondo = 0.2, zFrente = 8.4, altura = 3.1 } = {}) {
   // ---------- Lluvia ----------
@@ -37,9 +39,10 @@ export function crearAmbienteEvento(escena, { zFondo = 0.2, zFrente = 8.4, altur
   lluvia.renderOrder = 2;
   escena.add(lluvia);
   let lluviaLista = false;
+  let anchoLluvia = CAJA.ancho;
 
   function colocarGota(i, cx, y) {
-    const x = cx + (Math.random() - 0.5) * CAJA.ancho;
+    const x = cx + (Math.random() - 0.5) * anchoLluvia;
     const z = CAJA.z0 + Math.random() * (CAJA.z1 - CAJA.z0);
     const o = i * 6;
     posiciones[o] = x; posiciones[o + 1] = y; posiciones[o + 2] = z;
@@ -60,7 +63,7 @@ export function crearAmbienteEvento(escena, { zFondo = 0.2, zFrente = 8.4, altur
       posiciones[o] -= dy * 0.12;
       posiciones[o + 3] -= dy * 0.12;
       // Al tocar el suelo o salirse de la vista (la cámara se ha movido), vuelve a caer desde arriba.
-      if (posiciones[o + 1] < 0 || Math.abs(posiciones[o] - cx) > CAJA.ancho / 2) colocarGota(i, cx, CAJA.alto * (0.6 + 0.4 * Math.random()));
+      if (posiciones[o + 1] < 0 || Math.abs(posiciones[o] - cx) > anchoLluvia / 2) colocarGota(i, cx, CAJA.alto * (0.6 + 0.4 * Math.random()));
     }
     geoLluvia.attributes.position.needsUpdate = true;
   }
@@ -103,28 +106,34 @@ export function crearAmbienteEvento(escena, { zFondo = 0.2, zFrente = 8.4, altur
     juegoActual = juego;
     geometrias[juego] ??= geometriaBanderines(COLORES_BANDERINES[juego]);
     guirnaldas.clear();
-    for (let k = 0; k < GUIRNALDAS; k++) {
+    for (let k = 0; k < GUIRNALDAS + GUIRNALDAS_LEJOS; k++) {
       const g = new THREE.Group();
       g.add(new THREE.Mesh(geometrias[juego].banderines, matBanderines), new THREE.Line(geometrias[juego].cuerda, matCuerda));
       guirnaldas.add(g);
     }
   }
 
-  function colocarGuirnaldas(cx) {
+  function colocarGuirnaldas(cx, lejania) {
     const base = Math.round(cx / SEPARACION_GUIRNALDAS) * SEPARACION_GUIRNALDAS;
-    guirnaldas.children.forEach((g, k) => { g.position.x = base + (k - (GUIRNALDAS - 1) / 2) * SEPARACION_GUIRNALDAS + 1.3; });
+    guirnaldas.children.forEach((g, k) => {
+      const lado = (GUIRNALDAS + 1) / 2; // las dos de más van a los extremos
+      const sitio = k < GUIRNALDAS ? k - (GUIRNALDAS - 1) / 2 : k === GUIRNALDAS ? -lado : lado;
+      g.position.x = base + sitio * SEPARACION_GUIRNALDAS + 1.3;
+      g.visible = k < GUIRNALDAS || lejania > 1;
+    });
   }
 
   // ---------- Cada fotograma ----------
   let eventoActual = null;
-  function actualizar(evento, dt, centroX, { hemi, sol, renderer, noche = 0 } = {}) {
+  function actualizar(evento, dt, centroX, { hemi, sol, renderer, noche = 0, lejania = 1 } = {}) {
     eventoActual = evento ?? null;
     const llueve = evento === 'lluvia';
     lluvia.visible = llueve;
+    anchoLluvia = CAJA.ancho * lejania;
     if (llueve) moverLluvia(dt, centroX);
     const juego = COLORES_BANDERINES[evento] ? evento : null;
     guirnaldas.visible = Boolean(juego);
-    if (juego) { prepararGuirnaldas(juego); colocarGuirnaldas(centroX); }
+    if (juego) { prepararGuirnaldas(juego); colocarGuirnaldas(centroX, lejania); }
 
     // Luz y cielo (después de iluminar(), que los pone cada fotograma según la hora).
     if (llueve) {
@@ -142,7 +151,7 @@ export function crearAmbienteEvento(escena, { zFondo = 0.2, zFrente = 8.4, altur
   }
 
   function info() {
-    return { evento: eventoActual, lluvia: lluvia.visible ? GOTAS : 0, guirnaldas: guirnaldas.visible ? guirnaldas.children.length : 0 };
+    return { evento: eventoActual, lluvia: lluvia.visible ? GOTAS : 0, guirnaldas: guirnaldas.visible ? guirnaldas.children.filter((g) => g.visible).length : 0 };
   }
 
   return { actualizar, info };
