@@ -1,7 +1,19 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.39.4';
+export const VERSION = '0.40.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.40.1',
+    fecha: '2026-12-23',
+    cambios: [
+      'Retos de calle: en una calle con dos personas o más, cada semana (de lunes a lunes) hay un objetivo común. Son doce: clientes, dinero cobrado, desayunos, cenas, reseñas buenas, misiones diarias, minijuegos de ayuda… La tarjeta de la pestaña Calle enseña lo que lleváis entre todos, lo que ha puesto cada uno y lo que queda.',
+      'A cada persona se le pide según su local, así que un bar pequeño puede ir por delante de un restaurante grande. Los comercios también suman; los vecinos automáticos, no.',
+      'Si lo conseguís, la calle está dos días reales en fiestas: un 5 % más de gente para todos y guirnaldas en la calle en 3D. Quien más se pasa de su parte es el «Alma de la calle» hasta el final de la semana siguiente, con su estatua dorada delante del local.',
+      'Si no llegáis no se pierde nada, y el lunes hay otro. El anfitrión puede apagarlos en «Reglas de la calle».',
+      'Modo desarrollador: sección «Retos de calle» para probar cada uno sin reunir a los amigos.',
+      'En solitario no cambia nada. Hay que volver a desplegar la función de Supabase para que haya retos. Sin cambios en la base de datos ni en las partidas guardadas.',
+    ],
+  },
   {
     version: '0.39.4',
     fecha: '2026-12-23',

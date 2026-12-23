@@ -357,6 +357,7 @@ y pide contraseña.
     mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas. Hay también un botón por cada
     minijuego de arreglo (los diez sabotajes) para probarlos sin sabotaje. Para ver cada efecto en 3D, recíbelo desde aquí. Y los diálogos
     de sabotear y de «Buen vecino» con una vecina ficticia.
+  - 🎯 *Retos de calle*: empieza cualquiera de los doce de cero, casi conseguido, conseguido o fallado; si hace falta, añade una vecina de prueba.
   - 🧑‍🤝‍🧑 *Clientes y estadísticas*: llena las colas y muestra en una tabla de solo lectura la fama, el ambiente, la
     capacidad y su cuello de botella, la cola, la espera, los ingresos del día y más.
   - 💾 *Partida de pruebas*: exportar e importar como texto, copiar tu partida real a la de pruebas y borrarla (con
@@ -421,6 +422,11 @@ y pide contraseña.
   ese sitio lo puede ocupar otra persona: con la calle llena, la siguiente que se una. Quien sale vuelve a su partida en solitario y puede unirse otra vez con el código,
   desde cero. El anfitrión no puede salir sin ceder antes el puesto. Hace falta desplegar la función `sync` de la 0.39.2
   ([`docs/supabase.md`](docs/supabase.md)).
+- **Retos de calle (0.40.1):** con dos personas o más, cada semana real (de lunes a lunes) la calle tiene un objetivo común, de un catálogo de
+  doce. En la pestaña Calle se ve lo que lleváis entre todos, lo que ha puesto cada uno y lo que queda. Si se consigue, dos días reales
+  con un 5 % más de gente para toda la calle y guirnaldas en 3D, y una estatua para el «Alma de la calle», quien más se pasó de su parte.
+  Si no, no se pierde nada. El anfitrión puede apagarlos en «Reglas de la calle». Hace falta desplegar la función `sync` de la 0.40.1; no hay
+  migraciones. Diseño y cifras, en [`docs/retos-de-calle.md`](docs/retos-de-calle.md).
 - En cada calle llevas un restaurante nuevo; tu partida en solitario se queda como está y puedes volver a ella.
 - Tu navegador va por delante (las compras se ven al momento) y manda cada cambio con la hora en que lo hiciste.
   El servidor lo rehace con la misma simulación: si algo no cuadra (dinero inventado, una compra imposible),
@@ -677,6 +683,8 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
     `local.sabotajes` y `local.defensas`, v13): reglas, efectos, precios y lo que se oculta a los demás (`vistaParaVecino`).
   - `vecinos.js` y `datos/vecinos.js`: acciones de buen vecino (recomendar y alianza; echar una mano está en `sabotajes.js`). Estado opcional
     `barrio.alianzas` y `local.vecindad`, sin subir la versión.
+  - `retos.js` y `datos/retos.js`: los retos de calle de cada semana (estado opcional `barrio.retos` y `local.retos`, sin subir la versión). Sus textos,
+    en `js/ui/textosRetos.js`; la estatua, en `js/ui/calle3d/capaRetos.js`; pruebas en `tests/retosDeCalle.test.js`.
   - `datos/calle.js`: cuántos locales caben en una calle con amigos (`MAX_LOCALES`), para el servidor y la interfaz.
   - `expulsion.js`: quitar a alguien de una calle o salir de ella (su local pasa a ser un vecino automático) y quién es el anfitrión (`esAnfitrion`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
@@ -746,7 +754,7 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 40 escenarios (con y sin vecinos, la carrera entera con
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 49 escenarios (con y sin vecinos, la carrera entera con
 prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 
@@ -754,7 +762,7 @@ versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes d
 mkdir -p /tmp/base && git archive origin/main js servidor herramientas package.json | tar -x -C /tmp/base
 node herramientas/huella-motor.mjs /tmp/base > /tmp/antes.txt
 node herramientas/huella-motor.mjs > /tmp/despues.txt
-diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código anterior, los `sabotajes-*`, los `vecinos-*` y los `comercio-*` salen «no aplicable»)
+diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código anterior, los `sabotajes-*`, los `vecinos-*`, los `comercio-*` y los `reto-*` salen «no aplicable»)
 ```
 
 ## Próximas fases

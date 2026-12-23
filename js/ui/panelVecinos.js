@@ -19,6 +19,7 @@ import { formatearMonedas } from '../formato.js';
 import { vecinoDePrueba } from '../dev/herramientas.js';
 import { datosUi, duracionReal } from './textosSabotajes.js';
 import { avisosDeAnfitrion } from './textosAnfitrion.js';
+import { avisosDeRetos } from './textosRetos.js';
 import {
   vecinoValido, relacionCon, explicarMotivoVecino, MOTIVOS_VECINOS, textoHecho, avisosDeVecinos, compararCartas,
 } from './textosVecinos.js';
@@ -341,7 +342,7 @@ export function crearPanelVecinos(ctx) {
     estadoRevisado = e;
     const primera = avisados === null && (avisados = leerAvisados()) === null;
     if (primera) avisados = new Set();
-    const nuevos = [...avisosDeVecinos(e), ...avisosDeAnfitrion(e)].filter((a) => !avisados.has(a.clave));
+    const nuevos = [...avisosDeVecinos(e), ...avisosDeAnfitrion(e), ...(red().retosConfirmados ? avisosDeRetos(e) : [])].filter((a) => !avisados.has(a.clave));
     if (!nuevos.length) return;
     for (const a of nuevos) {
       avisados.add(a.clave);

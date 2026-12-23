@@ -1155,6 +1155,27 @@ body.modo-dev #tutorial { display: none !important; } /* la partida de pruebas n
 .regla-interruptor[aria-checked="true"] .interruptor-pista span { left: 1.35rem; }
 .regla-interruptor:disabled { opacity: 0.7; }
 .regla-calle + .regla-calle { margin-top: 0.5rem; }
+
+/* Pestaña Calle → Reto de la semana (js/ui/paneles.js, seccionReto; docs/retos-de-calle.md) */
+.reto-calle { display: flex; flex-direction: column; gap: 0.4rem; }
+.reto-calle .nota, .reto-calle p { margin: 0; }
+.reto-tarjeta { display: flex; flex-direction: column; gap: 0.4rem; background: linear-gradient(#fffaf0, #fff1dc); border: 2px solid #f0c98e; border-radius: 16px; padding: 0.6rem 0.7rem; }
+.reto-tarjeta.hecho { background: linear-gradient(#fbfdf3, #eef4da); border-color: #b9c78a; }
+.reto-tarjeta h3 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.reto-tarjeta .subseccion { margin: 0.2rem 0 0; }
+.reto-tarjeta .barra-nivel { max-width: none; }
+.reto-total { gap: 0.6rem; }
+.reto-total .barra-nivel { height: 0.9rem; }
+.reto-tarjeta.hecho .reto-total .barra-nivel span { background: linear-gradient(90deg, var(--oliva-claro), var(--oliva)); }
+.reto-cifras { font-variant-numeric: tabular-nums; }
+.reto-aportes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.reto-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.6rem; align-items: center; background: #fff; border: 2px solid var(--borde); border-radius: 12px; padding: 0.35rem 0.6rem; }
+.reto-fila.tuyo { border-color: var(--terracota); }
+.reto-quien { overflow-wrap: anywhere; }
+.reto-cantidad { font-weight: 600; font-variant-numeric: tabular-nums; }
+.reto-fila small { color: var(--gris); font-variant-numeric: tabular-nums; }
+.reto-calle p.reto-premio, .reto-calle p.reto-alma { padding: 0.45rem 0.7rem; border-radius: 12px; background: #fff3cf; border: 2px solid #ecd28a; font-weight: 600; }
+.etiqueta.alma-calle { background: linear-gradient(#ffe9a0, #f2b632); color: #4a2f04; }
 .regla-ceder { min-height: 2.75rem; align-self: flex-start; }
 .casilla-regla { display: grid; gap: 0.2rem; font-size: 0.92rem; }
 .casilla-regla input[type="checkbox"] { padding: 0; border: 0; width: 1.3rem; height: 1.3rem; accent-color: var(--terracota); vertical-align: middle; margin-right: 0.4rem; }
