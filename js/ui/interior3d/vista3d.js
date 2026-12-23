@@ -1007,6 +1007,11 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       case 'frescos':
         if (['expositor_fresco', 'puesto_fruta'].some((t) => puntoDeMueble(t, 1.5, v))) return;
         break;
+      case 'entrada': { // carritos (C6b): sobre la puerta de la tienda, donde se aparcan
+        const puerta = reservadas(zonasActuales).sala.find((r) => r.tipo === 'puerta');
+        if (puerta) { v.set(puerta.x + 0.5, 1.4, origen.sala + sala.alto - 0.4); return; }
+        break;
+      }
       case 'fogon':
         if (puntoDeMueble('fogon', 1.7, v) || puntoDeMueble('paellera', 1.7, v)) return;
         break;
