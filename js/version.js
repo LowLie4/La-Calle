@@ -1,7 +1,17 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.39.0';
+export const VERSION = '0.39.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.39.1',
+    fecha: '2026-12-23',
+    cambios: [
+      'Los 29 muebles de decoración que solo tenían un emoji en el catálogo ya tienen su foto (estatua, trofeos, lámpara de cristal, fuente, piano de cola, cuadro, chimenea, acuario, bonsái, pérgola…).',
+      'Arreglo: la vitrina de trofeos y la estantería de vinos eran un bloque macizo y se veían como una caja oscura, con los trofeos y las botellas escondidos dentro de la madera. Ahora son un armazón abierto y se ve lo que guardan.',
+      'Los 16 muebles propios del comercio (estanterías, neveras, cajas, puestos de fruta y ropa, cámara fría…) también tienen su foto en el catálogo de la tienda.',
+      'La herramienta de miniaturas solo hace las que faltan (con --todas rehace todas) y ya incluye los muebles del comercio.',
+    ],
+  },
   {
     version: '0.39.0',
     fecha: '2026-12-23',

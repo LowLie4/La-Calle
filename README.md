@@ -83,8 +83,8 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   farolillos, reloj de pared, jardinera, espejo, cortinas, guirnalda), medios (🪙 85–300: banco con cojines, biombo,
   tocadiscos, lámpara colgante, mural, estufa de terraza, estantería de vinos, barra de neón, chimenea, acuario) y caros
   (🪙 400–1.200: bonsái, fuente pequeña, parasol de lujo, jardín zen, pérgola, escultura moderna). Se ven en los filtros
-  Decoración y Terraza de la Tienda, con su etiqueta de estilo y, mientras no haya miniaturas
-  (`node herramientas/miniaturas.mjs`), con su icono en vez de foto.
+  Decoración y Terraza de la Tienda, con su etiqueta de estilo y su foto (`node herramientas/miniaturas.mjs`; si a un objeto
+  nuevo aún le falta, se enseña su icono).
   - **Estilo**: cada objeto nuevo lleva `estilos` (1–2 de `taberna`, `moderno`, `rustico` y `japones`, o `[]` si es neutro).
     Si el estilo del local es uno de ellos, su ambiente sube un 25 % (`BONO_ESTILO`; se suma en `analizarPlano`, y la
     huella de su caché incluye el estilo). Los objetos de antes no tienen el campo y no reciben bono.
@@ -620,7 +620,7 @@ npm run navegador:movil          # solo la parte móvil (pantalla táctil emulad
 npm run navegador:pwa            # solo la PWA (build en /La-Calle/, service worker, sin conexión, aviso de versión nueva, instalar); ambas van en npm run navegador
 npm run probar-bd                # migraciones, permisos y servidor contra un Postgres en Docker
 npm run preparar-funcion         # copia js/sim y servidor/ junto a la función Edge antes de desplegarla
-node herramientas/miniaturas.mjs # vuelve a sacar las fotos del catálogo (public/miniaturas/) de los modelos 3D
+node herramientas/miniaturas.mjs # saca las fotos que faltan del catálogo (public/miniaturas/) de los modelos 3D (--todas: rehace todas)
 npm run build                    # web estática en dist/
 node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato durante 60 días, para ver el ritmo
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
