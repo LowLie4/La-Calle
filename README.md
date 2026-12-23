@@ -259,9 +259,12 @@ accesible; las pulsables miden 44 px en táctil); la opción elegida lleva ✔. 
 
 Cuando cumples las misiones del **restaurante de lujo**, la pestaña **Misiones** (sección «Prestigio», siempre visible)
 te deja **abrir un nuevo negocio**: cierras el local y vuelves a empezar en una tienda de barrio, pero te llevas
-**estrellas de prestigio 🌟** para siempre (⭐ sigue siendo la fama). Un diálogo de confirmación dice qué se pierde,
-qué se conserva y cuántas estrellas ganas, y deja elegir el estilo del local nuevo. Al terminar el **supermercado** se prestigia
-igual, y desde entonces se puede elegir cada vez entre restaurante y comercio ([detalle](docs/comercio.md#14-decisiones-tomadas-en-c5)).
+**estrellas de prestigio 🌟** para siempre (⭐ sigue siendo la fama). El botón dice adónde vas («Cerrar el restaurante y abrir una tienda»)
+y abre la pantalla **«Próxima apertura»**: qué se pierde, qué se conserva, cuántas estrellas ganas hoy y esperando 4, 8 o 16 días más, y
+el estilo del local nuevo. Al terminar el **supermercado** se prestigia igual, y desde entonces la misma pantalla deja **elegir cada vez** entre
+«Volver a la hostelería» y «Otra vuelta al comercio» (con la otra línea marcada), con el teclado y con el dedo
+([detalle](docs/comercio.md#14-decisiones-tomadas-en-c5)). Los nombres de las mejoras permanentes se adaptan a la línea (en una tienda,
+«Propinas» es «Clientes generosos»).
 
 - **Se pierde todo lo del local** (dinero, mejoras, muebles, recetas, precios, fama, récords y estadísticas, como al
   traspasar) y **se conserva lo de la persona**: nombre, aspecto, misiones diarias y racha, minijuegos de hoy, presencia
@@ -548,8 +551,9 @@ en pantallas estrechas (cada prueba suelta pasó por separado).
 La segunda línea de negocio: **tienda de barrio → mercadillo → tienda grande → supermercado**. Diseño, cifras y plan por fases en
 [`docs/comercio.md`](docs/comercio.md).
 
-**Estado: fases C2 a C4 (simulación, interfaz y 3D), versión 0.38.0. Sin publicar todavía**: se llega al prestigiar desde el restaurante de lujo, pero falta conectar la pantalla de paso. Para probarlo, el
-[modo desarrollador](#modo-desarrollador) (Panel → «Ir a un local» → Comercio), en su partida de pruebas.
+**Estado: fases C1 a C6 hechas (simulación, interfaz, 3D, puerta de entrada, vecinos y minijuegos), versión 0.39.0.** Se llega al comercio
+jugando: al prestigiar desde el restaurante de lujo. Lo que queda son ideas (ver la [sección 14.6](docs/comercio.md#146-la-puerta-en-la-interfaz-c5-0390)).
+Para probar cualquier parte sin jugar la carrera entera, el [modo desarrollador](#modo-desarrollador) (Panel → «Ir a un local» → Comercio).
 
 - **Cómo funciona:** el camión llena la trastienda a las 6:00, los reponedores pasan el género a las estanterías, los clientes se
   llevan una cesta y las cajas cobran. Si falta género, la cesta se queda a medias y lo cuentan. Hay 6 secciones, 24 productos,
@@ -575,8 +579,8 @@ cambia (se comprobó que sus pestañas, filtros, reseñas y eventos salen idént
   próximo camión y qué parte de lo que buscaban han encontrado los clientes.
 - **Opiniones y eventos**: reseñas con su tono (20 frases por causa y 5 por sección) y los eventos de calle con su versión de tienda.
 - **Calle**: las tiendas llevan su etiqueta de línea; sin bromas ni buen vecino con ellas. **Tutorial** de la primera tienda en cuatro
-  pasos y **pantalla del paso** de un negocio a otro («Próxima apertura»), esta última solo visible desde el modo desarrollador
-  (Panel → Prestigio) hasta que C5 la conecte.
+  pasos y **pantalla del paso** de un negocio a otro («Próxima apertura»), que desde la 0.39.0 abre el botón de prestigio de la pestaña
+  Misiones (y, en modo prueba, el Panel → Prestigio del modo desarrollador).
 - Código: `js/ui/negocio.js` (textos por línea), `escena.js` (`escenaDe`), `modeloComercio.js` (datos de las pestañas),
   `pasoALinea.js` y `T.negocio.<línea>` en `js/textos.js`. Decisiones en la [sección 12](docs/comercio.md#12-decisiones-tomadas-en-c3).
 
@@ -588,9 +592,10 @@ baja, un tercio del género y 12 clientes como mucho. La 2D no se amplía. Modo 
 y ver los cuatro ambientes. Código: `servicioTienda.js`, `caminos.js` (compartido con el restaurante), `interior3d/modelosComercio.js` y
 `ambienteComercio.js`. Decisiones y medidas en la [sección 13](docs/comercio.md#13-decisiones-tomadas-en-c4).
 
-**La puerta de entrada** (fase C5, 0.35.0): al prestigiar desde el lujo se abre una tienda de barrio. Está en la simulación y en el
-servidor; **falta** conectar la pantalla de paso y la elección de línea. Decisiones y medidas en la
-[sección 14](docs/comercio.md#14-decisiones-tomadas-en-c5).
+**La puerta de entrada** (fase C5, 0.35.0 la simulación y el servidor, 0.39.0 la interfaz): al prestigiar desde el lujo se abre una tienda
+de barrio, con la pantalla de paso, la elección de línea al terminar el comercio, las franjas del reloj de tienda (🛒 Mediodía), el
+icono de línea en las novedades de los amigos y los textos con el artículo bien. **Desplegar la función de Supabase antes que la web.**
+Decisiones y medidas en la [sección 14](docs/comercio.md#14-decisiones-tomadas-en-c5).
 
 ## Desarrollo
 

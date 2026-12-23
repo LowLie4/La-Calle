@@ -6,14 +6,13 @@ import { ponerseAlDia, factorAusencia, GRACIA_INTERVALOS } from '../sim/sinConex
 import { estadisticasLocal } from '../sim/local.js';
 import { datosNegocio } from '../sim/datos/negocios.js';
 import { progresoMisiones, motivoNoSubir } from '../sim/misiones.js';
-import { motivoNoPrestigiar, estrellasPorPrestigio, destinoPrestigio } from '../sim/prestigio.js';
-import { MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio } from '../sim/datos/prestigio.js';
+import { motivoNoPrestigiar, destinoPrestigio } from '../sim/prestigio.js';
+import { MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio, textosMejoraPrestigio } from '../sim/datos/prestigio.js';
 import { diariaPorReclamar, textoDiaria, premioDiaria } from '../sim/diarias.js';
 import { momentosDestacados, cambiosClasificacion } from './resumenAusencia.js';
 import { tarjetaEvento, textoInicioDia } from './textosEventos.js';
 import { curvaEnMinuto } from '../sim/intervalo.js';
-import { MEJORAS, ESTILOS } from '../sim/datos/mejoras.js';
-import { PERFILES } from '../sim/datos/perfiles.js';
+import { MEJORAS } from '../sim/datos/mejoras.js';
 import { PLATOS } from '../sim/datos/platos.js';
 import { OBJETOS, nivelObjeto } from '../sim/datos/objetos.js';
 import { opcionDe, MAPA_ICONOS_LOGO } from '../sim/datos/apariencia.js';
@@ -30,7 +29,7 @@ import { T, textoDuracion } from '../textos.js';
 import { VERSION } from '../version.js';
 import { sonido } from './sonido.js';
 import {
-  PESTANAS, TECLAS_PESTANAS, pestanaDeTecla, iconoDePestana, nombrePestana, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, escapar,
+  PESTANAS, TECLAS_PESTANAS, pestanaDeTecla, iconoDePestana, nombrePestana, FILTRO_TIENDA_INICIAL, renderPestana, renderPestanas, actualizarBotones, textoNovedad, iconoNovedad, escapar,
   edicionNivelMueble, textoBonoEstilo,
 } from './paneles.js';
 import { notaMedia } from '../sim/resenas.js';
@@ -46,8 +45,8 @@ import { crearChat } from '../red/chat.js';
 import { crearPanelChat } from './panelChat.js';
 import { crearTutorial } from './tutorial.js';
 import { escenaDe, escenaCalleDe } from './escena.js';
-import { abrirPasoALinea } from './pasoALinea.js';
-import { idLinea, textosDe, datosMejora } from './negocio.js';
+import { abrirPasoALinea, accionPrestigio, htmlEstilos, datosEstilos } from './pasoALinea.js';
+import { idLinea, textosDe, datosMejora, nombreFranja, categoriaConArticulo } from './negocio.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
 import { crearControlador } from './minijuegos/controlador.js';
@@ -406,7 +405,7 @@ function contarNovedades() {
   const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad);
   if (!nuevas.length) return;
   ultimaNovedad = nuevas[nuevas.length - 1].intervalo;
-  for (const r of nuevas.filter((x) => x.local !== estado.jugador).slice(-4)) registrar(`🏪 ${textoNovedad(estado, r)}`);
+  for (const r of nuevas.filter((x) => x.local !== estado.jugador).slice(-4)) registrar(`${iconoNovedad(r) || '🏪'} ${textoNovedad(estado, r)}`);
 }
 
 function ponerAlDia(ahora) {
@@ -476,7 +475,7 @@ function actualizarBarra(ahora) {
   const hh = String(Math.floor(min / 60)).padStart(2, '0');
   const mm = String(Math.floor(min % 60)).padStart(2, '0');
   $('reloj').textContent = `Día ${dia} · ${hh}:${mm}`;
-  $('franja').textContent = T.franjas[franjaDeMinuto(Math.floor(min))];
+  $('franja').textContent = nombreFranja(franjaDeMinuto(Math.floor(min)), l); // «🍽️ Comidas» en un restaurante, «🛒 Mediodía» en una tienda
   actualizarEvento();
 }
 
@@ -630,11 +629,10 @@ function mensajeExito(accion, nuevo) {
     }
     case 'prestigiar': {
       const ganadas = l.historial?.at(-1)?.estrellas ?? 0;
-      return T.prestigio.exito(ganadas, datosNegocio(l).categorias[l.categoria ?? 0].nombre.toLowerCase());
+      return T.prestigio.exito(ganadas, categoriaConArticulo(datosNegocio(l).categorias[l.categoria ?? 0]));
     }
     case 'mejorarPrestigio': {
-      const m = MEJORAS_PRESTIGIO[accion.id];
-      return m ? T.prestigio.exitoMejora(m.nombre, nivelPrestigio(l, accion.id)) : null;
+      return MEJORAS_PRESTIGIO[accion.id] ? T.prestigio.exitoMejora(textosMejoraPrestigio(accion.id, idLinea(l)).nombre, nivelPrestigio(l, accion.id)) : null;
     }
     case 'renombrar': return textosDe(l).renombrado(l.nombre);
     case 'reclamarDiaria': return accion.id === 'bonus' ? '🎁 Has cobrado el premio extra de las tres misiones diarias.' : '📅 Has cobrado el premio de una misión diaria.';
@@ -799,38 +797,36 @@ $('traspaso').addEventListener('close', () => {
   $('traspaso').returnValue = '';
 });
 
-/** Opciones de estilo para el local nuevo (traspaso y prestigio), con el de ahora marcado. */
+/** Opciones de estilo para el local nuevo del traspaso, con el de ahora marcado (el del prestigio está en la pantalla de paso). */
 function opcionesEstilo(l) {
-  const gustan = (e) => Object.entries(e.afinidad).filter(([, v]) => v > 1).map(([p]) => PERFILES[p].nombre.toLowerCase()).join(' y ');
-  return `<legend>🎨 Estilo del nuevo local (después ya no se cambia)</legend>`
-    + Object.values(ESTILOS).map((e) => `<label><input type="radio" name="estilo" value="${e.id}"${e.id === l.estilo ? ' checked' : ''}> <b>${e.nombre}</b> <small>gusta más a: ${gustan(e)}</small></label>`).join('');
+  return htmlEstilos(datosEstilos(l, idLinea(l)));
 }
 
-// Prestigio («Abrir un nuevo negocio»): se pide confirmación con un diálogo que dice qué se pierde, qué se conserva y
-// cuántas estrellas ganas, y deja elegir el estilo del nuevo local (como al traspasar).
+// Prestigio («Abrir un nuevo negocio»): la pantalla de «Próxima apertura» (js/ui/pasoALinea.js) dice qué se cierra, qué se abre, qué te
+// llevas y qué dejas atrás, y cuántas estrellas ganas hoy y esperando; deja elegir el estilo del local nuevo y, si ya has terminado
+// el comercio una vez, también la línea del negocio nuevo (solo entonces se manda `linea` en la acción). Al confirmar baja la persiana
+// y se ejecuta `prestigiar`; si se cancela, no pasa nada.
+let pasoAbierto = false;
 function pedirPrestigio() {
+  if (pasoAbierto) return;
   const l = local();
   const motivo = motivoNoPrestigiar(l);
   if (motivo) { avisar(motivo); sonido.efecto('error'); return; }
-  const e = estrellasPorPrestigio(l);
-  const d = destinoPrestigio(l);
-  const destino = datosNegocio(d).categorias[d.categoria];
-  const p = prestigioDe(l);
-  $('prestigio-texto').textContent = `Vas a cerrar «${l.nombre}» (${datosNegocio(l).categorias[l.categoria ?? 0].nombre.toLowerCase()}) y a empezar de nuevo en un ${destino.nombre.toLowerCase()} ${destino.icono}.`;
-  $('prestigio-estrellas').innerHTML = `Ganas <b>🌟 ${e.total}</b> ${e.total === 1 ? 'estrella' : 'estrellas'} de prestigio (tendrás 🌟 ${p.estrellas + e.total} para gastar).`;
-  $('prestigio-detalle').innerHTML = `
-    <li><b>Pierdes todo lo del local:</b> el dinero, los muebles y lo guardado, las mejoras, las recetas, la categoría, las misiones y las estadísticas de este local.</li>
-    <li><b>Conservas lo tuyo:</b> el nombre, el aspecto (paredes, logo, uniformes…), las misiones diarias y la racha, los minijuegos de hoy, tu historial de locales y tus vecinos de la calle.</li>
-    <li><b>Y el prestigio:</b> las estrellas, las mejoras permanentes que ya tienes y lo que desbloquean (decoración exclusiva y opciones del aspecto).</li>
-    <li>Cada negocio nuevo es algo más difícil (todo cuesta un poco más), pero tus mejoras permanentes te ayudan desde el primer día.</li>`;
-  $('prestigio-confirmar').textContent = `Abrir el nuevo negocio (+🌟 ${e.total})`;
-  $('prestigio-estilos').innerHTML = opcionesEstilo(l);
-  $('prestigio').showModal();
+  pasoAbierto = true;
+  try {
+    abrirPasoALinea({
+      origen: l,
+      destino: destinoPrestigio(l), // con elección, sale marcada la otra línea
+      elegir: true,
+      estilo: true,
+      alConfirmar: (elegido) => ejecutar(accionPrestigio(local(), elegido)), // con el local de ahora, no el de cuando se abrió
+      alCerrar: () => { pasoAbierto = false; },
+    });
+  } catch (error) {
+    pasoAbierto = false;
+    throw error;
+  }
 }
-$('prestigio').addEventListener('close', () => {
-  if ($('prestigio').returnValue === 'confirmar') ejecutar({ tipo: 'prestigiar', estilo: $('prestigio').querySelector('input[name="estilo"]:checked')?.value });
-  $('prestigio').returnValue = '';
-});
 $('prestigio-hud').addEventListener('click', () => cambiarPestana('misiones'));
 $('categoria-local').addEventListener('click', () => cambiarPestana('misiones'));
 $('evento-calle').addEventListener('click', () => cambiarPestana('calle'));

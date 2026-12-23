@@ -1298,3 +1298,15 @@ dialog.dialogo-paso { max-width: 38rem; position: relative; overflow: hidden; }
 .dialogo-paso.bajando .paso-persiana { transform: translateY(0); transition: transform 1s ease-in; }
 @media (prefers-reduced-motion: reduce) { .dialogo-paso.bajando .paso-persiana { transition: none; } }
 @media (max-width: 600px) { .dialogo-paso .paso-columnas { grid-template-columns: 1fr; } }
+/* El cuerpo se desplaza (la persiana tapa el diálogo entero): con la elección de línea y el estilo es largo en pantallas bajas. */
+.dialogo-paso .paso-cuerpo { max-height: calc(100dvh - 4.4rem); overflow-y: auto; overscroll-behavior: contain; }
+/* Lo que se elige en la pantalla del paso (línea del negocio nuevo y estilo): mismas filas táctiles que el traspaso. */
+.dialogo-paso .estilos-traspaso { border-color: rgba(0, 0, 0, 0.22); }
+.dialogo-paso .paso-eleccion .nota { margin: 0 0 0.2rem; }
+.dialogo-paso .paso-eleccion label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; min-height: 44px; }
+.dialogo-paso .estilos-traspaso input[type="radio"] { width: 1.3rem; height: 1.3rem; }
+.dialogo-paso .paso-misma { text-align: center; }
+/* El mismo cálculo de «esperando unos días más» en la pestaña Misiones, y el icono de línea en las novedades de la calle. */
+.prestigio-reabrir .paso-espera { margin: 0.2rem 0; padding-left: 1.1rem; font-size: 0.92rem; }
+.prestigio-reabrir .prestigio-destino { margin: 0.3rem 0; }
+.icono-linea { display: inline-block; min-width: 1.2em; text-align: center; }

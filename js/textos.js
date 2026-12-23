@@ -71,7 +71,15 @@ export const T = {
     comoSube: (monedas, siguiente) => `Con 🪙 ${monedas} más de ingresos en este local ganarías 🌟 ${siguiente}.`,
     enElTope: (tope) => `Ya ganarías el máximo de una vuelta (🌟 ${tope}).`,
     explicacion: 'Cuanto más tardes en reabrir, más estrellas, aunque cada una cuesta más que la anterior.',
-    antesDelUltimo: (ultimo) => `Cuando cumplas las misiones del ${ultimo} podrás abrir un nuevo negocio: vuelves a empezar desde un bar, pero con estrellas de prestigio para mejoras que duran para siempre. Cuanto más esperes antes de reabrir, más estrellas.`,
+    // `plan`: lo que podrás hacer (T.prestigio.planes), según adónde te lleve de verdad el prestigio.
+    antesDelUltimo: (ultimo, plan) => `Cuando cumplas las misiones del ${ultimo} podrás ${plan}: vuelves a empezar con estrellas de prestigio para mejoras que duran para siempre. Cuanto más esperes antes de reabrir, más estrellas.`,
+    planes: {
+      cambia: (cierra, abre) => `cerrar ${cierra} y abrir ${abre}`,
+      elige: 'abrir un nuevo negocio y elegir entre volver a la hostelería o dar otra vuelta al comercio',
+    },
+    // En la pestaña Misiones, bajo el botón: adónde lleva ahora (sin elección) o que se elige (con ella).
+    notaDestino: (destino) => `Vas a abrir ${destino}.`,
+    notaElige: 'Al abrir el negocio nuevo eliges si vuelves a la hostelería o das otra vuelta al comercio.',
     enhorabuenaListo: 'Ahora puedes seguir haciendo caja o abrir un nuevo negocio (abajo): cuanto más esperes, más estrellas de prestigio.',
     enhorabuenaFalta: 'Cumple sus misiones y podrás abrir un nuevo negocio con estrellas de prestigio (abajo).',
     tituloArbol: 'Mejoras permanentes',
@@ -89,7 +97,8 @@ export const T = {
     novedad: (nombre, vueltas) => `${nombre} ha abierto un negocio nuevo y vuelve a empezar con estrellas de prestigio${vueltas > 1 ? ` (ya van ${vueltas})` : ''}.`,
     etiquetaCalle: (total, vueltas) => `Prestigio: ${total} estrellas ganadas · ${vueltas} ${vueltas === 1 ? 'negocio nuevo' : 'negocios nuevos'}`,
     hud: (n) => `Estrellas de prestigio para gastar: ${n}. Pulsa para ver el prestigio.`,
-    exito: (n, nombre) => `🌟 ¡Has abierto un negocio nuevo! Ganas ${n} ${n === 1 ? 'estrella' : 'estrellas'} de prestigio y vuelves a empezar en ${nombre}.`,
+    // `destino`: con su artículo («la tienda de barrio», «el bar de barrio»).
+    exito: (n, destino) => `🌟 ¡Has abierto un negocio nuevo! Ganas ${n} ${n === 1 ? 'estrella' : 'estrellas'} de prestigio y vuelves a empezar en ${destino}.`,
     exitoMejora: (nombre, nivel) => `🌟 Mejora permanente: ${nombre} (nivel ${nivel}).`,
     avisoListo: '🌟 ¡Misiones del lujo completas! Ya puedes abrir un nuevo negocio (pestaña Misiones).',
     avisoListoCorto: '🌟 ¡Ya puedes abrir un nuevo negocio!',
@@ -786,6 +795,11 @@ export const T = {
         luces: { nombre: 'Luces', descripcion: 'Guirnaldas y focos: atraen el doble por la noche.' },
       },
       estilos: { taberna: 'De toda la vida', moderno: 'Moderno', rustico: 'Granja', japones: 'Minimalista' },
+      // El reloj de arriba: las mismas franjas de siempre con nombres de tienda (docs/comercio.md, 3.3).
+      franjas: {
+        noche: '🌙 Noche', desayuno: '☕ Primera hora', entrehoras: '🕐 Entre horas',
+        comida: '🛒 Mediodía', merienda: '🌤️ Tarde', cena: '🌆 Última hora',
+      },
       aspecto: {
         campos: { uniformeSala: 'Uniforme de cajero', uniformeCocina: 'Uniforme de reponedor' },
         notaParedes: 'Se ven dentro, en la tienda.',
@@ -921,7 +935,6 @@ export const T = {
       },
       // Prestigio: lo que se lee en un comercio.
       prestigio: {
-        antesDelUltimo: (ultimo) => `Cuando cumplas las misiones del ${ultimo} podrás abrir un nuevo negocio: vuelves a empezar con estrellas de prestigio para mejoras que duran para siempre. Cuanto más esperes antes de reabrir, más estrellas.`,
         avisoListo: '🌟 ¡Misiones del supermercado completas! Ya puedes abrir un nuevo negocio (pestaña Misiones).',
         objetoTienda: 'decoración exclusiva de Muebles',
         opcionAspecto: 'en Muebles → Aspecto',
@@ -983,7 +996,7 @@ export const T = {
     },
     terminado: '¡Tutorial de la tienda completado! Ahora, a llenar esas baldas.',
   },
-  // «Próxima apertura»: el paso de una línea de negocio a otra (js/ui/pasoALinea.js; lo conecta la fase C5).
+  // «Próxima apertura»: el paso de una línea de negocio a otra (js/ui/pasoALinea.js; lo abre pedirPrestigio en js/ui/app.js).
   paso: {
     titulo: (cierra, abre) => `Cerrar ${cierra} y abrir ${abre}`,
     cartel: 'Próxima apertura',
@@ -1032,6 +1045,21 @@ export const T = {
     tope: (n) => `Es el máximo de una vuelta (🌟 ${n}).`,
     uniformes: (de, a) => `Tus uniformes se quedan, pero cambian de oficio: ${de.sala} pasan a ser ${a.sala} y ${de.cocina}, ${a.cocina}.`,
     mismaLinea: 'Es otro negocio de la misma línea: todo lo de arriba, igual.',
+    // La elección de la línea (cuando ya has terminado el comercio una vez) y el estilo del negocio nuevo.
+    eleccion: {
+      leyenda: '¿Qué negocio abres ahora?',
+      nota: 'Puedes volver a la hostelería o dar otra vuelta al comercio: lo que elijas es lo que se abre.',
+      volver: { restaurante: 'Volver a la hostelería', comercio: 'Volver al comercio' },
+      otra: { restaurante: 'Otra vuelta a la hostelería', comercio: 'Otra vuelta al comercio' },
+      detalle: (destino) => `Abres ${destino}`,
+    },
+    estiloLeyenda: '🎨 Estilo del nuevo local (después ya no se cambia)',
+    estiloGusta: (gustan) => `gusta más a: ${gustan}`,
+  },
+  // Género de cada categoría de negocio (para «el bar», «la tienda de barrio»): m = masculino, f = femenino. Sin entrada, masculino.
+  generoCategoria: {
+    bar: 'm', casa_comidas: 'f', marisqueria: 'f', autor: 'f', lujo: 'm',
+    tienda: 'f', mercadillo: 'm', tienda_grande: 'f', supermercado: 'm',
   },
   ausenciaCalle: (n) => (n === 1 ? 'En la calle ha habido 1 novedad.' : `En la calle ha habido ${n} novedades.`),
 };

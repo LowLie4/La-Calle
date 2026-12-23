@@ -60,3 +60,18 @@ export function nombreCausaDe(causa, linea, porDefecto) {
 export function iconoCausaDe(causa, linea, porDefecto) {
   return textosDe(linea).causas?.[causa]?.icono ?? porDefecto;
 }
+
+/** Nombre de una franja del reloj («🍽️ Comidas» en un restaurante, «🛒 Mediodía» en una tienda). */
+export function nombreFranja(franja, localOLinea) {
+  return textosDe(localOLinea).franjas?.[franja] ?? T.franjas[franja];
+}
+
+/**
+ * Una categoría con su artículo: «el bar de barrio», «la tienda de barrio»; con `indefinido`, «un bar de barrio», «una tienda
+ * de barrio». El género sale de T.generoCategoria (sin entrada, masculino).
+ */
+export function categoriaConArticulo(categoria, { indefinido = false } = {}) {
+  const femenino = T.generoCategoria[categoria.id] === 'f';
+  const articulo = indefinido ? (femenino ? 'una' : 'un') : (femenino ? 'la' : 'el');
+  return `${articulo} ${categoria.nombre.toLowerCase()}`;
+}

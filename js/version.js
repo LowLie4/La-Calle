@@ -1,7 +1,18 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.38.0';
+export const VERSION = '0.39.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.39.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'Ya se puede llegar al comercio jugando. Al cumplir las misiones del restaurante de lujo, la pestaña Misiones dice adónde vas («Cerrar el restaurante y abrir una tienda») y el botón abre la pantalla «Próxima apertura»: qué te llevas, qué dejas atrás, las estrellas de prestigio que ganas hoy y las que ganarías esperando 4, 8 o 16 días más. Al confirmar baja la persiana, empiezas en una tienda de barrio y, la primera vez, sale el tutorial de la tienda.',
+      'Al terminar el supermercado, la misma pantalla te deja elegir el negocio nuevo: «Volver a la hostelería» u «Otra vuelta al comercio», con la otra línea marcada. Se maneja con el teclado (Tab y flechas, Esc para cancelar) y con el dedo, y al cambiar de opción se rehace todo lo que depende del negocio que abres. La elección de estilo del local nuevo está ahora en esa pantalla, con las mismas opciones de siempre.',
+      'Textos con el destino real: «vuelves a empezar en la tienda de barrio» (y no «en un bar»), las mejoras de prestigio se llaman como en la línea que juegas (en una tienda, «Clientes generosos» y «Agenda de contactos») y el reloj de una tienda dice «Primera hora», «Mediodía», «Tarde» y «Última hora» en vez de «Comidas» y «Meriendas».',
+      'En las novedades de la calle, cuando un amigo cambia de línea («Marta cierra su restaurante de lujo y abre una tienda de barrio»), el icono de la línea nueva (🛒 o 🍽️) va delante, también en la lista de la pestaña Calle.',
+      'Sin cambios en la simulación ni en el servidor: una partida de restaurante que no prestigia sale exactamente igual. Recuerda desplegar la función de Supabase antes que la web.',
+    ],
+  },
   {
     version: '0.38.0',
     fecha: '2026-12-23',

@@ -15,13 +15,14 @@ import {
   motivoObjetoBloqueado, motivoOpcionBloqueada,
 } from '../sim/acciones.js';
 import {
-  LINEA_COMERCIO, MEJORAS_PRESTIGIO, IDS_MEJORAS_PRESTIGIO, prestigioDe, nivelPrestigio, valorPrestigio, factorCostesPrestigio, TOPE_VUELTA,
+  LINEA_COMERCIO, MEJORAS_PRESTIGIO, IDS_MEJORAS_PRESTIGIO, textosMejoraPrestigio, prestigioDe, nivelPrestigio, valorPrestigio, factorCostesPrestigio, TOPE_VUELTA,
 } from '../sim/datos/prestigio.js';
 import {
   motivoNoPrestigiar, estrellasPorPrestigio, ingresosParaSiguiente, costeMejoraPrestigio, textoCambioDeLinea,
 } from '../sim/prestigio.js';
 import { CATALOGO_APARIENCIA, ICONOS_LOGO, COLORES_DE_LOGO, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../sim/datos/apariencia.js';
 import { aparienciaVisible } from './aspecto.js';
+import { anuncioPrestigio, esperaEstrellas } from './pasoALinea.js';
 import {
   estadisticasLocal, limitesCapacidad, cumpleRequisito, precioReferencia, costePlato, costeInvestigacion, sueldoMejora,
   maxMejora, maxNivelObjeto, FAMA_INICIAL,
@@ -686,6 +687,16 @@ export function textoNovedad(estado, r) {
   return `${nombre} ha hecho cambios.`;
 }
 
+/**
+ * Icono de la línea de negocio que abre un vecino en una novedad de la calle (🛒 si abre una tienda, 🍽️ si vuelve a la
+ * hostelería); vacío si la novedad no cambia de línea. Los datos son los de la entrada del registro (`id`: línea nueva, `de`:
+ * la que deja; en la de los vecinos automáticos que se pasan al comercio, `tipo: 'linea'`).
+ */
+export function iconoNovedad(r) {
+  const cambia = (r?.tipo === 'prestigio' && r.de !== undefined) || r?.tipo === 'linea';
+  return cambia && Object.hasOwn(T.negocio, r.id) ? T.negocio[r.id].icono : '';
+}
+
 function precioMedio(local) {
   const activos = datosNegocio(local).idsProductos.filter((id) => local.platos[id].desbloqueado && local.platos[id].activo);
   if (!activos.length) return 0;
@@ -899,7 +910,7 @@ function panelCalle(estado, elegido, opciones = {}) {
       <span class="total-carrera" title="Ingresos de toda la carrera">🪙 ${formatearMonedas(Math.round(f.total))}</span>
     </li>`).join('');
   const novedades = estado.registro.filter((r) => r.local !== estado.jugador).slice(-10).reverse()
-    .map((r) => `<li>${escapar(textoNovedad(estado, r))}</li>`).join('') || '<li>Todavía nada: la calle acaba de abrir.</li>';
+    .map((r) => `<li>${iconoNovedad(r) ? `<span class="icono-linea" aria-hidden="true">${iconoNovedad(r)}</span> ` : ''}${escapar(textoNovedad(estado, r))}</li>`).join('') || '<li>Todavía nada: la calle acaba de abrir.</li>';
   return `
     <p class="nota">Los clientes eligen entre todos los locales de la calle por precio, calidad, espera, ambiente y fama.
       Lo que gana un local lo pierde otro, pero cada mejora de cualquiera sube la <b>fama del barrio</b> y trae más gente para todos.
@@ -1038,30 +1049,34 @@ function panelMisiones(local, analisis, intervalo = 0) {
 // ---------- Prestigio: «Abrir un nuevo negocio» (js/sim/prestigio.js) ----------
 
 /** Texto de lo que da una mejora permanente con un valor (datos/prestigio.js: valores). */
-export function textoValorPrestigio(id, v) {
+export function textoValorPrestigio(id, v, linea = 'restaurante') {
+  const comercio = linea === LINEA_COMERCIO;
   switch (id) {
-    case 'ahorros': return v ? `+🪙 ${formatearMonedas(v)} al abrir (en un bar; más en las categorías altas)` : 'Sin ahorros';
+    case 'ahorros': return v ? `+🪙 ${formatearMonedas(v)} al abrir (en ${comercio ? 'una tienda de barrio' : 'un bar'}; más en las categorías altas)` : 'Sin ahorros';
     case 'fama_inicial': return `abres con ${formatearEstrellas(FAMA_INICIAL + v / 100)} de fama`;
     case 'propinas': return v ? `+${v} % de lo que cobras` : 'sin propina extra';
     case 'sin_conexion': return `sin ti ganas el ${FACTOR_AUSENCIA + v} %`;
-    case 'proveedores': return v ? `−${v} % en mejoras, muebles, recetas y sueldos` : 'precios de siempre';
+    case 'proveedores': return v ? `−${v} % en mejoras, muebles, ${comercio ? 'proveedores' : 'recetas'} y sueldos` : 'precios de siempre';
     case 'diarias': return v ? `+${v} % de premio en las misiones diarias` : 'premios de siempre';
-    case 'recetario': return v ? `recetas −${v} % y abres con el guiso de lentejas` : 'recetas a precio normal';
+    case 'recetario':
+      if (comercio) return v ? `fichar proveedores −${v} % y abres con el de pasta y arroz` : 'proveedores a precio normal';
+      return v ? `recetas −${v} % y abres con el guiso de lentejas` : 'recetas a precio normal';
     case 'nombre_conocido': return v ? `+${v} % de atractivo de la fachada` : 'atractivo de siempre';
     default: return String(v);
   }
 }
 
 function tarjetaMejoraPrestigio(local, id) {
-  const m = MEJORAS_PRESTIGIO[id];
+  const linea = idLinea(local);
+  const m = { ...MEJORAS_PRESTIGIO[id], ...textosMejoraPrestigio(id, linea) }; // icono, nombre y descripción de la línea del local
   const p = prestigioDe(local);
   const nivel = nivelPrestigio(local, id);
   const alMaximo = nivel >= m.max;
   const coste = costeMejoraPrestigio(id, nivel);
   const puede = !alMaximo && p.estrellas >= coste && !local.bot;
   const pips = Array.from({ length: m.max }, (_, i) => `<span class="pip${i < nivel ? ' lleno' : ''}"></span>`).join('');
-  const ahora = textoValorPrestigio(id, m.valores[nivel]);
-  const siguiente = alMaximo ? '' : ` · ${T.prestigio.siguiente}: ${textoValorPrestigio(id, m.valores[nivel + 1])}`;
+  const ahora = textoValorPrestigio(id, m.valores[nivel], linea);
+  const siguiente = alMaximo ? '' : ` · ${T.prestigio.siguiente}: ${textoValorPrestigio(id, m.valores[nivel + 1], linea)}`;
   // Las estrellas no son dinero: el botón no lleva data-coste (actualizarBotones solo mira las monedas).
   const boton = alMaximo
     ? `<button class="boton comprar maximo" disabled><small>Nivel</small><b>${T.maximo}</b></button>`
@@ -1104,6 +1119,7 @@ function seccionPrestigio(local, analisis) {
   const { categorias, ultimaCategoria } = datosNegocio(local);
   const ultima = categorias[ultimaCategoria];
   const dificultad = factorCostesPrestigio(local) - 100 + valorPrestigio(local, 'proveedores');
+  const anuncio = anuncioPrestigio(local); // adónde lleva (o que se elige) según lo que ya has terminado
   let reabrir;
   if ((local.categoria ?? 0) >= ultimaCategoria) {
     const motivo = motivoNoPrestigiar(local, analisis);
@@ -1111,14 +1127,20 @@ function seccionPrestigio(local, analisis) {
     const falta = ingresosParaSiguiente(local);
     const desglose = T.prestigio.desglose(e.base, Math.floor(e.raiz * 10) / 10, e.fama, e.resenas);
     const comoSube = falta === null ? T.prestigio.enElTope(TOPE_VUELTA) : T.prestigio.comoSube(formatearMonedas(falta), e.total + 1);
+    const espera = esperaEstrellas(local, e.total); // «esperando 4, 8 o 16 días más», con lo que ingresas ahora al día
+    const esperando = espera.length && e.total < TOPE_VUELTA
+      ? `<ul class="paso-espera" aria-label="${T.paso.esperando}">${espera.map((x) => `<li>${escapar(T.paso.esperandoDias(x.dias, x.total, x.extra))}</li>`).join('')}</ul>`
+      : '';
     reabrir = `<div class="prestigio-reabrir">
       <p class="prestigio-ganas" aria-live="polite">${T.prestigio.siReabres(e.total)} <small>${desglose}</small></p>
       <p class="nota">${comoSube} ${T.prestigio.explicacion}</p>
+      ${esperando}
+      <p class="nota prestigio-destino">${escapar(anuncio.nota)}</p>
       <button class="boton comprar traspaso prestigiar" data-accion="prestigiar" ${motivo ? 'disabled' : ''}>
-        <small>${motivo ? escapar(motivo) : T.prestigio.listo}</small><b>🏪 ${T.prestigio.boton}</b></button>
+        <small>${motivo ? escapar(motivo) : T.prestigio.listo}</small><b>🏪 ${escapar(anuncio.boton)}</b></button>
     </div>`;
   } else {
-    reabrir = `<p class="nota">${(esComercio(local) ? T.negocio.comercio.prestigio.antesDelUltimo : T.prestigio.antesDelUltimo)(ultima.nombre.toLowerCase())}</p>`;
+    reabrir = `<p class="nota">${T.prestigio.antesDelUltimo(ultima.nombre.toLowerCase(), anuncio.plan)}</p>`;
   }
   return `<section class="prestigio" aria-label="${T.prestigio.titulo}">
     <h4 class="seccion">🌟 ${T.prestigio.titulo}</h4>

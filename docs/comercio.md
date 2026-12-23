@@ -1,8 +1,9 @@
 # Línea de comercio · Diseño técnico y de juego
 
-Estado: **C1 (0.26.0), C2 (0.30.0), C3 (0.33.0, interfaz) y C4 (0.38.0, 3D y sonido) hechas**: la simulación del comercio está completa y equilibrada y sus
-pestañas ya hablan de tienda (sección 12) y se ve y suena en 3D (sección 13), y desde la C5 (0.35.0, sección 14) se llega al prestigiar; falta conectar la pantalla de paso. Los vecinos comerciantes
-(0.36.0, sección 15) y los minijuegos (0.37.0, sección 16) también están. En lo que C2 se aparta del diseño, las tablas ya llevan el valor definitivo y el porqué está en la
+Estado: **C1 a C6 hechas (0.39.0)**: la simulación del comercio está completa y equilibrada (C1 0.26.0, C2 0.30.0), sus pestañas hablan de tienda
+(C3, 0.33.0, sección 12), se ve y suena en 3D (C4, 0.38.0, sección 13), se llega a ella jugando (C5: simulación 0.35.0 y pantalla de paso
+0.39.0, secciones 14 y 14.6), y hay vecinos comerciantes (C6a, 0.36.0, sección 15) y minijuegos propios (C6b, 0.37.0, sección 16). Lo que queda
+son ideas (14.5 y 14.6). En lo que C2 se aparta del diseño, las tablas ya llevan el valor definitivo y el porqué está en la
 [sección 11](#11-decisiones-tomadas-en-c2).
 
 **Decidido por el usuario:** después del restaurante (bar → casa de comidas → marisquería → cocina de autor → lujo) y de su
@@ -737,10 +738,10 @@ tests se escriben, y las comprobaciones manuales van en la lista de cada PR para
 | **C2** Simulación del comercio (**hecha**, 0.30.0) | datos, `negocios/comercio.js`, acciones, misiones, eventos, reseñas, estado v14, equilibrio | **grande** | alto: equilibrio | C1 y #25 |
 | **C3** Interfaz | textos, pestañas, Surtido, Local, tutorial, reseñas | mediano | medio | C2 |
 | **C4** 3D y sonido (**hecha**, 0.38.0) | modelos, `servicioTienda`, personajes, fachadas | **grande** | medio: rendimiento móvil | C2 (mejor tras C3) |
-| **C5** Puerta de entrada (**simulación hecha**, 0.35.0; falta conectar la pantalla de paso) | `destinoPrestigio`, elección de línea, pantalla de paso, diarias al cambiar | pequeño | **alto**: afecta a partidas reales | C3 y C4 |
-| **C6** Vida | bots comerciantes, minijuegos | mediano | medio | C5 |
+| **C5** Puerta de entrada (**hecha**: simulación 0.35.0, pantalla de paso 0.39.0) | `destinoPrestigio`, elección de línea, pantalla de paso, diarias al cambiar | pequeño | **alto**: afecta a partidas reales | C3 y C4 |
+| **C6** Vida (**hecha**, 0.36.0 y 0.37.0) | bots comerciantes, minijuegos | mediano | medio | C5 |
 
-**Hasta C5 ningún jugador puede llegar al comercio.** C2–C4 se mergean con la línea oculta y se prueban con el **modo
+**Hasta C5 ningún jugador podía llegar al comercio (ya puede, desde la 0.39.0).** C2–C4 se mergearon con la línea oculta y se prueban con el **modo
 desarrollador** (Panel → «Ir a un local» → Comercio), que ya juega en una partida aparte. Sustituye al `?comercio=1` del diseño.
 
 ### Qué se puede hacer ya, en paralelo y sin esperar al #25
@@ -885,7 +886,7 @@ barrio ×3 queda por debajo del 2,6 que pedía 4.1; no atasca ninguna misión, p
 
 - **C3:** pestañas, textos, reseñas y tutorial de comercio. Hoy el modo desarrollador los enseña con textos provisionales.
 - **C4:** (hecha, 0.38.0; ver la sección 13).
-- **C5:** llegar al comercio al prestigiar (simulación hecha en la 0.35.0: sección 14).
+- **C5:** llegar al comercio al prestigiar (hecho: simulación en la 0.35.0, pantalla de paso en la 0.39.0; secciones 14 y 14.6).
 - **C6:** vecinos que se pasan al comercio (`techoBots` incluido; hecho, sección 15) y los cuatro minijuegos propios (sección 16).
 - Los pasillos de las dos primeras categorías: su tensión es cajas y género. Si se quiere que el espacio apriete antes, hay que
   tocar el tamaño de la tienda, no los precios.
@@ -967,15 +968,15 @@ evento y frases de reseña, antes y después, en 168 casos: cero diferencias).
   reseñas)` con tope, tomando como «un día» lo de ayer (o de hoy). Sin ventas aún, lo dice en vez de inventar.
 - **Teclado y móvil:** el foco empieza en «Todavía no», Tab recorre los botones (≥ 44 px), Esc cierra sin confirmar (no mientras baja la
   persiana); con `prefers-reduced-motion` la persiana no se anima.
-- **Lo que le toca a C5:** llamarla desde `pedirPrestigio` con `destinoPrestigio(local, elegida)` y poner en `alConfirmar` la acción
-  `prestigiar`. Hoy solo se abre desde Panel → Prestigio del modo desarrollador (`prueba: true`, avisa de que no cambia nada).
+- **Conectada en la 0.39.0** (sección 14.6): `pedirPrestigio` la abre con `destinoPrestigio(local)`, `elegir` y `estilo`, y `alConfirmar`
+  ejecuta `prestigiar`. Desde Panel → Prestigio del modo desarrollador se sigue abriendo con `prueba: true` (avisa de que no cambia nada).
 
 ### 12.6 Lo que no se tocó y lo que queda
 
 - **2D:** `vistaInterior.js` dibuja los muebles desconocidos como una caja gris (sin su icono) y `servicio.js` no peta con el
   análisis de una tienda (`mesas: []`); no se ampliaron, por la regla de solo 3D.
-- **Sin textos de tienda todavía:** las franjas del reloj («🍽️ Comidas», «🧁 Meriendas») y los textos del traspaso y del diálogo de
-  prestigio (`pedirPrestigio`, que habla de «un bar»); son de C5.
+- **Sin textos de tienda en la 0.33.0** (hechos en la 0.39.0, 14.6): las franjas del reloj («🍽️ Comidas», «🧁 Meriendas») y los textos del
+  diálogo de prestigio, que hablaba de «un bar».
 - **Pendiente de comprobar con el navegador** (nadie lo ha abierto): el aspecto de la barra de existencias, el diálogo del paso y
   el resaltado del tutorial en móvil.
 
@@ -1104,7 +1105,7 @@ cada una de las cuatro categorías a la fuerza, sin tocar las existencias ni la 
 ## 14. Decisiones tomadas en C5
 
 Versión 0.35.0: la puerta de entrada en la simulación y en el servidor. Sin versión nueva del estado (sigue en v14) ni migraciones.
-Falta que la interfaz abra la pantalla de paso (`abrirPasoALinea`, sección 12) en vez del diálogo de siempre.
+La interfaz (la pantalla de paso en vez del diálogo de siempre) llegó en la 0.39.0: sección 14.6.
 
 ### 14.1 Reglas
 
@@ -1125,7 +1126,7 @@ Falta que la interfaz abra la pantalla de paso (`abrirPasoALinea`, sección 12) 
 - **Las alianzas se cierran al pasar a un comercio**, y también las propuestas hechas y recibidas (`cerrarTratos`, `vecinos.js`). Los
   comercios no tienen «Buen vecino»: sin esto, el aliado no podría romper la alianza ni tener otra durante todo el comercio. Nadie se queda con espera.
 - `textosMejoraPrestigio(id, linea)`: en un comercio, «Propinas» se llama «Clientes generosos» y el recetario, «Agenda de contactos».
-  Mismo efecto y mismas cifras. La interfaz todavía no lo usa.
+  Mismo efecto y mismas cifras. La interfaz lo usa desde la 0.39.0 (14.6).
 - Modo desarrollador → Prestigio: tres botones que dejan la partida lista para prestigiar (primer lujo, lujo con el comercio hecho y supermercado).
 
 ### 14.3 La carrera entera, medida
@@ -1166,10 +1167,50 @@ Contra la 0.32.0, con solo los cambios de C5:
 
 ### 14.5 Lo que queda
 
-- **Conectar `abrirPasoALinea`** en `pedirPrestigio` (`js/ui/app.js`), con la elección de línea. **Hasta entonces, no publicar:** el botón
-  de siempre ya lleva a la tienda, con el diálogo antiguo.
+- ~~Conectar `abrirPasoALinea` en `pedirPrestigio`~~: hecho en la 0.39.0 (14.6).
 - **Desplegar la función de Supabase antes que la web.** Un servidor anterior abriría un bar donde el navegador abre una tienda.
 - Ni los tests ni el navegador se han ejecutado (regla del proyecto).
+
+### 14.6 La puerta en la interfaz (C5, 0.39.0)
+
+Versión 0.39.0. Solo interfaz: ni `js/sim` ni `servidor/` han cambiado, así que ninguna huella del motor se mueve.
+
+- **`pedirPrestigio` (`js/ui/app.js`) abre `abrirPasoALinea`** con `destino: destinoPrestigio(local)`, `elegir: true` y `estilo: true`. Al
+  confirmar (tras bajar la persiana) ejecuta `accionPrestigio(local(), elegido)`, y la UI se rehace sola como con cualquier otra acción (pestañas,
+  vista 3D y tutorial de la línea nueva; el de la tienda sale la primera vez por su clave `la-calle:tutorial-comercio`). Un guardia
+  (`pasoAbierto`) evita abrir dos a la vez. El diálogo antiguo `#prestigio` se quitó de `index.html`.
+- **Elección de línea** (`opcionesDeLinea(origen)`, `js/ui/pasoALinea.js`): solo si `puedeElegirLinea`. Dos radios («Volver a la hostelería» y
+  «Otra vuelta al comercio»; desde un restaurante, «Otra vuelta a la hostelería» y «Volver al comercio»), con la **otra línea marcada** y el
+  detalle («Abres una tienda de barrio 🏪»). Son radios nativos: Tab entra en el grupo, las flechas cambian, Esc cierra. Al cambiar la
+  elección la pantalla se rehace con ese negocio (título, uniformes, nombres del estilo) sin mover el foco. Elegir la misma línea
+  enseña «Es otro negocio de la misma línea».
+- **`lineaAMandar(origen, elegida)` / `accionPrestigio(origen, { estilo, linea })`**: `linea` se manda **solo si toca elegir**; si no, la acción
+  es la de siempre (`{ tipo: 'prestigiar', estilo }`), que es lo único que acepta la simulación. Aunque la pantalla leyera una línea, no se manda.
+- **Estilo:** el del diálogo antiguo (mismas cuatro opciones, mismo valor por defecto: el estilo de ahora) vive en la pantalla de paso
+  (`datosEstilos` / `htmlEstilos`); el traspaso de categoría usa el mismo HTML con el `name="estilo"` de siempre. En una tienda los
+  estilos llevan sus nombres («De toda la vida», «Granja»…) y «gusta más a» usa los perfiles de esa línea. Los radios de la pantalla de
+  paso se llaman `paso-linea` y `paso-estilo` para no mezclarse con los de otros diálogos.
+- **Modo desarrollador:** `probarPaso` sigue abriéndola con `prueba: true`, sin elección ni estilo y sin hacer nada.
+- **La pestaña Misiones del último nivel** (`anuncioPrestigio(local)`): sin elección dice «Cerrar el restaurante y abrir una tienda» (botón, y la nota
+  «Vas a abrir una tienda de barrio 🏪»); con elección (comercio terminado, o dentro del comercio), «Abrir un nuevo negocio» y «eliges si
+  vuelves a la hostelería o das otra vuelta al comercio». Debajo, las estrellas de hoy y esperando 4, 8 o 16 días (`esperaEstrellas`, la misma
+  cuenta de la pantalla). Antes del último nivel, `T.prestigio.antesDelUltimo(ultimo, plan)` con el mismo plan (ya no promete «volver a empezar desde un bar»).
+- **Textos con el destino real:** `categoriaConArticulo` (`js/ui/negocio.js`) con el género de las nueve categorías (`T.generoCategoria`) para
+  «vuelves a empezar en la tienda de barrio» / «en el bar de barrio». Las mejoras de prestigio usan `textosMejoraPrestigio(id, línea)` en la
+  tarjeta y en el aviso de compra; `textoValorPrestigio(id, v, línea)` ya no habla de bares ni de guiso de lentejas en una tienda.
+- **Franjas del reloj** (`T.negocio.comercio.franjas`, `nombreFranja`): noche · primera hora · entre horas · mediodía · tarde · última hora (doc 3.3).
+  Las claves de franja no cambian; el restaurante sigue leyendo `T.franjas`.
+- **Novedades de la calle** (`iconoNovedad`): 🛒 o 🍽️ delante de la novedad cuando un vecino cambia de línea (`tipo: 'prestigio'` con `de`, o el
+  `tipo: 'linea'` de los vecinos automáticos), en la lista de la pestaña Calle y en el registro. La etiqueta de línea de la Calle ya existía
+  (`etiquetaLinea`, solo en tiendas).
+- **Pantalla alta:** el cuerpo de la pantalla de paso se desplaza (`.paso-cuerpo`) y la persiana cubre el diálogo entero; antes, con la
+  elección y el estilo, el botón podía quedar fuera en un móvil bajo.
+- **Tests (sin ejecutar con el ejecutor del proyecto):** `tests/pasoLinea.test.js` (14: qué se ofrece y qué se manda, las cuatro transiciones, el anuncio de
+  Misiones, mejoras por línea, franjas, géneros, novedades); se comprobaron con un script de Node fuera del repositorio.
+
+**Lo que queda (ideas):** una tercera línea (floristería, carnicería…) en el hueco de `LINEAS`; la furgoneta de reparto visible en la calle;
+medir fps en un móvil real y una pasada con navegador por la pantalla de paso y las pestañas del comercio; y si el comercio dura demasiado
+poco (30 días frente a 45 del restaurante), alargar las misiones del supermercado.
 
 ---
 
