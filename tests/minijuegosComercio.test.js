@@ -573,3 +573,12 @@ test('carritos: el aparcamiento que no es trivial tiene que pedir varios movimie
     assert.ok(j.solucion.length >= 6, `semilla ${semilla}: ${j.solucion.length}`);
   }
 });
+
+test('reponer: las baldas van en dos columnas y apiladas, para que en el móvil no haya que deslizar de lado', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../css/estilo.css', import.meta.url), 'utf8');
+  assert.match(css, /\.mj-baldas \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\.mj-balda \{[^}]*display: flex;[^}]*flex-direction: column/, 'sin display:flex el flex-direction no vale y todo sale en una fila');
+  const js = readFileSync(new URL('../js/ui/minijuegos/reponer.js', import.meta.url), 'utf8');
+  assert.ok(!/[▮▯]/.test(js), 'esos cuadros no están en la tipografía y salen como cajitas vacías');
+});

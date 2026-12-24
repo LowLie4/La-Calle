@@ -62,7 +62,7 @@ export default {
     let acabado = false;
 
     function pintarHuecos() {
-      botones.forEach((b, k) => { b.huecos.textContent = '▮'.repeat(juego.colocados[k]) + '▯'.repeat(Math.max(0, porBalda - juego.colocados[k])); });
+      botones.forEach((b, k) => { b.huecos.textContent = '●'.repeat(juego.colocados[k]) + '○'.repeat(Math.max(0, porBalda - juego.colocados[k])); });
     }
     let pintado = -1; // productos colocados la última vez que se dibujó la remesa (el resto se redibuja en cada fotograma)
     function pintar() {
