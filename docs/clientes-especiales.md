@@ -108,7 +108,7 @@ local.especiales = { conocidos: { id: { veces, buenas, racha, mejor, primera, ul
 
 - **Al empezar el día**, línea en el registro con quién viene. **Al llegar a tu local**, aviso, campanilla y una ficha fija con las tres condiciones y la cuenta atrás.
 - **Pestaña Calle → «Clientes especiales»**: los de hoy, con sus tres condiciones y un ✅ o ❌ según tu local ahora. Botón al álbum.
-- **Álbum «Clientes que has conocido»** (diálogo; tecla C, y también desde Opiniones y desde la ficha): los de tu línea y los de la otra, con historia, veces, mejor nota y corazones hasta
+- **Álbum «Clientes que has conocido»** (diálogo; tecla L, y también desde Opiniones y desde la ficha): los de tu línea y los de la otra, con historia, veces, mejor nota y corazones hasta
   hacerse fiel. Los que faltan salen como silueta con su hora y una pista.
 - **«Mientras no estabas»** cuenta quién vino y qué dejó.
 - **3D, calle:** el personaje llega andando por la acera con su icono encima, entra en el local que ha elegido y sale con la cara que se le ha quedado (😍 😊 😕 😡).
@@ -153,4 +153,4 @@ que cambian los ingresos, los clientes y la fama, sin contar las propinas). Comp
 6. **La 2D no se amplía:** en ella se ven los avisos, la ficha y el álbum, no el personaje.
 7. **El álbum enseña las dos líneas**, para que quien solo ha tenido restaurantes sepa que hay gente por conocer en las tiendas.
 8. **Las tiendas también tienen especiales**, pero siempre van de uno en uno (sin grupos) y no pasan por caja: al acabar la visita se van con su bolsa.
-9. **Tecla C** para el álbum: estaba libre y es la inicial de «clientes».
+9. **Tecla L** para el álbum («libro»). Se eligió primero la C, pero la C ya era de la foto del local y del plano de cámara de la calle: se la quedaba el álbum en todas partes y esas dos no funcionaban (0.40.11).

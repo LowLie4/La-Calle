@@ -1,7 +1,15 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.40.9';
+export const VERSION = '0.40.11';
 
 export const CHANGELOG = [
+  {
+    version: '0.40.11',
+    fecha: '2026-12-24',
+    cambios: [
+      'Arreglo: la tecla C abría el álbum de clientes especiales en todas partes, así que no hacía la foto del local (📷) ni el plano de cámara de la calle (🎬). Ahora la C vuelve a hacer eso y el álbum se abre con la tecla L.',
+      'Solo cambia una tecla: el álbum sigue también en la pestaña Calle y en Opiniones. La simulación y el servidor no cambian.',
+    ],
+  },
   {
     version: '0.40.9',
     fecha: '2026-12-23',
