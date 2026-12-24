@@ -50,12 +50,14 @@ const entre = (aleatorio, [a, b]) => a + aleatorio() * (b - a);
  * una con semilla).
  *
  * actualizar(entrada, dt) con entrada = { local, zonas, analisis, ocupacion, camareros, cocineros,
- * maxComensales } devuelve el estado para dibujar:
+ * maxComensales, especiales? } devuelve el estado para dibujar (especiales: los clientes especiales que están dentro,
+ * [{ id, grupo, recien }]: ocupan la primera mesa libre y no la dejan hasta que desaparecen de la lista):
  *  - mesas: Map clave → { uid, asiento, estado, sentados, platos, sucia, aviso }. Cada mesa es un puesto con
  *    clave = uid (asiento null); cada taburete de una barra es un puesto propio con clave `${uid}:${asiento}`.
  *    estado ∈ libre | llegando | carta | llamando | pidiendo | esperando | comiendo | sucia.
  *    aviso: 'carta' | 'llamando' | 'esperando' | null.
- *  - clientes: [{ id, semilla, zona, x, y, dx, dy, andando, mesa (uid del mueble), asiento, sentado }]
+ *  - clientes: [{ id, semilla, zona, x, y, dx, dy, andando, mesa (uid del mueble), asiento, sentado }]; los especiales, además,
+ *    { especial (id del personaje), miembro (0 el primero del grupo), saliendo }
  *  - camareros: [{ zona, x, y, dx, dy, andando, bandeja, trabajando, visible }]
  *  - eventos: sucesos de este fotograma, { tipo: 'entra' | 'pago', uid, asiento, comensales } (cobro y campanilla).
  *  - cocinando: comandas que se están preparando ahora; platosEnPase: platos listos esperando al camarero.
@@ -76,6 +78,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
   let eventos = []; // sucesos de este fotograma para los efectos: { tipo: 'entra' | 'pago', uid, asiento, comensales }
   let precalentando = false;
   let encadenes = 1; // mesas de más por viaje (encadenesPorViaje)
+  const mesaDeEspecial = new Map(); // id del personaje → su puesto
 
   function reiniciar(local, zonas, analisis) {
     caminos = crearCaminos(local, zonas);
@@ -101,12 +104,13 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     espera = 0;
     arranque = 2;
     eventos = [];
+    mesaDeEspecial.clear();
   }
 
   /** Al empezar, sienta grupos en fases variadas del servicio hasta la ocupación que toca. */
   function precalentar(objetivo) {
     let dentro = 0;
-    const libres = [...mesas.values()];
+    const libres = [...mesas.values()].filter((m) => m.estado === 'libre'); // todas, salvo la de un especial
     while (dentro < objetivo && libres.length) {
       const mesa = libres.splice(Math.floor(aleatorio() * libres.length), 1)[0];
       const tope = Math.min(mesa.plazas, objetivo - dentro, 4);
@@ -128,8 +132,8 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     }
   }
 
-  /** Llega un grupo nuevo a una mesa libre. */
-  function llegaGrupo(mesa, tam) {
+  /** Llega un grupo nuevo a una mesa libre (`especial`: el id del personaje, si lo es). */
+  function llegaGrupo(mesa, tam, especial = null) {
     const lado = aleatorio() < 0.5 ? -1 : 1;
     const camino = caminos.calleAMesa(mesa.objeto, lado, mesa.asiento);
     mesa.estado = 'llegando';
@@ -138,6 +142,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
       const id = siguienteId++;
       const c = { id, semilla: mesa.uid * 13 + i + id * 101, mesa: mesa.uid, asiento: mesa.asiento ?? i, sentado: false,
         zona: 'sala', x: 0, y: 0, dx: 0, dy: -1, camino: null, i: 0, retraso: i * 0.45, saliendo: false };
+      if (especial) { c.especial = especial; c.miembro = i; }
       // Cada uno sale un poco detrás del anterior, en fila.
       echarAAndar(c, camino.map((q) => ({ ...q })));
       clientes.push(c);
@@ -149,7 +154,8 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
   function terminaGrupo(mesa) {
     const lado = aleatorio() < 0.5 ? -1 : 1;
     const camino = caminos.calleAMesa(mesa.objeto, lado, mesa.asiento).slice().reverse();
-    eventos.push({ tipo: 'pago', uid: mesa.uid, asiento: mesa.asiento, comensales: mesa.grupo.length }); // pagan y se van
+    if (mesa.grupo[0]?.especial) eventos.push({ tipo: 'especial_sale', uid: mesa.uid, asiento: mesa.asiento, id: mesa.grupo[0].especial });
+    else eventos.push({ tipo: 'pago', uid: mesa.uid, asiento: mesa.asiento, comensales: mesa.grupo.length }); // pagan y se van
     mesa.grupo.forEach((c, i) => {
       c.sentado = false;
       c.saliendo = true;
@@ -158,6 +164,43 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     });
     mesa.grupo = [];
     mesa.estado = 'sucia';
+  }
+
+  /**
+   * Clientes especiales: da mesa a los que han llegado (la más justa en la que quepan; si no cabe el grupo entero, la mayor) y
+   * despide a los que ya no están en la lista. Devuelve si alguno sigue de pie esperando mesa: entonces no entra nadie más.
+   */
+  function atenderEspeciales(lista) {
+    let sinMesa = false;
+    for (const { id, grupo, recien } of lista) {
+      if (mesaDeEspecial.has(id)) continue;
+      const libres = [...mesas.values()].filter((m) => m.estado === 'libre');
+      if (!libres.length) { sinMesa ||= mesas.size > 0; continue; }
+      const falta = (m) => (m.plazas >= grupo ? m.plazas - grupo : 100 - m.plazas);
+      const mesa = libres.reduce((a, b) => (falta(b) < falta(a) ? b : a));
+      const yaDentro = arranque > 0 && !recien; // al abrir la vista: lleva un rato sentado
+      precalentando = yaDentro;
+      llegaGrupo(mesa, Math.min(grupo, mesa.plazas), id);
+      precalentando = false;
+      if (yaDentro) {
+        for (const c of mesa.grupo) {
+          const fin = c.camino.at(-1);
+          c.zona = fin.zona; c.x = fin.x; c.y = fin.y; c.camino = null; c.retraso = 0; c.sentado = true;
+        }
+        mesa.estado = 'comiendo';
+        mesa.reloj = 0;
+      }
+      mesaDeEspecial.set(id, mesa);
+    }
+    for (const [id, mesa] of mesaDeEspecial) {
+      // Se va cuando el camarero que le atiende termina lo que hacía y con todos ya sentados.
+      if (lista.some((x) => x.id === id) || mesa.camarero || mesa.estado === 'llegando') continue;
+      comandas = comandas.filter((c) => c.clave !== mesa.clave);
+      listos = listos.filter((c) => c !== mesa.clave);
+      terminaGrupo(mesa);
+      mesaDeEspecial.delete(id);
+    }
+    return sinMesa;
   }
 
   /** Tareas pendientes para los camareros, por prioridad: servir, tomar nota, limpiar. */
@@ -305,6 +348,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     // Llegadas: mientras haya menos gente de la que marca la ocupación, entran grupos a mesas libres.
     const plazas = [...mesas.values()].reduce((s, m) => s + m.plazas, 0);
     const objetivo = Math.min(entrada.maxComensales ?? Infinity, Math.round(plazas * entrada.ocupacion));
+    const esperanMesa = entrada.especiales || mesaDeEspecial.size ? atenderEspeciales(entrada.especiales ?? []) : false;
     if (arranque > 0) {
       arranque -= dt;
       if (numCamareros > 0 && objetivo > 0) { arranque = 0; precalentar(objetivo); }
@@ -312,7 +356,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     let dentro = 0;
     for (const m of mesas.values()) dentro += m.grupo.length;
     espera -= dt;
-    if (espera <= 0 && dentro < objetivo && numCamareros > 0) {
+    if (espera <= 0 && dentro < objetivo && numCamareros > 0 && !esperanMesa) {
       const libres = [...mesas.values()].filter((m) => m.estado === 'libre');
       if (libres.length) {
         const mesa = libres[Math.floor(aleatorio() * libres.length)];
@@ -347,7 +391,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
         m.reloj += dt; // cuánto llevan esperando (los que más, primero)
       } else if (m.estado === 'comiendo') {
         m.reloj -= dt;
-        if (m.reloj <= 0) terminaGrupo(m);
+        if (m.reloj <= 0 && !m.grupo[0]?.especial) terminaGrupo(m); // un especial se queda hasta que acaba su visita
       }
     }
 
@@ -390,6 +434,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
       clientes: clientes.filter((c) => c.retraso <= 0).map((c) => ({
         id: c.id, semilla: c.semilla, zona: c.zona, x: c.x, y: c.y, dx: c.dx, dy: c.dy,
         andando: !c.sentado, mesa: c.mesa, asiento: c.asiento, sentado: c.sentado,
+        ...(c.especial ? { especial: c.especial, miembro: c.miembro, saliendo: c.saliendo } : {}),
       })),
       camareros: camareros.map((c) => ({
         zona: c.zona, x: c.x, y: c.y, dx: c.dx, dy: c.dy, visible: true,

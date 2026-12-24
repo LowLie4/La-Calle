@@ -11,9 +11,21 @@ import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal, anim
 import { crearCarro, crearCesta, crearBolsa } from './modelosComercio.js';
 import { construirAmbienteComercio, AMBIENTES_TIENDA } from './ambienteComercio.js';
 import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
+import { crearEspecial, sentarEspecial } from './personajesEspeciales.js';
+import { caraDe } from '../especialesVista.js';
+import { ESPECIALES } from '../../sim/datos/especiales.js';
 import { aparienciaVisible } from '../aspecto.js';
 import { lineaDe, nivelPrestigio, LINEA_COMERCIO } from '../../sim/datos/prestigio.js';
 import { crearCapaSabotajeInterior } from './capaSabotajeInterior.js';
+import {
+  presupuestoDe, TOPES_MAXIMOS, reaccionDePago, reaccionDeEspera, puedeReaccionar,
+} from './graficosLocal.js';
+import { crearParticulasLocal } from './particulas.js';
+import { crearReacciones } from './reaccionesCliente.js';
+import { crearPropinas } from './propinas.js';
+import { crearCocinaViva } from './cocinaViva.js';
+import { crearCelebracion } from './celebracionLocal.js';
+import { capturarFoto } from '../fotoLocal.js';
 import { opcionDe } from '../../sim/datos/apariencia.js';
 import {
   texturaSuelo, texturaCocina, texturaTerraza, texturaAcera, texturaAsfalto, texturaPared, texturaLadrillo,
@@ -45,7 +57,7 @@ export function origenesZonas(zonas) {
 }
 
 /** Lanza un error si el navegador no puede crear un contexto WebGL. */
-export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento = null } = {}) {
+export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento = null, efectos = true, zoomCelebracion = true } = {}) {
   const ajustes = () => CALIDADES[calidad] ?? CALIDADES.media;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad !== 'baja', powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -98,6 +110,9 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   let zoom = 1;
   const objetivo = new THREE.Vector3();
   const centro = new THREE.Vector3();
+  let zoomExtra = 1; // plano de cámara de la celebración (celebracionLocal.js): multiplica el zoom y acerca al centro del local
+  let centrarExtra = 0;
+  const objetivoVisto = new THREE.Vector3();
   let medio = { ancho: 1, alto: 1 }; // medio tamaño del encuadre con zoom 1
   let limites = { x0: 0, x1: 1, z0: 0, z1: 1 };
 
@@ -108,14 +123,15 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
 
   function colocarCamara() {
     const d = direccion();
-    camara.position.copy(objetivo).addScaledVector(d, 40);
+    const vista = centrarExtra > 0 ? objetivoVisto.copy(objetivo).lerp(centro, centrarExtra) : objetivo;
+    camara.position.copy(vista).addScaledVector(d, 40);
     camara.up.set(0, 1, 0);
-    camara.lookAt(objetivo);
+    camara.lookAt(vista);
     const aspecto = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     let h = medio.alto, w = medio.ancho;
     if (w / h > aspecto) h = w / aspecto; else w = h * aspecto;
     camara.left = -w; camara.right = w; camara.top = h; camara.bottom = -h;
-    camara.zoom = zoom;
+    camara.zoom = zoom * zoomExtra;
     camara.updateProjectionMatrix();
     camara.updateMatrixWorld();
   }
@@ -559,6 +575,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   const cajerosMallas = [], reponedoresMallas = [];
   const avisosTienda = new Map(); // uid del mueble → sprite «📦» (le queda poco género)
   const avisosCliente = new Map(); // id del cliente → sprite «❓» (no encontró lo que buscaba)
+  const iconosEspeciales = new Map(); // «personaje|icono» → sprite sobre un cliente especial
   let lineaVista = null; // línea del local que se está dibujando: al cambiar se vacían los personajes de la otra
   let repartoPrevio = null; // turno del último reparto visto (para oír llegar el camión)
   let resumenTienda = null;
@@ -580,13 +597,37 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   function nuevoPersonaje(tipo, semilla) {
     const conModelo = personajesConModelo && calidad !== 'baja';
     const color = colorUniforme(tipo) || null;
-    const p = (conModelo ? crearPersonajeModelo : crearPersonaje)(tipo, semilla, color, gorroDeOro);
+    const p = conModelo ? crearPersonajeModelo(tipo, semilla, color, null, gorroDeOro) : crearPersonaje(tipo, semilla, color, gorroDeOro);
     if (conModelo) p.traverse((o) => { if (o.isMesh) o.castShadow = ajustes().sombrasPersonajes; });
     p.userData.semilla = semilla;
     p.userData.clave = claveDePersonajes(tipo);
     capaPersonajes.add(p);
     return p;
   }
+
+  /** Un cliente especial (personajesEspeciales.js) donde iría un cliente cualquiera: mismas animaciones, su propio aspecto. */
+  function nuevoEspecial(c) {
+    const conModelo = personajesConModelo && calidad !== 'baja';
+    const p = crearEspecial(c.especial, c.miembro ?? 0, conModelo);
+    p.traverse((o) => { if (o.isMesh && o !== p.userData.aro) o.castShadow = ajustes().sombrasPersonajes; });
+    p.userData.aro.castShadow = false;
+    p.userData.clave = claveDePersonajes('cliente');
+    capaPersonajes.add(p);
+    return p;
+  }
+
+  /** El icono del personaje sobre su cabeza (solo el primero del grupo) y, al irse, la cara con la que se va. */
+  function ponerIconoEspecial(c, p, d, t, vistos) {
+    if (c.miembro > 0) return;
+    const estrellas = c.saliendo ? d.estrellasAlSalir?.(c.especial) ?? null : null;
+    const icono = estrellas === null ? ESPECIALES[c.especial].icono : caraDe(estrellas);
+    const clave = `${c.especial}|${icono}`;
+    const sp = spriteIcono(iconosEspeciales, clave, icono, 0.52);
+    sp.position.set(p.position.x, 1.12 + Math.abs(Math.sin(t * (estrellas === null ? 1.8 : 5))) * 0.06, p.position.z);
+    sp.visible = true;
+    vistos.add(clave);
+  }
+  const ocultarIconosEspeciales = (vistos) => { for (const [clave, sp] of iconosEspeciales) if (!vistos.has(clave)) sp.visible = false; };
 
   function personajeDe(lista, i, tipo, semilla) {
     if (!lista[i] || lista[i].userData.semilla !== semilla || lista[i].userData.clave !== claveDePersonajes(tipo)) {
@@ -656,9 +697,10 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   }
 
   function vaciarPersonajes() {
-    for (const sp of [...bocadillos.values(), ...avisosTienda.values(), ...avisosCliente.values()]) sp.material.dispose();
+    for (const sp of [...bocadillos.values(), ...avisosTienda.values(), ...avisosCliente.values(), ...iconosEspeciales.values()]) sp.material.dispose();
     for (const hijo of [...capaPersonajes.children]) if (hijo !== spriteBolita) capaPersonajes.remove(hijo); // la bolita de los minijuegos se queda
-    mallasClientes.clear(); platos.clear(); bocadillos.clear(); avisosTienda.clear(); avisosCliente.clear();
+    mallasClientes.clear(); platos.clear(); bocadillos.clear(); avisosTienda.clear(); avisosCliente.clear(); iconosEspeciales.clear();
+    esperas.clear(); platosPrevios = null; reacciones.vaciar();
     cocineros.length = 0; camarerosMallas.length = 0; cajerosMallas.length = 0; reponedoresMallas.length = 0;
     servicioT.reiniciar();
   }
@@ -676,7 +718,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     const llenado = forzado.llenado === null ? d.llenado : Object.fromEntries(Object.keys(d.llenado ?? {}).map((k) => [k, forzado.llenado]));
     const est = servicioT.actualizar({
       local, zonas: zonasActuales, analisis: d.analisis, ocupacion: d.ocupacion, cajeros: d.cajeros ?? 0, reponedores: d.reponedores ?? 0,
-      maxClientes: ajustes().clientesTienda, llenado,
+      maxClientes: ajustes().clientesTienda, llenado, especiales: d.especiales,
     }, dt);
     for (const e of est.eventos) sucesoTienda(e, d);
     // El camión de reparto: cuando cambia el turno del último reparto (la simulación lo apunta en local.reparto).
@@ -705,13 +747,13 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     for (const [uid, sp] of avisosTienda) if (!conAviso.has(uid)) sp.visible = false;
 
     // Clientes: andando (con su cesta o su carro), mirando el género con el brazo estirado, en la cola o pagando.
-    const vivos = new Set();
+    const vivos = new Set(), especialesVistos = new Set();
     for (const c of est.clientes) {
       vivos.add(c.id);
       let p = mallasClientes.get(c.id);
       if (!p || p.userData.clave !== claveDePersonajes('cliente')) {
         if (p) capaPersonajes.remove(p);
-        p = nuevoPersonaje('cliente', c.semilla);
+        p = c.especial ? nuevoEspecial(c) : nuevoPersonaje('cliente', c.semilla);
         mallasClientes.set(c.id, p);
       }
       p.visible = true;
@@ -721,7 +763,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       if (c.andando) { if (c.pose === 'empujar') animarPose(p, 'empujar', t); else animarAndar(p, t); }
       else if (c.pose) animarPose(p, c.pose, t);
       else animarQuieto(p, t);
-      if (c.aviso) {
+      if (c.especial) ponerIconoEspecial(c, p, d, t, especialesVistos);
+      else if (c.aviso) {
         const sp = spriteIcono(avisosCliente, c.id, c.aviso, 0.36);
         sp.position.set(p.position.x, 0.98 + Math.abs(Math.sin(t * 5)) * 0.04, p.position.z);
         sp.visible = true;
@@ -734,6 +777,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       const sp = avisosCliente.get(id);
       if (sp) { capaPersonajes.remove(sp); sp.material.dispose(); avisosCliente.delete(id); }
     }
+    ocultarIconosEspeciales(especialesVistos);
 
     // Cajeros detrás de su caja y reponedores yendo y viniendo con la caja de género.
     const poner = (lista, mallas, tipo, semilla, ponerEstado) => {
@@ -762,6 +806,18 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     };
   }
 
+  /** El cliente dibujado más cerca de un punto (a menos de 2,5 casillas), o null: el que está pagando en la caja. */
+  function clienteMasCercano(x, z) {
+    let mejor = null;
+    let dm = 2.5 * 2.5;
+    for (const p of mallasClientes.values()) {
+      if (!p.visible) continue;
+      const dd = (p.position.x - x) ** 2 + (p.position.z - z) ** 2;
+      if (dd < dm) { dm = dd; mejor = p; }
+    }
+    return mejor;
+  }
+
   /** Suceso del servicio de la tienda: cobro en la caja (monedas, «+X» y reseña), cliente que entra o algún sonido suelto. */
   function sucesoTienda(e, d) {
     if (e.tipo === 'pago') {
@@ -769,14 +825,34 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       if (o) {
         const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
         const x = o.objeto.x + w / 2, z = origen[o.objeto.zona] + o.objeto.y + h / 2, y = 0.85;
-        lanzarMonedas(x, y, z, Math.min(3, 1 + Math.floor(e.articulos / 2)));
-        const texto = d.textoCobro?.(1);
-        if (texto) textoFlotante(texto, x, y + 0.35, z);
         const resena = d.resenaAlSalir?.();
-        if (resena) burbujaResena(resena, x, y + 0.95, z);
+        const datosResena = resena ? d.datosResena?.() ?? null : null;
+        if (presupuesto.activo) { // propinas que vuelan del cliente a la caja y cara de quien paga
+          const cliente = clienteMasCercano(x + (o.objeto.rot ? 1 : 0), z + (o.objeto.rot ? 0 : 1));
+          const desde = cliente ? puntoA.set(cliente.position.x, y, cliente.position.z) : puntoA.set(x, y, z);
+          propinas.cobro({
+            desde, hasta: puntoB.set(x, y + 0.02, z),
+            pago: d.cobro ? d.cobro.porCliente : 0, factor: d.cobro?.factor ?? 1, personas: e.articulos,
+          });
+          if (cliente) reaccionar(reaccionDelCobro(d, datosResena), cliente.position.x, 1.2, cliente.position.z);
+          cocinaViva.bip(x, y + 0.2, z);
+        } else {
+          lanzarMonedas(x, y, z, Math.min(3, 1 + Math.floor(e.articulos / 2)));
+          const texto = d.textoCobro?.(1);
+          if (texto) textoFlotante(texto, x, y + 0.35, z);
+        }
+        if (resena) burbujaResena(resena, x, y + 0.95 + (presupuesto.activo ? 0.35 : 0), z);
       }
       alEvento?.('pago_tienda');
       return;
+    }
+    if (presupuesto.activo && (e.tipo === 'reponer' || e.tipo === 'escaner')) { // destellos al reponer y «bip» del lector
+      const o = objetos3d.get(e.uid);
+      if (o) {
+        const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
+        const x = o.objeto.x + w / 2, z = origen[o.objeto.zona] + o.objeto.y + h / 2;
+        if (e.tipo === 'reponer') cocinaViva.reponer(x, 0.8, z); else cocinaViva.bip(x, 1.05, z);
+      }
     }
     alEvento?.(e.tipo);
   }
@@ -797,7 +873,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     gorroDeOro = nivelPrestigio(local, 'equipo_de_oro') > 0;
     const est = servicio.actualizar({
       local, zonas: zonasActuales, analisis: d.analisis, ocupacion: d.ocupacion,
-      camareros: d.camareros, cocineros: d.cocineros, maxComensales: ajustes().comensales,
+      camareros: d.camareros, cocineros: d.cocineros, maxComensales: ajustes().comensales, especiales: d.especiales,
     }, dt);
     for (const e of est.eventos) sucesoDeServicio(e, d);
     const porEstado = {};
@@ -814,7 +890,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     };
 
     // Clientes: andando por la sala o sentados en su asiento.
-    const vivos = new Set();
+    const vivos = new Set(), especialesVistos = new Set();
     for (const c of est.clientes) {
       const o = objetos3d.get(c.mesa);
       const s = o?.asientos[c.asiento];
@@ -823,24 +899,27 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       let p = mallasClientes.get(c.id);
       if (!p || p.userData.clave !== claveDePersonajes('cliente')) {
         if (p) capaPersonajes.remove(p);
-        p = nuevoPersonaje('cliente', c.semilla);
+        p = c.especial ? nuevoEspecial(c) : nuevoPersonaje('cliente', c.semilla);
         mallasClientes.set(c.id, p);
       }
       p.visible = true;
       if (c.sentado) {
         p.position.copy(s.posicion);
         p.rotation.y = s.angulo;
-        sentar(p, s.altura);
+        if (c.especial) sentarEspecial(p, s.altura); else sentar(p, s.altura);
         animarComensal(p, t);
       } else {
         enMundo(c, p.position);
         p.rotation.y = Math.atan2(c.dx, c.dy);
+        if (c.especial) p.userData.aro.visible = true;
         animarAndar(p, t);
       }
+      if (c.especial) ponerIconoEspecial(c, p, d, t, especialesVistos);
     }
     for (const [id, p] of mallasClientes) {
       if (!vivos.has(id)) { capaPersonajes.remove(p); mallasClientes.delete(id); }
     }
+    ocultarIconosEspeciales(especialesVistos);
 
     // Platos en la mesa mientras comen y hasta que el camarero la recoge; bocadillos con el aviso.
     const platosVistos = new Set();
@@ -909,13 +988,32 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
 
     // Llamas: solo arden los fuegos con una comanda en marcha.
     let encendidos = 0;
+    let fuegoActivo = null; // un fuego en marcha, para las chispas del plato listo
+    const conCocinaViva = presupuesto.activo && presupuesto.humo + presupuesto.chispas + presupuesto.destellos > 0;
     for (const o of fuegos) {
       const on = encendidos++ < Math.min(est.cocinando, Math.max(1, numCocineros));
       for (const l of o.llamas) {
         l.visible = on;
         if (on && !l.geometry.parameters.width) l.scale.y = 0.8 + Math.sin(t * 17 + l.id) * 0.3;
       }
+      if (on) fuegoActivo = o;
+      if (conCocinaViva) cocinaViva.fuego(o, o.objeto.tipo, on, dt); // vapor, chispas y la llama del horno, con la misma señal
     }
+    if (conCocinaViva) {
+      barrasConGente.clear();
+      for (const m of est.mesas.values()) if (m.asiento !== null && (m.estado === 'comiendo' || m.estado === 'esperando')) barrasConGente.add(m.uid);
+      for (const o of objetos3d.values()) {
+        const tipo = o.objeto.tipo;
+        if (tipo === 'freidora') cocinaViva.fuego(o, 'freidora', est.cocinando > 0, dt); // la freidora burbujea mientras se cocina
+        else if (tipo === 'barra') cocinaViva.fuego(o, 'barra', barrasConGente.has(o.objeto.uid), dt); // el café de quien está en la barra
+      }
+      if (platosPrevios !== null && est.platosEnPase > platosPrevios) { // un plato recién hecho: chispas sobre el fuego
+        const c = (fuegoActivo ?? fuegos[0])?.grupo.position;
+        if (c) cocinaViva.chispasDePlato(c.x, 0.75, c.z);
+      }
+    }
+    platosPrevios = est.platosEnPase;
+    if (presupuesto.activo && d.cobro) vigilarEsperas(est, d, dt); // sin dato real del local (de visita, o sin clientes aún) no hay caras
 
     // Camareros.
     const lista = est.camareros;
@@ -1244,6 +1342,83 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   let celebracionPendiente = 0; // instante (ms) en que se pidió un confeti que aún no se ha podido ver
   let ahoraS = 0;
 
+  // ---------- Mejoras gráficas del local (0.40.5; docs/graficos-local.md) ----------
+  // Reacciones de los clientes, propinas que vuelan, cocina viva y celebración al subir de categoría. Cada una es su módulo, con
+  // su tope por calidad (graficosLocal.js, presupuestoDe) y su interruptor en Ajustes; con movimiento reducido no hay partículas.
+  const movimientoReducido = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const ajustesEfectos = { activado: efectos, zoom: zoomCelebracion };
+  const particulas = crearParticulasLocal(escena, TOPES_MAXIMOS);
+  const reacciones = crearReacciones(capaEfectos, 8);
+  const propinas = crearPropinas(capaEfectos, particulas, { maxMonedas: TOPES_MAXIMOS.monedas, maxTextos: 8 });
+  const cocinaViva = crearCocinaViva(particulas);
+  const celebracion = crearCelebracion({ ventana: typeof window === 'undefined' ? null : window, particulas });
+  let presupuesto = presupuestoDe(calidad, {});
+  let ultimaReaccion = null; // instante (s) del último globo, para no sacar varios a la vez
+  let nivelPendiente = 0; // instante (ms) en que se pidió el plano de la celebración y aún no se ha podido ver
+  let platosPrevios = null;
+  const esperas = new Map(); // clave de la mesa → { s (segundos esperando), nivel (0 nada, 1 😐, 2 😠) }
+  const barrasConGente = new Set();
+  const puntoA = new THREE.Vector3();
+  const puntoB = new THREE.Vector3();
+
+  function aplicarEfectos() {
+    presupuesto = presupuestoDe(calidad, { activado: ajustesEfectos.activado, movimientoReducido: Boolean(movimientoReducido?.matches), zoom: ajustesEfectos.zoom });
+    reacciones.fijar(presupuesto.reacciones, presupuesto.movimiento);
+    propinas.fijar({ monedas: presupuesto.monedas, textos: presupuesto.textos, movimiento: presupuesto.movimiento });
+    particulas.humo.fijarTope(presupuesto.humo);
+    particulas.chispas.fijarTope(presupuesto.chispas + presupuesto.celebracion);
+    particulas.destellos.fijarTope(presupuesto.destellos);
+    celebracion.fijar({ zoom: presupuesto.zoom, chispas: presupuesto.celebracion > 0 });
+    if (!presupuesto.activo) { reacciones.vaciar(); propinas.vaciar(); }
+  }
+  movimientoReducido?.addEventListener?.('change', aplicarEfectos);
+
+  /** Un globo con la reacción sobre un cliente (si hay sitio y ha pasado la pausa mínima desde el último). */
+  function reaccionar(tipo, x, y, z) {
+    if (!presupuesto.activo || !tipo || !puedeReaccionar(ultimaReaccion, ahoraS)) return false;
+    if (!reacciones.mostrar(tipo, x, y, z)) return false;
+    ultimaReaccion = ahoraS;
+    return true;
+  }
+
+  /** La reacción real de quien paga: la reseña que le toca (estrellas y causa de la simulación) o la valoración media del último tramo. */
+  function reaccionDelCobro(d, datosResena) {
+    return reaccionDePago({ estrellas: datosResena?.estrellas, causa: datosResena?.causa, valoracion: d.cobro?.valoracion });
+  }
+
+  /** Adónde vuelan las monedas de un cobro en el restaurante: la barra más cercana o, si no hay, el pase. */
+  function destinoDeCobro(x, z, salida) {
+    let mejor = Infinity;
+    let hallado = false;
+    for (const o of objetos3d.values()) {
+      if (o.objeto.tipo !== 'barra') continue;
+      const dd = (o.grupo.position.x - x) ** 2 + (o.grupo.position.z - z) ** 2;
+      if (dd < mejor) { mejor = dd; salida.set(o.grupo.position.x, 0.78, o.grupo.position.z); hallado = true; }
+    }
+    if (!hallado) salida.set(0.5, 0.72, (zonasActuales?.cocina.alto ?? 3) + MURO / 2);
+    return salida;
+  }
+
+  /** Quien lleva demasiado esperando en una mesa pone cara de impaciencia (solo si la valoración real tampoco es buena). */
+  function vigilarEsperas(est, d, dt) {
+    for (const [clave, m] of est.mesas) {
+      const espera = m.estado === 'llamando' || m.estado === 'pidiendo' || m.estado === 'esperando';
+      let e = esperas.get(clave);
+      if (!espera) { if (e) { e.s = 0; e.nivel = 0; } continue; }
+      if (!e) { e = { s: 0, nivel: 0 }; esperas.set(clave, e); }
+      e.s += dt;
+      const tipo = reaccionDeEspera(e.s, d.cobro?.valoracion ?? null);
+      const nivel = tipo === 'enfadado' ? 2 : tipo ? 1 : 0;
+      if (nivel <= e.nivel) continue;
+      const o = objetos3d.get(m.uid);
+      if (!o) continue;
+      const a = m.asiento !== null ? o.asientos[m.asiento]?.posicion : null;
+      const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
+      const x = a ? a.x : o.objeto.x + w / 2, z = a ? a.z : origen[o.objeto.zona] + o.objeto.y + h / 2;
+      if (reaccionar(tipo, x, 1.3, z)) e.nivel = nivel;
+    }
+  }
+
   function libre(lista) { return lista.find((o) => !o.visible) ?? null; }
 
   function textoFlotante(texto, x, y, z) {
@@ -1302,9 +1477,13 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     }
   }
 
-  /** Confeti sobre el local (subida de categoría, misión cumplida). */
-  function celebrar() {
+  /**
+   * Confeti sobre el local (misión cumplida, minijuego perfecto). Con `{ nivel: true }` (subida de categoría o prestigio) además hay
+   * chispas y un breve plano de cámara (celebracionLocal.js), que cualquier tecla, clic o toque cancela.
+   */
+  function celebrar(opciones = null) {
     celebracionPendiente = performance.now();
+    if (opciones?.nivel) nivelPendiente = performance.now();
   }
 
   function soltarConfeti() {
@@ -1320,6 +1499,14 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
 
   /** Suceso del servicio: cobro (monedas y «+X» sobre la mesa) o cliente que entra (solo sonido). */
   function sucesoDeServicio(e, d) {
+    if (e.tipo === 'especial_sale') { // un cliente especial se levanta: monedas si se va contento (el aviso y el sonido son de panelEspeciales.js)
+      const o = objetos3d.get(e.uid);
+      if (o && (d.estrellasAlSalir?.(e.id) ?? 0) >= 4) {
+        const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
+        lanzarMonedas(o.objeto.x + w / 2, (o.alturaMesa ?? 0.8) + 0.1, origen[o.objeto.zona] + o.objeto.y + h / 2, 6);
+      }
+      return;
+    }
     if (e.tipo === 'pago') {
       const o = objetos3d.get(e.uid);
       if (o) {
@@ -1327,11 +1514,20 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
         const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
         const x = a ? a.x : o.objeto.x + w / 2, z = a ? a.z : origen[o.objeto.zona] + o.objeto.y + h / 2;
         const y = (o.alturaMesa ?? 0.8) + 0.1;
-        lanzarMonedas(x, y, z, Math.min(3, 1 + e.comensales));
-        const texto = d.textoCobro?.(e.comensales);
-        if (texto) textoFlotante(texto, x, y + 0.35, z);
         const resena = d.resenaAlSalir?.(); // reseña del cliente que se va (app.js → pestaña Opiniones)
-        if (resena) burbujaResena(resena, x, y + 0.95, z);
+        const datosResena = resena ? d.datosResena?.() ?? null : null; // sus estrellas y su causa reales, para la cara que pone
+        if (presupuesto.activo) { // propinas que vuelan a la barra y cara del cliente (en vez de las monedas y el «+X» de siempre)
+          propinas.cobro({
+            desde: puntoA.set(x, y, z), hasta: destinoDeCobro(x, z, puntoB),
+            pago: d.cobro ? d.cobro.porCliente * e.comensales : 0, factor: d.cobro?.factor ?? 1, personas: e.comensales,
+          });
+          reaccionar(reaccionDelCobro(d, datosResena), x, 1.3, z);
+        } else {
+          lanzarMonedas(x, y, z, Math.min(3, 1 + e.comensales));
+          const texto = d.textoCobro?.(e.comensales);
+          if (texto) textoFlotante(texto, x, y + 0.35, z);
+        }
+        if (resena) burbujaResena(resena, x, y + 0.95 + (presupuesto.activo ? 0.35 : 0), z);
       }
     }
     alEvento?.(e.tipo);
@@ -1342,6 +1538,19 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       if (performance.now() - celebracionPendiente < 6000) soltarConfeti();
       celebracionPendiente = 0;
     }
+    if (nivelPendiente) { // igual que el confeti: vale unos segundos, por si estabas en la calle
+      if (performance.now() - nivelPendiente < 6000 && zonasActuales) {
+        const ancho = limites.x1 - limites.x0, fondo = limites.z1 - limites.z0;
+        celebracion.empezar({ x: limites.x0 + ancho / 2, y: 1, z: limites.z0 + fondo / 2, radio: Math.min(ancho, fondo) });
+      }
+      nivelPendiente = 0;
+    }
+    const plano = celebracion.actualizar(dt); // zoom suave al local mientras dura el plano
+    if (plano.zoom !== zoomExtra || plano.centrar !== centrarExtra) { zoomExtra = plano.zoom; centrarExtra = plano.centrar; colocarCamara(); }
+    reacciones.actualizar(dt);
+    propinas.actualizar(dt);
+    const pxPorUnidad = canvas.height > 0 ? canvas.height / ((camara.top - camara.bottom) / camara.zoom) : 100;
+    particulas.actualizar(dt, pxPorUnidad);
     for (const m of monedas) {
       if (!m.visible) continue;
       const u = m.userData;
@@ -1483,16 +1692,44 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     if (!CALIDADES[nueva]) return;
     calidad = nueva;
     aplicarCalidad();
+    aplicarEfectos();
+  }
+
+  /** Ajustes del jugador: efectos del local (reacciones, propinas, cocina viva, celebración) y el plano de cámara de la celebración. */
+  function fijarEfectos({ activado = ajustesEfectos.activado, zoom = ajustesEfectos.zoom } = {}) {
+    ajustesEfectos.activado = Boolean(activado);
+    ajustesEfectos.zoom = Boolean(zoom);
+    aplicarEfectos();
+    if (!ajustesEfectos.activado) { particulas.vaciar(); celebracion.cancelar(); }
+  }
+
+  /** Foto del local (js/ui/fotoLocal.js): sin los fantasmas del editor, la selección ni la bolita de ayuda. */
+  function foto(opciones = {}) {
+    const escondidos = [huella, marcoSeleccion, cursor, fantasma, spriteBolita].filter((o) => o?.visible);
+    return capturarFoto(renderer, escena, camara, {
+      ...opciones,
+      antes() { for (const o of escondidos) o.visible = false; },
+      despues() { for (const o of escondidos) o.visible = true; },
+    });
+  }
+
+  function dispose() {
+    movimientoReducido?.removeEventListener?.('change', aplicarEfectos);
+    celebracion.dispose();
+    reacciones.dispose();
+    propinas.dispose();
+    particulas.dispose();
   }
 
   aplicarCalidad();
+  aplicarEfectos();
 
   return {
-    dibujar, casillaEn, objetoBajo, pantallaDeCasilla, bolitaBajo, pantallaDeBolita, girar, acercar, fijarCalidad, celebrar,
+    dibujar, fijarEfectos, foto, dispose, casillaEn, objetoBajo, pantallaDeCasilla, bolitaBajo, pantallaDeBolita, girar, acercar, fijarCalidad, celebrar,
     // Modo desarrollador (comercio): llenado fijo de todas las baldas (0..1 o null para el real) y categoría de ambiente a la fuerza (0..3 o null).
     forzarLlenado: (v) => { forzado.llenado = v === null || v === undefined ? null : Math.max(0, Math.min(1, Number(v))); },
     forzarAmbiente: (c) => { forzado.ambiente = c === null || c === undefined ? null : Math.max(0, Math.min(3, Math.floor(c))); firma = ''; },
     ignorarClic: () => { const v = ignorarClic; ignorarClic = false; return v; },
-    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio, bolita: spriteBolita.visible, sabotajes: sabotajes3d.info(), tienda: resumenTienda }),
+    info: () => ({ modelos: modelosListos, personajes: personajesConModelo && calidad !== 'baja', giro, zoom, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX, estrellas: estrellasVisibles, efectos: { monedas: monedas.filter((m) => m.visible).length, confeti: confeti.filter((m) => m.visible).length, resenas: burbujasResena.filter((m) => m.visible).length, rebotes: rebotes.size }, graficosLocal: { activo: presupuesto.activo, reacciones: reacciones.info(), propinas: propinas.info(), particulas: particulas.info(), celebracion: celebracion.info() }, llamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, servicio: resumenServicio, bolita: spriteBolita.visible, sabotajes: sabotajes3d.info(), tienda: resumenTienda }),
   };
 }

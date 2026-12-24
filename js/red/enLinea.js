@@ -45,6 +45,7 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
   const desconocidas = new Set(); // y cuáles: los tipos de esas acciones
   let versionServidor = null; // versión del estado que habla el servidor (null hasta la primera respuesta)
   let sinArbol = false; // ¿ha contestado un servidor que no conoce el árbol del prestigio? (docs/arbol-prestigio.md, 7.3)
+  let retosConfirmados = false; // ¿ha mandado ya el servidor los retos de la calle? (uno sin actualizar no los conoce: lo que prediga esta web se borra solo)
   let sinExpulsar = false; // ¿ha dicho el servidor que no conoce la operación `expulsar`? (hasta recargar)
   let fuera = null; // ya no eres de esta calle: 'expulsado' (te han quitado) o 'salida' (te has ido); no tiene vuelta atrás
   let salidaEnDuda = false; // se pidió salir y no llegó la respuesta: si resulta que ya no estás, es que te fuiste tú
@@ -101,6 +102,7 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
   /** Un servidor sin actualizar manda estados de una versión anterior: aquí se ponen al día para poder jugar con ellos. */
   function recibir(estado) {
     versionServidor = Number.isInteger(estado?.version) ? estado.version : versionServidor;
+    retosConfirmados = Boolean(estado?.barrio?.retos);
     return estado?.version < VERSION_ESTADO ? migrarEstado(estado.version, estado) ?? estado : estado;
   }
   const servidorAntiguo = () => versionServidor !== null && versionServidor < VERSION_ESTADO;
@@ -217,6 +219,6 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     salir: (indice) => pedirSalida(indice, null, true),
     /** Miembros de la calle con su última conexión, ya pasada al reloj de este navegador. */
     miembros: () => miembros.map((m) => ({ ...m, ultimaConexion: m.ultimaConexion === null ? null : m.ultimaConexion + desfaseReloj })),
-    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo(), faltanAcciones, accionesDesconocidas: [...desconocidas], sinArbol, sinExpulsar, fuera }),
+    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo(), faltanAcciones, accionesDesconocidas: [...desconocidas], retosConfirmados, sinArbol, sinExpulsar, fuera }),
   };
 }

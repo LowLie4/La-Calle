@@ -24,8 +24,12 @@
 // con uno anterior, salen como «no aplicable». `minijuegos-comercio` (los cuatro minijuegos propios del comercio, 0.37.0), solo con
 // código que los tenga. `bots-comercio-*` (los vecinos que se pasan al comercio), igual.
 // `arbol-*` (los nodos nuevos del prestigio, 0.40.0), si el código los tiene (IDS_ARBOL).
+// Los `especiales-*` (clientes especiales, 0.40.9), si tiene js/sim/especiales.js: son los únicos que los estrenan.
 // `calle-ocho-*` (calles de más de 6 locales, 0.39.3), si tiene js/sim/datos/calle.js. `bots-comercio-servidor` y los
 // `expulsion-servidor-*` cambiaron en la 0.39.3 sin que cambie el motor: en ellos se une gente a una calle de 6, que ahora crece a 8 (docs/supabase.md, «Calles de 8 locales»).
+// `reto-*` (los retos de calle, 0.40.8), si tiene js/sim/retos.js. En los demás escenarios con varias personas (CON_PERSONAS) los retos
+// se apagan desde el principio, para seguir midiendo lo mismo que antes de que existieran; en los de una sola persona se dejan como
+// vienen, encendidos: ahí la huella tiene que ser la de siempre.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -54,6 +58,12 @@ function sinEstrenar(v) {
   const e = { ...v, version: 0 };
   if (e.barrio?.sabotaje && !e.barrio.sabotaje.activo && e.barrio.sabotaje.cambio === null) {
     const { sabotaje, ...barrio } = e.barrio;
+    e.barrio = barrio;
+  }
+  // La regla de los retos de calle puesta a mano por `sinRetos`, sin nada más.
+  const retos = e.barrio?.retos;
+  if (retos && !retos.activos && retos.cambio === null && !retos.actual && !retos.ultimo && !retos.premio && !retos.alma) {
+    const { retos: _, ...barrio } = e.barrio;
     e.barrio = barrio;
   }
   e.locales = v.locales.map((l) => {
@@ -97,6 +107,8 @@ export async function cargarCodigo(raiz) {
     Object.assign(modulos, { comercio: 'js/sim/negocios/comercio.js', dNegocios: 'js/sim/datos/negocios.js' });
   }
   if (existsSync(join(raiz, 'js/sim/datos/calle.js'))) modulos.dCalle = 'js/sim/datos/calle.js'; // desde la 0.39.3
+  if (existsSync(join(raiz, 'js/sim/especiales.js'))) Object.assign(modulos, { especiales: 'js/sim/especiales.js', dEspeciales: 'js/sim/datos/especiales.js' }); // desde la 0.40.9
+  if (existsSync(join(raiz, 'js/sim/retos.js'))) Object.assign(modulos, { retos: 'js/sim/retos.js', dRetos: 'js/sim/datos/retos.js' }); // desde la 0.40.8
   for (const [clave, ruta] of Object.entries(modulos)) m[clave] = await import(pathToFileURL(join(raiz, ruta)).href);
   return m;
 }
@@ -1051,11 +1063,177 @@ ESCENARIOS['arbol-servidor'] = async (m, observar) => {
   observar('final', almacen.calles.get(calle).estado);
 };
 
+// Clientes especiales (docs/clientes-especiales.md): los estrena la acción y pasan por un restaurante y por una tienda, con ausencias largas.
+for (const [nombre, semilla, tienda] of [['especiales-motor-s1', 1, null], ['especiales-motor-s7', 7, null], ['especiales-comercio-s3', 3, 1]]) {
+  ESCENARIOS[nombre] = (m, observar) => {
+    let e = nueva(m, semilla, 5);
+    if (tienda !== null) ponerTienda(m, e, 0, tienda);
+    e = jugarDias(m, e, 2, m.politicas.razonable, observar);
+    for (let n = 0; n < 2; n++) { // la segunda vez no hace nada
+      const r = m.acciones.aplicarAccion(e, { tipo: 'estrenarEspeciales' });
+      observar('estrenar', r);
+      e = r.estado;
+    }
+    for (let tanda = 0; tanda < 4; tanda++) {
+      e = jugarDias(m, e, 5, m.politicas.razonable, observar);
+      const r = m.estado.avanzar(e, e.intervalo + DIA * 2 + 17);
+      observar(`ausencia ${tanda}`, r);
+      e = r.estado;
+      for (const linea of ['restaurante', 'comercio']) observar(`mañana ${linea}`, m.especiales.visitasDelDia(e, m.tiempo.diaDeIntervalo(e.intervalo) + 1, linea));
+      for (const p of Object.values(m.dEspeciales.ESPECIALES)) {
+        if (p.linea === (tienda === null ? 'restaurante' : 'comercio')) observar(`prueba ${p.id}`, m.especiales.pasarPrueba(e.locales[0], p, 'comida'));
+      }
+    }
+  };
+}
+
+// Y a través del servidor: dos personas (una con tienda) que entran a ratos, estrenan los especiales y juegan.
+ESCENARIOS['especiales-servidor'] = async (m, observar) => {
+  const almacen = m.servidor.crearAlmacenMemoria();
+  const azar = azarDe(402);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  let t = m.tiempo.EPOCA_MS + 390 * 24 * 3600000;
+  const crear = await m.servidor.atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa Ana', bots: 3 }, t, 402);
+  const calle = crear.calle.id;
+  await m.servidor.atender(almacen, 'beto', { op: 'unirse', codigo: crear.calle.codigo, nombreLocal: 'Tienda Beto' }, t);
+  ponerTienda(m, almacen.calles.get(calle).estado, (await almacen.miembro(calle, 'beto')).indice, 1);
+  for (let k = 0; k < 400; k++) {
+    t += elegir([20000, 60000, 300000, 900000, 7200000]);
+    const u = elegir(['ana', 'beto']);
+    const { indice } = await almacen.miembro(calle, u);
+    const datos = m.dNegocios.datosNegocio(almacen.calles.get(calle).estado.locales[indice]);
+    const ahora = m.tiempo.intervaloDesdeMs(t);
+    const { codigo, ...r } = await m.servidor.atender(almacen, u, {
+      op: 'sincronizar', calle, presente: azar() < 0.8, acciones: [
+        ...(k % 50 === 5 ? [{ tipo: 'estrenarEspeciales' }] : []),
+        { tipo: 'comprarMejora', id: elegir(datos.idsMejoras) }, { tipo: 'investigarPlato', id: elegir(datos.idsProductos) },
+      ].map((accion) => ({ intervalo: ahora - elegir([0, 1, 30]), accion })),
+    }, t);
+    observar(`sincronizar ${k} ${u}`, r);
+  }
+  observar('final', almacen.calles.get(calle).estado);
+};
+
+// ---------- Retos de calle (0.40.8) ----------
+
+/** Escenarios de antes de los retos en los que hay dos personas o más: se miden con los retos apagados. */
+const CON_PERSONAS = /^(sabotajes|vecinos|anfitrion|expulsion|puerta|calle-ocho|bots-comercio)-|servidor|^(minijuegos-comercio|comercio-mixta-s4)$/;
+
+/** El mismo código, pero con los retos apagados en las calles que se crean. */
+function sinRetos(m) {
+  const apagar = (e) => {
+    e.barrio.retos = { activos: false, cambio: null, actual: null, ultimo: null, premio: null, alma: null, hechos: 0 };
+    return e;
+  };
+  return {
+    ...m,
+    estado: { ...m.estado, crearEstado: (opciones) => apagar(m.estado.crearEstado(opciones)) },
+    servidor: {
+      ...m.servidor,
+      async atender(almacen, usuario, peticion, ...resto) {
+        const r = await m.servidor.atender(almacen, usuario, peticion, ...resto);
+        if (peticion.op === 'crear') { apagar(almacen.calles.get(r.calle.id).estado); apagar(r.estado); }
+        return r;
+      },
+    },
+  };
+}
+
+/** Un lunes a las 00:00 UTC, `semanas` después del primero. */
+const lunes = (m, semanas) => m.tiempo.msDesdeIntervalo(m.dRetos.PRIMER_LUNES + semanas * m.dRetos.SEMANA);
+
+/** Calle con dos restaurantes y una tienda de personas, más `bots` vecinos, que empieza en `ahoraMs`. */
+function calleDeReto(m, semilla, bots, ahoraMs) {
+  const e = m.estado.crearEstado({ semilla, nombre: 'Ana', ahoraMs, bots });
+  for (const [nombre, linea] of [['Beto', 'restaurante'], ['Cris', 'comercio']]) {
+    const l = m.local.crearLocal(nombre, 0, linea);
+    l.prestigio = m.dPrestigio.prestigioInicial();
+    l.stats = m.estado.statsIniciales(e.intervalo);
+    m.sabotajes.estrenarSabotajes(l, e.intervalo);
+    e.locales.push(l);
+  }
+  return e;
+}
+
+// Cada reto del catálogo: diez días de juego sumando y el premio. El objetivo se baja para llegar a conseguirlo.
+ESCENARIOS['reto-motor'] = (m, observar) => {
+  for (let semana = 0; semana < m.dRetos.IDS_RETOS.length; semana++) {
+    let e = calleDeReto(m, 5, semana % 3, lunes(m, semana));
+    const personas = e.locales.map((_, k) => k).filter((k) => !e.locales[k].bot);
+    for (let h = 0; h < 10 * 24; h++) {
+      e = m.estado.avanzar(e, e.intervalo + HORA).estado;
+      if (h === 0) { observar(`${semana} empieza`, e.barrio.retos); e.barrio.retos.actual.objetivo = Math.max(1, Math.floor(e.barrio.retos.actual.objetivo / 12)); }
+      if (h % 4 === 0) {
+        for (const k of personas) {
+          e = m.politicas.razonable(e, k);
+          const r = m.acciones.aplicarAccion(e, { tipo: 'cobrarMinijuego', juego: 'suelo', resultado: 'bien' }, k);
+          if (r.ok) e = r.estado;
+        }
+      }
+      if (h % 24 === 23) observar(`${semana} dia ${(h + 1) / 24}`, e);
+    }
+    e = m.estado.avanzar(e, e.barrio.retos.premio ? e.barrio.retos.premio.hasta + 1 : e.intervalo + DIA).estado; // se acaba el premio
+    observar('final', e);
+  }
+};
+// Los bordes: no llega a tiempo, falta gente, poco plazo, la regla, quien llega tarde y quien se va.
+ESCENARIOS['reto-bordes'] = (m, observar) => {
+  const dia = m.dRetos.DIA_REAL;
+  let e = calleDeReto(m, 9, 1, lunes(m, 3) - dia * m.tiempo.MS_POR_INTERVALO); // un domingo a las 00:00: el último momento
+  e = m.estado.avanzar(e, e.intervalo + 1).estado;
+  observar('domingo', e);
+  e.intervalo += dia - 40;
+  e = m.estado.avanzar(e, e.intervalo + 200).estado;
+  observar('lunes', e);
+  const accion = (a, k) => {
+    const r = m.acciones.aplicarAccion(e, a, k);
+    observar(`${JSON.stringify(a)} ${k}`, r.ok ? r.estado : r);
+    if (r.ok) { e = r.estado; m.bots.anotar(e, k, a, e.locales[k]); }
+  };
+  const otra = e.locales.findIndex((l, k) => k > 0 && !l.bot);
+  accion({ tipo: 'configurarRetos', activos: false }, otra);
+  for (const activos of [undefined, 'si', true, false, false, true]) accion({ tipo: 'configurarRetos', activos }, 0);
+  e = m.estado.avanzar(e, e.intervalo + 300).estado;
+  accion({ tipo: 'configurarRetos', activos: true }, 0);
+  e = m.estado.avanzar(e, e.intervalo + 300).estado;
+  observar('otra vez', e);
+  for (let k = e.locales.length - 1; k > 0; k--) {
+    m.expulsion.convertirEnBot(e, k);
+    e = m.estado.avanzar(e, e.intervalo + 50).estado;
+    observar(`sin ${k}`, e);
+  }
+  observar('final', [e, [-1, 0, 55295, 55296, 1e6].map((i) => m.retos.semanaDe(i)), Array.from({ length: 60 }, (_, s) => m.retos.retoDeSemana(77, s - 5))]);
+};
+// Y a través del servidor, tres semanas: tres amigos que entran a ratos, juegan y cobran minijuegos.
+ESCENARIOS['reto-servidor'] = async (m, observar) => {
+  const almacen = m.servidor.crearAlmacenMemoria();
+  const azar = azarDe(4001);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  let t = lunes(m, 20) - 3600000;
+  const crear = await m.servidor.atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Ana', bots: 2 }, t, 4001);
+  const { id, codigo } = crear.calle;
+  for (const u of ['beto', 'cris']) await m.servidor.atender(almacen, u, { op: 'unirse', codigo, nombreLocal: u }, t);
+  for (let k = 0; k < 260; k++) {
+    t += [60000, 600000, 3600000, 5 * 3600000][Math.floor(azar() * 4)];
+    const u = elegir(['ana', 'beto', 'cris']);
+    const ahora = m.tiempo.intervaloDesdeMs(t);
+    const acciones = [
+      { tipo: 'comprarMejora', id: elegir(m.dMejoras.IDS_MEJORAS) }, { tipo: 'comprarMejora', id: elegir(m.dMejoras.IDS_MEJORAS) },
+      { tipo: 'cobrarMinijuego', juego: elegir(MINIJUEGOS_BASE), resultado: 'perfecto' },
+      ...(k === 90 || k === 100 ? [{ tipo: 'configurarRetos', activos: k === 100 }] : []),
+    ].map((accion, n) => ({ intervalo: ahora - 6 + n, accion }));
+    const { calle, ...r } = await m.servidor.atender(almacen, u, { op: 'sincronizar', calle: id, acciones, presente: azar() < 0.8 }, t);
+    observar(`sincronizar ${k} ${u}`, [calle.indice, r]);
+  }
+  observar('final', almacen.calles.get(id).estado);
+};
+
 /** Huella de un escenario: { hash, observaciones }. */
 export async function huellaEscenario(m, nombre, detalle = null) {
   const cadena = createHash('sha256');
   let observaciones = 0;
-  await ESCENARIOS[nombre](m, (etiqueta, dato) => {
+  const codigo = m.retos && CON_PERSONAS.test(nombre) && !nombre.startsWith('reto-') ? sinRetos(m) : m;
+  await ESCENARIOS[nombre](codigo, (etiqueta, dato) => {
     const h = huella(dato);
     cadena.update(etiqueta).update(h);
     observaciones += 1;
@@ -1078,8 +1256,10 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
     if (nombre === 'minijuegos-comercio' && !m.minijuegos.MINIJUEGOS?.reponer) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene los minijuegos del comercio)`); continue; }
     if (nombre.startsWith('calle-ocho-') && !m.dCalle) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene calles de 8 locales)`); continue; }
     if (nombre.startsWith('arbol-') && !m.dPrestigio.IDS_ARBOL) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene los nodos nuevos del árbol)`); continue; }
+    if (nombre.startsWith('reto-') && !m.retos) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene retos de calle)`); continue; }
     if (nombre.startsWith('anfitrion-') && !m.anfitrion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe ceder el anfitrión)`); continue; }
     if (nombre.startsWith('expulsion-') && !m.expulsion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe quitar gente de la calle)`); continue; }
+    if (nombre.startsWith('especiales-') && !m.especiales) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene clientes especiales)`); continue; }
     if (nombre.startsWith('comercio-') && !m.comercio) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene comercios)`); continue; }
     if (nombre.startsWith('puerta-') && !m.prestigio.puedeElegirLinea) { console.log(`${nombre.padEnd(20)} no aplicable (este código no deja elegir línea al prestigiar)`); continue; }
     if (nombre.startsWith('bots-comercio-') && !m.bots.pasarAlComercio) { console.log(`${nombre.padEnd(20)} no aplicable (los vecinos de este código no abren comercios)`); continue; }

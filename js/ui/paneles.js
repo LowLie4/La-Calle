@@ -56,6 +56,8 @@ import { vecinoValido, relacionCon, textoBoton, etiquetasVecino, textoNovedadVec
 import { puedeQuitar } from './textosExpulsion.js';
 import { esAnfitrion } from '../sim/expulsion.js';
 import { estadoAnfitrion, textoNovedadAnfitrion } from './textosAnfitrion.js';
+import { cuentaAlbum, iconoNovedadEspecial, personajeDe, pruebaEnLocal, textoNovedadEspecial, visitasDeHoy } from './textosEspeciales.js';
+import { estadoReto, estadoReglaRetos, etiquetaAlma, textoNovedadReto } from './textosRetos.js';
 import { textoNovedadSabotaje, estadoRegla, datosUi, duracionReal, textoFinal } from './textosSabotajes.js';
 
 // Los paneles recorren los catálogos del negocio de cada local (datosNegocio). Lo propio del comercio tiene aquí solo un
@@ -687,15 +689,20 @@ export function textoNovedad(estado, r) {
   if (deVecinos) return deVecinos;
   const deAnfitrion = textoNovedadAnfitrion(estado, r, nombre);
   if (deAnfitrion) return deAnfitrion;
+  const deEspecial = textoNovedadEspecial(r, nombre);
+  if (deEspecial) return deEspecial;
+  const deReto = textoNovedadReto(r, nombre);
+  if (deReto) return deReto;
   return `${nombre} ha hecho cambios.`;
 }
 
 /**
  * Icono de la línea de negocio que abre un vecino en una novedad de la calle (🛒 si abre una tienda, 🍽️ si vuelve a la
  * hostelería); vacío si la novedad no cambia de línea. Los datos son los de la entrada del registro (`id`: línea nueva, `de`:
- * la que deja; en la de los vecinos automáticos que se pasan al comercio, `tipo: 'linea'`).
+ * la que deja; en la de los vecinos automáticos que se pasan al comercio, `tipo: 'linea'`). Las de los clientes especiales llevan el suyo.
  */
 export function iconoNovedad(r) {
+  if (r?.tipo === 'especial') return iconoNovedadEspecial(r);
   const cambia = (r?.tipo === 'prestigio' && r.de !== undefined) || r?.tipo === 'linea';
   return cambia && Object.hasOwn(T.negocio, r.id) ? T.negocio[r.id].icono : '';
 }
@@ -757,6 +764,44 @@ function seccionEvento(estado) {
       </div>
     </div>
     <p class="nota">Cada día puede pasar algo que afecta a toda la calle a la vez (también a los vecinos). El de mañana se anuncia la víspera: prepárate.</p>`;
+}
+
+// ---------- Clientes especiales (docs/clientes-especiales.md) ----------
+
+/** Las tres cosas en que se fija un personaje, con un ✅ o ❌ según cómo está el local ahora. */
+export function listaPrueba(local, personaje, intervalo, stats) {
+  return `<ul class="prueba-especial">${pruebaEnLocal(local, personaje, intervalo, stats).map((r) => `<li class="${r.ok ? 'cumple' : 'falta'}">
+    <span role="img" aria-label="${r.ok ? T.especiales.cumple : T.especiales.noCumple}">${r.ok ? '✅' : '❌'}</span>
+    <span>${escapar(r.texto)}${r.ahora ? ` <small>(${escapar(r.ahora)})</small>` : ''}</span></li>`).join('')}</ul>`;
+}
+
+/** Botón que abre el álbum de clientes conocidos (js/ui/panelEspeciales.js). */
+export function botonAlbum(local) {
+  const { n, total } = cuentaAlbum(local);
+  return `<button type="button" class="boton secundario boton-album" data-accion="albumEspeciales">${T.especiales.abrirAlbum(n, total)}</button>`;
+}
+
+/** Sección de la pestaña Calle: quién viene hoy a los locales de tu línea, qué busca y cómo lo encontraría en el tuyo. */
+export function seccionEspeciales(estado, { sinEspeciales = false } = {}) {
+  const tx = T.especiales;
+  const local = estado.locales[estado.jugador];
+  const titulo = `<h4 class="seccion">${tx.seccion}</h4>`;
+  if (!estado.barrio.especiales) return `${titulo}<p class="nota">${sinEspeciales ? tx.servidorAntiguo : tx.sinEstrenar}</p>`;
+  const stats = estadisticasLocal(local);
+  const visitas = visitasDeHoy(estado);
+  const filas = visitas.map((v) => {
+    const donde = v.situacion === 'aqui' ? tx.enTuLocal : v.situacion === 'otro' ? tx.enOtro(v.donde ?? '') : v.situacion === 'pasado' ? tx.yaHaVenido
+      : `${tx.aEsoDe(v.hora)}${v.tuyo ? ` · 💛 ${tx.vieneATuLocal}` : ''}`;
+    const prueba = v.situacion === 'aqui' || v.situacion === 'vendra';
+    return `<li class="visita-especial ${v.situacion}" data-especial="${v.id}">
+      <span class="visita-icono" aria-hidden="true">${v.personaje.icono}</span>
+      <div><b>${escapar(v.personaje.nombre)}</b>, ${escapar(tx.personajes[v.id].quien)} · <span class="visita-donde">${escapar(donde)}</span>
+        ${prueba ? listaPrueba(local, v.personaje, v.intervalo, stats) : ''}</div></li>`;
+  }).join('');
+  return `${titulo}
+    <p class="nota">${tx.intro}${filas ? ` ${tx.ahoraTuLocal}` : ''}</p>
+    ${filas ? `<ul class="visitas-especiales">${filas}</ul>` : `<p class="nota">${tx.hoyNadie}</p>`}
+    ${botonAlbum(local)}`;
 }
 
 // ---------- Sabotajes (docs/sabotaje.md, fase S2) ----------
@@ -839,9 +884,9 @@ function filaAnfitrion(estado, sinCeder) {
 /**
  * Pestaña Calle → «Reglas de la calle»: quién es el anfitrión y si se permiten los sabotajes (lo ven todos) y, solo para el
  * anfitrión, ceder el puesto y el interruptor. Solo en una calle con amigos.
- * opciones: { enLinea, servidorAntiguo, sinCeder (el servidor aún no sabe ceder el anfitrión) }
+ * opciones: { enLinea, servidorAntiguo, sinCeder (el servidor aún no sabe ceder el anfitrión), sinReglaRetos (ni cambiar los retos) }
  */
-export function seccionRegla(estado, { enLinea = false, servidorAntiguo = false, sinCeder = false } = {}) {
+export function seccionRegla(estado, { enLinea = false, servidorAntiguo = false, sinCeder = false, sinReglaRetos = false } = {}) {
   if (!enLinea) return '';
   const r = estadoRegla(estado);
   const t = T.sabotaje.regla;
@@ -862,7 +907,71 @@ export function seccionRegla(estado, { enLinea = false, servidorAntiguo = false,
       <p class="regla-estado"><b>${t.estado(r.activo)}</b></p>
       <p class="nota">${t.nota}</p>
       ${control}
+    </div>
+    ${reglaDeRetos(estado, sinReglaRetos || servidorAntiguo)}`;
+}
+
+/** El interruptor de los retos de calle, dentro de «Reglas de la calle» (js/ui/textosRetos.js). */
+function reglaDeRetos(estado, sinActualizar) {
+  const r = estadoReglaRetos(estado);
+  const t = T.retos.regla;
+  let control;
+  if (sinActualizar) control = `<p class="aviso">${t.servidorAntiguo}</p>`;
+  else if (r.esAnfitrion) {
+    control = `<button type="button" class="boton secundario regla-interruptor" role="switch" aria-checked="${r.activo}"
+        data-accion="reglaRetos" data-valor="${r.siguiente ? 'si' : 'no'}" ${r.puedeCambiar ? '' : 'disabled'}>
+        <span class="interruptor-pista" aria-hidden="true"><span></span></span> ${t.interruptor}</button>
+      ${r.espera ? `<p class="nota">${t.espera(r.espera)}</p>` : ''}`;
+  } else control = `<p class="nota">${t.soloAnfitrion(escapar(r.anfitrion))}</p>`;
+  return `<div class="regla-calle" data-regla="retos" data-activo="${r.activo}">
+      <p class="regla-estado"><b>${t.estado(r.activo)}</b></p>
+      <p class="nota">${t.nota}</p>
+      ${control}
     </div>`;
+}
+
+/** Una barra con su tanto por ciento (se queda en el 100 aunque alguien ponga más de su parte). */
+function barraReto(pct, etiqueta) {
+  const ancho = Math.min(100, pct);
+  return `<span class="barra-nivel" role="progressbar" aria-label="${escapar(etiqueta)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${ancho}"><span style="width:${ancho}%"></span></span>`;
+}
+
+/**
+ * Pestaña Calle → «Reto de la semana» (docs/retos-de-calle.md): lo que lleva la calle, lo que ha puesto cada uno, lo que queda y
+ * el premio. Solo con dos personas o más; en una calle con amigos en la que aún estás solo, se cuenta que existe.
+ * opciones: { enLinea, retosConfirmados (¿ha mandado ya el servidor los retos? Si no, lo que sale aquí es solo una suposición) }
+ */
+export function seccionReto(estado, { enLinea = false, retosConfirmados = true } = {}) {
+  const t = T.retos;
+  const e = estadoReto(estado);
+  const seccion = (html) => `<section class="reto-calle" aria-label="${t.titulo}"><h4 class="seccion">${t.titulo}</h4>${html}</section>`;
+  if (!e) return enLinea ? seccion(`<p class="nota">${t.sola}</p>`) : '';
+  if (enLinea && !retosConfirmados) return seccion(`<p class="nota">${t.esperando}</p>`);
+  const pie = [
+    e.premio ? `<p class="reto-premio">${t.premioActivo(e.premio)}</p>` : '',
+    e.alma ? `<p class="reto-alma">${e.alma.tuyo ? t.alma.eres : escapar(t.alma.es(e.alma.nombre))}</p>` : '',
+    e.fallido !== null ? `<p class="nota">${t.fallido(e.fallido)}</p>` : '',
+    e.hechos > 0 ? `<p class="nota">🏅 ${t.hechos(e.hechos)}</p>` : '',
+  ].join('');
+  if (!e.reto) return seccion(`<p class="nota">${e.activos ? t.sinReto : t.apagados}</p>${pie}`);
+  const { reto } = e;
+  const filas = reto.filas.map((f) => `<li class="reto-fila${f.tuyo ? ' tuyo' : ''}" data-local="${f.indice}">
+      <span class="reto-quien">${f.primero ? '<span aria-hidden="true">✨</span> ' : ''}<b>${escapar(f.nombre)}</b>${f.tuyo ? ' <span class="etiqueta tuya">Tú</span>' : ''}</span>
+      <span class="reto-cantidad">${f.cantidad}</span>
+      ${barraReto(f.pct, f.nombre)}
+      <small>${f.tuyo ? t.tuParte(f.pct) : t.parte(f.pct)}</small>
+    </li>`).join('');
+  return seccion(`<div class="reto-tarjeta${reto.hecho ? ' hecho' : ''}" data-reto="${escapar(reto.id)}">
+      <h3><span aria-hidden="true">${reto.icono}</span> ${escapar(reto.nombre)}</h3>
+      <p>${escapar(reto.descripcion)}</p>
+      <div class="niveles reto-total">${barraReto(reto.pct, reto.nombre)}<b>${reto.pct} %</b></div>
+      <p class="reto-cifras"><b>${t.lleva(reto.lleva, reto.objetivo)}</b> · ${reto.hecho ? `${t.conseguido} ${t.siguiente}` : t.quedan(reto.quedan)}</p>
+      <h5 class="subseccion">${t.aporte}</h5>
+      <ul class="reto-aportes">${filas}</ul>
+      ${reto.otros ? `<p class="nota">${t.otros(reto.otros)}</p>` : ''}
+      <p class="nota">${t.parteNota}</p>
+      ${reto.hecho ? '' : `<p class="nota">🎁 ${t.premio}</p>`}
+    </div>${pie}`);
 }
 
 /** Etiqueta con la línea de negocio de un local de otra línea que el restaurante (vacía en un restaurante, para no cambiarlo). */
@@ -892,7 +1001,8 @@ export function botonSalir(sinExpulsar = null) {
 /**
  * opciones: { miembros: [{ indice, nombre, ultimaConexion }] (calle con amigos), ahora (ms), visitando (índice o null),
  *             enLinea (¿calle con amigos?), servidorAntiguo (el servidor aún no sabe de sabotajes),
- *             sinExpulsar (por qué no se puede ahora quitar a nadie ni salir, o null) }
+ *             sinExpulsar (por qué no se puede ahora quitar a nadie ni salir, o null),
+ *             sinEspeciales (el servidor aún no sabe de clientes especiales) }
  */
 function panelCalle(estado, elegido, opciones = {}) {
   const { miembros = [], ahora = Date.now(), visitando = null, enLinea = false, servidorAntiguo = false, sinExpulsar = null } = opciones;
@@ -926,12 +1036,14 @@ function panelCalle(estado, elegido, opciones = {}) {
           aria-label="${escapar(T.expulsion.quitar.botonTitulo(f.l.nombre))}">${T.expulsion.quitar.boton}</button>` : '';
     const deVecino = etiquetasVecino(estado, f.k)
       .map((x) => `<span class="etiqueta vecino-${x.id}" title="${escapar(x.titulo)}">${escapar(x.texto)}</span>`).join(' ');
+    const alma = etiquetaAlma(estado, f.k); // el título del último reto de calle conseguido
+    const deReto = alma ? `<span class="etiqueta alma-calle" title="${escapar(alma.titulo)}">${alma.texto}</span>` : '';
     const mf = permitidos && !f.l.bot ? malaFama(f.l, estado.intervalo) : 0;
     const etiquetaMala = mf >= MALA_FAMA_SUMA ? `<span class="etiqueta mala-fama" title="${escapar(T.sabotaje.malaFamaTitulo(mf))}">${T.sabotaje.malaFama}</span>` : '';
     return `<li class="fila-local${tuyo ? ' tuyo' : ''}${elegido === f.k ? ' elegida' : ''}" data-local="${f.k}">
       <span class="puesto">${puesto + 1}</span>
       <div>
-        <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta}${etiquetaLinea(f.l)} ${etiquetaMala} ${deVecino} ${conexion}
+        <b>${escapar(f.l.nombre)}</b> ${etiquetaPrestigio(f.l)} ${etiqueta}${etiquetaLinea(f.l)} ${etiquetaMala} ${deReto} ${deVecino} ${conexion}
         <span class="categoria-fila" title="${escapar(categoriaDe(f.l).nombre)}">${categoriaDe(f.l).icono} ${escapar(categoriaDe(f.l).nombre)}</span>
         <div class="barra-cuota" title="${cuota} % de los clientes de la calle hoy"><span style="width:${cuota}%"></span></div>
         <small>⭐ ${formatearEstrellas(f.l.fama)} · ${formatearNumero(Math.floor(f.hoy))} clientes hoy (${cuota} %) · ayer ${formatearNumero(Math.floor(f.ayer))}
@@ -952,15 +1064,17 @@ function panelCalle(estado, elegido, opciones = {}) {
       <span class="categoria-fila" title="${escapar(categoriaDe(f.l).nombre)}">${categoriaDe(f.l).icono}</span>
       <span class="total-carrera" title="Ingresos de toda la carrera">🪙 ${formatearMonedas(Math.round(f.total))}</span>
     </li>`).join('');
-  const novedades = estado.registro.filter((r) => r.local !== estado.jugador).slice(-10).reverse()
+  const novedades = estado.registro.filter((r) => r.local !== estado.jugador || r.tipo === 'reto').slice(-10).reverse()
     .map((r) => `<li>${iconoNovedad(r) ? `<span class="icono-linea" aria-hidden="true">${iconoNovedad(r)}</span> ` : ''}${escapar(textoNovedad(estado, r))}</li>`).join('') || '<li>Todavía nada: la calle acaba de abrir.</li>';
   return `
     <p class="nota">Los clientes eligen entre todos los locales de la calle por precio, calidad, espera, ambiente y fama.
       Lo que gana un local lo pierde otro, pero cada mejora de cualquiera sube la <b>fama del barrio</b> y trae más gente para todos.
       Haz clic en una fachada para ver ese local aquí.</p>
+    ${seccionReto(estado, opciones)}
     ${seccionRegla(estado, opciones)}
     <dl class="datos"><dt>Fama del barrio</dt><dd>×${estado.barrio.fama.toFixed(2).replace('.', ',')} paseantes</dd></dl>
     ${seccionEvento(estado)}
+    ${seccionEspeciales(estado, opciones)}
     <h4 class="seccion">Hoy en la calle</h4>
     <ol class="clasificacion">${lista}</ol>
     ${avisoQuitar}
@@ -1168,10 +1282,11 @@ function seccionPrestigio(local, analisis, opciones = {}) {
 export function filaResena(r, linea = 'restaurante') {
   const seccion = linea === 'comercio' && r.causa === 'surtido' && Object.hasOwn(SECCIONES, r.seccion)
     ? ` · ${SECCIONES[r.seccion].icono} ${escapar(SECCIONES[r.seccion].nombre)}` : ''; // de qué sección echaban en falta
-  return `<li class="resena causa-${escapar(r.causa)}${r.estrellas <= 2 ? ' mala' : ''}" data-causa="${escapar(r.causa)}">
+  const especial = personajeDe(r.especial);
+  return `<li class="resena causa-${escapar(r.causa)}${r.estrellas <= 2 ? ' mala' : ''}${especial ? ' de-especial' : ''}" data-causa="${escapar(r.causa)}">
     <span class="resena-estrellas" aria-label="${r.estrellas} de 5 estrellas">${estrellasTexto(r.estrellas)}</span>
     <p>«${escapar(textoResena(r, linea))}»</p>
-    <small>— ${escapar(autorResena(r))} · ${iconoCausa(r.causa, linea)} ${escapar(nombreCausa(r.causa, linea))}${seccion}</small>
+    <small>— ${escapar(autorResena(r))} · ${especial ? `${especial.icono} ${T.especiales.causa}` : `${iconoCausa(r.causa, linea)} ${escapar(nombreCausa(r.causa, linea))}${seccion}`}</small>
   </li>`;
 }
 
@@ -1233,7 +1348,8 @@ function panelOpiniones(local, stats, estado) {
   const o = local.opiniones;
   const media = notaMedia(o);
   const dudosa = seccionResenaDudosa(estado, local);
-  if (!o || media === null) return `${dudosa}<p class="nota sin-resenas">${esComercio(local) ? SIN_RESENAS_COMERCIO : SIN_RESENAS}</p>`;
+  const album = estado.barrio.especiales ? botonAlbum(local) : '';
+  if (!o || media === null) return `${dudosa}<p class="nota sin-resenas">${esComercio(local) ? SIN_RESENAS_COMERCIO : SIN_RESENAS}</p>${album}`;
   const { causasQueja } = datosNegocio(local);
   const d = diagnostico(o, causasQueja);
   const consejos = esComercio(local) ? CONSEJOS_COMERCIO : CONSEJOS;
@@ -1256,6 +1372,7 @@ function panelOpiniones(local, stats, estado) {
     <h4 class="seccion">🩺 Diagnóstico</h4>
     <ul class="diagnostico">${barras}</ul>
     <p class="consejo${d.dominante ? '' : ' contentos'}" data-dominante="${d.dominante ?? 'ninguna'}">${d.dominante ? '💡 ' : '😊 '}${escapar(consejo)}</p>
+    ${album}
     <h4 class="seccion">Reseñas recientes</h4>
     <ul class="resenas">${recientes.map((r) => filaResena(r, linea)).join('')}</ul>`;
 }

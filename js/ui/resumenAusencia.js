@@ -10,6 +10,7 @@ import { formatearMonedas, formatearNumero, formatearEstrellas } from '../format
 import { textoResena, autorResena, estrellasTexto } from './textosResenas.js';
 import { eventosAusencia } from './textosEventos.js';
 import { idLinea } from './negocio.js';
+import { textoEspecialesAusencia } from './textosEspeciales.js';
 
 const plural = (n, uno, varios) => (n === 1 ? uno : varios);
 
@@ -82,6 +83,10 @@ export function momentosDestacados(antes, despues, resumen) {
 
   // Eventos de calle de los días que pasaron y cómo le fue al local cada uno.
   textos.push(...eventosAusencia(resumen, despues));
+
+  // Clientes especiales que vinieron (js/sim/especiales.js).
+  const especiales = textoEspecialesAusencia(resumen);
+  if (especiales) textos.push(especiales);
 
   // Reseñas que dejaron los clientes mientras tanto: cuántas, la mejor y la peor.
   const rs = resumen.resenas;

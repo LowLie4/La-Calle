@@ -1353,3 +1353,13 @@ Versión 0.39.3. No es del comercio, pero las decisiones se apuntan aquí. Los n
 Los nodos del árbol se leen por canales y cada línea los aplica a lo suyo: `servicio`, las cajas; `ruta` y `produccion`, la reposición; `aforo`, los pasillos. Los 22 nodos nuevos llevan en una tienda
 cifras propias (`valoresComercio` en `js/sim/datos/prestigio.js`): con las del restaurante, una vuelta con el árbol entero duraba el 34 % de la primera; con las suyas, el 41,5 %.
 Medidas y porqués en [arbol-prestigio.md](arbol-prestigio.md#59-medido-con-el-motor-de-verdad-0410).
+
+## 18. Decisiones tomadas en los gráficos de la calle
+
+Versión 0.40.7. No es del comercio, pero las decisiones se apuntan aquí; el detalle (qué hay, topes por calidad y decisiones) está en
+[`graficos.md`](graficos.md).
+
+- **Todo es visual:** no se toca `js/sim` ni el servidor. Las temporadas salen de la fecha real del navegador (el juego no tiene calendario).
+- **Tres ajustes nuevos** (Decoración de temporada, Vida en la calle y Plano de presentación), todos Sí por defecto, con claves nuevas.
+- **En calidad baja** casi todo lo nuevo se apaga; el tope de bichos es por calle, no por local (con 8 locales no hay más).
+- **Teclas C (plano de cámara) y V (foto)**, libres hasta ahora. La foto sale con marco y se puede descargar o compartir.

@@ -27,6 +27,8 @@ import {
 } from './sabotajes.js';
 import { recomendar, alianza, admiteVecindad, cerrarTratos } from './vecinos.js';
 import { cederAnfitrion } from './anfitrion.js';
+import { estrenarEspeciales } from './especiales.js';
+import { configurarRetos, anotarAyuda } from './retos.js';
 
 // Los costes dependen de la categoría del local (multiplicadorCostes). El último parámetro, `local`, es
 // opcional: sin él se dan las cifras del bar de barrio.
@@ -279,6 +281,9 @@ export function reabrir(local, nuevo, estilo, intervalo, extra = {}) {
     nuevo.defensas = {};
     // Las recomendaciones, propuestas y esperas de buen vecino, también de la persona (las alianzas están en el barrio).
     if (local.vecindad !== undefined) nuevo.vecindad = local.vecindad;
+    // Y los clientes especiales que ha conocido (especiales.js): la gente vuelve por la persona, no por las paredes.
+    if (local.especiales !== undefined) nuevo.especiales = local.especiales;
+    if (local.retos !== undefined) nuevo.retos = local.retos; // los títulos de «Alma de la calle»
   }
   for (const k of Object.keys(local)) delete local[k];
   Object.assign(local, nuevo);
@@ -454,7 +459,9 @@ const MANEJADORES = {
    * entre cobros), así que necesita el intervalo en el contexto: lo ponen aplicarAccion y el servidor; sin él, no cobra.
    */
   cobrarMinijuego(local, accion, contexto) {
-    return cobrarMinijuego(local, accion, contexto?.intervalo);
+    const motivo = cobrarMinijuego(local, accion, contexto?.intervalo);
+    if (motivo === null) anotarAyuda(local, contexto); // puede contar para el reto de la calle
+    return motivo;
   },
   /**
    * Cambia el aspecto del local (puramente cosmético): { campo, valor } para paredes, suelo, toldo, rotulo,
@@ -510,6 +517,8 @@ const MANEJADORES = {
   comprarDefensa,
   /** Reglas de la calle: { sabotajes: true | false }. Solo el anfitrión. */
   configurarCalle,
+  /** Retos de calle: { activos: true | false }. Solo el anfitrión (retos.js, docs/retos-de-calle.md). */
+  configurarRetos,
   /** El anfitrión cede el puesto a otro jugador de la calle: { objetivo (índice de su local) } (anfitrion.js). */
   cederAnfitrion,
   // Buen vecino (docs/sabotaje.md, sección 15). También necesitan la calle entera, y ninguna mueve dinero.
@@ -519,6 +528,8 @@ const MANEJADORES = {
   recomendar,
   /** Alianza con otro jugador: { paso: 'proponer' | 'retirar' | 'aceptar' | 'rechazar' | 'romper', objetivo }. */
   alianza,
+  /** Desde ahora vienen clientes especiales a la calle. La manda sola la web al abrir una partida que no los tiene. */
+  estrenarEspeciales,
 };
 
 /**

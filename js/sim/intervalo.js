@@ -23,6 +23,8 @@ import {
 } from './sabotajes.js';
 import { factorVecindad } from './vecinos.js';
 import { bonoPrestigio } from './datos/prestigio.js';
+import { factorPromo, mediaComentada, pasarEspeciales } from './especiales.js';
+import { asegurarReto, factorRetos, anotarReto } from './retos.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
 /** Afluencia relativa (0–1) interpolada entre horas (curva: 24 valores, 0–100; por defecto, la del restaurante). */
@@ -70,6 +72,9 @@ export function simularIntervalo(estado) {
   const locales = estado.locales;
   // Evento de calle del día (el mismo para todos los locales); se rota al empezar el día.
   const idEvento = asegurarEvento(estado, dia).id;
+  // Reto de la semana (retos.js): solo con dos personas o más. El premio, si lo hay, trae más gente a toda la calle.
+  asegurarReto(estado, i);
+  const fiesta = factorRetos(estado, i);
 
   const barrio = factorBarrio(locales);
   estado.barrio.fama = barrio;
@@ -87,6 +92,7 @@ export function simularIntervalo(estado) {
       paseantes: n * negocio.paseantesBase * curvaEnMinuto(minutoDelDia(i), negocio.curvaHoraria) * barrio * variacionDia(estado.semilla, dia),
     };
   }
+  if (fiesta !== 1) for (const m of Object.values(mercados)) m.paseantes *= fiesta;
 
   // 1. Cada local: estadísticas y pedido medio por perfil.
   const datos = locales.map((local, k) => {
@@ -116,6 +122,8 @@ export function simularIntervalo(estado) {
     if (sab !== NEUTRO) { analisis = analisisConSabotaje(sab, analisis); atraccion *= sab.atraccion; }
     if (reputacion !== 1) atraccion *= reputacion;
     if (vecindad !== 1) atraccion *= vecindad;
+    const promo = factorPromo(local, i); // un cliente especial lo ha enseñado por ahí (especiales.js): 1 si no
+    if (promo !== 1) atraccion *= promo;
     return { local, mercado, stats, pedidos, persona, analisis, atraccion, sab };
   });
 
@@ -133,7 +141,8 @@ export function simularIntervalo(estado) {
   }
 
   // 3. Servicio, cobro, valoraciones y fama.
-  return datos.map(({ local, mercado, stats, pedidos, cerrado, persona, analisis, sab }, k) => {
+  const cumplidas = []; // misiones diarias que cumple cada local en este intervalo (para el reto de la calle)
+  const resultados = datos.map(({ local, mercado, stats, pedidos, cerrado, persona, analisis, sab }, k) => {
     const { negocio, ev } = mercado;
     const { perfiles } = ev;
     if (cerrado) { // cerrado: ni clientes ni sueldos; la cola se va
@@ -205,7 +214,7 @@ export function simularIntervalo(estado) {
     // El dinero puede quedar en negativo (deuda): los sueldos se pagan aunque no haya caja y se compensa con los ingresos.
 
     if (r.clientes > 0) {
-      const media = r.sumaValoraciones / r.clientes;
+      const media = mediaComentada(local, i, r.sumaValoraciones / r.clientes); // lo que cuente un cliente especial (especiales.js)
       local.fama += ((media - local.fama) * r.clientes) / (r.clientes + negocio.pesoFama);
     }
     let resto = 0;
@@ -223,7 +232,7 @@ export function simularIntervalo(estado) {
     if (persona) {
       if (!hoy.platos) hoy.platos = {};
       for (const plato of Object.keys(r.platos)) hoy.platos[plato] = (hoy.platos[plato] ?? 0) + r.platos[plato];
-      anotarDiaria(local, r);
+      cumplidas[k] = anotarDiaria(local, r);
       if (r.clientes > 0) {
         r.resenas = generarResenas(muestras, {
           semilla: estado.semilla, indice: k, intervalo: i, espera: esperaAntes, agobio: stats.analisis.agobio,
@@ -237,4 +246,8 @@ export function simularIntervalo(estado) {
     pasarSabotajes(estado, local, i);
     return r;
   });
+  // 4. Clientes especiales (especiales.js), si la calle los tiene: llegan, se van y dejan lo suyo.
+  if (estado.barrio.especiales) pasarEspeciales(estado, i, datos, resultados);
+  anotarReto(estado, resultados, i, franja, cumplidas);
+  return resultados;
 }

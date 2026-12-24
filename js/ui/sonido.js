@@ -15,7 +15,11 @@ export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'cat
   // Minijuegos propios del comercio (C6b): escáner, báscula, balda y carros.
   'pitido', 'bascula', 'estante', 'encaje',
   // Comercio (C4): lector de la caja, caja registradora, carro, camión de reparto y mercancía repuesta.
-  'escaner', 'caja_registradora', 'carrito', 'camion', 'reponer'];
+  'escaner', 'caja_registradora', 'carrito', 'camion', 'reponer',
+  // Un cliente especial que se va contento o enfadado.
+  'especial_contento', 'especial_enfadado',
+  // Calle en 3D (vida de la calle): un claxon lejano y el ladrido de un perro, muy suaves y con poca frecuencia.
+  'claxon', 'ladrido'];
 
 // ambiente: el murmullo de fondo del local (ruido filtrado que sube con la gente). Antes colgaba del volumen de la
 // música y con su vaivén lento sonaba a olas; ahora tiene su propio volumen, más bajo por defecto, y se puede quitar.
@@ -219,6 +223,18 @@ export function crearSonido({ contexto, almacen } = {}) {
     risita(d, t) {
       [72, 76, 72, 79].forEach((m, i) => tono(d, { f: hz(m), t: t + i * 0.085, dur: 0.1, vol: 0.13, tipo: 'triangle', ataque: 0.004 }));
     },
+    // Un cliente especial se va contento: campanita y tres notas que suben, con una última larga.
+    especial_contento(d, t) {
+      [76, 79, 83, 88].forEach((m, i) => tono(d, { f: hz(m), t: t + i * 0.11, dur: i === 3 ? 0.7 : 0.22, vol: 0.15, tipo: 'triangle', ataque: 0.004 }));
+      tono(d, { f: hz(100), t: t + 0.33, dur: 0.6, vol: 0.05, tipo: 'sine', ataque: 0.002 });
+    },
+    // Y enfadado: dos notas graves que bajan y un portazo.
+    especial_enfadado(d, t) {
+      tono(d, { f: hz(58), f2: hz(56), t, dur: 0.22, vol: 0.14, tipo: 'sawtooth', filtro: 900, ataque: 0.01 });
+      tono(d, { f: hz(53), f2: hz(49), t: t + 0.24, dur: 0.36, vol: 0.14, tipo: 'sawtooth', filtro: 800, ataque: 0.01 });
+      soplo(d, { t: t + 0.6, dur: 0.09, vol: 0.2, frec: 500, q: 0.8 });
+      tono(d, { f: 110, f2: 55, t: t + 0.6, dur: 0.16, vol: 0.3, tipo: 'sine' });
+    },
     // Arreglo terminado: un chorrito de agua y un arpegio limpio y brillante.
     limpio(d, t) {
       soplo(d, { t, dur: 0.22, vol: 0.1, frec: 5000, q: 0.6 });
@@ -277,6 +293,19 @@ export function crearSonido({ contexto, almacen } = {}) {
       soplo(d, { t, dur: 0.08, vol: 0.18, frec: 3400, q: 2.5 });
       tono(d, { f: 520, f2: 380, t, dur: 0.12, vol: 0.14, tipo: 'square', filtro: 2400 });
       tono(d, { f: hz(88), t: t + 0.08, dur: 0.2, vol: 0.09, tipo: 'triangle' });
+    },
+    // Claxon lejano: dos pitidos cortos y apagados (de un coche que está a unas calles).
+    claxon(d, t) {
+      for (const [i, f] of [[0, 410], [0.2, 410]]) {
+        tono(d, { f, t: t + i, dur: 0.16, vol: 0.05, tipo: 'square', filtro: 700, ataque: 0.01 });
+        tono(d, { f: f * 1.26, t: t + i, dur: 0.16, vol: 0.035, tipo: 'square', filtro: 700, ataque: 0.01 });
+      }
+    },
+    // Ladrido de un perro paseando: dos «guau» roncos, el segundo más grave.
+    ladrido(d, t) {
+      tono(d, { f: 540, f2: 300, t, dur: 0.13, vol: 0.09, tipo: 'sawtooth', filtro: 1100, ataque: 0.008 });
+      soplo(d, { t, dur: 0.06, vol: 0.04, frec: 900, q: 0.8 });
+      tono(d, { f: 470, f2: 250, t: t + 0.22, dur: 0.15, vol: 0.08, tipo: 'sawtooth', filtro: 1000, ataque: 0.008 });
     },
     // Pasar o señalar un papel: un roce de hojas.
     papel(d, t) {

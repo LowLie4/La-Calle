@@ -58,6 +58,8 @@
   <!-- Minijuegos de ayuda: aviso alternativo a la bolita 3D (js/ui/minijuegos/controlador.js). -->
   <!-- Sabotajes (js/ui/panelSabotajes.js): aviso fijo de quien tiene una broma activa. Va ANTES del de ayuda: el CSS lo desplaza si salen los dos. -->
   <button id="aviso-sabotaje" class="aviso-sabotaje" type="button" hidden></button>
+  <!-- Clientes especiales (js/ui/panelEspeciales.js): quién está en tu local, qué ve y cuánto le queda. -->
+  <button id="aviso-especial" class="aviso-especial" type="button" hidden></button>
   <button id="aviso-ayuda" class="aviso-ayuda" hidden title="Alguien necesita ayuda: pulsa para ayudar (B)">
     <span aria-hidden="true">🫧</span> <span class="aviso-texto">Alguien necesita ayuda</span> <kbd>B</kbd>
   </button>
@@ -83,6 +85,8 @@
     <button class="boton-redondo solo-tactil" data-camara="acercar" title="Acercar (+)" aria-label="Acercar">+</button>
     <button class="boton-redondo" data-camara="izquierda" title="Girar la cámara a la izquierda (Z)" aria-label="Girar a la izquierda">⟲</button>
     <button class="boton-redondo" data-camara="derecha" title="Girar la cámara a la derecha (X)" aria-label="Girar a la derecha">⟳</button>
+    <button class="boton-redondo" data-camara="cine" data-solo="calle" title="Plano de presentación de la calle (C)" aria-label="Plano de presentación de la calle">🎬</button>
+    <button id="foto-local" class="boton-redondo" data-camara="foto" title="Hacer una foto (C dentro del local, V en la calle)" aria-label="Hacer una foto">📷</button>
   </div>
 
   <dialog id="ajustes" class="dialogo">
@@ -117,12 +121,46 @@
         <option value="no">No: sin minijuegos</option>
       </select>
     </label>
+    <label class="campo">Decoración de temporada
+      <select id="decoracion-ajuste">
+        <option value="si">Sí: guirnaldas, flores, farolillos, calabazas y banderines según la época del año</option>
+        <option value="no">No: la calle siempre igual</option>
+      </select>
+    </label>
+    <label class="campo">Vida en la calle
+      <select id="vida-ajuste">
+        <option value="si">Sí: bicis, perros, palomas, un gato y sonidos lejanos</option>
+        <option value="no">No: solo peatones y coches</option>
+      </select>
+    </label>
+    <label class="campo">Plano de presentación
+      <select id="presentacion-ajuste">
+        <option value="si">Sí: un barrido de cámara al abrir la calle (una vez por sesión)</option>
+        <option value="no">No: la cámara no se mueve sola</option>
+      </select>
+    </label>
+    <label class="campo">Efectos del local (reacciones, propinas, cocina viva y celebraciones)
+      <select id="efectos-local-ajuste">
+        <option value="si">Sí: globos de los clientes, propinas que vuelan, vapor y chispas</option>
+        <option value="no">No: sin efectos extra</option>
+      </select>
+    </label>
+    <label class="campo">Plano de cámara al subir de categoría
+      <select id="zoom-celebracion-ajuste">
+        <option value="si">Sí: un zoom suave al local (cualquier tecla o clic lo cancela)</option>
+        <option value="no">No: sin zoom</option>
+      </select>
+    </label>
     <label class="campo" id="nieve-campo" hidden>Nieve de Navidad
       <select id="nieve-ajuste">
         <option value="si">Sí: nieva de vez en cuando en la calle</option>
         <option value="no">No: sin nieve</option>
       </select>
     </label>
+    <section id="avisos" class="avisos" aria-labelledby="avisos-titulo">
+      <h3 id="avisos-titulo">🔔 Avisos</h3>
+      <div id="avisos-ajustes"></div>
+    </section>
     <button id="ajustes-pantalla" class="boton secundario">⛶ Pantalla completa <kbd>F</kbd></button>
     <button id="repetir-tutorial" class="boton secundario">🎓 Repetir tutorial</button>
     <div id="instalar-bloque" class="instalar" hidden>
@@ -138,9 +176,10 @@
       <li><kbd>1</kbd>–<kbd><span id="teclas-pestanas">6</span></kbd> abren y cierran los menús · <kbd>Esc</kbd> cierra<span id="ayuda-chat" hidden> · <kbd>0</kbd> abre el Chat (con amigos)</span></li>
       <li><kbd>E</kbd> entrar o salir del local · <kbd>M</kbd> sonido (sin mueble elegido) · <kbd>T</kbd> árbol de habilidades</li>
       <li>En el árbol: flechas para moverse, <kbd>Intro</kbd> para ir a la ficha, <kbd>+</kbd>/<kbd>−</kbd> cambian el tamaño, <kbd>Esc</kbd> vuelve y cierra</li>
-      <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca</li>
-      <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza</li>
+      <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca · <kbd>C</kbd> plano de cámara 🎬 · <kbd>V</kbd> foto 📷</li>
+      <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza · <kbd>C</kbd> hace una foto del local (📷)</li>
       <li>Muebles: clic para colocar, <kbd>R</kbd> gira, <kbd>M</kbd> mueve, <kbd>Supr</kbd> guarda</li>
+      <li><kbd>C</kbd> abre el álbum de clientes especiales</li>
       <li>Cuando aparece una burbuja 🫧 de ayuda: clic en ella o <kbd>B</kbd> para ayudar · <kbd>Esc</kbd> cierra el minijuego</li>
     </ul>
     <ul class="ayuda ayuda-tactil">
@@ -148,6 +187,7 @@
       <li>Pellizca para acercar o alejar, arrastra con un dedo para desplazarte y usa los botones ⟲ ⟳ − + de la esquina</li>
       <li>Muebles: toca uno para elegirlo (Mover, Girar, Guardar, Vender). Al colocar o mover, toca una casilla para ver dónde queda y confirma con ✔ (o toca la misma casilla otra vez)</li>
       <li>Un toque largo cancela, como el clic derecho. Si tienes teclado, sus teclas también funcionan</li>
+      <li>Cuando viene un cliente especial, toca su ficha (arriba) para ver qué busca; el álbum está también en Calle y en Opiniones</li>
       <li>Si aparece una burbuja 🫧 sobre alguien, tócala (o toca el aviso de arriba) para ayudar y ganar monedas</li>
     </ul>
     <p class="nota"><span id="version"></span> · <button id="ver-creditos" class="enlace">Créditos</button></p>
@@ -237,6 +277,15 @@
       <button type="button" class="cerrar sab-cerrar" id="vecinos-cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
     </header>
     <div id="vecinos-cuerpo"></div>
+  </dialog>
+
+  <!-- Clientes especiales (js/ui/panelEspeciales.js): el álbum de los que has conocido. -->
+  <dialog id="especiales" class="dialogo dialogo-sabotaje dialogo-especiales" aria-labelledby="especiales-titulo">
+    <header class="sab-cabecera">
+      <h2 id="especiales-titulo"></h2>
+      <button type="button" class="cerrar sab-cerrar" id="especiales-cerrar" title="Cerrar (Esc)" aria-label="Cerrar">✕</button>
+    </header>
+    <div id="especiales-cuerpo" tabindex="0"></div>
   </dialog>
 
   <!-- Quitar a alguien de la calle o salir de ella (js/ui/panelExpulsion.js). -->

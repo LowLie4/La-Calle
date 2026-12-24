@@ -22,7 +22,9 @@ import { estrenarSabotajes, reglaSabotajes } from './sabotajes.js';
 // 13: sabotajes entre jugadores (estado.barrio.sabotaje = { activo, cambio }; local.sabotajes y local.defensas en los de
 //     personas; sabotajes.js). Las acciones de buen vecino (vecinos.js) añaden estado.barrio.alianzas y local.vecindad sin subir
 //     la versión: son opcionales y, si faltan, nadie ha hecho nada (docs/sabotaje.md, sección 15). Lo mismo el
-//     anfitrión cedido (anfitrion.js): estado.barrio.anfitrion y .cesion; si faltan, el anfitrión es el local 0.
+//     anfitrión cedido (anfitrion.js): estado.barrio.anfitrion y .cesion; si faltan, el anfitrión es el local 0. Y los clientes
+//     especiales (especiales.js): estado.barrio.especiales y local.especiales; si faltan, no viene ninguno.
+//     Y los retos de calle (retos.js): estado.barrio.retos y local.retos, solo en calles con dos personas o más.
 // 14: línea de comercio (solo en sus locales: local.existencias, local.reservas, local.reparto, stats.hoy.pedidas y
 //     .vendidas y records.mejorSurtido; negocios/comercio.js). Un restaurante no cambia.
 export const VERSION_ESTADO = 14;
@@ -64,6 +66,7 @@ export function crearEstado({ semilla, nombre, ahoraMs, bots = 0, sabotajes = fa
 // ({ dia, id (null: día normal), clientes, neto } con lo que llevaba el local ese día al acabar el tramo o el día).
 // cerrados: intervalos con el local del jugador cerrado (por pasar su límite sin conexión). recorte: lo que el
 // local del jugador ha dejado de ganar por no estar (ausencia.js); ingresos − gastos − recorte es lo que ha ganado.
+// especiales (solo si ha venido alguno): [{ id, estrellas, propina }] de sus clientes especiales; la propina va aparte.
 function resumenVacio() {
   return {
     eventos: [],
@@ -129,6 +132,7 @@ export function avanzar(estadoEntrada, hastaIntervalo, { limiteIntervalos = Infi
     resumen.sumaValoraciones += r.sumaValoraciones;
     if (r.cerrado) resumen.cerrados += 1;
     if (r.recorte) resumen.recorte += r.recorte;
+    if (r.especiales) (resumen.especiales ??= []).push(...r.especiales); // clientes especiales: { id, estrellas, propina }
   }
   resumen.valoracionMedia = resumen.clientes > 0 ? resumen.sumaValoraciones / resumen.clientes : 0;
   return { estado, resumen };
