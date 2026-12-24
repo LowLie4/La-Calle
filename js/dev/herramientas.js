@@ -15,7 +15,9 @@ import { OBJETOS } from '../sim/datos/objetos.js';
 import { SECCIONES, IDS_SECCIONES } from '../sim/datos/comercio/productos.js';
 import { IDS_PERFILES } from '../sim/datos/perfiles.js';
 import { EVENTOS, IDS_EVENTOS } from '../sim/datos/eventos.js';
-import { LINEAS, LINEA_RESTAURANTE, LINEA_COMERCIO } from '../sim/datos/prestigio.js';
+import {
+  LINEAS, LINEA_RESTAURANTE, LINEA_COMERCIO, IDS_ARBOL, IDS_RAMAS, MEJORAS_PRESTIGIO,
+} from '../sim/datos/prestigio.js';
 import { analizarPlano, autocolocar, insertarObjeto, DENSIDAD_COMODA } from '../sim/plano.js';
 import {
   cuelloComercio, preparacionTipica, proximoReparto, seccionesAbiertas, surtidoDelDia, DENSIDAD_COMODA_TIENDA,
@@ -295,9 +297,25 @@ export function fijarPrestigio(estado, { estrellas, total, vueltas }) {
   });
 }
 
-/** Quita las mejoras permanentes compradas (no devuelve estrellas). */
+/** Quita los nodos del árbol comprados (no devuelve estrellas) y deja como nuevo el reparto: comodín y vez de la vuelta. */
 export function quitarMejorasPrestigio(estado) {
-  return sobreLocal(estado, (l) => { asegurarPrestigio(l).mejoras = {}; });
+  return sobreLocal(estado, (l) => {
+    const p = asegurarPrestigio(l);
+    p.mejoras = {};
+    delete p.reinicio;
+  });
+}
+
+/** Pone al máximo, sin gastar estrellas, todo el árbol del prestigio o, con `rama`, una de sus ramas (lo que aún no se vende, no). */
+export function llenarArbol(estado, rama = null) {
+  if (rama !== null && !IDS_RAMAS.includes(rama)) throw new Error(`No existe la rama «${rama}».`);
+  return sobreLocal(estado, (l) => {
+    const p = asegurarPrestigio(l);
+    for (const id of IDS_ARBOL) {
+      const m = MEJORAS_PRESTIGIO[id];
+      if (m.listo !== false && (rama === null || m.rama === rama)) p.mejoras[id] = m.max;
+    }
+  });
 }
 
 /** Pone los ingresos acumulados del local (céntimos), de los que salen las estrellas al abrir un negocio nuevo. */

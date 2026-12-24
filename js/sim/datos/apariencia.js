@@ -10,6 +10,8 @@
 //
 // requiereVueltas (solo las exclusivas, al final de cada lista): veces que hay que haber abierto un negocio nuevo
 // (prestigio, local.prestigio.vueltas en datos/prestigio.js) para poder elegirla. Los vecinos automáticos no las lucen.
+// requiereNodo: [id, nivel] (también al final): hay que tener ese nodo del árbol de prestigio para poder elegirla. Son las de «Colección»:
+// nivel 1, de gala (uniformes); nivel 2, de palacio (suelo y paredes); nivel 3, de bulevar (toldo y rótulo). Se pagan en monedas como todas.
 
 function op(id, nombre, coste, extra = {}) {
   return { id, nombre, coste, ...extra };
@@ -25,6 +27,7 @@ const PAREDES = [
   op('terracota', 'Terracota', 1800, { enlucido: '#d99b78', zocalo: '#7a3b26' }),
   op('rosa', 'Rosa empolvado', 1800, { enlucido: '#efc9cf', zocalo: '#8a4a5a' }),
   op('pizarra', 'Gris pizarra', 2000, { enlucido: '#8d949c', zocalo: '#3a3f46' }),
+  op('terciopelo', 'Terciopelo', 5000, { enlucido: '#74223a', zocalo: '#c9a24b', requiereNodo: ['coleccion', 2] }),
 ];
 
 // material: uno de los suelos del juego (taberna, moderno, rustico o japones); tinte: color que se le multiplica.
@@ -35,6 +38,7 @@ const SUELOS = [
   op('azul', 'Baldosa azul', 3500, { material: 'moderno', tinte: '#9fc0e8' }),
   op('menta', 'Baldosa menta', 3500, { material: 'moderno', tinte: '#a8d8b8' }),
   op('barro', 'Barro cocido', 3000, { material: 'rustico', tinte: '#ffffff' }),
+  op('marmol', 'Mármol crema', 6000, { material: 'moderno', tinte: '#f0dcb4', requiereNodo: ['coleccion', 2] }),
 ];
 
 // colores: [color de las rayas, color de las rayas claras].
@@ -48,6 +52,7 @@ const TOLDOS = [
   op('negro', 'Negro y oro', 1200, { colores: ['#1f1f1f', '#d9b25a'] }),
   op('turquesa', 'Turquesa', 1000, { colores: ['#2f9aa0', '#f3ead8'] }),
   op('oro', 'Oro y marfil', 3000, { colores: ['#c9a03a', '#fbf3dc'], requiereVueltas: 2 }),
+  op('raso', 'Raso violeta', 3000, { colores: ['#5b2a86', '#eadcf6'], requiereNodo: ['coleccion', 3] }),
 ];
 
 // fondo, texto y marco: colores del cartel; vetas: dibuja las vetas del tablón; brillo: cuánto luce de noche (0 a 1).
@@ -57,6 +62,7 @@ const ROTULOS = [
   op('dorado', 'Letras doradas', 4000, { fondo: '#2b1d16', texto: '#f0cf7a', marco: '#d9b25a', vetas: false, brillo: 0.45 }),
   op('neon', 'Neón', 5000, { fondo: '#14121f', texto: '#ff6ec7', marco: '#46e6ff', vetas: false, brillo: 0.95, neon: true }),
   op('marco_oro', 'Marco dorado', 6000, { fondo: '#1f1712', texto: '#f6dc8a', marco: '#ffd24a', vetas: false, brillo: 0.6, requiereVueltas: 1 }),
+  op('cristal', 'Cristal', 7000, { fondo: '#d8eef6', texto: '#17415c', marco: '#8fc7dc', vetas: false, brillo: 0.75, requiereNodo: ['coleccion', 3] }),
 ];
 
 // El icono del logo es un emoji de este conjunto cerrado; 'ninguno' (el de siempre) no pone logo.
@@ -106,6 +112,7 @@ const UNIFORMES_SALA = [
   op('granate', 'Granate', 600, { color: '#7a2848' }),
   op('negro', 'Negro', 600, { color: '#26262a' }),
   op('turquesa', 'Turquesa', 600, { color: '#2f9aa0' }),
+  op('gala', 'De gala', 2000, { color: '#5b2a86', requiereNodo: ['coleccion', 1] }),
 ];
 const UNIFORMES_COCINA = [
   op('base', 'Blanco', 0),
@@ -114,6 +121,7 @@ const UNIFORMES_COCINA = [
   op('verde', 'Verde', 600, { color: '#3f7a4e' }),
   op('negro', 'Negro', 600, { color: '#26262a' }),
   op('gris', 'Gris', 600, { color: '#8d949c' }),
+  op('gala', 'De gala', 2000, { color: '#5b2a86', requiereNodo: ['coleccion', 1] }),
 ];
 
 /** Lo que cuesta cambiar el icono del logo (a un icono de verdad) y su color (a uno distinto del básico), en un bar. */

@@ -1,6 +1,6 @@
 // Progreso sin conexión: el restaurante sigue abierto mientras no juegas, pero rinde menos.
 //
-// - Abierto sin ti: hasta `limiteHoras` (4 h, +2 por nivel de encargado de noche, máximo 24) desde que te fuiste;
+// - Abierto sin ti: hasta `limiteHoras` (4 h, +2 por nivel de encargado de noche y hasta +4 con «Turno largo» del árbol, máximo 24) desde que te fuiste;
 //   luego cierra (ni clientes ni sueldos) hasta que vuelves.
 // - Sin ti el servicio rinde menos (ausencia.js): la primera GRACIA_INTERVALOS (1 hora real) cuenta como si
 //   estuvieras; después, de lo que gana el local solo te quedas el FACTOR_AUSENCIA % (20 %). Las pérdidas no se

@@ -34,7 +34,7 @@ import { anotar, crearBots, MAX_REGISTRO } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
 import { limpiarMensaje } from './textoMensaje.js';
 import { atenderAvisos, OPERACIONES_AVISOS, sucesosDeAcciones, suscripcionesEnMemoria } from './avisos.js';
-import { prestigioInicial } from '../js/sim/datos/prestigio.js';
+import { prestigioInicial, REGLAS_ARBOL } from '../js/sim/datos/prestigio.js';
 import { estrenarSabotajes, vistaParaVecino } from '../js/sim/sabotajes.js';
 import { convertirEnBot, ERROR_NO_ES_DE_LA_CALLE, esAnfitrion, sitioDejado } from '../js/sim/expulsion.js';
 
@@ -198,7 +198,7 @@ async function crear(almacen, usuario, { nombreCalle, nombreLocal, bots, sabotaj
       await almacen.anadirMiembro(id, usuario, 0);
       await almacen.conectar(id, usuario, ahoraMs);
       return {
-        ok: true, calle: { id, nombre, codigo, indice: 0 }, version: 1, estado: vistaPara(estado, 0),
+        ok: true, arbol: REGLAS_ARBOL, calle: { id, nombre, codigo, indice: 0 }, version: 1, estado: vistaPara(estado, 0),
         miembros: await listaMiembros(almacen, id), horaServidor: ahoraMs,
       };
     } catch (e) {
@@ -292,7 +292,7 @@ async function sincronizar(almacen, usuario, { calle, acciones = [], presente = 
       // Con todo guardado, se avisa a quien le afecte (no se espera ni puede fallar).
       avisador?.lanzar(calle, usuario, sucesosDeAcciones(r.estado, m.indice, r.aceptadas.map((n) => lista[n].accion)), ahoraMs);
       return {
-        ok: true, calle: { id: calle, indice: m.indice }, version: leido.version + 1, estado: vistaPara(r.estado, m.indice),
+        ok: true, arbol: REGLAS_ARBOL, calle: { id: calle, indice: m.indice }, version: leido.version + 1, estado: vistaPara(r.estado, m.indice),
         rechazadas: r.rechazadas, noProcesadas: r.noProcesadas, pendiente: r.pendiente,
         miembros: await listaMiembros(almacen, calle), horaServidor: ahoraMs,
       };
@@ -399,8 +399,10 @@ async function listarMensajes(almacen, usuario, { calle, desde, limite }) {
  *         | las de los avisos (OPERACIONES_AVISOS, servidor/avisos.js)
  * avisador: quien manda los avisos con el juego cerrado (crearAvisador), o null si el servidor no los tiene activados.
  * Devuelve { ok: true, ... } o lanza ErrorServidor. crear, unirse y sincronizar devuelven también
- * miembros: [{ indice, nombre, ultimaConexion }] y horaServidor (ms), para saber quién está conectado; expulsar, lo mismo
- * que sincronizar (o { ok, calle, salida: true } si quien se va es uno mismo).
+ * miembros: [{ indice, nombre, ultimaConexion }] y horaServidor (ms), para saber quién está conectado, y `arbol`
+ * (REGLAS_ARBOL): las reglas del árbol del prestigio que conoce este servidor, porque llegaron sin subir la versión del estado
+ * y la web no tendría otra forma de saber si ya está desplegado. expulsar devuelve lo mismo que sincronizar, sin `arbol` (o
+ * { ok, calle, salida: true } si quien se va es uno mismo).
  * enviarMensaje devuelve { ok, mensaje } y listarMensajes { ok, mensajes: [{ id, indice, nombre, texto, creado, mio }] }.
  */
 export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), semilla = null, avisador = null) {

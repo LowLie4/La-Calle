@@ -1,6 +1,6 @@
 // Prestigio: «Abrir un nuevo negocio». Al cumplir todas las misiones de la última categoría de una línea de negocio
 // (el restaurante de lujo o el supermercado), la persona puede cerrar ese local y volver a empezar con estrellas de prestigio
-// permanentes, que gasta en un árbol de mejoras (datos/prestigio.js). Cuanto más tarde en reabrir, más ingresos lleva
+// permanentes, que gasta en el árbol de habilidades (datos/prestigio.js, docs/arbol-prestigio.md). Cuanto más tarde en reabrir, más ingresos lleva
 // el local final y más estrellas gana, con rendimientos decrecientes (raíz cuadrada): siempre hay que decidir si
 // seguir un poco más o reabrir ya.
 //
@@ -13,7 +13,8 @@
 import { datosNegocio, idNegocio } from './datos/negocios.js';
 import {
   ESTRELLAS_BASE, TOPE_VUELTA, FAMA_BONUS_DESDE, FAMA_BONUS_MAX, RESENAS_MINIMAS, LINEAS, LINEA_COMERCIO, lineaDe,
-  MEJORAS_PRESTIGIO, prestigioInicial, prestigioDe, nivelPrestigio, valorPrestigio,
+  MEJORAS_PRESTIGIO, IDS_ARBOL, RAMAS, prestigioInicial, prestigioDe, nivelPrestigio, valorPrestigio, vueltasDe, estrellasGastadas,
+  textosMejoraPrestigio,
 } from './datos/prestigio.js';
 import { progresoMisiones } from './misiones.js';
 import { analizarPlano } from './plano.js';
@@ -157,17 +158,81 @@ export function aplicarApertura(nuevo) {
   }
 }
 
-/** Compra un nivel de la mejora permanente `id` con estrellas. Muta el local; null si va bien o el motivo. */
-export function mejorarPrestigio(local, id) {
+/**
+ * ¿Puede este local comprar el siguiente nivel del nodo `id`? null si sí; si no, el primer motivo, siempre en el mismo orden. No
+ * cambia nada: la usan la acción (en el navegador y en el servidor) y la vista del árbol para pintar cada nodo. El requisito solo
+ * se mira al comprar: un nodo ya comprado funciona siempre.
+ */
+export function motivoNoMejorar(local, id) {
   if (local.bot) return 'Los vecinos automáticos no tienen prestigio.';
   if (typeof id !== 'string' || !Object.hasOwn(MEJORAS_PRESTIGIO, id)) return 'Esa mejora de prestigio no existe.';
-  const p = asegurarPrestigio(local);
+  const m = MEJORAS_PRESTIGIO[id];
   const nivel = nivelPrestigio(local, id);
-  if (nivel >= MEJORAS_PRESTIGIO[id].max) return 'Esa mejora ya está al máximo.';
-  const coste = costeMejoraPrestigio(id, nivel);
-  if (p.estrellas < coste) return 'No tienes estrellas de prestigio suficientes.';
-  p.estrellas -= coste;
+  if (nivel >= m.max) return 'Esa mejora ya está al máximo.';
+  const falta = motivoBloqueado(local, id);
+  if (falta) return falta;
+  if (!(prestigioDe(local).estrellas >= m.costes[nivel])) return 'No tienes estrellas de prestigio suficientes.';
+  return null;
+}
+
+/** Lo que le falta al nodo `id` para poder comprarse, sin mirar las estrellas que se tienen (null: nada). */
+export function motivoBloqueado(local, id) {
+  const { listo, exige, enRama, rama } = MEJORAS_PRESTIGIO[id];
+  if (listo === false) return 'Muy pronto.';
+  if (exige && nivelPrestigio(local, exige[0]) < exige[1]) {
+    return `Antes necesitas ${textosMejoraPrestigio(exige[0], lineaDe(local)).nombre} (nivel ${exige[1]}).`;
+  }
+  const faltan = enRama ? enRama - estrellasGastadas(local, rama) : 0;
+  if (faltan > 0) return `Gasta ${faltan} ${faltan === 1 ? 'estrella' : 'estrellas'} más en la rama ${RAMAS.find((r) => r.id === rama).nombre}.`;
+  return null;
+}
+
+/** Compra un nivel del nodo `id` con estrellas. Muta el local; null si va bien o el motivo. */
+export function mejorarPrestigio(local, id) {
+  if (!local.bot && typeof id === 'string' && Object.hasOwn(MEJORAS_PRESTIGIO, id)) asegurarPrestigio(local);
+  const motivo = motivoNoMejorar(local, id);
+  if (motivo) return motivo;
+  const p = local.prestigio;
+  const nivel = nivelPrestigio(local, id);
+  p.estrellas -= costeMejoraPrestigio(id, nivel);
   p.mejoras[id] = nivel + 1;
+  return null;
+}
+
+/**
+ * Con qué se pueden repartir de nuevo las estrellas: 'fin' (la vez que da cada vuelta, cuando ya se puede abrir un negocio
+ * nuevo), 'comodin' (una vez en toda la partida, en cualquier momento) o null. Primero, la de la vuelta: el comodín se guarda.
+ * No se puede siempre porque «Ahorros», «Buena fama» y el recetario solo actúan al abrir: habría que moverlos en cada local.
+ */
+export function modoReinicio(local) {
+  const { reinicio } = prestigioDe(local);
+  if (reinicio?.vuelta !== vueltasDe(local) && motivoNoPrestigiar(local) === null) return 'fin';
+  return reinicio?.comodin === true ? null : 'comodin';
+}
+
+/** ¿Se puede repartir de nuevo el árbol? null si sí; si no, el motivo. No cambia nada. */
+export function motivoNoReiniciar(local) {
+  if (local.bot) return 'Los vecinos automáticos no tienen prestigio.';
+  if (estrellasGastadas(local) === 0) return 'No tienes nada que reiniciar.';
+  if (modoReinicio(local)) return null;
+  return motivoNoPrestigiar(local) === null
+    ? 'Ya has repartido tus estrellas en esta vuelta: podrás hacerlo otra vez al terminar la próxima.'
+    : 'Podrás repartir de nuevo tus estrellas cuando termines esta vuelta.';
+}
+
+/**
+ * Acción `reiniciarArbol`: devuelve todas las estrellas gastadas y deja el árbol vacío. Las ganadas en total y las vueltas no
+ * cambian, así que los exclusivos siguen abiertos. Los ids que este código no conozca se quedan como están. Muta el local; null
+ * si va bien o el motivo.
+ */
+export function reiniciarArbol(local) {
+  const motivo = motivoNoReiniciar(local);
+  if (motivo) return motivo;
+  const modo = modoReinicio(local);
+  const p = asegurarPrestigio(local);
+  p.estrellas += estrellasGastadas(local);
+  p.mejoras = Object.fromEntries(Object.entries(p.mejoras).filter(([id]) => !IDS_ARBOL.includes(id)));
+  p.reinicio = modo === 'fin' ? { ...p.reinicio, vuelta: p.vueltas } : { ...p.reinicio, comodin: true };
   return null;
 }
 

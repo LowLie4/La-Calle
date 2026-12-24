@@ -16,6 +16,8 @@ import {
   esperaEstrellas, DIAS_DE_ESPERA,
 } from '../js/ui/pasoALinea.js';
 import { nombreFranja, categoriaConArticulo } from '../js/ui/negocio.js';
+import { htmlMapa } from '../js/ui/arbol.js';
+import { modeloArbol } from '../js/ui/modeloArbol.js';
 import { renderPestana, textoValorPrestigio, iconoNovedad, textoNovedad } from '../js/ui/paneles.js';
 
 const T0 = EPOCA_MS + 400 * 24 * 3600 * 1000 + 13 * 3600 * 1000;
@@ -215,8 +217,9 @@ test('antes del último nivel, la pestaña Misiones no promete un bar y dice lo 
 // ---------- Mejoras de prestigio, franjas y novedades ----------
 
 test('las mejoras de prestigio usan los nombres de la línea del local', () => {
-  const tienda = renderPestana('misiones', supermercado(), null, null, {});
-  const bar = renderPestana('misiones', nuevo(), null, null, {});
+  // Desde la 0.41.0 no están en la pestaña Misiones, sino en el árbol de habilidades (js/ui/arbol.js).
+  const tienda = htmlMapa(modeloArbol(mio(supermercado())), 'propinas');
+  const bar = htmlMapa(modeloArbol(mio(nuevo())), 'propinas');
   assert.match(tienda, /Clientes generosos/);
   assert.match(tienda, /Agenda de contactos/);
   assert.doesNotMatch(tienda, /Propinas|Recetario de la familia/);
