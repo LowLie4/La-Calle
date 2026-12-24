@@ -70,7 +70,7 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
    nada). Tampoco trae migraciones.
    **La 0.39.3 (calles de 8 locales) exige desplegar la función para que quepan 8**: el sitio lo reparte el servidor, así que con una
    anterior la calle se queda en 6 y nada falla. Tampoco trae migraciones: `miembros.indice` ya admitía de 0 a 7.
-   **La 0.40.3 (avisos) trae una migración**, `20261223200000_suscripciones_push.sql` (tabla `suscripciones_push`), que este mismo workflow aplica antes de
+   **La 0.40.6 (avisos) trae una migración**, `20261223200000_suscripciones_push.sql` (tabla `suscripciones_push`), que este mismo workflow aplica antes de
    subir la función. Sin desplegar, o sin las claves de la sección siguiente, solo faltan los avisos con el juego cerrado.
 2. **Actions → Publicar en GitHub Pages → Run workflow** (o cualquier push a `main`): el juego publicado ya lleva
    la URL y la clave, y aparece la pestaña **Amigos**.

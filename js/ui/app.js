@@ -63,6 +63,8 @@ import { visualDeLocal } from './sabotajeVisual.js';
 import { textoResultado, duracionReal } from './textosSabotajes.js';
 import { ESPERA_REGLA } from '../sim/datos/sabotajes.js';
 import { enTemporadaNavidena, leerNieve, guardarNieve } from './calle3d/nieve.js';
+import { CLAVE_EFECTOS, CLAVE_ZOOM_CELEBRACION, leerAjuste, guardarAjuste } from './interior3d/graficosLocal.js';
+import { crearPanelFotoLocal } from './panelFotoLocal.js';
 import { MINIJUEGOS_UI } from './minijuegos/index.js';
 import { recompensaMinijuego, motivoNoMinijuego } from '../sim/minijuegos.js';
 import { motivoNoSabotear, sabotajeActivo, sabotajesPermitidos } from '../sim/sabotajes.js';
@@ -204,6 +206,7 @@ const hayWebGL = (() => {
 (hayWebGL ? import('./interior3d/vista3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
   try {
     vista3d = m.crearVista3D($('interior3d'), { base: import.meta.env?.BASE_URL ?? './', calidad,
+      efectos: leerAjuste(almacen, CLAVE_EFECTOS), zoomCelebracion: leerAjuste(almacen, CLAVE_ZOOM_CELEBRACION), // mejoras gráficas del local (0.40.5)
       alEvento: (t) => sonido.efecto(SONIDO_DE_EVENTO[t] ?? 'campanilla') });
   } catch (e) {
     console.info('Sin WebGL: el interior se verá en 2D.', e?.message ?? e);
@@ -328,10 +331,12 @@ function revisarResenas(enDirecto) {
   }
 }
 
+let ultimaResenaSacada = null; // la reseña que acaba de dar `sacarResena` (null si no había ninguna): la vista 3D le pone cara al cliente
 /** Texto breve de la próxima reseña pendiente (lo pide la vista 3D cuando un cliente paga y se va). */
 function sacarResena() {
   while (colaResenas.length && colaResenas[0].hasta < Date.now()) colaResenas.shift();
   const c = colaResenas.shift();
+  ultimaResenaSacada = c ? c.r : null;
   return c ? resenaBreve(c.r, idLinea(local())) : null;
 }
 
@@ -450,7 +455,8 @@ function ponerAlDia(ahora) {
     const r = avanzar(estado, objetivo);
     estado = r.estado;
     ultimoResumen = { clientes: r.resumen.clientes / r.resumen.intervalos, ingresos: r.resumen.ingresos,
-      porCliente: r.resumen.clientes > 0 ? r.resumen.ingresos / r.resumen.clientes : 0 };
+      porCliente: r.resumen.clientes > 0 ? r.resumen.ingresos / r.resumen.clientes : 0,
+      valoracion: r.resumen.clientes > 0 ? r.resumen.valoracionMedia : null }; // estrellas medias del tramo: la cara de quien paga
     if (vistaActual !== 'interior' && r.resumen.ingresos > 0) sonido.efecto('cobro'); // en el interior suena cada cobro de mesa
     const clientesPorLocal = clientesHoy(estado).map((d, k) => d.clientes - (d.dia === antes[k]?.dia ? antes[k].clientes : 0));
     clientesUltimos = clientesPorLocal.map((c) => c / r.resumen.intervalos);
@@ -700,7 +706,7 @@ const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto'
 const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'personalizar', 'comprarDefensa', 'arreglarSabotaje']);
 function sonidoDeAccion(tipo, accion = null) {
   if (tipo === 'arreglarSabotaje' && accion?.modo === 'minijuego') return; // arreglarlo jugando no cuesta nada: ya suena el «limpio» del minijuego
-  if (tipo === 'subirCategoria' || tipo === 'prestigiar') { sonido.efecto('categoria'); vista3d?.celebrar(); }
+  if (tipo === 'subirCategoria' || tipo === 'prestigiar') { sonido.efecto('categoria'); vista3d?.celebrar({ nivel: true }); } // con chispas y plano de cámara
   else if (tipo === 'mejorarPrestigio' || tipo === 'recomendar' || tipo === 'cederAnfitrion' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
@@ -1032,6 +1038,7 @@ function actualizarEdicion() {
   $('interior3d').hidden = !en3d;
   $('calle3d').hidden = !calleEn3d;
   $('controles-3d').hidden = !(en3d || calleEn3d);
+  $('foto-local').hidden = !en3d; // la foto del local solo dentro del local
   $('calidad').value = calidad;
   $('cambiar-vista').innerHTML = vistaActual === 'calle'
     ? '🚪 Entrar al local <kbd>E</kbd>' : '🏙️ Salir a la calle <kbd>E</kbd>';
@@ -1191,11 +1198,17 @@ for (const lienzo of [$('calle'), $('interior3d')]) {
   lienzo.addEventListener('click', alHacerClic);
 }
 
+// Foto del local (js/ui/fotoLocal.js y panelFotoLocal.js): el botón 📷 de los controles de cámara y la tecla C, solo dentro del local en 3D.
+const panelFoto = crearPanelFotoLocal({ avisar, sonido });
+function hacerFotoDelLocal() {
+  if (vistaActual === 'interior' && vista3d) panelFoto.abrir(vista3d, (visitando !== null ? estado.locales[visitando] : local())?.nombre || T.nombrePorDefecto);
+}
 $('controles-3d').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-camara]');
   if (!b) return;
   const orden = b.dataset.camara;
   const enInterior = vistaActual === 'interior';
+  if (orden === 'foto') { hacerFotoDelLocal(); b.blur(); return; }
   if (orden === 'acercar' || orden === 'alejar') {
     // Mismos pasos que el zoom del teclado: en el interior el factor >1 acerca; en la calle, la distancia <1 acerca.
     if (enInterior) vista3d?.acercar(orden === 'acercar' ? 1.25 : 0.8);
@@ -1271,6 +1284,7 @@ document.addEventListener('keydown', (ev) => {
   else if (tecla === 'b' && minijuegos.bolitaVisible()) minijuegos.abrir();
   else if (tecla === 'm' && !(vistaActual === 'interior' && seleccion !== null)) sonido.alternar(); // con un mueble elegido, M lo mueve
   else if (tecla === 'e') cambiarVista();
+  else if (tecla === 'c' && vistaActual === 'interior' && vista3d) hacerFotoDelLocal();
   else if (tecla === 'r' && vistaActual === 'interior') girar();
   else if (tecla === 'm' && vistaActual === 'interior') moverSeleccion();
   else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'interior' && vista3d) vista3d.girar(tecla === 'z' ? -1 : 1);
@@ -1681,6 +1695,10 @@ function fotograma() {
       oscuridad: minuto < 7 * 60 || minuto > 21 * 60 ? 1 : 0,
       textoCobro: editable && ultimoResumen.porCliente > 0 ? (n) => `+${formatearMonedas(Math.round(ultimoResumen.porCliente * n))}` : null,
       resenaAlSalir: editable ? sacarResena : null,
+      datosResena: editable ? () => (ultimaResenaSacada ? { estrellas: ultimaResenaSacada.estrellas, causa: ultimaResenaSacada.causa } : null) : null, // la de arriba, en datos
+      // Lo real de un cobro para las reacciones y las propinas de la vista 3D (js/ui/interior3d/graficosLocal.js): céntimos por cliente,
+      // el multiplicador de propina del local y la valoración media del último tramo.
+      cobro: editable && ultimoResumen.porCliente > 0 ? { porCliente: ultimoResumen.porCliente, factor: stats.propina ?? 1, valoracion: ultimoResumen.valoracion ?? null } : null,
       bolita: editable ? minijuegos.bolitaVisible() : null, // minijuegos de ayuda: la burbuja sobre quien pide ayuda
       visual: visualDeLocal(estado, visto, estado.intervalo), // sabotaje y defensas del local que se ve (capa 3D aparte, fuera de la firma)
     });
@@ -1858,6 +1876,19 @@ const dev = crearDesarrollador({
     probarPaso: ({ linea }) => abrirPasoALinea({ origen: local(), destino: { linea, categoria: 0 }, prueba: true }), // «Próxima apertura»: solo se ve, no cambia la partida
     probarAnfitrion: () => anfitrion.abrirPrueba(), // y el de ceder el anfitrión
   },
+});
+// Mejoras gráficas del local (0.40.5): efectos (reacciones, propinas, cocina viva, celebración) y el plano de cámara de la celebración.
+$('efectos-local-ajuste').value = leerAjuste(almacen, CLAVE_EFECTOS) ? 'si' : 'no';
+$('zoom-celebracion-ajuste').value = leerAjuste(almacen, CLAVE_ZOOM_CELEBRACION) ? 'si' : 'no';
+$('efectos-local-ajuste').addEventListener('change', (ev) => {
+  guardarAjuste(almacen, CLAVE_EFECTOS, ev.target.value === 'si');
+  vista3d?.fijarEfectos({ activado: ev.target.value === 'si' });
+  ev.target.blur();
+});
+$('zoom-celebracion-ajuste').addEventListener('change', (ev) => {
+  guardarAjuste(almacen, CLAVE_ZOOM_CELEBRACION, ev.target.value === 'si');
+  vista3d?.fijarEfectos({ zoom: ev.target.value === 'si' });
+  ev.target.blur();
 });
 $('minijuegos-ajuste').value = minijuegos.activado() ? 'si' : 'no';
 $('minijuegos-ajuste').addEventListener('change', (ev) => {

@@ -1,7 +1,7 @@
 # Avisos (notificaciones)
 
 Que el juego pueda avisarte aunque no lo estés mirando: te han gastado una broma, te proponen una alianza, un vecino te ha
-arreglado el local, hay mensajes en el chat o ya puedes subir de categoría. Versión 0.40.3.
+arreglado el local, hay mensajes en el chat o ya puedes subir de categoría. Versión 0.40.6.
 
 Hay dos capas. La primera funciona sola; la segunda necesita unas claves que solo puede poner el dueño del proyecto.
 

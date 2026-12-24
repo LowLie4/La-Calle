@@ -852,6 +852,16 @@ export const T = {
     `Cierre del día ${dia}: ${clientes} clientes, ${monedas} monedas de beneficio, ${estrellas} ⭐ de media.`,
   bienvenida: 'Has abierto un local pequeño y destartalado: 2 mesas, un fogón y 3 platos. En la calle hay otros cinco restaurantes: ¡a por ellos!',
   llegaCalle: 'Ahora tu local comparte calle con cinco vecinos. Mira la pestaña Calle (tecla 6) para ver cómo os repartís los clientes.',
+  // Mejoras gráficas del interior del local (0.40.5; js/ui/interior3d/graficosLocal.js y js/ui/panelFotoLocal.js).
+  graficosLocal: {
+    foto: {
+      boton: '📷', titulo: 'Hacer una foto del local (C)', etiquetaBoton: 'Hacer una foto del local',
+      dialogo: '📷 Foto del local', descargar: '⬇️ Descargar', compartir: '📤 Compartir', cerrar: 'Cerrar',
+      compartirTitulo: (nombre) => `${nombre} en La Calle`, compartirTexto: (nombre) => `Mi local «${nombre}» en La Calle.`,
+      hecha: '📷 ¡Foto hecha!', descargada: 'Foto descargada.', compartida: 'Foto compartida.', sinCompartir: 'Este navegador no deja compartir la foto: descárgala.',
+      error: 'No se pudo hacer la foto.', alt: (nombre) => `Foto del local ${nombre}`,
+    },
+  },
   tutorial: {
     titulo: 'Tutorial',
     saltar: 'Saltar tutorial',
