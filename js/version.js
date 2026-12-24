@@ -13,6 +13,17 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.42.3',
+    fecha: '2026-12-24',
+    cambios: [
+      'Arreglo en las tiendas: los clientes se quedaban parados en la cola de la caja. Si el de delante pagaba justo mientras otro iba andando a su sitio, este llegaba a un hueco lejano y, al quedar el primero, nadie le decía que avanzara: la caja dejaba de cobrar y toda la cola se quedaba quieta. Ahora la cola se reordena en cada fotograma.',
+      'En la trastienda se ve al dueño reponiendo aunque no hayas contratado a nadie (repone a media jornada, como medio reponedor), así que ya no parece vacía al empezar.',
+      'En Personal, las fichas de Cajeros y Reponedores dicen lo que ya haces tú: «Tú atiendes una caja. Sin contratados, una caja abierta». El 0/8 de contratados ya no parece que falte el cajero que ves detrás de la caja.',
+      'En Local, ninguna parte pone «te frena» cuando lo que falta es gente: antes la caja se marcaba como freno mientras el consejo decía que no frenaba nada.',
+      'Solo cambia lo que se ve: la simulación y el servidor son los mismos y las partidas guardadas no cambian.',
+    ],
+  },
+  {
     version: '0.42.2',
     fecha: '2026-12-24',
     cambios: [
