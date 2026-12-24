@@ -57,6 +57,49 @@ self.addEventListener('message', (ev) => {
   else if (ev.data?.tipo === 'version') ev.source?.postMessage({ tipo: 'version', version: VERSION, build: BUILD });
 });
 
+// ---------- Avisos (docs/avisos.md) ----------
+// Con el juego abierto los enseña la página (js/ui/panelAvisos.js); aquí llegan los que manda el servidor con el juego cerrado
+// ({ tipo, titulo, texto, abrir, calle }, de servidor/avisos.js) y lo que pasa al pulsar cualquiera de los dos.
+const ventanasDelJuego = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => c.url.startsWith(ALCANCE));
+// Safari retira el permiso a la web que recibe un aviso y no lo enseña; los demás lo perdonan si el juego está a la vista.
+const HAY_QUE_ENSENARLO = /AppleWebKit/.test(self.navigator.userAgent) && !/Chrome|Chromium/.test(self.navigator.userAgent);
+const REPETIDO_MS = 60000; // la página acaba de enseñar el mismo: se sustituye sin volver a sonar
+
+self.addEventListener('push', (ev) => {
+  ev.waitUntil((async () => {
+    let d = null;
+    try { d = ev.data?.json(); } catch { /* no es nuestro formato */ }
+    if (typeof d?.titulo !== 'string') d = { tipo: 'general', titulo: 'La Calle', texto: 'Hay novedades en tu calle.', abrir: 'calle' };
+    const aLaVista = (await ventanasDelJuego()).some((c) => c.visibilityState === 'visible');
+    if (aLaVista && d.tipo !== 'prueba' && !HAY_QUE_ENSENARLO) return; // ya lo está viendo en el juego
+    const tag = `la-calle-${d.tipo}`;
+    const iguales = await self.registration.getNotifications({ tag });
+    await self.registration.showNotification(d.titulo, {
+      body: d.texto, tag, lang: 'es', icon: aUrl('iconos/icon-192.png'),
+      renotify: !iguales.some((n) => n.data?.ms > Date.now() - REPETIDO_MS),
+      data: { abrir: d.abrir, calle: d.calle ?? null, ms: Date.now() },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (ev) => {
+  ev.notification.close();
+  const { abrir = 'calle', calle = null } = ev.notification.data ?? {};
+  ev.waitUntil((async () => {
+    const abiertas = await ventanasDelJuego();
+    const ventana = abiertas.find((c) => c.visibilityState === 'visible') ?? abiertas[0];
+    if (ventana) {
+      ventana.postMessage({ tipo: 'aviso', abrir, calle });
+      await ventana.focus();
+      return;
+    }
+    const url = new URL(ALCANCE);
+    url.searchParams.set('aviso', abrir);
+    if (calle) url.searchParams.set('calle', calle);
+    await self.clients.openWindow(url.href);
+  })());
+});
+
 const SESION = /\/auth\/|access_token|refresh_token|[?&](code|error|error_description|token_hash|type)=/;
 const ESTATICO = /\/(modelos|texturas|miniaturas)\//;
 const CON_HUELLA = /\/assets\/.+-[A-Za-z0-9_-]{8,}\.(js|css|woff2?|png|svg|jpg|webp|json)$/;

@@ -1,4 +1,4 @@
-# Retos de calle (desde la 0.40.1)
+# Retos de calle (desde la 0.40.8)
 
 Un objetivo común para las personas de una calle con amigos. Suma lo que hace cada una y, si se llega antes de que acabe la
 semana, hay premio para toda la calle. Mezcla cooperar (el contador es de todos) y competir (se ve lo que pone cada uno, y quien

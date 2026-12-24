@@ -1,9 +1,11 @@
 // Almacén de servidor/sync.js sobre Postgres (Supabase), con el cliente `postgres` (npm). Lo usa la función
 // Edge `sync` con la conexión directa a la base de datos; los tests lo prueban contra un Postgres local.
 // Las escrituras delicadas van por funciones SQL (crear_calle, guardar_estado) definidas en las migraciones.
+import { suscripcionesEnPostgres } from './avisos.js';
 
 export function crearAlmacenPostgres(sql) {
   return {
+    ...suscripcionesEnPostgres(sql),
     async crearCalle({ nombre, codigo, creadaPor, estado }) {
       try {
         const [f] = await sql`select public.crear_calle(${nombre}, ${codigo}, ${creadaPor}, ${sql.json(estado)}) as id`;

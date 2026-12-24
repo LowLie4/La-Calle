@@ -25,7 +25,7 @@
 // código que los tenga. `bots-comercio-*` (los vecinos que se pasan al comercio), igual.
 // `calle-ocho-*` (calles de más de 6 locales, 0.39.3), si tiene js/sim/datos/calle.js. `bots-comercio-servidor` y los
 // `expulsion-servidor-*` cambiaron en la 0.39.3 sin que cambie el motor: en ellos se une gente a una calle de 6, que ahora crece a 8 (docs/supabase.md, «Calles de 8 locales»).
-// `reto-*` (los retos de calle, 0.40.1), si tiene js/sim/retos.js. En los demás escenarios con varias personas (CON_PERSONAS) los retos
+// `reto-*` (los retos de calle, 0.40.8), si tiene js/sim/retos.js. En los demás escenarios con varias personas (CON_PERSONAS) los retos
 // se apagan desde el principio, para seguir midiendo lo mismo que antes de que existieran; en los de una sola persona se dejan como
 // vienen, encendidos: ahí la huella tiene que ser la de siempre.
 import { createHash } from 'node:crypto';
@@ -103,7 +103,7 @@ export async function cargarCodigo(raiz) {
     Object.assign(modulos, { comercio: 'js/sim/negocios/comercio.js', dNegocios: 'js/sim/datos/negocios.js' });
   }
   if (existsSync(join(raiz, 'js/sim/datos/calle.js'))) modulos.dCalle = 'js/sim/datos/calle.js'; // desde la 0.39.3
-  if (existsSync(join(raiz, 'js/sim/retos.js'))) Object.assign(modulos, { retos: 'js/sim/retos.js', dRetos: 'js/sim/datos/retos.js' }); // desde la 0.40.1
+  if (existsSync(join(raiz, 'js/sim/retos.js'))) Object.assign(modulos, { retos: 'js/sim/retos.js', dRetos: 'js/sim/datos/retos.js' }); // desde la 0.40.8
   for (const [clave, ruta] of Object.entries(modulos)) m[clave] = await import(pathToFileURL(join(raiz, ruta)).href);
   return m;
 }
@@ -988,7 +988,7 @@ ESCENARIOS['calle-ocho-servidor'] = async (m, observar) => {
   }
 };
 
-// ---------- Retos de calle (0.40.1) ----------
+// ---------- Retos de calle (0.40.8) ----------
 
 /** Escenarios de antes de los retos en los que hay dos personas o más: se miden con los retos apagados. */
 const CON_PERSONAS = /^(sabotajes|vecinos|anfitrion|expulsion|puerta|calle-ocho|bots-comercio)-|servidor|^(minijuegos-comercio|comercio-mixta-s4)$/;
