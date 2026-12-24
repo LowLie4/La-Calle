@@ -1363,3 +1363,8 @@ Versión 0.40.7. No es del comercio, pero las decisiones se apuntan aquí; el de
 - **Tres ajustes nuevos** (Decoración de temporada, Vida en la calle y Plano de presentación), todos Sí por defecto, con claves nuevas.
 - **En calidad baja** casi todo lo nuevo se apaga; el tope de bichos es por calle, no por local (con 8 locales no hay más).
 - **Teclas C (plano de cámara) y V (foto)**, libres hasta ahora. La foto sale con marco y se puede descargar o compartir.
+
+## 20. Reponer en el móvil (0.42.4)
+
+El minijuego «Reponer» mostraba las cuatro baldas en una fila de cuatro columnas dentro de un diálogo de 26 rem, y cada balda salía en una sola línea (el `flex-direction: column` no valía porque el botón no era `display: flex`). En el móvil había que deslizar de lado. Ahora son 2×2, apiladas, y los huecos son ● y ○. Con un script que monta los diez minijuegos en el diálogo real con 320, 360, 390 y 430 px de ancho, ya ninguno desborda.
+

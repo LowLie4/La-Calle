@@ -1,7 +1,17 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.42.2';
+export const VERSION = '0.42.4';
 
 export const CHANGELOG = [
+  {
+    version: '0.42.4',
+    fecha: '2026-12-24',
+    cambios: [
+      'Arreglo en el minijuego «Reponer las baldas» (tiendas): en el móvil las cuatro baldas no cabían y había que deslizar de lado para verlas, y hasta se cortaba el marcador «Colocados». Ahora van siempre en dos columnas, con el icono sobre el nombre, y caben sin deslizar en pantallas desde 320 px.',
+      'Los huecos de cada balda se veían como cajitas vacías (la tipografía no tenía esos signos): ahora son círculos, llenos los que ya has colocado.',
+      'Comprobé los diez minijuegos con anchos de móvil de 320 a 430 px y ninguno más necesita deslizar.',
+      'Solo cambia lo que se ve: la simulación y el servidor son los mismos.',
+    ],
+  },
   {
     version: '0.42.2',
     fecha: '2026-12-24',

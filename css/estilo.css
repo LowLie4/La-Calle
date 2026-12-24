@@ -1035,14 +1035,14 @@ body.tactil .mj-fase { font-size: 0.9rem; padding: 0.3rem 0.8rem; }
 .mj-producto-nombre { font-size: 1.05rem; }
 .mj-siguientes { display: flex; gap: 0.35rem; margin-left: auto; opacity: 0.7; }
 .mj-siguiente { font-size: 1.5rem; line-height: 1; }
-.mj-baldas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; }
-.mj-balda { position: relative; flex-direction: column; justify-content: center; gap: 0.15rem; min-height: 6.4rem; padding: 0.4rem 0.3rem; text-align: center; border: 3px solid var(--balda, var(--borde)); border-bottom-width: 8px; background: #fffdf4; color: var(--tinta); }
+.mj-baldas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; } /* siempre 2×2: el diálogo mide como mucho 26 rem y en 4 columnas no cabía, había que deslizar de lado */
+.mj-balda { position: relative; display: flex; min-width: 0; white-space: normal; align-items: center; flex-direction: column; justify-content: center; gap: 0.15rem; min-height: 6.4rem; padding: 0.4rem 0.3rem; text-align: center; border: 3px solid var(--balda, var(--borde)); border-bottom-width: 8px; background: #fffdf4; color: var(--tinta); }
 .mj-balda:focus-visible { outline: 3px solid #2f6fd8; outline-offset: 2px; }
 .mj-balda:hover { background: #fff8e1; }
 .mj-balda .mj-num { position: absolute; top: 0.2rem; left: 0.3rem; width: 1.3rem; height: 1.3rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; background: var(--balda); color: #fff; }
 .mj-balda-simbolo { font-size: 1.2rem; font-weight: 700; color: var(--balda); line-height: 1; }
 .mj-balda-icono { font-size: 1.8rem; line-height: 1.1; }
-.mj-balda-nombre { font-size: 0.8rem; font-weight: 600; }
+.mj-balda-nombre { font-size: 0.8rem; font-weight: 600; overflow-wrap: anywhere; }
 .mj-balda-huecos { font-size: 0.7rem; letter-spacing: 0.1em; color: var(--balda); }
 .mj-cinta { position: relative; height: 7.2rem; border-radius: 14px; border: 3px solid var(--madera); background: repeating-linear-gradient(90deg, #5b5f66 0 18px, #666b72 18px 36px); overflow: hidden; touch-action: manipulation; }
 .mj-zona-lector { position: absolute; top: 0; bottom: 0; background: rgba(111, 191, 90, 0.38); border-left: 3px dashed #4f9a3d; border-right: 3px dashed #4f9a3d; display: flex; align-items: flex-start; justify-content: center; }
@@ -1084,7 +1084,7 @@ body.tactil .mj-fase { font-size: 0.9rem; padding: 0.3rem 0.8rem; }
 .mj-direccion.izquierda { grid-area: izquierda; }
 .mj-direccion.abajo { grid-area: abajo; }
 .mj-direccion.derecha { grid-area: derecha; }
-@media (max-width: 420px) { .mj-baldas { grid-template-columns: repeat(2, 1fr); } .mj-articulo { width: 3rem; } }
+@media (max-width: 420px) { .mj-articulo { width: 3rem; } }
 /* ---------- Chat de calle (pestaña Chat, solo con amigos) ---------- */
 .dock .punto-aviso.con-numero {
   width: auto; min-width: 1.1rem; height: 1.1rem; padding: 0 0.22rem; border-radius: 999px; display: grid; place-items: center;
