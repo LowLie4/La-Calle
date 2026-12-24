@@ -16,6 +16,8 @@ export const EFECTOS = ['cobro', 'campanilla', 'clic', 'colocar', 'mision', 'cat
   'pitido', 'bascula', 'estante', 'encaje',
   // Comercio (C4): lector de la caja, caja registradora, carro, camión de reparto y mercancía repuesta.
   'escaner', 'caja_registradora', 'carrito', 'camion', 'reponer',
+  // Un cliente especial que se va contento o enfadado.
+  'especial_contento', 'especial_enfadado',
   // Calle en 3D (vida de la calle): un claxon lejano y el ladrido de un perro, muy suaves y con poca frecuencia.
   'claxon', 'ladrido'];
 
@@ -220,6 +222,18 @@ export function crearSonido({ contexto, almacen } = {}) {
     // Te han gastado una broma: una risita traviesa (notas cortas y saltarinas), sin ser un susto.
     risita(d, t) {
       [72, 76, 72, 79].forEach((m, i) => tono(d, { f: hz(m), t: t + i * 0.085, dur: 0.1, vol: 0.13, tipo: 'triangle', ataque: 0.004 }));
+    },
+    // Un cliente especial se va contento: campanita y tres notas que suben, con una última larga.
+    especial_contento(d, t) {
+      [76, 79, 83, 88].forEach((m, i) => tono(d, { f: hz(m), t: t + i * 0.11, dur: i === 3 ? 0.7 : 0.22, vol: 0.15, tipo: 'triangle', ataque: 0.004 }));
+      tono(d, { f: hz(100), t: t + 0.33, dur: 0.6, vol: 0.05, tipo: 'sine', ataque: 0.002 });
+    },
+    // Y enfadado: dos notas graves que bajan y un portazo.
+    especial_enfadado(d, t) {
+      tono(d, { f: hz(58), f2: hz(56), t, dur: 0.22, vol: 0.14, tipo: 'sawtooth', filtro: 900, ataque: 0.01 });
+      tono(d, { f: hz(53), f2: hz(49), t: t + 0.24, dur: 0.36, vol: 0.14, tipo: 'sawtooth', filtro: 800, ataque: 0.01 });
+      soplo(d, { t: t + 0.6, dur: 0.09, vol: 0.2, frec: 500, q: 0.8 });
+      tono(d, { f: 110, f2: 55, t: t + 0.6, dur: 0.16, vol: 0.3, tipo: 'sine' });
     },
     // Arreglo terminado: un chorrito de agua y un arpegio limpio y brillante.
     limpio(d, t) {

@@ -20,6 +20,7 @@ import { formatearMonedas } from '../../formato.js';
 import { crearAmbienteEvento } from './ambienteEvento.js';
 import { crearNieve } from './nieve3d.js';
 import { crearCapaSabotajes } from './capaSabotajes.js';
+import { crearCapaEspeciales } from './capaEspeciales.js';
 import { crearCapaRetos } from './capaRetos.js';
 import { leerNieve } from './nieve.js';
 import { crearClimaCalle } from './climaCalle.js';
@@ -173,6 +174,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
   const ambiente = crearAmbienteEvento(escena, { zFondo: 0.2, zFrente: ACERA + CALZADA + ACERA_ENFRENTE - 0.2, altura: ALTO_PB + 1.1 });
   // Sabotajes y defensas en la fachada (S3, docs/sabotaje.md 6.5): capa propia, fuera de `grupo` y de la firma de la calle.
   const sabotajes3d = crearCapaSabotajes(escena, { calidad });
+  const especiales3d = crearCapaEspeciales(escena); // clientes especiales que van o vienen por la acera
   // La estatua del «Alma de la calle» (retos de calle, docs/retos-de-calle.md): otra capa aparte.
   const retos3d = crearCapaRetos(escena);
   // Nieve de Navidad (1 dic – 6 ene, ajuste «la-calle:nieve»; con `?nieve` en la URL se fuerza para probar): nieve3d.js.
@@ -1246,6 +1248,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
 
   /**
    * escena: { minuto, afluencia, jugador, elegido, encima, evento (id del evento de calle o null),
+   *           especiales (especialesEnLaCalle: los clientes especiales que van o vienen por la acera),
    *           retos ({ fiesta, alma: { indice, nombre } | null }, textosRetos.js),
    *           locales: [{ nombre, niveles, estilo, mesas, terrazaMesas, ocupacion, esJugador }] }
    */
@@ -1308,6 +1311,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
       });
     }
     actualizarPeatones(dt, t, e.afluencia);
+    especiales3d.actualizar(edificios, e.especiales, conModelos, ajustes().sombras, t);
     vehiculos.actualizar(dt, { cx: actual.x, vista, afluencia: e.afluencia, cebra: pasoDePeatones, vida, noche, nieveMob: tiempo.nieveMobiliario });
     amenazasPalomas[0] = peatones;
     amenazasPalomas[1] = vehiculos.lista();
@@ -1513,6 +1517,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
       ambiente: ambiente.info(),
       nieve: nieve.info(),
       sabotajes: sabotajes3d.info(),
+      especiales: especiales3d.info(),
       retos: retos3d.info(),
     };
   }

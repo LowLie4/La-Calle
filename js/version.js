@@ -1,7 +1,21 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.40.8';
+export const VERSION = '0.40.9';
 
 export const CHANGELOG = [
+  {
+    version: '0.40.9',
+    fecha: '2026-12-23',
+    cambios: [
+      'Clientes especiales: catorce personajes con nombre, historia y manías (diez de restaurante y cuatro de tienda) que se dejan caer por la calle. Doña Rosario, la crítica; Don Anselmo, el abuelo del barrio; Los Cabrera, que vienen cuatro; Nil, el goloso; Paco «Ofertas»…',
+      'Cada uno elige un local, se queda algo más de un minuto y se fija en tres cosas concretas. Si las encuentra deja propina y una buena reseña; si no, una mala. Lo que dicen los más escuchados se nota en la fama durante un día de juego.',
+      'La pestaña Calle anuncia quién viene hoy, a qué hora y qué busca, con un ✅ o un ❌ según tu local en ese momento. Mientras uno está en tu local, una ficha enseña cómo va y cuánto le queda.',
+      'Quien se va contento varias veces seguidas se hace cliente fiel y te elige más a menudo. Todos quedan en el álbum «Clientes que has conocido» (tecla C, pestaña Calle u Opiniones).',
+      'En 3D llegan andando por la acera con su aspecto propio y su icono encima, se sientan en una mesa o recorren la tienda, y salen con la cara que se les ha quedado.',
+      'El evento «Crítico de paso» trae ahora a Doña Rosario en persona. Lo demás no cambia: el extra ronda el 1 % de los ingresos y si no los atiendes no pierdes casi nada.',
+      'En una calle con amigos hay que volver a desplegar la función de Supabase para que vengan; con el servidor anterior no viene nadie y el resto funciona igual. Sin cambios en la base de datos ni en las partidas guardadas.',
+      'Modo desarrollador: en «Clientes y estadísticas» se puede traer a cualquiera al momento y hacer que se vaya ya.',
+    ],
+  },
   {
     version: '0.40.8',
     fecha: '2026-12-23',

@@ -9,7 +9,8 @@ import { MAX_LOCALES } from '../sim/datos/calle.js';
 import {
   crearLocal, estadisticasLocal, limitesCapacidad, maxMejora, maxNivelObjeto,
 } from '../sim/local.js';
-import { DATOS_NEGOCIOS, datosNegocio } from '../sim/datos/negocios.js';
+import { DATOS_NEGOCIOS, datosNegocio, idNegocio } from '../sim/datos/negocios.js';
+import { ESPECIALES, DURA_VISITA } from '../sim/datos/especiales.js';
 import { OBJETOS } from '../sim/datos/objetos.js';
 import { SECCIONES, IDS_SECCIONES } from '../sim/datos/comercio/productos.js';
 import { IDS_PERFILES } from '../sim/datos/perfiles.js';
@@ -224,7 +225,7 @@ export function irALocal(estado, { linea = LINEA_RESTAURANTE, categoria = 0, tod
   const nuevo = crearLocal(viejo.nombre, categoria, linea);
   nuevo.estilo = viejo.estilo;
   if (viejo.apariencia !== undefined) nuevo.apariencia = viejo.apariencia;
-  for (const k of ['prestigio', 'diaria', 'racha', 'historial', 'sabotajes', 'vecindad', 'retos']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
+  for (const k of ['prestigio', 'diaria', 'racha', 'historial', 'sabotajes', 'vecindad', 'especiales', 'retos']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
   if (nuevo.diaria) convertirDiaria(nuevo.diaria, nuevo); // las que piden un plato que en la línea nueva no existe
   asegurarSabotajes(nuevo).activos = []; // las defensas y el sabotaje activo eran del local anterior
   nuevo.stats = statsIniciales(e.intervalo);
@@ -432,6 +433,29 @@ export function llenarClientes(estado) {
 /** Cupo de los minijuegos de ayuda a cero (la partida de pruebas no tiene límite). Muta el estado. */
 export function reiniciarCupoMinijuegos(estado) {
   local(estado).minijuegos = minijuegosVacios();
+}
+
+// ---------- Clientes especiales ----------
+
+/** Trae ya a tu local al cliente especial `id` (js/sim/especiales.js), sin sorteo ni esperar a su hora. */
+export function traerEspecial(estado, id) {
+  if (!Object.hasOwn(ESPECIALES, id ?? '')) throw new Error('Ese personaje no existe.');
+  const { linea } = ESPECIALES[id];
+  if (linea !== idNegocio(local(estado))) throw new Error(T.especiales.desarrollador.otraLinea);
+  const e = clon(estado);
+  const b = (e.barrio.especiales ??= { desde: e.intervalo, enCurso: [] });
+  const desde = e.intervalo - 1; // como si hubiera entrado en el último intervalo simulado: se le ve llegar desde ya
+  b.enCurso = [...b.enCurso.filter((v) => v.id !== id), { id, linea, local: e.jugador, desde, fin: desde + DURA_VISITA }];
+  return e;
+}
+
+/** Los que están de visita en tu local puntúan y se van en el siguiente intervalo. */
+export function despedirEspeciales(estado) {
+  const e = clon(estado);
+  const suyos = (e.barrio.especiales?.enCurso ?? []).filter((v) => v.local === e.jugador);
+  if (!suyos.length) throw new Error(T.especiales.desarrollador.nadie);
+  for (const v of suyos) v.fin = e.intervalo;
+  return e;
 }
 
 // ---------- Sabotajes ----------

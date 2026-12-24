@@ -13,6 +13,7 @@ import { crearBots, MAX_REGISTRO } from './bots.js';
 import { NOMBRES_BOTS } from './datos/bots.js';
 import { olvidarEnSabotajes } from './sabotajes.js';
 import { olvidarEnVecindad } from './vecinos.js';
+import { olvidarEnEspeciales } from './especiales.js';
 import { olvidarEnRetos } from './retos.js';
 import { mezclarSemilla } from './prng.js';
 
@@ -55,6 +56,7 @@ export function convertirEnBot(estado, indice) {
   const { nombre } = local;
   olvidarEnSabotajes(estado, indice, estado.intervalo);
   olvidarEnVecindad(estado, indice);
+  olvidarEnEspeciales(estado, indice);
   olvidarEnRetos(estado, indice);
   for (const r of estado.registro) {
     if (r.local === indice) r.nombre ??= nombre;
