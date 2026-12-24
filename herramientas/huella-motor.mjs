@@ -23,6 +23,7 @@
 // del servidor), si tiene js/sim/negocios/comercio.js; y los `puerta-*` (el paso de una línea a otra), si deja elegirla al prestigiar:
 // con uno anterior, salen como «no aplicable». `minijuegos-comercio` (los cuatro minijuegos propios del comercio, 0.37.0), solo con
 // código que los tenga. `bots-comercio-*` (los vecinos que se pasan al comercio), igual.
+// `arbol-*` (los nodos nuevos del prestigio, 0.40.0), si el código los tiene (IDS_ARBOL).
 // Los `especiales-*` (clientes especiales, 0.40.9), si tiene js/sim/especiales.js: son los únicos que los estrenan.
 // `calle-ocho-*` (calles de más de 6 locales, 0.39.3), si tiene js/sim/datos/calle.js. `bots-comercio-servidor` y los
 // `expulsion-servidor-*` cambiaron en la 0.39.3 sin que cambie el motor: en ellos se une gente a una calle de 6, que ahora crece a 8 (docs/supabase.md, «Calles de 8 locales»).
@@ -48,9 +49,11 @@ function serializar(x) {
 /**
  * De un estado de partida (también dentro de otra cosa, como una respuesta del servidor), lo que cuenta para la huella: sin
  * su `version` y sin los campos de los sabotajes que estén sin estrenar. La protección de quien llega o traspasa
- * (protegidoHasta) no cuenta por sí sola: no cambia nada si nadie sabotea.
+ * (protegidoHasta) no cuenta por sí sola: no cambia nada si nadie sabotea. Tampoco cuenta el `arbol` de las respuestas del
+ * servidor (0.40.0): solo dice qué reglas conoce, como la versión.
  */
 function sinEstrenar(v) {
+  if (v?.ok === true && 'arbol' in v && 'horaServidor' in v) { const { arbol, ...respuesta } = v; return respuesta; }
   if (!v || typeof v !== 'object' || !Array.isArray(v.locales)) return v;
   const e = { ...v, version: 0 };
   if (e.barrio?.sabotaje && !e.barrio.sabotaje.activo && e.barrio.sabotaje.cambio === null) {
@@ -990,6 +993,76 @@ ESCENARIOS['calle-ocho-servidor'] = async (m, observar) => {
   }
 };
 
+// Árbol del prestigio (docs/arbol-prestigio.md): los nodos nuevos comprados uno a uno, con sus rechazos, en las dos líneas, y el árbol
+// repartido de nuevo. Quien no compra ninguno está en los demás escenarios, que no cambian.
+ESCENARIOS['arbol-motor'] = (m, observar) => {
+  const { IDS_ARBOL } = m.dPrestigio;
+  for (const [semilla, linea] of [[41, 'restaurante'], [42, 'comercio']]) {
+    const azar = azarDe(semilla);
+    let e = linea === 'comercio' ? nuevaTienda(m, semilla, 3) : nueva(m, semilla, 3);
+    e.locales[0].prestigio = { estrellas: 30, total: 60, vueltas: 2, mejoras: { propinas: 1, de_otra_version: 2 } };
+    for (let dia = 0; dia < 14; dia++) {
+      for (let k = 0; k < 8; k++) {
+        const id = azar() < 0.05 ? 'no_existe' : IDS_ARBOL[Math.floor(azar() * IDS_ARBOL.length)];
+        const r = m.acciones.aplicarAccion(e, { tipo: 'mejorarPrestigio', id });
+        observar(`${linea} ${dia} ${id}`, r.ok ? 'bien' : r.error);
+        if (r.ok) e = r.estado;
+      }
+      if (dia % 5 === 4) {
+        const r = m.acciones.aplicarAccion(e, { tipo: 'reiniciarArbol' });
+        observar(`${linea} ${dia} reiniciar`, r.ok ? r.estado : r.error);
+        if (r.ok) e = r.estado;
+      }
+      e.locales[0].prestigio.estrellas += 6;
+      e = jugarDias(m, e, 1, m.politicas.razonable, observar);
+      observar(`${linea} ${dia} cifras`, [
+        m.local.estadisticasLocal(e.locales[0]), m.local.limitesCapacidad(e.locales[0], 11), m.acciones.costeAspecto('suelo', 'azul', e.locales[0]),
+        m.sabotajes.costeDefensa('alarma', e.locales[0]), m.sabotajes.duracionSabotaje(e.locales[0], 'mancha'),
+        ...m.dObjetos.IDS_OBJETOS_PRESTIGIO.map((t) => m.acciones.costeObjeto(t, 0, e.locales[0])),
+        ...m.minijuegos.IDS_MINIJUEGOS.map((j) => m.minijuegos.recompensaMinijuego(e.locales[0], j, 'perfecto')),
+      ]);
+      if (dia === 9) { // se va media jornada: el turno largo y el encargado
+        const r = m.sinConexion.ponerseAlDia(e, m.tiempo.msDesdeIntervalo(e.intervalo) + 9 * 3600000);
+        observar(`${linea} ausencia`, r);
+        e = r.estado;
+      }
+    }
+    observar('final', e);
+  }
+};
+// Y a través del servidor: una con el árbol y otra sin él, en la misma calle, con bromas y defensas de por medio.
+ESCENARIOS['arbol-servidor'] = async (m, observar) => {
+  const almacen = m.servidor.crearAlmacenMemoria();
+  const azar = azarDe(4040);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  let t = m.tiempo.EPOCA_MS + 390 * 24 * 3600000;
+  const crear = await m.servidor.atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa Ana', bots: 1, sabotajes: true }, t, 4040);
+  const calle = crear.calle.id;
+  await m.servidor.atender(almacen, 'beto', { op: 'unirse', codigo: crear.calle.codigo, nombreLocal: 'Bar Beto' }, t);
+  for (let k = 0; k < 300; k++) {
+    t += [30000, 300000, 900000, 5 * 3600000][Math.floor(azar() * 4)];
+    const u = elegir(['ana', 'beto']);
+    const { indice } = await almacen.miembro(calle, u);
+    const l = almacen.calles.get(calle).estado.locales[indice];
+    if (u === 'ana' && k % 6 === 0) { l.prestigio.estrellas += 3; l.prestigio.total += 3; }
+    l.dinero += 20000;
+    const datos = m.dNegocios.datosNegocio(l);
+    const ahora = m.tiempo.intervaloDesdeMs(t);
+    const objeto = elegir(datos.idsObjetos);
+    const acciones = [
+      { tipo: 'mejorarPrestigio', id: elegir(m.dPrestigio.IDS_ARBOL) }, { tipo: 'mejorarPrestigio', id: elegir(m.dPrestigio.IDS_ARBOL) },
+      { tipo: 'comprarMejora', id: elegir(datos.idsMejoras) }, { tipo: 'comprarObjeto', objeto, posicion: m.plano.autocolocar(l, objeto) ?? undefined },
+      { tipo: 'sabotear', objetivo: u === 'ana' ? 1 : 0, sabotaje: elegir(m.dSabotajes.IDS_SABOTAJES) }, { tipo: 'comprarDefensa', id: elegir(m.dDefensas.IDS_DEFENSAS) },
+      { tipo: 'cobrarMinijuego', juego: 'suelo', resultado: 'perfecto' }, ...(k % 40 === 39 ? [{ tipo: 'reiniciarArbol' }] : []),
+    ];
+    const r = await m.servidor.atender(almacen, u, {
+      op: 'sincronizar', calle, presente: azar() < 0.8, acciones: acciones.map((accion, n) => ({ intervalo: ahora - 8 + n, accion })),
+    }, t);
+    observar(`sincronizar ${k} ${u}`, r);
+  }
+  observar('final', almacen.calles.get(calle).estado);
+};
+
 // Clientes especiales (docs/clientes-especiales.md): los estrena la acción y pasan por un restaurante y por una tienda, con ausencias largas.
 for (const [nombre, semilla, tienda] of [['especiales-motor-s1', 1, null], ['especiales-motor-s7', 7, null], ['especiales-comercio-s3', 3, 1]]) {
   ESCENARIOS[nombre] = (m, observar) => {
@@ -1182,6 +1255,7 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
     if (nombre.startsWith('vecinos-') && !m.vecinos) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene buen vecino)`); continue; }
     if (nombre === 'minijuegos-comercio' && !m.minijuegos.MINIJUEGOS?.reponer) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene los minijuegos del comercio)`); continue; }
     if (nombre.startsWith('calle-ocho-') && !m.dCalle) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene calles de 8 locales)`); continue; }
+    if (nombre.startsWith('arbol-') && !m.dPrestigio.IDS_ARBOL) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene los nodos nuevos del árbol)`); continue; }
     if (nombre.startsWith('reto-') && !m.retos) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene retos de calle)`); continue; }
     if (nombre.startsWith('anfitrion-') && !m.anfitrion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe ceder el anfitrión)`); continue; }
     if (nombre.startsWith('expulsion-') && !m.expulsion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe quitar gente de la calle)`); continue; }

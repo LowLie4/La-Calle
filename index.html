@@ -32,7 +32,7 @@
       <button id="dev-salir" type="button" class="franja-dev-boton" title="Salir del modo desarrollador y volver a tu partida real (Mayús + P)">Salir <kbd>⇧P</kbd></button>
     </div>
     <button id="nombre-local" class="placa" title="Cambiar el nombre del restaurante"></button>
-    <button id="prestigio-hud" class="insignia-prestigio" hidden title="Estrellas de prestigio: ver el prestigio"></button>
+    <button id="prestigio-hud" class="insignia-prestigio" hidden title="Estrellas de prestigio: abrir el árbol de habilidades (T)"></button>
     <button id="categoria-local" class="insignia-categoria" title="Categoría del local: ver las misiones"></button>
     <span id="en-linea" class="en-linea" hidden title="Calle con amigos"></span>
     <div class="recursos">
@@ -174,11 +174,12 @@
     <h3>Controles</h3>
     <ul class="ayuda ayuda-teclado">
       <li><kbd>1</kbd>–<kbd><span id="teclas-pestanas">6</span></kbd> abren y cierran los menús · <kbd>Esc</kbd> cierra<span id="ayuda-chat" hidden> · <kbd>0</kbd> abre el Chat (con amigos)</span></li>
-      <li><kbd>E</kbd> entrar o salir del local · <kbd>M</kbd> sonido (sin mueble elegido)</li>
+      <li><kbd>E</kbd> entrar o salir del local · <kbd>M</kbd> sonido (sin mueble elegido) · <kbd>T</kbd> árbol de habilidades</li>
+      <li>En el árbol: flechas para moverse, <kbd>Intro</kbd> para ir a la ficha, <kbd>+</kbd>/<kbd>−</kbd> cambian el tamaño, <kbd>Esc</kbd> vuelve y cierra</li>
       <li>En la calle: <kbd>←</kbd>/<kbd>→</kbd> o arrastrar la recorren, <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca · <kbd>C</kbd> plano de cámara 🎬 · <kbd>V</kbd> foto 📷</li>
       <li>Dentro: <kbd>Z</kbd>/<kbd>X</kbd> giran, la rueda acerca y arrastrar desplaza · <kbd>C</kbd> hace una foto del local (📷)</li>
       <li>Muebles: clic para colocar, <kbd>R</kbd> gira, <kbd>M</kbd> mueve, <kbd>Supr</kbd> guarda</li>
-      <li><kbd>C</kbd> abre el álbum de clientes especiales</li>
+      <li><kbd>L</kbd> abre el álbum de clientes especiales</li>
       <li>Cuando aparece una burbuja 🫧 de ayuda: clic en ella o <kbd>B</kbd> para ayudar · <kbd>Esc</kbd> cierra el minijuego</li>
     </ul>
     <ul class="ayuda ayuda-tactil">
@@ -233,6 +234,9 @@
   </dialog>
 
   <!-- Prestigio: «Abrir un nuevo negocio» (js/sim/prestigio.js). Su pantalla se crea desde js/ui/pasoALinea.js (la abre pedirPrestigio, en app.js). -->
+
+  <!-- Árbol de habilidades del prestigio: lo rellena js/ui/arbol.js. Se abre con 🌟, la tecla T o desde Misiones. -->
+  <dialog id="arbol" class="dialogo-arbol" aria-labelledby="arbol-titulo"></dialog>
 
   <dialog id="ausencia" class="dialogo">
     <h2>🌙 Mientras no estabas</h2>

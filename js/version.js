@@ -1,7 +1,62 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.40.9';
+export const VERSION = '0.42.2';
 
 export const CHANGELOG = [
+  {
+    version: '0.42.2',
+    fecha: '2026-12-24',
+    cambios: [
+      'Arreglo: la tecla C abría el álbum de clientes especiales en todas partes, así que no hacía la foto del local (📷) ni el plano de cámara de la calle (🎬). Ahora la C vuelve a hacer eso y el álbum se abre con la tecla L.',
+      'Solo cambia una tecla: el álbum sigue también en la pestaña Calle y en Opiniones. La simulación y el servidor no cambian.',
+    ],
+  },
+  {
+    version: '0.42.1',
+    fecha: '2026-12-24',
+    cambios: [
+      'Al colocar o mover un mueble, si ahí empeora lo que frena a tu local, la barra de arriba lo avisa antes de dejarlo: «Tus camareros ya frenan: así la capacidad pasaría de 9.5 a 9.2. La distancia media al pase pasa de 6.4 a 6.9 casillas». Se calcula con las mismas cifras de la pestaña Local y sin tocar nada hasta que hagas clic.',
+      'Pasa sobre todo con las mesas lejos del pase cuando ya tienes todos los camareros de la categoría: una mesa más puede dejarte con menos capacidad que antes. En las tiendas todavía no avisa.',
+      'Solo cambia lo que se ve: la simulación y el servidor son los mismos, y las partidas guardadas no cambian.',
+    ],
+  },
+  {
+    version: '0.42.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'El árbol de habilidades está completo: ya se pueden comprar las 30 mejoras.',
+      'Los camareros ya no vuelven al pase después de cada mesa: si hay otra cerca que los llama, van directos, y de vuelta recogen una sucia. Una mesa más por viaje para todos y hasta cuatro con «Ruta combinada». Todas las notas entran juntas en la cocina.',
+      '«Colección»: seis opciones de aspecto nuevas en la Tienda: uniformes de gala, paredes de terciopelo y suelo de mármol, toldo de raso y rótulo de cristal. Se pagan con monedas y solo cambian cómo se ve.',
+      '«Placa de oro»: una placa dorada en la fachada con los negocios nuevos que has abierto. La ve toda la calle.',
+      '«Equipo de oro»: los cocineros llevan el gorro dorado (con el uniforme de siempre).',
+      'Hay que volver a desplegar la función de Supabase para elegir las opciones nuevas en una calle con amigos. Sin cambios en la base de datos ni en las partidas guardadas.',
+    ],
+  },
+  {
+    version: '0.41.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'El árbol de habilidades ya se puede abrir y comprar: pulsa 🌟 junto al nombre del local, la tecla T o «Abrir el árbol» en Misiones. Cinco ramas de izquierda a derecha, con las líneas de lo que pide cada mejora.',
+      'La ficha de cada mejora dice lo que da ahora, lo que daría el siguiente nivel y qué cambia en tu local («Camareros: 10,6 → 11,9 clientes cada 5 min»). Las que cuestan 3 estrellas o más piden un segundo toque.',
+      '«Ahora te frena…»: el árbol mira tu local y marca con 💡 las mejoras que alivian lo que te está frenando.',
+      '«Repartir de nuevo» devuelve todas las estrellas gastadas: gratis al terminar cada vuelta, y una vez en mitad de una.',
+      'Se maneja con el ratón (arrastrando el fondo), con las flechas del teclado o con el dedo, a tres tamaños. El 🌟 de arriba lleva un punto cuando hay algo a tu alcance.',
+      'Los consejos ya no piden contratar a otro camarero si tienes todos los de tu categoría: dicen qué hacer entonces. Y en Local, los límites usan el tiempo de preparación real de tu carta.',
+      'En una tienda las mejoras nuevas llevan cifras más pequeñas que en un restaurante: con márgenes tan ajustados, cada punto se nota más. El ritmo de las vueltas queda igual en los dos negocios.',
+      '«Colección» y «Placa de oro» llegan en la próxima versión.',
+    ],
+  },
+  {
+    version: '0.40.0',
+    fecha: '2026-12-23',
+    cambios: [
+      'El prestigio estrena por dentro su árbol de habilidades: las 8 mejoras de siempre (iguales, al mismo precio) y 22 nuevas en cinco ramas (Servicio, Negocio, Clientela, Aspecto y Resistencia), 126 estrellas en total. Se verá en la próxima versión; de momento se prueba desde el modo desarrollador.',
+      'La mejora «Ruta combinada» hace que los camareros se ahorren parte del paseo: cada uno atiende a más gente, sobre todo si las mesas están lejos. En una tienda, lo mismo con los reponedores.',
+      'Las estrellas gastadas se podrán repartir de nuevo gratis: una vez al terminar cada vuelta y un comodín para toda la partida.',
+      'Quien no compre nada nuevo no nota ningún cambio: dinero, clientes, fama, vecinos y precios siguen exactamente igual.',
+      'Modo desarrollador: en Prestigio se puede llenar el árbol entero o una sola rama.',
+      'Hay que volver a desplegar la función de Supabase antes de usar las mejoras nuevas en una calle con amigos. Sin cambios en la base de datos ni en las partidas guardadas.',
+    ],
+  },
   {
     version: '0.40.9',
     fecha: '2026-12-23',

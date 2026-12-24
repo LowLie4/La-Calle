@@ -28,8 +28,8 @@ function aparienciaDeVecino(local) {
   const ap = aparienciaInicial();
   for (const campo of CAMPOS_APARIENCIA) {
     if (hashTexto(`${h}|usa|${campo}`) % 100 < 45) continue; // sin cambio
-    // Sin las exclusivas del prestigio (van al final): la lista es la de siempre y cada vecino se ve como antes.
-    ap[campo] = elegir(CATALOGO_APARIENCIA[campo].filter((o) => !o.requiereVueltas), h, campo).id;
+    // Sin las exclusivas del prestigio ni las del árbol (van al final): la lista es la de siempre y cada vecino se ve como antes.
+    ap[campo] = elegir(CATALOGO_APARIENCIA[campo].filter((o) => !o.requiereVueltas && !o.requiereNodo), h, campo).id;
   }
   if (hashTexto(`${h}|usa|logo`) % 100 < 65) {
     ap.logo = { icono: elegir(ICONOS_LOGO.slice(1), h, 'icono').id, color: elegir(COLORES_DE_LOGO, h, 'color').id };

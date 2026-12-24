@@ -68,6 +68,9 @@ En el repositorio, **Settings → Secrets and variables → Actions**:
    al pulsarlos, el juego dice que el servidor no está actualizado y los apaga. No trae migraciones.
    **La 0.32.1 (ceder el anfitrión) exige desplegar la función antes de usar el botón**: una anterior rechaza la acción (el juego lo explica y no cambia
    nada). Tampoco trae migraciones.
+   **La 0.40.0 (árbol de habilidades del prestigio) exige desplegar la función antes de comprar las mejoras nuevas en una calle con amigos**: una anterior las
+   rechaza (la web lo sabe porque su respuesta no trae `arbol` y las enseña apagadas). No trae migraciones ni sube la versión del estado. Hay que desplegar ya la 0.42.0, que además conoce las cifras de las tiendas y las seis
+   opciones de aspecto de «Colección».
    **La 0.39.3 (calles de 8 locales) exige desplegar la función para que quepan 8**: el sitio lo reparte el servidor, así que con una
    anterior la calle se queda en 6 y nada falla. Tampoco trae migraciones: `miembros.indice` ya admitía de 0 a 7.
    **La 0.40.9 (clientes especiales) exige desplegar la función para que vengan**: los estrena una acción que una anterior rechaza. Entonces no

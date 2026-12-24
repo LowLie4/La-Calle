@@ -18,6 +18,7 @@ import { OBJETOS, nivelObjeto } from '../sim/datos/objetos.js';
 import { opcionDe, MAPA_ICONOS_LOGO } from '../sim/datos/apariencia.js';
 import { aparienciaVisible } from './aspecto.js';
 import { comprobarColocacion } from '../sim/plano.js';
+import { efectoDeColocar, textoAvisoCuello } from './avisoCuello.js';
 import {
   EPOCA_MS, MS_POR_INTERVALO, INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, intervaloDesdeMs, diaDeIntervalo,
   franjaDeMinuto,
@@ -47,7 +48,7 @@ import { renderAmigos, peticionCrearCalle } from '../red/panelAmigos.js';
 import { crearChat } from '../red/chat.js';
 import { crearPanelChat } from './panelChat.js';
 import { crearTutorial } from './tutorial.js';
-import { escenaDe, escenaCalleDe } from './escena.js';
+import { escenaDe, escenaCalleDe, placaOroDe } from './escena.js';
 import { abrirPasoALinea, accionPrestigio, htmlEstilos, datosEstilos } from './pasoALinea.js';
 import { idLinea, textosDe, datosMejora, nombreFranja, categoriaConArticulo } from './negocio.js';
 import { crearDispositivo } from './dispositivo.js';
@@ -60,6 +61,8 @@ import { crearPanelVecinos } from './panelVecinos.js';
 import { crearPanelEspeciales, ACCION_ESTRENAR } from './panelEspeciales.js';
 import { especialesDentro, especialesEnLaCalle, estrellasAlSalir } from './especialesVista.js';
 import { crearPanelAnfitrion } from './panelAnfitrion.js';
+import { crearArbol } from './arbol.js';
+import { nodosComprables } from './modeloArbol.js';
 import { textoBoton, textoHecho, relacionCon } from './textosVecinos.js';
 import { visualDeLocal } from './sabotajeVisual.js';
 import { textoResultado, duracionReal } from './textosSabotajes.js';
@@ -246,6 +249,7 @@ let visitando = null; // índice del local que se está visitando por dentro (so
 let sabotajes = null; // diálogos y avisos de los sabotajes entre jugadores (js/ui/panelSabotajes.js); se crea más abajo
 let anfitrion = null; // diálogo de ceder el anfitrión (js/ui/panelAnfitrion.js); se crea más abajo
 let vecinos = null; // diálogo y avisos de buen vecino (js/ui/panelVecinos.js); se crea más abajo
+let arbol = null; // árbol de habilidades del prestigio (js/ui/arbol.js); se crea más abajo
 let especiales = null; // clientes especiales: avisos, ficha fija y álbum (js/ui/panelEspeciales.js); se crea más abajo
 let avisos = null; // avisos del navegador (js/ui/panelAvisos.js); se crea más abajo
 let ultimoErrorAccion = null; // por qué rechazó la última acción el simulador (el diálogo de sabotear lo enseña dentro)
@@ -260,9 +264,19 @@ function registrar(texto) {
 }
 
 let temporizadorAviso = 0;
-function avisar(texto, ms = 2200) {
+/** Aviso flotante. `boton`: { texto, alPulsar } para ofrecer ahí mismo lo siguiente que toca. */
+function avisar(texto, ms = 2200, boton = null) {
   const el = $('aviso-flotante');
   el.textContent = texto;
+  el.classList.toggle('con-boton', Boolean(boton));
+  if (boton) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'boton secundario';
+    b.textContent = boton.texto;
+    b.addEventListener('click', () => { el.classList.remove('visible'); boton.alPulsar(); });
+    el.append(' ', b);
+  }
   el.classList.add('visible');
   clearTimeout(temporizadorAviso);
   temporizadorAviso = setTimeout(() => el.classList.remove('visible'), ms);
@@ -502,9 +516,11 @@ function actualizarBarra(ahora) {
   const conPrestigio = !l.bot && (p.total > 0 || p.vueltas > 0);
   $('prestigio-hud').hidden = !conPrestigio;
   if (conPrestigio) {
+    const comprables = p.estrellas > 0 ? nodosComprables(l, { sinServidor: servidorSinArbol() }) : 0;
     $('prestigio-hud').textContent = `🌟 ${formatearNumero(p.estrellas)}`;
-    $('prestigio-hud').title = T.prestigio.hud(p.estrellas);
-    $('prestigio-hud').setAttribute('aria-label', T.prestigio.hud(p.estrellas));
+    $('prestigio-hud').classList.toggle('con-punto', comprables > 0); // hay algo que comprar en el árbol
+    $('prestigio-hud').title = T.prestigio.hud(p.estrellas, comprables);
+    $('prestigio-hud').setAttribute('aria-label', T.prestigio.hud(p.estrellas, comprables));
   }
   const cat = datosNegocio(l).categorias[l.categoria ?? 0];
   $('categoria-local').textContent = `${cat.icono} ${cat.nombre}`;
@@ -528,16 +544,20 @@ const servidorSinSabotajes = (info) => Number.isInteger(info?.versionServidor) &
 /** ¿Ha dicho el servidor que no conoce esa acción? (solo se sabe tras intentarla) */
 const noConoce = (info, tipo) => Boolean(info?.accionesDesconocidas?.includes(tipo));
 
+/** ¿El servidor de la calle es de antes del árbol del prestigio? Se sabe en cuanto contesta (js/red/enLinea.js). */
+const servidorSinArbol = () => Boolean(enLinea) && !sesionDev.activa() && Boolean(enLinea.info().sinArbol);
+
 /** Lo que la pestaña Calle y Local necesitan saber de la red para los sabotajes y para quitar gente (js/ui/paneles.js). */
 function opcionesSabotaje() {
   const info = enLinea?.info();
-  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinReglaRetos: noConoce(info, 'configurarRetos'), retosConfirmados: Boolean(info?.retosConfirmados), sinExpulsar: motivoSinExpulsar(info), sinEspeciales: noConoce(info, ACCION_ESTRENAR) };
+  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinReglaRetos: noConoce(info, 'configurarRetos'), retosConfirmados: Boolean(info?.retosConfirmados), sinExpulsar: motivoSinExpulsar(info), sinEspeciales: noConoce(info, ACCION_ESTRENAR), sinArbol: servidorSinArbol() };
 }
 
 function renderPanel(forzar = false) {
   // Tutorial por objetivos (js/ui/tutorial.js): el de cada línea. La partida de pruebas no toca el de verdad (el de una tienda se prueba en memoria).
   tutorial.actualizar(estado, ventanaAbierta ? pestana : null, sesionDev.activa());
   actualizarBotones($('estado-edicion'), local().dinero); // «Mejorar» del mueble elegido, según el dinero
+  arbol?.actualizar();
   const botonVecino = visitando === null ? null : $('estado-edicion').querySelector('[data-edicion="vecinos"]');
   if (botonVecino && botonVecino.textContent !== textoBoton(estado, visitando)) botonVecino.textContent = textoBoton(estado, visitando);
   const chatAbierto = ventanaAbierta && pestana === 'chat' && !document.hidden;
@@ -680,6 +700,7 @@ function mensajeExito(accion, nuevo) {
     case 'mejorarPrestigio': {
       return MEJORAS_PRESTIGIO[accion.id] ? T.prestigio.exitoMejora(textosMejoraPrestigio(accion.id, idLinea(l)).nombre, nivelPrestigio(l, accion.id)) : null;
     }
+    case 'reiniciarArbol': return T.arbol.repartido(prestigioDe(l).estrellas - prestigioDe(local()).estrellas);
     case 'renombrar': return textosDe(l).renombrado(l.nombre);
     case 'reclamarDiaria': return accion.id === 'bonus' ? '🎁 Has cobrado el premio extra de las tres misiones diarias.' : '📅 Has cobrado el premio de una misión diaria.';
     case 'cobrarMinijuego': {
@@ -725,17 +746,18 @@ function sonidoDeAccion(tipo, accion = null) {
     vista3d?.celebrar({ nivel: true }); // con chispas y plano de cámara
     if (vistaActual === 'calle') calle3d?.celebrar(); // plano de celebración: un acercamiento a tu local en la calle
   }
-  else if (tipo === 'mejorarPrestigio' || tipo === 'recomendar' || tipo === 'cederAnfitrion' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
+  else if (tipo === 'mejorarPrestigio' && MEJORAS_PRESTIGIO[accion?.id]?.enRama) { sonido.efecto('categoria'); vista3d?.celebrar({ nivel: true }); } // el final de una rama
+  else if (tipo === 'mejorarPrestigio' || tipo === 'reiniciarArbol' || tipo === 'recomendar' || tipo === 'cederAnfitrion' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
   else if (ACCIONES_GASTO.has(tipo)) sonido.efecto('cobro');
 }
 
 // De visita en otro local solo se mira, salvo lo que se hace entre vecinos (gastarle una broma, echarle una mano,
-// recomendarlo, aliarse, cederle el anfitrión) y arreglar la broma que te hayan gastado: nada de eso toca tu plano ni el suyo.
-const ACCIONES_DE_VISITA = new Set(['sabotear', 'arreglarSabotaje', 'echarMano', 'recomendar', 'alianza', 'cederAnfitrion']);
+// recomendarlo, aliarse, cederle el anfitrión), arreglar la broma que te hayan gastado y el árbol: nada de eso toca tu plano ni el suyo.
+const ACCIONES_DE_VISITA = new Set(['sabotear', 'arreglarSabotaje', 'echarMano', 'recomendar', 'alianza', 'cederAnfitrion', 'mejorarPrestigio', 'reiniciarArbol']);
 // Las que se lanzan desde un diálogo que ya enseña el motivo si no se puede: no hace falta además un aviso flotante.
-const ERRORES_EN_DIALOGO = new Set(['sabotear', 'echarMano', 'recomendar', 'alianza', 'cederAnfitrion']);
+const ERRORES_EN_DIALOGO = new Set(['sabotear', 'echarMano', 'recomendar', 'alianza', 'cederAnfitrion', 'mejorarPrestigio', 'reiniciarArbol']);
 
 function ejecutar(accion) {
   ultimoErrorAccion = null;
@@ -755,15 +777,17 @@ function ejecutar(accion) {
     renderPanel(true);
     return false;
   }
+  const texto = mensajeExito(accion, r.estado); // antes de cambiar el estado: así puede comparar con el de antes
   estado = r.estado;
-  const texto = mensajeExito(accion, estado);
   if (texto) registrar(texto);
   sonidoDeAccion(accion.tipo, accion);
   if (accion.tipo === 'subirCategoria' || accion.tipo === 'prestigiar') {
     modo = null;
     seleccion = null;
     actualizarEdicion();
-    avisar(texto, 5000);
+    // Recién abierto un negocio nuevo es cuando hay estrellas que gastar: el aviso lleva al árbol.
+    if (accion.tipo === 'prestigiar') avisar(texto, 9000, { texto: `🌳 ${T.arbol.abrir}`, alPulsar: () => arbol.abrir() });
+    else avisar(texto, 5000);
     pestana = 'misiones';
   }
   revisarMisiones();
@@ -813,7 +837,7 @@ $('contenido').addEventListener('click', (ev) => {
   } else if (accion === 'cancelarModo') terminarModo();
   else if (accion === 'traspasar') pedirTraspaso();
   else if (accion === 'prestigiar') pedirPrestigio();
-  else if (accion === 'mejorarPrestigio') ejecutar({ tipo: 'mejorarPrestigio', id });
+  else if (accion === 'abrirArbol') arbol.abrir();
   else if (accion === 'reclamarDiaria') ejecutar({ tipo: 'reclamarDiaria', id });
   else if (accion === 'comprarDefensa') ejecutar({ tipo: 'comprarDefensa', id });
   else if (accion === 'reglaSabotajes') cambiarReglaSabotajes(b.dataset.valor === 'si');
@@ -889,7 +913,7 @@ function pedirPrestigio() {
     throw error;
   }
 }
-$('prestigio-hud').addEventListener('click', () => cambiarPestana('misiones'));
+$('prestigio-hud').addEventListener('click', () => arbol.abrir());
 $('categoria-local').addEventListener('click', () => cambiarPestana('misiones'));
 $('evento-calle').addEventListener('click', () => cambiarPestana('calle'));
 
@@ -997,6 +1021,28 @@ function objetoSeleccionado() {
   return seleccion === null ? null : local().plano.objetos.find((o) => o.uid === seleccion) ?? null;
 }
 
+/** Aviso de cuello de botella del sitio donde quedaría el mueble que se está colocando o moviendo (avisoCuello.js); '' si no hay. */
+function avisoDeColocacion() {
+  if (!modo || !raton || visitando !== null) return '';
+  const l = local();
+  const uid = modo.tipo === 'mover' ? modo.uid : null;
+  if (comprobarColocacion(l, modo.objeto, raton.zona, raton.x, raton.y, modo.rot, uid)) return '';
+  const efecto = efectoDeColocar(l, { tipo: modo.objeto, zona: raton.zona, x: raton.x, y: raton.y, rot: modo.rot, uid });
+  return textoAvisoCuello(efecto, T.limites);
+}
+
+/** Con el ratón: pone o quita el aviso sin repintar la barra, y solo cuando cambia la casilla o el giro. */
+function actualizarAvisoColocacion() {
+  const el = $('estado-edicion').querySelector('.aviso-cuello');
+  if (!el) return;
+  const clave = modo && raton ? `${raton.zona},${raton.x},${raton.y},${modo.rot}` : '';
+  if (clave === el.dataset.clave) return;
+  el.dataset.clave = clave;
+  const texto = avisoDeColocacion();
+  el.textContent = texto;
+  el.hidden = !texto;
+}
+
 function girar() {
   if (modo) { modo.rot = modo.rot ? 0 : 1; actualizarEdicion(); return; }
   const o = objetoSeleccionado();
@@ -1088,12 +1134,15 @@ function actualizarEdicion() {
     const nombre = OBJETOS[modo.objeto].nombre;
     const verbo = modo.tipo === 'mover' ? 'Moviendo' : 'Colocando';
     if (!tactil) {
-      el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · clic para dejarlo · <kbd>R</kbd> girar · <kbd>Esc</kbd> terminar</span>`;
+      el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · clic para dejarlo · <kbd>R</kbd> girar · <kbd>Esc</kbd> terminar</span><span class="aviso-cuello" role="status" hidden></span>`;
+      actualizarAvisoColocacion();
       return;
     }
     // Con el dedo: se toca una casilla para ver dónde quedaría (el fantasma) y se confirma con el botón o tocándola otra vez.
     const motivo = raton ? comprobarColocacion(local(), modo.objeto, raton.zona, raton.x, raton.y, modo.rot, modo.uid ?? null) : 'Toca una casilla';
+    const aviso = raton && !motivo ? avisoDeColocacion() : '';
     el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · ${raton ? (motivo ?? 'toca la casilla otra vez o confirma') : 'toca una casilla del local'}</span>
+      ${aviso ? `<span class="aviso-cuello" role="status">${escapar(aviso)}</span>` : ''}
       <button class="boton" data-edicion="confirmar" ${raton && !motivo ? '' : 'disabled'}>✔ ${modo.tipo === 'mover' ? 'Mover aquí' : 'Colocar aquí'}</button>
       <button class="boton secundario" data-edicion="girar">↻ Girar</button>
       <button class="boton secundario" data-edicion="cancelar">✕ Cancelar</button>`;
@@ -1199,8 +1248,8 @@ function alHacerClic(ev) {
 }
 
 for (const lienzo of [$('calle'), $('interior3d')]) {
-  lienzo.addEventListener('mousemove', (ev) => { if (!dispositivo.tactil()) raton = casillaBajo(ev); });
-  lienzo.addEventListener('mouseleave', () => { if (!dispositivo.tactil()) raton = null; }); // con el dedo, el fantasma se queda al tocar un botón
+  lienzo.addEventListener('mousemove', (ev) => { if (!dispositivo.tactil()) { raton = casillaBajo(ev); if (modo) actualizarAvisoColocacion(); } });
+  lienzo.addEventListener('mouseleave', () => { if (!dispositivo.tactil()) { raton = null; if (modo) actualizarAvisoColocacion(); } }); // con el dedo, el fantasma se queda al tocar un botón
   lienzo.addEventListener('contextmenu', (ev) => {
     if (modo) { ev.preventDefault(); terminarModo(); }
     else if (dispositivo.tactil() && vistaActual === 'interior') ev.preventDefault(); // el toque largo no abre el menú del navegador
@@ -1316,8 +1365,9 @@ document.addEventListener('keydown', (ev) => {
     ev.preventDefault(); // que el dígito no se escriba en el campo del chat que se enfoca al abrirlo
     if (idPestana !== 'chat' || enLinea) alternarPestana(idPestana);
   } else if (tecla === 'f') alternarPantallaCompleta();
+  else if (tecla === 't') arbol.abrir();
   else if (tecla === 'b' && minijuegos.bolitaVisible()) minijuegos.abrir();
-  else if (tecla === 'c') especiales?.abrir(); // el álbum de clientes especiales
+  else if (tecla === 'l') especiales?.abrir(); // el álbum de clientes especiales (la C es de la foto del local y del plano de cámara)
   else if (tecla === 'm' && !(vistaActual === 'interior' && seleccion !== null)) sonido.alternar(); // con un mueble elegido, M lo mueve
   else if (tecla === 'e') cambiarVista();
   else if (tecla === 'c' && vistaActual === 'interior' && vista3d) hacerFotoDelLocal();
@@ -1764,6 +1814,7 @@ function fotograma() {
           estilo: x.estilo,
           apariencia: aparienciaVisible(x), // paredes, toldo, rótulo, logo… (los vecinos automáticos, con variedad derivada de su nombre)
           categoria: x.categoria ?? 0,
+          placaOro: placaOroDe(x), // «Placa de oro» del árbol de prestigio
           ...escenaCalleDe(x, s), // línea, mesas y mesas de terraza (o, en un comercio, cuánto género hay)
           ocupacion: s.capacidad > 0 ? Math.min(1, c / s.capacidad) : 0,
           esJugador: k === estado.jugador,
@@ -1818,6 +1869,11 @@ const contextoVecindario = {
 sabotajes = crearPanelSabotajes(contextoVecindario);
 vecinos = crearPanelVecinos(contextoVecindario); // buen vecino (js/ui/panelVecinos.js; docs/sabotaje.md, sección 15)
 anfitrion = crearPanelAnfitrion(contextoVecindario); // ceder el anfitrión (docs/sabotaje.md, sección 17)
+// Árbol de habilidades del prestigio (docs/arbol-prestigio.md): con 🌟, la tecla T o desde Misiones.
+arbol = crearArbol({
+  dialogo: $('arbol'), leerLocal: local, ejecutar, ultimoError: () => ultimoErrorAccion, sinServidor: servidorSinArbol,
+  reducir: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches, tactil: () => dispositivo.tactil(),
+});
 especiales = crearPanelEspeciales({ ...contextoVecindario, visitando: () => visitando !== null, celebrar: () => vista3d?.celebrar() }); // docs/clientes-especiales.md
 // Nieve de Navidad (solo en temporada, 1 dic – 6 ene): ajuste «la-calle:nieve» con efecto inmediato en la calle en 3D.
 if (enTemporadaNavidena()) {

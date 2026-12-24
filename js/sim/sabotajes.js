@@ -29,7 +29,7 @@ import {
 } from './datos/sabotajes.js';
 import { DEFENSAS, REARME_ALARMA, DURACION_VIGILANTE } from './datos/defensas.js';
 import { EVENTOS } from './datos/eventos.js';
-import { factorCostesPrestigio } from './datos/prestigio.js';
+import { bonoPrestigio, factorCostesPrestigio } from './datos/prestigio.js';
 import { GRACIA_INTERVALOS } from './ausencia.js';
 import { referenciaIngresos } from './diarias.js';
 import { escalar, limitesCapacidad } from './local.js';
@@ -194,7 +194,9 @@ export function defensaLista(local, id, i) {
 /** Precio de una defensa en este local (céntimos): el de su categoría, con la rebaja o el recargo del prestigio. */
 export function costeDefensa(id, local) {
   const { precios } = DEFENSAS[id];
-  return escalar(precios[Math.min(local.categoria ?? 0, precios.length - 1)], factorCostesPrestigio(local));
+  const coste = escalar(precios[Math.min(local.categoria ?? 0, precios.length - 1)], factorCostesPrestigio(local));
+  const rebaja = bonoPrestigio(local, 'defensas'); // «Ojo avizor»
+  return rebaja > 0 ? escalar(coste, 100 - rebaja) : coste;
 }
 
 // ---------- Precios y esperas ----------
@@ -293,12 +295,17 @@ export function motivoNoSabotear(estado, de, a, id, i) {
 
 // ---------- Acciones (acciones.js) ----------
 
-/** Intervalos que durará el sabotaje `id` en este local. */
+/** Con «Persiana lavable» (árbol del prestigio), lo menos que dura un sabotaje: por debajo no daría tiempo ni a verlo. */
+export const DURACION_MINIMA_PERSIANA = 6;
+
+/** Intervalos que durará el sabotaje `id` en este local. Lo que acorta el árbol se decide al recibirlo; antes que el antigrafiti. */
 export function duracionSabotaje(local, id) {
   const s = SABOTAJES[id];
   if (s.duraConHolgura !== undefined && friegaConHolgura(local)) return s.duraConHolgura;
-  if (DEFENSAS.antigrafiti.mitad.includes(id) && local.defensas?.antigrafiti === true) return Math.floor(s.dura / 2);
-  return s.dura;
+  const menos = bonoPrestigio(local, 'sabotaje');
+  const dura = menos > 0 ? Math.min(s.dura, Math.max(DURACION_MINIMA_PERSIANA, escalar(s.dura, 100 - menos))) : s.dura;
+  if (DEFENSAS.antigrafiti.mitad.includes(id) && local.defensas?.antigrafiti === true) return Math.floor(dura / 2);
+  return dura;
 }
 
 /** Semilla de lo visual de un sabotaje: la de la partida, el local que lo recibe y el intervalo (nunca el autor). */
@@ -321,9 +328,14 @@ export function ponerSabotaje(estado, a, id, i, de = undefined) {
   s.siguiente += 1;
 }
 
+/** Puntos de mala fama que gana un local cuando lo graba una cámara («Buen vecino», del árbol del prestigio, los rebaja). */
+export function malaFamaPorCamara(local) {
+  return MALA_FAMA_SUMA - bonoPrestigio(local, 'mala_fama');
+}
+
 /** Suma al autor la mala fama de que lo grabe una cámara. Muta el local. */
 function pillar(autor, i) {
-  autor.sabotajes.malaFama = { valor: Math.min(MALA_FAMA_TOPE, malaFama(autor, i) + MALA_FAMA_SUMA), desde: i };
+  autor.sabotajes.malaFama = { valor: Math.min(MALA_FAMA_TOPE, malaFama(autor, i) + malaFamaPorCamara(autor)), desde: i };
 }
 
 /**
