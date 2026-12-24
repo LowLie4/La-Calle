@@ -1367,7 +1367,7 @@ document.addEventListener('keydown', (ev) => {
   } else if (tecla === 'f') alternarPantallaCompleta();
   else if (tecla === 't') arbol.abrir();
   else if (tecla === 'b' && minijuegos.bolitaVisible()) minijuegos.abrir();
-  else if (tecla === 'c') especiales?.abrir(); // el álbum de clientes especiales
+  else if (tecla === 'l') especiales?.abrir(); // el álbum de clientes especiales (la C es de la foto del local y del plano de cámara)
   else if (tecla === 'm' && !(vistaActual === 'interior' && seleccion !== null)) sonido.alternar(); // con un mueble elegido, M lo mueve
   else if (tecla === 'e') cambiarVista();
   else if (tecla === 'c' && vistaActual === 'interior' && vista3d) hacerFotoDelLocal();
