@@ -315,6 +315,7 @@ kbd {
 }
 .mejora h3 { margin: 0; font-size: 1.05rem; font-weight: 600; grid-column: 2; }
 .mejora p { margin: 0; color: var(--gris); font-size: 0.84rem; grid-column: 2; line-height: 1.35; }
+.mejora .nota-dueno { color: var(--tinta); font-size: 0.82rem; font-weight: 600; }
 .mejora .sueldo { color: var(--madera); font-size: 0.8rem; }
 .mejora .tope-mejora { font-size: 0.72rem; font-style: italic; margin-top: -0.15rem; }
 .mejora-compra { grid-column: 3; grid-row: 1 / span 3; }

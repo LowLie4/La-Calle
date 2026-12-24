@@ -134,6 +134,12 @@ function nivelesMejora(nivel, max, maxReal = max, ultima = '') {
   return `<div class="niveles" title="${titulo}">${puntos}</div>${tope}`;
 }
 
+/** En una tienda, lo que ya hace el dueño: atiende una caja y repone a medias. Así el «0/8» de Personal no parece que falte alguien. */
+function notaDueno(local, id, nivel) {
+  const textos = esComercio(local) ? T.negocio.comercio.personal.dueno[id] : null;
+  return textos ? `<p class="nota-dueno">${escapar(textos(nivel))}</p>` : '';
+}
+
 function tarjetaMejora(local, id) {
   const m = MEJORAS[id];
   const { nombre, descripcion } = datosMejora(id, local); // con el nombre de la línea (en un comercio, «Ampliar la tienda»)
@@ -156,7 +162,7 @@ function tarjetaMejora(local, id) {
     <div class="mejora-icono" style="--tono:${TONOS_CATEGORIA[m.categoria] ?? '#d9c3a1'}" aria-hidden="true">${ICONOS_MEJORA[id] ?? '⭐'}</div>
     <h3>${escapar(nombre)}</h3>
     ${nivelesMejora(nivel, max, m.max, datosNegocio(local).categorias.at(-1).nombre.toLowerCase())}
-    <p>${escapar(descripcion)}</p>${sueldo}
+    <p>${escapar(descripcion)}</p>${notaDueno(local, id, nivel)}${sueldo}
     <div class="mejora-compra">${boton}</div>
   </article>`;
 }

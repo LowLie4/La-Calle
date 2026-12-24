@@ -662,7 +662,7 @@ cambia (se comprobó que sus pestañas, filtros, reseñas y eventos salen idént
 - **Muebles** (la «Tienda» del restaurante): filtros Venta, Cajas, Trastienda, Acera, Decoración, Obras, Equipo, Aspecto y Almacén.
 - **Surtido** (el «Menú»): las seis secciones con su barra de existencias, su precio y su margen, y «Fichar proveedor»; un 📦 avisa
   cuando a una sección le queda menos del 15 % del género.
-- **Personal**: cajeros, reponedores y jefe de tienda. **Local**: límites de cajas, pasillos, reposición y trastienda, qué te frena,
+- **Personal**: cajeros, reponedores y jefe de tienda (tú atiendes una caja y repones como medio reponedor: se ve en 3D y las fichas lo dicen). **Local**: límites de cajas, pasillos, reposición y trastienda, qué te frena,
   próximo camión y qué parte de lo que buscaban han encontrado los clientes.
 - **Opiniones y eventos**: reseñas con su tono (20 frases por causa y 5 por sección) y los eventos de calle con su versión de tienda.
 - **Calle**: las tiendas llevan su etiqueta de línea; sin bromas ni buen vecino con ellas. **Tutorial** de la primera tienda en cuatro

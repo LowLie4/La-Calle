@@ -1399,6 +1399,11 @@ export const T = {
       },
       // Pestaña Personal.
       personal: {
+        // Lo que ya cubres tú antes de contratar a nadie (el contador de arriba solo cuenta a los contratados).
+        dueno: {
+          cajero: (n) => `👤 Tú atiendes una caja. ${n === 0 ? 'Sin contratados, una caja abierta.' : `Con ${n} contratado${n === 1 ? '' : 's'}, ${n + 1} cajas abiertas.`}`,
+          reponedor: (n) => `👤 Tú repones a media jornada (como medio reponedor). ${n === 0 ? 'Sin contratados, solo tú.' : `Con ${n} contratado${n === 1 ? '' : 's'}, ${n + 0.5} reponedores en total.`}`,
+        },
         intro: (sueldos) => `Tú atiendes una caja y repones a ratos. Cada <b>cajero</b> atiende otra caja; cada <b>reponedor</b> pasa el género de la trastienda a las estanterías; el <b>jefe de tienda</b> hace a todos más rápidos. Ahora pagas <b>🪙 ${sueldos}</b> al día en sueldos.`,
       },
       // Pestaña Surtido (la «Menú» del restaurante).

@@ -1363,3 +1363,9 @@ Versión 0.40.7. No es del comercio, pero las decisiones se apuntan aquí; el de
 - **Tres ajustes nuevos** (Decoración de temporada, Vida en la calle y Plano de presentación), todos Sí por defecto, con claves nuevas.
 - **En calidad baja** casi todo lo nuevo se apaga; el tope de bichos es por calle, no por local (con 8 locales no hay más).
 - **Teclas C (plano de cámara) y V (foto)**, libres hasta ahora. La foto sale con marco y se puede descargar o compartir.
+
+## 19. Pruebas de la tienda en 3D (0.42.3)
+
+- **Cola de la caja:** una prueba larga (5 categorías, 4 distribuciones, 0–3 cajeros, 3 semillas, hasta 700 s de juego) encontró 495 clientes parados. Todos eran de la cola: el que iba andando a su hueco mientras el de delante pagaba nunca recibía la orden de avanzar. `servicioTienda.js` reordena ahora la cola en cada fotograma, también a quien aún va andando. Quedó en 0 atascos, con clientes especiales y cambiando los cajeros a mitad. La prueba corta está en `tests/comercio3d.test.js`.
+- **Quién trabaja:** el dueño atiende una caja y repone como medio reponedor (`REPOSICION_DUENO`). Se dibuja siempre un reponedor más que los contratados y Personal lo explica en cada ficha.
+- **Simulación:** una prueba con acciones al azar durante 9 000 pasos en 6 semillas no dio errores ni números raros. Lo único visto es que, al guardar un mueble de existencias, la mercancía sobra hasta el siguiente intervalo, que la recorta (así es el diseño).

@@ -236,11 +236,15 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
     irse(c);
   }
 
-  /** Cada uno avanza al hueco libre más cercano a la caja (si el de delante ya pagó, la cola se mueve). */
+  /**
+   * Cada uno avanza al hueco libre más cercano a la caja (si el de delante ya pagó, la cola se mueve). Se mira en cada fotograma
+   * y también a quien aún va andando hacia su hueco: si el de delante pagaba justo mientras él llegaba, se quedaba en un hueco
+   * lejano para siempre, el primero sin llegar a la caja y toda la cola parada detrás.
+   */
   function avanzarCola(k) {
     k.cola.forEach((c, pos) => {
       const quiere = Math.min(pos, k.huecos.length - 1);
-      if (c.estado === 'cola' && quiere < c.hueco) {
+      if ((c.estado === 'cola' || c.estado === 'colaYendo') && quiere < c.hueco) {
         c.hueco = quiere;
         c.estado = 'colaYendo';
         const [hx, hy] = k.huecos[quiere];
@@ -476,9 +480,11 @@ export function crearServicioTienda({ aleatorio = Math.random } = {}) {
 
     for (const c of clientes) actualizarCliente(c, dt);
     clientes = clientes.filter((c) => !c.fuera);
+    for (const k of cajas) avanzarCola(k);
 
     // Reponedores: los que sobren desaparecen, los que falten salen del pase.
-    const quiere = Math.max(0, Math.min(6, nRepo)) * (muebles.length ? 1 : 0);
+    // El dueño también repone (a media jornada, REPOSICION_DUENO): se dibuja uno más aunque no haya contratados, o la trastienda parecería vacía.
+    const quiere = Math.min(6, Math.max(0, nRepo) + 1) * (muebles.length ? 1 : 0);
     while (reponedores.length < quiere) reponedores.push(nuevoReponedor(reponedores.length));
     while (reponedores.length > quiere) reponedores.pop();
     for (const r of reponedores) actualizarReponedor(r, dt);
