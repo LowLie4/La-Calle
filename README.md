@@ -255,6 +255,29 @@ accesible; las pulsables miden 44 px en táctil); la opción elegida lleva ✔. 
   automáticos no cambian su estado, pero la vista les da variedad derivada de su nombre (`js/ui/aspecto.js`). Los
   materiales y texturas que se crean se liberan (`dispose`) al reconstruir la escena.
 
+## Mejoras gráficas del local
+
+Solo se ven en el **interior en 3D** (restaurante y comercio; la vista 2D no se amplía). Todo es visual: no toca `js/sim` ni el
+servidor, no cambia ni una moneda. Cada cosa es su módulo en `js/ui/interior3d/`, con tope por calidad gráfica (en **Baja** lo
+nuevo es mínimo o se apaga; el reparto está en `docs/graficos-local.md`), sin crear objetos por fotograma y liberado en el `dispose`.
+
+- **Cara de los clientes** (`reaccionesCliente.js`): al pagar, un globo con 😋 (contento), ❤️ (encantado: reseña de 5 estrellas con la
+  causa «todo bien»), 😐 o 😠. Sale de lo que ya sabe la interfaz: la **reseña real** que le toca a ese cobro o, si no hay, la valoración
+  media del último tramo simulado; sin datos no se pone ninguna. En el restaurante, quien lleva mucho esperando en la mesa pone 😐 y, si la
+  valoración real también es mala, 😠.
+- **Propinas que vuelan** (`propinas.js`): al cobrar, unas monedas saltan del cliente a la barra (o a la caja, en el comercio) y un «+X» sube
+  y se desvanece, con la propina aparte («🪙 +0,50») cuando la hay; las altas (20 % o más, o 2 monedas) llevan destello. Sustituye al «+X» y a
+  las monedas de antes (no se dibuja dos veces).
+- **Cocina viva** (`cocinaViva.js`): vapor sobre fogones, paellera y freidora solo mientras se cocina, llama sutil en el horno, chispas al
+  quedar un plato listo y vapor del café en la barra con gente; en el comercio, destellos al reponer un estante y el «bip» verde de la caja.
+- **Celebración** (`celebracionLocal.js`): al subir de categoría o abrir un negocio nuevo, chispas de colores y un breve zoom al local.
+  Cualquier tecla, clic, toque o giro de la rueda lo cancela.
+- **Foto del local**: botón 📷 (o tecla **C**) dentro del local. Captura el lienzo 3D con marco de postal (nombre del local, fecha y «La Calle») y
+  deja descargar el PNG o compartirlo con la Web Share API (`js/ui/fotoLocal.js`: `capturarFoto(renderer, escena, camara, opciones)`).
+- **Ajustes** (⚙️): «Efectos del local» (`la-calle:efectos-local`) y «Plano de cámara al subir de categoría» (`la-calle:zoom-celebracion`), en sí por
+  defecto. Con `prefers-reduced-motion` no hay partículas, ni vuelo de monedas, ni zoom, y los globos no saltan.
+- Pruebas: `tests/graficosLocal.test.js` (reacciones, topes por calidad, propina, plano de cámara, partículas y foto; sin navegador).
+
 ## Prestigio
 
 Cuando cumples las misiones del **restaurante de lujo**, la pestaña **Misiones** (sección «Prestigio», siempre visible)
@@ -685,6 +708,8 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   cada uno con su lógica pura `*Logica.js` y probado en `tests/limpieza.test.js` y `tests/arreglos.test.js`). `js/ui/sabotajeVisual.js` y `sabotajeLienzo.js` son lo visual compartido (semilla → manchas y basura); en 3D lo dibujan
   `js/ui/calle3d/capaSabotajes.js` (calle; los constructores están en `constructoresSabotaje.js` y `constructoresSabotajeCatalogo.js`) y
   `js/ui/interior3d/capaSabotajeInterior.js` (dentro del local); `tests/sabotaje3d.test.js` comprueba su contrato.
+- `js/ui/interior3d/graficosLocal.js` (lógica pura), `particulas.js`, `reaccionesCliente.js`, `propinas.js`, `cocinaViva.js` y `celebracionLocal.js`, más `js/ui/fotoLocal.js` y
+  `js/ui/panelFotoLocal.js`: mejoras gráficas del interior (ver «Mejoras gráficas del local» y `docs/graficos-local.md`; `tests/graficosLocal.test.js`).
 - `js/ui/panelSabotajes.js` y `js/ui/textosSabotajes.js`: interfaz de los sabotajes (diálogo de sabotear, aviso y arreglo de la víctima;
   los textos puros, motivos de rechazo y novedades, comprobados en `tests/sabotajeUi.test.js`). La reseña falsa sale de la semilla
   en `js/ui/textosResenas.js` (`resenaFalsa`). `js/ui/panelVecinos.js` y `js/ui/textosVecinos.js`: el diálogo «Buen vecino» y sus textos
