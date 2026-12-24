@@ -4,6 +4,7 @@
 //  - fiesta del barrio y partido de fútbol: guirnaldas de banderines cruzando la calle (una geometría por juego de
 //    colores, hecha una sola vez y compartida por todas las guirnaldas, que solo se mueven con la cámara);
 //  - ola de calor: cielo y sol más cálidos.
+// También cuelga guirnaldas (doradas) mientras dura el premio de un reto de calle (docs/retos-de-calle.md), haga el día que haga.
 // No crea geometría por fotograma. Es parte visual: puede usar Math.random (la simulación de js/sim no lo toca).
 import * as THREE from 'three';
 
@@ -16,6 +17,7 @@ const GUIRNALDAS_LEJOS = 2; // más, a los lados, cuando la cámara se aleja má
 const COLORES_BANDERINES = {
   fiesta: ['#e94f37', '#f6c23e', '#3f88c5', '#44bba4', '#f08ac0', '#ffffff'],
   futbol: ['#2e8b57', '#ffffff', '#2e8b57', '#ffffff', '#d9342b', '#ffffff'],
+  reto: ['#f2b632', '#fff6dc', '#c0583a', '#f2b632', '#6b7a3a', '#fff6dc'], // no es un evento: el premio de un reto de calle
 };
 const GRIS_LLUVIA = new THREE.Color('#78838f');
 const CALIMA = new THREE.Color('#f2c27e');
@@ -23,7 +25,8 @@ const SOL_CALOR = new THREE.Color('#ffb25e');
 
 /**
  * escena: la escena de three.js; zFondo y zFrente: de dónde a dónde cruzan las guirnaldas (las dos aceras).
- * Devuelve { actualizar(evento, dt, centroX, luces), info() }; luces = { hemi, sol, renderer, noche (0–1), lejania (1 o más: factorLejania, disposicion.js) }
+ * Devuelve { actualizar(evento, dt, centroX, luces), info() }; luces = { hemi, sol, renderer, noche (0–1), lejania (1 o más: factorLejania, disposicion.js),
+ * fiesta (¿dura el premio de un reto de calle?) }
  * (tras iluminar()).
  */
 export function crearAmbienteEvento(escena, { zFondo = 0.2, zFrente = 8.4, altura = 3.1 } = {}) {
@@ -125,13 +128,13 @@ export function crearAmbienteEvento(escena, { zFondo = 0.2, zFrente = 8.4, altur
 
   // ---------- Cada fotograma ----------
   let eventoActual = null;
-  function actualizar(evento, dt, centroX, { hemi, sol, renderer, noche = 0, lejania = 1 } = {}) {
+  function actualizar(evento, dt, centroX, { hemi, sol, renderer, noche = 0, lejania = 1, fiesta = false } = {}) {
     eventoActual = evento ?? null;
     const llueve = evento === 'lluvia';
     lluvia.visible = llueve;
     anchoLluvia = CAJA.ancho * lejania;
     if (llueve) moverLluvia(dt, centroX);
-    const juego = COLORES_BANDERINES[evento] ? evento : null;
+    const juego = COLORES_BANDERINES[evento] ? evento : fiesta ? 'reto' : null; // las del evento mandan
     guirnaldas.visible = Boolean(juego);
     if (juego) { prepararGuirnaldas(juego); colocarGuirnaldas(centroX, lejania); }
 

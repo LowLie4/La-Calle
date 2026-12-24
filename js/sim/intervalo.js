@@ -22,6 +22,7 @@ import {
   NEUTRO, efectosSabotaje, analisisConSabotaje, factorMalaFama, pasarSabotajes,
 } from './sabotajes.js';
 import { factorVecindad } from './vecinos.js';
+import { asegurarReto, factorRetos, anotarReto } from './retos.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
 /** Afluencia relativa (0–1) interpolada entre horas (curva: 24 valores, 0–100; por defecto, la del restaurante). */
@@ -69,6 +70,9 @@ export function simularIntervalo(estado) {
   const locales = estado.locales;
   // Evento de calle del día (el mismo para todos los locales); se rota al empezar el día.
   const idEvento = asegurarEvento(estado, dia).id;
+  // Reto de la semana (retos.js): solo con dos personas o más. El premio, si lo hay, trae más gente a toda la calle.
+  asegurarReto(estado, i);
+  const fiesta = factorRetos(estado, i);
 
   const barrio = factorBarrio(locales);
   estado.barrio.fama = barrio;
@@ -86,6 +90,7 @@ export function simularIntervalo(estado) {
       paseantes: n * negocio.paseantesBase * curvaEnMinuto(minutoDelDia(i), negocio.curvaHoraria) * barrio * variacionDia(estado.semilla, dia),
     };
   }
+  if (fiesta !== 1) for (const m of Object.values(mercados)) m.paseantes *= fiesta;
 
   // 1. Cada local: estadísticas y pedido medio por perfil.
   const datos = locales.map((local, k) => {
@@ -132,7 +137,8 @@ export function simularIntervalo(estado) {
   }
 
   // 3. Servicio, cobro, valoraciones y fama.
-  return datos.map(({ local, mercado, stats, pedidos, cerrado, persona, analisis, sab }, k) => {
+  const cumplidas = []; // misiones diarias que cumple cada local en este intervalo (para el reto de la calle)
+  const resultados = datos.map(({ local, mercado, stats, pedidos, cerrado, persona, analisis, sab }, k) => {
     const { negocio, ev } = mercado;
     const { perfiles } = ev;
     if (cerrado) { // cerrado: ni clientes ni sueldos; la cola se va
@@ -217,7 +223,7 @@ export function simularIntervalo(estado) {
     if (persona) {
       if (!hoy.platos) hoy.platos = {};
       for (const plato of Object.keys(r.platos)) hoy.platos[plato] = (hoy.platos[plato] ?? 0) + r.platos[plato];
-      anotarDiaria(local, r);
+      cumplidas[k] = anotarDiaria(local, r);
       if (r.clientes > 0) {
         r.resenas = generarResenas(muestras, {
           semilla: estado.semilla, indice: k, intervalo: i, espera: esperaAntes, agobio: stats.analisis.agobio,
@@ -231,4 +237,6 @@ export function simularIntervalo(estado) {
     pasarSabotajes(estado, local, i);
     return r;
   });
+  anotarReto(estado, resultados, i, franja, cumplidas);
+  return resultados;
 }

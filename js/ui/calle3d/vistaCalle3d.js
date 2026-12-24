@@ -20,6 +20,7 @@ import { formatearMonedas } from '../../formato.js';
 import { crearAmbienteEvento } from './ambienteEvento.js';
 import { crearNieve } from './nieve3d.js';
 import { crearCapaSabotajes } from './capaSabotajes.js';
+import { crearCapaRetos } from './capaRetos.js';
 import { leerNieve } from './nieve.js';
 import { crearClimaCalle } from './climaCalle.js';
 import { crearDecoracionTemporada } from './decoracionTemporada.js';
@@ -172,6 +173,8 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
   const ambiente = crearAmbienteEvento(escena, { zFondo: 0.2, zFrente: ACERA + CALZADA + ACERA_ENFRENTE - 0.2, altura: ALTO_PB + 1.1 });
   // Sabotajes y defensas en la fachada (S3, docs/sabotaje.md 6.5): capa propia, fuera de `grupo` y de la firma de la calle.
   const sabotajes3d = crearCapaSabotajes(escena, { calidad });
+  // La estatua del «Alma de la calle» (retos de calle, docs/retos-de-calle.md): otra capa aparte.
+  const retos3d = crearCapaRetos(escena);
   // Nieve de Navidad (1 dic – 6 ene, ajuste «la-calle:nieve»; con `?nieve` en la URL se fuerza para probar): nieve3d.js.
   const nieve = crearNieve(escena, {
     calidad,
@@ -1243,6 +1246,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
 
   /**
    * escena: { minuto, afluencia, jugador, elegido, encima, evento (id del evento de calle o null),
+   *           retos ({ fiesta, alma: { indice, nombre } | null }, textosRetos.js),
    *           locales: [{ nombre, niveles, estilo, mesas, terrazaMesas, ocupacion, esJugador }] }
    */
   function dibujar(ahoraMs, e) {
@@ -1272,7 +1276,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
     if (climaForzado === 'lluvia') evento = 'lluvia';
     else if ((climaForzado === 'nieve' || climaForzado === 'despejado') && evento === 'lluvia') evento = null;
     if (!evento && temporada === 'fiestas') evento = 'fiesta';
-    ambiente.actualizar(evento, dt, actual.x, { hemi, sol, renderer, noche, lejania });
+    ambiente.actualizar(evento, dt, actual.x, { hemi, sol, renderer, noche, lejania, fiesta: Boolean(e.retos?.fiesta) });
     nieve.actualizar(evento, dt, actual.x, noche, lejania);
     const tiempo = clima.actualizar(dt, {
       lluvia: evento === 'lluvia', nevando: nieve.intensidad(), calor: evento === 'calor', noche, cx: actual.x, lejania, reducido, cielo: escena.background,
@@ -1280,6 +1284,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
     decoracion.actualizar(t, noche, reducido);
     particulas.actualizar(dt, temporada, actual.x, lejania, reducido, noche);
     sabotajes3d.actualizar(edificios, e.locales, t, dt);
+    retos3d.actualizar(edificios, e.retos, t, dt);
 
     // Comensales visibles según la ocupación de cada local (solo se animan los que están cerca de la vista).
     const vista = mediaVista();
@@ -1508,6 +1513,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
       ambiente: ambiente.info(),
       nieve: nieve.info(),
       sabotajes: sabotajes3d.info(),
+      retos: retos3d.info(),
     };
   }
 

@@ -61,6 +61,7 @@ import { crearPanelAnfitrion } from './panelAnfitrion.js';
 import { textoBoton, textoHecho, relacionCon } from './textosVecinos.js';
 import { visualDeLocal } from './sabotajeVisual.js';
 import { textoResultado, duracionReal } from './textosSabotajes.js';
+import { visualRetos } from './textosRetos.js';
 import { ESPERA_REGLA } from '../sim/datos/sabotajes.js';
 import { enTemporadaNavidena, leerNieve, guardarNieve } from './calle3d/nieve.js';
 import { leerDecoracion, guardarDecoracion } from './calle3d/temporada.js';
@@ -441,7 +442,8 @@ function contarNovedades() {
   const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad);
   if (!nuevas.length) return;
   ultimaNovedad = nuevas[nuevas.length - 1].intervalo;
-  for (const r of nuevas.filter((x) => x.local !== estado.jugador).slice(-4)) registrar(`${iconoNovedad(r) || '🏪'} ${textoNovedad(estado, r)}`);
+  // En una calle con amigos, un reto conseguido lo cuenta ya su propio aviso (avisosDeRetos).
+  for (const r of nuevas.filter((x) => (x.tipo === 'reto' ? !enLinea || sesionDev.activa() : x.local !== estado.jugador)).slice(-4)) registrar(`${iconoNovedad(r) || '🏪'} ${textoNovedad(estado, r)}`);
 }
 
 function ponerAlDia(ahora) {
@@ -525,7 +527,7 @@ const noConoce = (info, tipo) => Boolean(info?.accionesDesconocidas?.includes(ti
 /** Lo que la pestaña Calle y Local necesitan saber de la red para los sabotajes y para quitar gente (js/ui/paneles.js). */
 function opcionesSabotaje() {
   const info = enLinea?.info();
-  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinExpulsar: motivoSinExpulsar(info) };
+  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinReglaRetos: noConoce(info, 'configurarRetos'), retosConfirmados: Boolean(info?.retosConfirmados), sinExpulsar: motivoSinExpulsar(info) };
 }
 
 function renderPanel(forzar = false) {
@@ -690,6 +692,7 @@ function mensajeExito(accion, nuevo) {
       return op ? `🎨 ${T.aspecto.campos[accion.campo]}: ${op.nombre.toLowerCase()}.` : null;
     }
     case 'configurarCalle': return accion.sabotajes ? T.sabotaje.regla.hechoSi : T.sabotaje.regla.hechoNo;
+    case 'configurarRetos': return accion.activos ? T.retos.regla.hechoSi : T.retos.regla.hechoNo;
     case 'cederAnfitrion': return `👑 ${T.anfitrion.hecho(nuevo.locales[accion.objetivo]?.nombre ?? T.anfitrion.alguien)}`;
     case 'comprarDefensa': return `🛡️ Has comprado: ${DEFENSAS[accion.id]?.nombre.toLowerCase() ?? 'una defensa'}.`;
     case 'sabotear': {
@@ -810,6 +813,7 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'reclamarDiaria') ejecutar({ tipo: 'reclamarDiaria', id });
   else if (accion === 'comprarDefensa') ejecutar({ tipo: 'comprarDefensa', id });
   else if (accion === 'reglaSabotajes') cambiarReglaSabotajes(b.dataset.valor === 'si');
+  else if (accion === 'reglaRetos') cambiarReglaRetos(b.dataset.valor === 'si');
   else if (accion === 'salirCalle') expulsion.salir();
   else if (accion === 'cederAnfitrion') anfitrion?.abrir();
   else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' });
@@ -820,6 +824,12 @@ $('contenido').addEventListener('click', (ev) => {
 function cambiarReglaSabotajes(activar) {
   if (!activar && !window.confirm(T.sabotaje.regla.confirmarApagar(duracionReal(ESPERA_REGLA)))) return;
   ejecutar({ tipo: 'configurarCalle', sabotajes: activar });
+}
+
+/** Interruptor de los retos de calle (js/sim/retos.js). Apagar pide confirmación: se pierde el reto a medias y tiene espera. */
+function cambiarReglaRetos(activar) {
+  if (!activar && !window.confirm(T.retos.regla.confirmarApagar(duracionReal(ESPERA_REGLA)))) return;
+  ejecutar({ tipo: 'configurarRetos', activos: activar });
 }
 
 // Subir de categoría: se pide confirmación con un diálogo del juego, porque se empieza de cero.
@@ -1731,6 +1741,7 @@ function fotograma() {
       elegido: localElegido,
       encima: localEncima,
       afluencia: curvaEnMinuto(Math.floor(minuto)) * Math.min(1, estado.barrio.fama / 3),
+      retos: visualRetos(estado), // reto de calle: guirnaldas del premio y estatua del «Alma de la calle»
       evento: estado.barrio.evento?.id ?? null, // evento de calle: lluvia, banderines, calor… (vistaCalle3d)
       locales: estado.locales.map((x, k) => {
         const s = k === estado.jugador ? stats : estadisticasLocal(x);
@@ -1783,7 +1794,7 @@ const contextoVecindario = {
   red: () => {
     const info = enLinea?.info();
     return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinVecinos: ['echarMano', 'recomendar', 'alianza'].some((tipo) => noConoce(info, tipo)),
-      sinCeder: noConoce(info, 'cederAnfitrion'), sinRed: Boolean(info?.ultimoError) };
+      sinCeder: noConoce(info, 'cederAnfitrion'), retosConfirmados: Boolean(info?.retosConfirmados), sinRed: Boolean(info?.ultimoError) };
   },
   clave: () => (sesionDev.activa() ? 'desarrollo' : enLinea ? calleGuardada.id : 'solo'),
   avisar,

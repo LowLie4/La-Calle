@@ -118,7 +118,7 @@ fallan salen en **Edge Functions → sync → Logs** como «Aviso sin enviar».
 
 ## Quién es el anfitrión de una calle
 
-El anfitrión es quien puede cambiar las reglas de la calle (hoy, permitir o no los sabotajes). **Se cambia desde el juego**: el anfitrión actual abre
+El anfitrión es quien puede cambiar las reglas de la calle (permitir o no los sabotajes y los retos de calle). **Se cambia desde el juego**: el anfitrión actual abre
 la pestaña Calle → «Reglas de la calle» → «👑 Ceder el anfitrión». No hace falta tocar la base de datos.
 
 Dónde está guardado, y dónde no:

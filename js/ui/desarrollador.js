@@ -14,15 +14,18 @@ import {
   misionesPendientes, terminarLinea, fijarPrestigio, quitarMejorasPrestigio, fijarIngresosLocal, avanzarIntervalos, intervalosHastaHora,
   textoResumenAvance, INTERVALOS_POR_HORA, listaEventos, forzarEvento, llenarClientes, filasEstadisticas,
   forzarSabotaje, quitarSabotaje, alternarDefensa, fijarMalaFama, borrarProteccion, textoSabotaje,
+  forzarReto, quitarRetos, SITUACIONES_RETO,
 } from '../dev/herramientas.js';
 import { SABOTAJES, IDS_SABOTAJES } from '../sim/datos/sabotajes.js';
+import { IDS_RETOS } from '../sim/datos/retos.js';
+import { datosReto } from './textosRetos.js';
 import { DEFENSAS, IDS_DEFENSAS } from '../sim/datos/defensas.js';
 import { defensaLista } from '../sim/sabotajes.js';
 import { exportarTexto, importarTexto } from '../dev/sandbox.js';
 
 const tx = T.desarrollador;
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eventos', 'graficos', 'sabotajes', 'clientes', 'guardado'];
+const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eventos', 'graficos', 'sabotajes', 'retos', 'clientes', 'guardado'];
 const REFRESCO_MS = 1000;
 
 /** Número escrito por una persona («1 000», «2,5»): NaN si no lo es. */
@@ -45,7 +48,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
   const cuerpo = $('dev-panel-contenido');
   const dialogoClaveEl = $('dev-clave');
   const abiertas = new Set(['local']); // secciones desplegadas (se recuerdan entre aperturas)
-  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false, temporadaCalle: 'auto', climaCalle: 'auto' };
+  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false, temporadaCalle: 'auto', climaCalle: 'auto', reto: IDS_RETOS[0] };
   let temporizador = 0;
   let ocupado = false;
 
@@ -316,6 +319,11 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <h4>${sa.anfitrionTitulo}</h4>
         <p class="nota">${sa.anfitrionNota}</p>
         <div class="dev-filas">${boton(sa.probarAnfitrion, 'probarAnfitrion', '', 'principal')}</div>`),
+      seccion('retos', tx.secciones.retos, `
+        <p class="nota">${tx.retos.nota}</p>
+        <label class="campo">${tx.retos.reto}<select data-campo="reto">${IDS_RETOS.map((id) => `<option value="${id}"${id === vals.reto ? ' selected' : ''}>${datosReto(id).icono} ${esc(datosReto(id).nombre)}</option>`).join('')}</select></label>
+        <div class="dev-filas">${SITUACIONES_RETO.map((s) => boton(tx.retos[s], 'reto', s)).join('')}</div>
+        <div class="dev-filas">${boton(tx.retos.quitar, 'quitarRetos')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
         <h4>${tx.clientes.tienda.titulo}</h4>
@@ -584,6 +592,14 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     sinProteccion() {
       ganchos.aplicar(borrarProteccion(estado()));
       decir(tx.sabotajes.hechoProteccion);
+    },
+    reto(situacion) {
+      ganchos.aplicar(forzarReto(estado(), vals.reto, situacion));
+      decir(tx.retos.hecho[situacion](datosReto(vals.reto).nombre));
+    },
+    quitarRetos() {
+      ganchos.aplicar(quitarRetos(estado()), { reiniciar: true }); // puede que ya no esté el local que se miraba
+      decir(tx.retos.quitado);
     },
     defensa(id) {
       const nuevo = alternarDefensa(estado(), id);
