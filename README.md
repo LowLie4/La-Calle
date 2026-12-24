@@ -34,7 +34,7 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   nombre de tu restaurante, las monedas, la fama, los clientes y la hora; ⛶ (o **F**) pone la pantalla completa y
   ⚙️ abre los ajustes (calidad de los gráficos, controles y créditos). Abajo, la **barra de menús**: un clic (o las
   teclas **1–8**: Misiones en el 7, Amigos en el 8 con el juego en línea y Opiniones en la siguiente, 8 o 9) abre la
-  ventana de esa categoría y otro clic, **Esc** o ✕ la cierra.
+  ventana de esa categoría y otro clic, **Esc** o ✕ la cierra. **T** abre el árbol de habilidades del prestigio.
   Las mejoras salen como tarjetas con su icono, sus niveles y el precio; los muebles, como un **catálogo con la foto
   de cada artículo**. En el móvil, la ventana sube desde abajo.
 - **Móvil (pantalla táctil)**: el juego se maneja con el dedo, aunque el teclado y el ratón siguen siendo lo principal.
@@ -156,7 +156,8 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   verla sin esperar: abrir con `?nieve` en la URL (fuerza temporada y nevada) o, en la consola, `laCalle.nieve.forzar(true)`.
 - **Dentro se ve el servicio**: en la barra cada taburete va por libre (gente sola, cada uno a su ritmo); los clientes entran cuando hay mesas libres, leen la carta, llaman al camarero
   (bocadillo «!»), él toma nota y la lleva al pase, la cocina la prepara, el camarero sirve, comen, se van y él
-  limpia la mesa. Sin trabajo, los camareros esperan junto al pase. Es solo escenificación: cuánta gente hay lo
+  limpia la mesa. En cada viaje los camareros encadenan mesas: después de servir o tomar nota van directos a otra que los llame cerca, o recogen una sucia de vuelta
+  (una más por viaje para todos y hasta cuatro con «Ruta combinada», del árbol de prestigio). Sin trabajo, esperan junto al pase. Es solo escenificación: cuánta gente hay lo
   decide la simulación.
   **R** gira, **M** mueve, **Supr** guarda en el almacén y **Esc** termina. Lo guardado se puede volver a colocar o
   vender al 50 %. **Ampliar el local** hace crecer la sala y la cocina sin mover nada.
@@ -302,30 +303,36 @@ el estilo del local nuevo. Al terminar el **supermercado** se prestigia igual, y
   récord de fama (media estrella por décima por encima de 4,0, hasta 3) + extra por reseñas (con 100 o más: 2 con nota
   media ≥ 4 y 1 con ≥ 3,5), hacia abajo y con tope de **20 por vuelta**. La sección enseña siempre «Si reabres ahora
   ganas N 🌟», el desglose y cuántas monedas más hacen falta para la siguiente.
-- **Árbol de mejoras permanentes** (se compran con estrellas, botones de 44 px en táctil). Coste total: 54 estrellas.
+- **Árbol de habilidades** (`js/ui/arbol.js`; [diseño y medidas](docs/arbol-prestigio.md)): 30 mejoras permanentes en cinco ramas, 126 estrellas en total.
+  Se abre con 🌟 junto al nombre del local, con la tecla **T** o desde Misiones. Se avanza de izquierda a derecha: algunas mejoras piden otra antes, y el final de
+  cada rama (★), haber gastado en ella. Las 8 de siempre (◆) no piden nada.
 
-| Mejora | Niveles (coste en 🌟) | Efecto al máximo |
-|---|---|---|
-| 🐷 Ahorros | 1 · 1 · 2 · 3 | +1 000 monedas al abrir cada local (escalado con su categoría; también al traspasar) |
-| 📣 Buena fama | 1 · 2 · 3 | cada local abre con +0,3 ⭐ de fama |
-| 🪙 Propinas | 1 · 1 · 2 · 2 · 3 | los clientes pagan un 20 % más |
-| 🌙 Encargado de confianza | 1 · 1 · 2 · 3 | sin ti te quedas con el 30 % en vez del 20 % |
-| 🤝 Proveedores de confianza | 1 · 2 · 3 · 4 | mejoras, muebles, recetas, sueldos y aspecto un 16 % más baratos |
-| 📅 Clientela fiel | 1 · 1 · 2 | +60 % de premio en las misiones diarias |
-| 📖 Recetario de la familia | 1 · 2 · 2 | investigar un 50 % más barato; desde el nivel 1, el guiso de lentejas de entrada |
-| 🏷️ Nombre conocido | 1 · 2 · 3 | la fachada atrae un 12 % más |
+| Rama | Mejoras (coste en 🌟 por nivel · efecto al máximo) |
+|---|---|
+| 🛎️ Servicio | 🏃 Manos rápidas 1·1·2 (camareros +12 %) · 🔁 Ruta combinada 1·2·2 (se ahorran la mitad del paseo) · 🔥 Fuegos vivos 1·1·2 (cocina +15 %) · 🪑 Sala ágil 1·2·2 (las mesas rotan +10 %) · 🧤 Manitas 1·1 (minijuegos +50 %) · ★ 🏅 Equipo de oro 3 (camareros, cocina y mesas +5 %) |
+| 💰 Negocio | ◆ 🪙 Propinas 1·1·2·2·3 (cobras +20 %) · ◆ 🤝 Proveedores de confianza 1·2·3·4 (costes −16 %) · ◆ 🐷 Ahorros 1·1·2·3 (+1 000 monedas al abrir cada local, escaladas con su categoría) · ◆ 📖 Recetario de la familia 1·2·2 (investigar −50 % y el guiso de lentejas de entrada) · 🧾 Buen ojo para la caja 1·2·3 (+6 % de ingresos) · 🧺 Buen género 1·1·2 (ingredientes −10 %) · 🤲 Equipo fiel 1·1·2 (sueldos −20 %) · ★ 🏛️ Casa grande 4 (+4 % de ingresos) |
+| 👥 Clientela | ◆ 📣 Buena fama 1·2·3 (abres con +0,3 ⭐) · ◆ 🏷️ Nombre conocido 1·2·3 (la fachada atrae +12 %) · ◆ 📅 Clientela fiel 1·1·2 (diarias +60 %) · 😊 Buen trato 1·2·2 (valoración +0,10) · 🗣️ Boca a boca 1·2 (fachada +4 %) · ★ 👑 Leyenda del barrio 3 (fachada +3 % y valoración +0,03) |
+| 🎨 Aspecto | 🛋️ Decorador 1·1·1 (decoración y aspecto −30 %) · 🖼️ Buen gusto 1·1·1 (el ambiente de los objetos +15 %) · 🗝️ Colección 1·1·1 (6 opciones de aspecto) · 💎 Pieza única 1·1 (exclusivos −40 %) · ★ 🏆 Placa de oro 2 (en la fachada, con los negocios que has abierto) |
+| 🛡️ Resistencia | ◆ 🌙 Encargado de confianza 1·1·2·3 (sin ti te quedas con el 30 % en vez del 20 %) · 🕰️ Turno largo 1·1 (4 h más abierto sin ti) · y, contra los sabotajes, 🧽 Persiana lavable 1·1 (duran un 30 % menos), 📹 Ojo avizor 1·1 (defensas −40 %) y 😇 Buen vecino 1 (menos mala fama si te graban) |
 
+- **Qué te frena**: encima de Servicio, el árbol dice qué limita ahora tu local y marca con 💡 las mejoras que lo alivian; la ficha enseña el antes y el después en tu local.
+- **Repartir de nuevo** devuelve todas las estrellas gastadas: gratis al terminar cada vuelta (con las misiones de la última categoría cumplidas) y una sola vez en mitad de una.
+- **Con el árbol entero, una vuelta dura entre el 40 y el 50 % de la primera** (`herramientas/medir-arbol.mjs`). Quien no compra nada nuevo juega exactamente igual que antes.
+  En una tienda las mejoras nuevas dan una cifra menor (con márgenes tan ajustados, cada punto se nota más), y la ficha enseña la de la línea en la que estás.
 - **Dificultad por vuelta**: cada negocio nuevo encarece los costes del local un 4 % (hasta el 12 %, desde la 3.ª
   vuelta); los proveedores lo compensan.
 - **Exclusivos**: objetos de sala que se desbloquean con las estrellas **ganadas** (no se gastan): estatua del fundador
   (3), vitrina de trofeos (6), lámpara de cristal (10), fuente de piedra (15) y piano de cola (25). Se compran con
   monedas como cualquier mueble (con candado en la Tienda hasta entonces) y se pierden al prestigiar, como los demás.
   En el aspecto: marco dorado del rótulo (1 vuelta) y toldo oro y marfil (2 vueltas).
-- Las estrellas para gastar salen junto al nombre del local (🌟 N, lleva a Misiones) y las ganadas de cada vecino, en la
+- **Lo que se ve del árbol**: con «Colección», seis opciones de aspecto que se pagan con monedas (nivel 1, uniformes de gala; 2, paredes de terciopelo y suelo de mármol crema;
+  3, toldo de raso y rótulo de cristal; `requiereNodo` en `datos/apariencia.js`); con «Placa de oro», una placa dorada en la fachada con los negocios que has abierto; con
+  «Equipo de oro», gorro dorado en la cocina. También los ven los demás de la calle. Lo elegido se conserva al repartir de nuevo las estrellas.
+- Las estrellas para gastar salen junto al nombre del local (🌟 N, abre el árbol; lleva un punto si hay algo a tu alcance) y las ganadas de cada vecino, en la
   pestaña Calle. Abrir un negocio nuevo sale en las novedades de la calle.
-- **Acciones**: `prestigiar { estilo?, linea? }` (`linea` se rechaza si todavía no toca elegir) y `mejorarPrestigio { id }`, validadas y rehechas por el servidor. Los vecinos
+- **Acciones**: `prestigiar { estilo?, linea? }` (`linea` se rechaza si todavía no toca elegir), `mejorarPrestigio { id }` y `reiniciarArbol`, validadas y rehechas por el servidor. Los vecinos
   automáticos no prestigian, no tienen prestigio y no compran exclusivos.
-- **Estado (v12)**: `local.prestigio = { estrellas, total, vueltas, mejoras: { id: nivel } }` (solo personas) y
+- **Estado (v12)**: `local.prestigio = { estrellas, total, vueltas, mejoras: { id: nivel }, reinicio? }` (solo personas) y
   `local.linea` (línea de negocio; todos los locales). `destinoPrestigio` decide a qué línea se va al prestigiar: la primera vez,
   siempre a la tienda de barrio (ver [Comercio](#comercio)); terminado el comercio una vez, a la que elija la persona o, si no, a la otra.
 
@@ -374,7 +381,7 @@ y pide contraseña.
     repone si baja de mil millones).
   - 🔓 *Desbloquear todo*: recetas, mejoras al máximo, muebles, misiones cumplidas (marca los récords y construye lo que
     piden), fama máxima y 120 reseñas de nota media 4,5; cada una por separado o todo de golpe.
-  - 🌟 *Prestigio*: estrellas para gastar, total ganado y vueltas, para probar el árbol, los exclusivos y las opciones
+  - 🌟 *Prestigio*: llenar el árbol o una rama, estrellas para gastar, total ganado y vueltas, para probar el árbol, los exclusivos y las opciones
     del aspecto bloqueadas; también los ingresos acumulados del local (de ellos salen las estrellas al abrir un negocio) y tres botones que terminan una
     línea de golpe (primer lujo, lujo con el comercio ya hecho y supermercado) para probar el paso de una a otra.
   - ⏱️ *Tiempo*: pausar y reanudar, avanzar horas o días (hasta 14 de golpe) **simulándolos de verdad** con `avanzar`, e ir
@@ -696,6 +703,7 @@ node herramientas/codicioso.mjs 60   # un local solo que compra lo más barato d
 node herramientas/equilibrio.mjs 20 codicioso   # la calle entera 20 días: reparto de clientes y bola de nieve
 node herramientas/equilibrar-categorias.mjs 1,2,3,4,5,6   # días por categoría (SIN_DIARIAS=1: sin cobrar las misiones diarias;
                                  # SIN_MUEBLES=1: sin mejorar muebles; MUEBLES_AGRESIVO=1: mejorándolos de más)
+node herramientas/medir-arbol.mjs      # cuánto acorta una vuelta el árbol del prestigio (nada, el viejo, entero, por ramas…; LINEA=comercio)
 node herramientas/medir-sabotaje.mjs   # cuánto quita cada sabotaje a la peor hora (unos 10 minutos con las 8 semillas)
 BARRIO=2.2 node herramientas/equilibrar-comercio.mjs 1,2,3 90   # lo mismo para el comercio (BARRIO: lo crecida que está la calle)
 node herramientas/equilibrar-carrera.mjs 1,2,3 8   # la carrera con cambio de línea: restaurante → comercio → restaurante (8: días de espera antes de prestigiar)
@@ -734,7 +742,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   - `minijuegos.js`: minijuegos de ayuda: ids, recompensas y límites diarios que valida el servidor (acción `cobrarMinijuego`).
   - `datos/apariencia.js`: catálogo cerrado del aspecto del local (acción `personalizar`; estado `local.apariencia`, v11). Su vista está en `js/ui/aspecto.js`.
   - `prestigio.js` y `datos/prestigio.js`: prestigio («Abrir un nuevo negocio»): cuándo se puede, fórmula de las
-    estrellas, destino (`destinoPrestigio`), árbol de mejoras permanentes, dificultad por vuelta y líneas de negocio
+    estrellas, destino (`destinoPrestigio`), árbol de habilidades (`MEJORAS_PRESTIGIO`, `bonoPrestigio`: qué suma cada canal del motor), dificultad por vuelta y líneas de negocio
     (estado `local.prestigio` y `local.linea`, v12). Los exclusivos están en `datos/objetos.js` (`requierePrestigio`) y
     `datos/apariencia.js` (`requiereVueltas`).
   - `sabotajes.js`, `datos/sabotajes.js` y `datos/defensas.js`: sabotajes entre jugadores (estado `barrio.sabotaje`,
@@ -796,6 +804,8 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
 - `js/formato.js`: números grandes en español (1.240 · 1,24 M · 2,5 mil M).
 - `js/version.js`: versión y registro de cambios.
 - `js/ui/dispositivo.js`: detección de móvil/tableta/escritorio y del modo de controles; `js/ui/instalacion.js`: botón de instalar, registro del service worker y aviso de versión nueva.
+- `js/ui/arbol.js` y `js/ui/modeloArbol.js`: el árbol de habilidades del prestigio: el diálogo (mapa, ficha, teclado, arrastre y tamaños) y, aparte y sin DOM, lo que enseña
+  (estado de cada nodo, qué frena al local, efecto en él y nodo vecino con cada flecha; `tests/arbolUi.test.js`).
 - `js/ui/tutorial.js`: tutorial por objetivos del primer arranque.
 - `js/ui/minijuegos/`: minijuegos de ayuda (`index.js` con la lista, `controlador.js` con la aparición de las burbujas y el diálogo, `ayudas.js` con lo común y un módulo por minijuego).
 - `tests/`: tests con `node --test`; `tests/navegador/`: comprobación con Playwright (`comprobar.mjs`, `amigos.mjs`, `movil.mjs`, la prueba en móvil, y `pwa.mjs`).
@@ -823,8 +833,8 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 53 escenarios (con y sin vecinos, la carrera entera con
-prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 56 escenarios (con y sin vecinos, la carrera entera con
+prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio, calle mixta, árbol de prestigio, retos de calle, clientes especiales…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 
 ```bash

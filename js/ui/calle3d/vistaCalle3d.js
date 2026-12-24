@@ -13,7 +13,7 @@ import {
   texturaAcera, texturaAsfalto, texturaLadrillo, texturaRayas, cargarTexturasPBR, texturasPBRListas, superficiePBR,
 } from '../interior3d/texturas.js';
 import {
-  texturaRotuloLocal, texturaPlacaCategoria, texturaForja, texturaVentana, texturaPersianaMetalica, texturaPizarra, texturaCartel,
+  texturaRotuloLocal, texturaPlacaCategoria, texturaPlacaOro, texturaForja, texturaVentana, texturaPersianaMetalica, texturaPizarra, texturaCartel,
   texturaEtiqueta, crearEtiqueta, texturaCebra, crearTexturaLogo,
 } from './texturasCalle.js';
 import { formatearMonedas } from '../../formato.js';
@@ -722,6 +722,11 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
       const xPlaca = xPuerta + mp + anchoPilar / 2;
       caja(anchoPlaca + 0.05, anchoPlaca * 1.375 + 0.05, 0.04, mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.35 }), xPlaca, 1.0, 0.02, { sombra: false });
       plano(anchoPlaca, anchoPlaca * 1.375, nocturno(mat({ map: texPlaca, emissive: '#ffffff', emissiveMap: texPlaca, roughness: 0.4, metalness: 0.2 }), 0.35, h.indice), xPlaca, 1.0, 0.045);
+      if (e.placaOro > 0) { // «Placa de oro» del árbol de prestigio: debajo de la de categoría, con los negocios que ha abierto
+        const texOro = texturaPlacaOro(e.placaOro);
+        caja(anchoPlaca + 0.05, anchoPlaca * 0.667 + 0.05, 0.05, mat({ color: '#e6b93a', metalness: 0.75, roughness: 0.28 }), xPlaca, 0.52, 0.025, { sombra: false });
+        plano(anchoPlaca, anchoPlaca * 0.667, nocturno(mat({ map: texOro, emissive: '#ffffff', emissiveMap: texOro, roughness: 0.35, metalness: 0.3 }), 0.4, h.indice), xPlaca, 0.52, 0.055);
+      }
     }
     if (cat >= 2 && !esTienda) { // molduras doradas del restaurante de categoría alta
       const oro = mat({ color: '#d9b25a', metalness: 0.7, roughness: 0.3 });
@@ -1205,7 +1210,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
     const a = ajustes();
     return [calidad, temporada, vida, e.jugador, modelosListos, a.modelos && personajesListos(), texturasPBRListas(),
       ...e.locales.map((l) => [l.nombre, l.estilo, JSON.stringify(l.apariencia ?? null), l.niveles.rotulo, l.niveles.toldo, l.niveles.escaparate, l.niveles.luces,
-        l.categoria ?? 0, l.niveles.manteles > 0, l.mesas, l.terrazaMesas, l.linea ?? 'r', l.niveles.carritos ?? 0].join(','))].join('|');
+        l.categoria ?? 0, l.niveles.manteles > 0, l.mesas, l.terrazaMesas, l.linea ?? 'r', l.niveles.carritos ?? 0, l.placaOro ?? 0].join(','))].join('|');
   }
 
   function iluminar(minuto) {
@@ -1250,7 +1255,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
    * escena: { minuto, afluencia, jugador, elegido, encima, evento (id del evento de calle o null),
    *           especiales (especialesEnLaCalle: los clientes especiales que van o vienen por la acera),
    *           retos ({ fiesta, alma: { indice, nombre } | null }, textosRetos.js),
-   *           locales: [{ nombre, niveles, estilo, mesas, terrazaMesas, ocupacion, esJugador }] }
+   *           locales: [{ nombre, niveles, estilo, mesas, terrazaMesas, ocupacion, esJugador, placaOro }] }  (placaOro: número de la placa de oro; 0 = sin ella)
    */
   function dibujar(ahoraMs, e) {
     escenaActual = e;

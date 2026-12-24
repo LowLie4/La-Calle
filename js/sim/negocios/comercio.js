@@ -19,9 +19,10 @@ import { DATOS_NEGOCIOS, datosNegocio } from '../datos/negocios.js';
 import { OBJETOS, nivelObjeto, factorNivel, BONO_ESTILO, coincideEstilo, factorRepeticion } from '../datos/objetos.js';
 import { PRODUCTOS, IDS_PRODUCTOS, IDS_SECCIONES, PRODUCTOS_POR_SECCION } from '../datos/comercio/productos.js';
 import { IDS_OBJETOS_COMERCIO } from '../datos/comercio/objetos.js';
-import { LINEA_COMERCIO } from '../datos/prestigio.js';
+import { LINEA_COMERCIO, bonoPrestigio } from '../datos/prestigio.js';
 import {
-  cumpleRequisito, factorDistancia, factorPropinasPrestigio, maxMejora, multiplicadorPrecios, sueldosDelDia, visibilidad,
+  conBono, cumpleRequisito, factorPropinasPrestigio, factorRuta, horasSinDueno, maxMejora, multiplicadorPrecios, sueldosDelDia,
+  visibilidad,
 } from '../local.js';
 import {
   accesoObjeto, analizarPlano, dimensiones, distancias, mapaZona, reservadas, zonasDelLocal, MAX_CAMARAS_UTILES,
@@ -167,10 +168,14 @@ export function costeSitioComercio(analisis) {
 /** Las partes de un comercio que topan la entrada de clientes. */
 export const PARTES_COMERCIO = ['cajas', 'pasillos'];
 
+// Los canales del árbol del prestigio (datos/prestigio.js), en una tienda: `servicio`, las cajas; `ruta` y `produccion`, la
+// reposición; `aforo`, los pasillos. Sin nodos, ni una operación de más.
+
 /** Unidades por intervalo que pasan de la trastienda a las estanterías. */
 export function ritmoReposicion(local, analisis) {
   const n = local.niveles;
-  return (REPOSICION_DUENO + n.reponedor) * RITMO_REPONEDOR * (1 + 0.1 * n.jefe_tienda) * factorDistancia(analisis.distanciaMedia);
+  return conBono(local, 'produccion', (REPOSICION_DUENO + n.reponedor) * RITMO_REPONEDOR * (1 + 0.1 * n.jefe_tienda)
+    * factorRuta(analisis.distanciaMedia, bonoPrestigio(local, 'ruta') / 100));
 }
 
 /**
@@ -193,7 +198,7 @@ export function cajasEnMarcha(local, analisis) {
 }
 
 function velocidadCaja(local) {
-  return (1 + 0.05 * local.niveles.escaner) * (1 + 0.05 * local.niveles.jefe_tienda);
+  return conBono(local, 'servicio', (1 + 0.05 * local.niveles.escaner) * (1 + 0.05 * local.niveles.jefe_tienda));
 }
 
 /** Minutos de caja de una compra de `unidades` (base): un carro el triple de lleno tarda más, pero no el triple. */
@@ -218,7 +223,7 @@ export function limitesComercio(local, preparacionMedia, analisis) {
   const unidades = Math.max(0.5, (prep - 3) / (0.4 * Math.sqrt(factorCesta(local)))); // las que corresponden a ese tiempo
   return {
     cajas: (cajasEnMarcha(local, analisis).equivalentes * 5 * velocidadCaja(local)) / prep,
-    pasillos: (analisis.libresAccesibles * 5) / (10 + prep), // una persona por casilla libre
+    pasillos: conBono(local, 'aforo', (analisis.libresAccesibles * 5) / (10 + prep)), // una persona por casilla libre
     reposicion: ritmoReposicion(local, analisis) / unidades,
     trastienda: (analisis.capacidadTrastienda * (1 + local.niveles.reparto)) / INTERVALOS_POR_DIA / unidades,
   };
@@ -238,10 +243,10 @@ export function estadisticasComercio(local, analisis) {
     reposicion: ritmoReposicion(local, analisis),
     capacidad: Math.min(l.cajas, l.pasillos),
     calidad: (1 + 0.06 * Math.min(analisis.camaras, MAX_CAMARAS_UTILES) * analisis.factorCamaras) * (1 + 0.05 * n.jefe_tienda) * (1 + 0.03 * n.climatizacion),
-    ambiente: (20 + analisis.ambienteObjetos + 3 * n.climatizacion) * analisis.agobio,
+    ambiente: (20 + conBono(local, 'ambiente', analisis.ambienteObjetos) + 3 * n.climatizacion) * analisis.agobio,
     visibilidad: visibilidad(local, 'comida'),
     sueldoDia: sueldosDelDia(local),
-    limiteHoras: Math.min(24, 4 + 2 * n.turno_noche),
+    limiteHoras: horasSinDueno(local, 4 + 2 * n.turno_noche),
     propina: factorPropinasPrestigio(local), // «Clientes generosos» del prestigio; los muebles no dan propina
   };
 }

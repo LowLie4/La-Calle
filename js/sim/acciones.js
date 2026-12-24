@@ -15,10 +15,12 @@ import {
 import { motivoNoSubir } from './misiones.js';
 import { reclamarDiaria, convertirDiaria } from './diarias.js';
 import { cobrarMinijuego } from './minijuegos.js';
-import { prestigioDe, LINEA_RESTAURANTE, LINEA_COMERCIO } from './datos/prestigio.js';
+import {
+  prestigioDe, bonoPrestigio, nivelPrestigio, textosMejoraPrestigio, lineaDe, LINEA_RESTAURANTE, LINEA_COMERCIO,
+} from './datos/prestigio.js';
 import {
   motivoNoPrestigiar, motivoNoElegirLinea, estrellasPorPrestigio, destinoPrestigio, aplicarApertura, asegurarPrestigio,
-  mejorarPrestigio,
+  mejorarPrestigio, reiniciarArbol,
 } from './prestigio.js';
 import {
   sabotajesAlReabrir, sabotear, arreglarSabotaje, echarMano, comprarDefensa, configurarCalle,
@@ -57,12 +59,27 @@ export function costeMejora(id, nivel, local) {
   return escalar(c, multiplicadorCostes(local));
 }
 
+/**
+ * `coste` (céntimos) con la rebaja de un canal del árbol del prestigio: `decoracion` («Decorador») o `exclusivos` («Pieza única»).
+ * Sin local (precios del bar: inversionBase, el techo de los vecinos) o sin esos nodos, el mismo coste.
+ */
+function conRebaja(coste, canal, local) {
+  const rebaja = bonoPrestigio(local, canal);
+  return rebaja > 0 ? escalar(coste, 100 - rebaja) : coste;
+}
+
+/** Canal del árbol que rebaja un mueble: los exclusivos, el suyo; lo que da ambiente y no plazas ni género, el de la decoración. */
+function canalDeRebaja({ requierePrestigio, efectos }) {
+  if (requierePrestigio) return 'exclusivos';
+  return efectos.ambiente > 0 && !efectos.plazas && !efectos.seccion ? 'decoracion' : null;
+}
+
 /** Precio de la siguiente unidad de un objeto, sabiendo cuántas tienes ya. */
 export function costeObjeto(tipo, poseidos, local) {
   const o = OBJETOS[tipo];
   let c = o.costeBase;
   for (let k = 0; k < poseidos; k++) c = Math.floor((c * o.crecimiento) / 100);
-  return escalar(c, multiplicadorCostes(local));
+  return conRebaja(escalar(c, multiplicadorCostes(local)), canalDeRebaja(o), local);
 }
 
 /** Coste de mejorar un mueble de `tipo` desde `nivel` hasta nivel + 1 (COSTE_NIVEL_OBJETO × su costeBase). */
@@ -121,7 +138,7 @@ export function costeEstilo(local) {
  */
 export function costeAspecto(campo, valor, local) {
   const o = opcionDe(campo, valor);
-  return o ? escalar(o.coste, multiplicadorCostes(local)) : 0;
+  return o ? conRebaja(escalar(o.coste, multiplicadorCostes(local)), 'decoracion', local) : 0;
 }
 
 /**
@@ -133,7 +150,7 @@ export function costeLogo(actual, icono, color, local) {
   let base = 0;
   if (icono !== actual.icono) base += COSTE_ICONO_LOGO;
   if (color !== actual.color && color !== 'base') base += COSTE_COLOR_LOGO;
-  return escalar(base, multiplicadorCostes(local));
+  return conRebaja(escalar(base, multiplicadorCostes(local)), 'decoracion', local);
 }
 
 /**
@@ -153,10 +170,15 @@ export function motivoObjetoBloqueado(local, tipo) {
 }
 
 /**
- * ¿Se puede elegir esta opción del aspecto? Las exclusivas (`requiereVueltas` en datos/apariencia.js) piden haber
- * abierto al menos esas veces un negocio nuevo. null si se puede; si no, el motivo.
+ * ¿Se puede elegir esta opción del aspecto? Las exclusivas piden haber abierto al menos esas veces un negocio nuevo
+ * (`requiereVueltas` en datos/apariencia.js) o tener un nodo del árbol (`requiereNodo: [id, nivel]`). Solo se mira al
+ * elegirla: la que ya se lleva puesta se queda aunque se reparta de nuevo el árbol. null si se puede; si no, el motivo.
  */
 export function motivoOpcionBloqueada(local, opcion) {
+  if (opcion?.requiereNodo) {
+    const [id, nivel] = opcion.requiereNodo;
+    if (nivelPrestigio(local, id) < nivel) return `Se desbloquea con ${textosMejoraPrestigio(id, lineaDe(local)).nombre} (nivel ${nivel}), en el árbol del prestigio.`;
+  }
   const req = opcion?.requiereVueltas;
   if (!req || prestigioDe(local).vueltas >= req) return null;
   return req === 1 ? 'Se desbloquea al abrir tu primer negocio nuevo (prestigio).' : `Se desbloquea al abrir ${req} negocios nuevos (prestigio).`;
@@ -419,9 +441,13 @@ const MANEJADORES = {
     if (contexto?.estado && !admiteVecindad(local)) cerrarTratos(contexto.estado, contexto.indice);
     return null;
   },
-  /** Compra un nivel de una mejora permanente del prestigio ({ id }, datos/prestigio.js) con estrellas. */
+  /** Compra un nivel de un nodo del árbol del prestigio ({ id }, datos/prestigio.js) con estrellas. */
   mejorarPrestigio(local, { id } = {}) {
     return mejorarPrestigio(local, id);
+  },
+  /** Reparte de nuevo el árbol: devuelve todas las estrellas gastadas (una vez al final de cada vuelta y un comodín). */
+  reiniciarArbol(local) {
+    return reiniciarArbol(local);
   },
   /** Cobra el premio de una misión diaria cumplida ({ id: 'd0' | 'd1' | 'd2' | 'bonus' }). Solo una vez. */
   reclamarDiaria(local, { id }) {
