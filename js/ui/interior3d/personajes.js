@@ -3,7 +3,7 @@
 // Son el respaldo de los personajes con modelo (personajesModelo.js): las funciones de animación de aquí
 // sirven para los dos tipos y delegan en el módulo del modelo cuando el personaje lo es (userData.modelo).
 import * as THREE from 'three';
-import { sentarModelo, andarModelo, quietoModelo, comensalModelo, poseModelo } from './personajesModelo.js';
+import { COLOR_GORRO_ORO, sentarModelo, andarModelo, quietoModelo, comensalModelo, poseModelo } from './personajesModelo.js';
 
 const ROPA = ['#4a6fa5', '#c0583a', '#6b7a3a', '#8a5a9a', '#d9a23a', '#3a8a8a', '#7a4a24', '#a53a4a', '#e07a8a', '#5a7a9a'];
 const PIEL = ['#f1d2b4', '#e8c4a0', '#d3a27c', '#b47c57', '#8d5a3b', '#f6dcc4'];
@@ -43,9 +43,10 @@ function malla(g, m) {
 
 /**
  * Crea un personaje. tipo: 'cliente' | 'camarero' | 'cocinero' | 'cajero' | 'reponedor' (los dos últimos, del comercio). semilla elige colores.
+ * gorroDeOro: el cocinero lleva el gorro dorado («Equipo de oro», del árbol de prestigio); solo se nota con el uniforme de siempre.
  * Devuelve un grupo con userData { piernas, brazos, cuerpo, cabeza, bandeja } para animarlo.
  */
-export function crearPersonaje(tipo, semilla = 0, colorUniforme = null) {
+export function crearPersonaje(tipo, semilla = 0, colorUniforme = null, gorroDeOro = false) {
   const g = new THREE.Group();
   const s = Math.abs(semilla) * 7919;
   const piel = material(PIEL[s % PIEL.length]);
@@ -107,10 +108,11 @@ export function crearPersonaje(tipo, semilla = 0, colorUniforme = null) {
     cabeza.add(o);
   }
   if (tipo === 'cocinero') {
-    const base = malla(geo.gorroBase, material(colorUniforme ?? '#ffffff'));
+    const matGorro = material(colorUniforme ?? (gorroDeOro ? COLOR_GORRO_ORO : '#ffffff'));
+    const base = malla(geo.gorroBase, matGorro);
     base.position.y = 0.14;
     cabeza.add(base);
-    const copa = malla(geo.gorroCopa, material(colorUniforme ?? '#ffffff'));
+    const copa = malla(geo.gorroCopa, matGorro);
     copa.position.y = 0.23;
     copa.scale.set(1, 0.7, 1);
     cabeza.add(copa);

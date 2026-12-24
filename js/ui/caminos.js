@@ -131,6 +131,18 @@ export function crearCaminos(local, zonas) {
     ];
   }
 
+  /**
+   * De donde está alguien (`desde`: {zona, x, y}) a otra mesa de su misma zona, sin volver al pase. Empieza en el punto exacto
+   * en que está; null si la mesa está en otra zona o no se llega andando.
+   */
+  function entreMesas(desde, mesa, asiento = null) {
+    if (desde.zona !== mesa.zona || !libres[mesa.zona]) return null;
+    const { ancho, alto } = zonas[mesa.zona];
+    const salida = celda(mesa.zona, desde);
+    if (!buscar(libres[mesa.zona], ancho, alto, salida, junto(mesa, ancho, alto, libres[mesa.zona]))) return null;
+    return [p(desde.zona, desde.x, desde.y), ...hastaObjeto(mesa.zona, salida, mesa, asiento)];
+  }
+
   /** De la calle a la mesa. lado: −1 o 1, por dónde llega por la acera. */
   function calleAMesa(mesa, lado, asiento = null) {
     if (!entrada) {
@@ -266,7 +278,7 @@ export function crearCaminos(local, zonas) {
   }
 
   return {
-    paseAMesa, calleAMesa, esperas, pase: p('sala', pase.x, pase.y),
+    paseAMesa, calleAMesa, entreMesas, esperas, pase: p('sala', pase.x, pase.y),
     // tienda
     desdeHasta, haciaCalle, desdeCalle, alPase, hastaObjeto, hastaCasilla, celda, libres, puerta: p('sala', puerta.x, puerta.y),
   };

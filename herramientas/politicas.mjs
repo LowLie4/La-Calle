@@ -58,6 +58,10 @@ export function codicioso(e, indice = e.jugador) {
 // unidad nueva entera (sobrevalora las mejoras; sirve para ver que no rompen el equilibrio).
 const PESO_MUEBLES = process.env.SIN_MUEBLES === '1' ? 0 : process.env.MUEBLES_AGRESIVO === '1' ? 1 : BONUS_POR_NIVEL;
 
+// LLENA_SALA=1: un jugador al que le gusta el local lleno: mesas y obras (en una tienda, muebles de venta y obras) le pesan el triple.
+const PESO_SALA = process.env.LLENA_SALA === '1' ? 3 : 1;
+const llena = (id) => id === 'ampliacion' || id === 'terraza' || (OBJETOS[id]?.efectos.plazas ?? OBJETOS[id]?.efectos.unidades ?? 0) > 0;
+
 const esComercio = (l) => l.linea === 'comercio';
 
 const AYUDA = {
@@ -176,7 +180,7 @@ export function razonable(e, indice = e.jugador) {
     const ayuda = esComercio(l) ? bots.ayuda[cu] : AYUDA[cu];
     const alivio = esComercio(l) && faltaGenero(l, cu) ? 15 : 3;
     const ops = [];
-    const puntuar = (id, c) => ((pend.ids.get(id) ?? 1) * (ayuda.has(id) ? alivio : 1) * (CALIDAD.has(id) ? 1.5 : 1)) / Math.max(1, c);
+    const puntuar = (id, c) => ((pend.ids.get(id) ?? 1) * (ayuda.has(id) ? alivio : 1) * (CALIDAD.has(id) ? 1.5 : 1) * (llena(id) ? PESO_SALA : 1)) / Math.max(1, c);
     for (const id of idsMejoras) {
       if (l.niveles[id] >= maxMejora(id, l) || id === 'turno_noche') continue; // al máximo de la categoría
       if (id === 'cocinero' && 2 * (1 + l.niveles.cocinero) > analisis.fogones) continue;

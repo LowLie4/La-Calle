@@ -5,13 +5,13 @@
 // El modo no se activa por URL ni por consola: solo con la contraseña, desde Ajustes y fuera de una calle con amigos.
 import { T } from '../textos.js';
 import { formatearNumero } from '../formato.js';
-import { LINEA_COMERCIO, LINEA_RESTAURANTE, prestigioDe } from '../sim/datos/prestigio.js';
+import { LINEA_COMERCIO, LINEA_RESTAURANTE, RAMAS, prestigioDe } from '../sim/datos/prestigio.js';
 import { MINIJUEGOS_UI, IDS_MINIJUEGOS } from './minijuegos/index.js';
 import { ARREGLOS_UI } from './minijuegos/arreglos/index.js';
 import {
   catalogoLineas, irALocal, fijarLocales, monedas, sumarDinero, fijarDinero, DINERO_TOPE, reponerDinero, sobreLocal,
   desbloquearRecetas, desbloquearMejoras, construirMuebles, cumplirMisiones, famaMaxima, resenasBuenas, desbloquearTodo,
-  misionesPendientes, terminarLinea, fijarPrestigio, quitarMejorasPrestigio, fijarIngresosLocal, avanzarIntervalos, intervalosHastaHora,
+  misionesPendientes, terminarLinea, fijarPrestigio, quitarMejorasPrestigio, llenarArbol, fijarIngresosLocal, avanzarIntervalos, intervalosHastaHora,
   textoResumenAvance, INTERVALOS_POR_HORA, listaEventos, forzarEvento, llenarClientes, filasEstadisticas,
   traerEspecial, despedirEspeciales,
   forzarSabotaje, quitarSabotaje, alternarDefensa, fijarMalaFama, borrarProteccion, textoSabotaje,
@@ -261,6 +261,8 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         ${campo(pr.total, 'totalEstrellas', p.total, 'inputmode="numeric"')}
         ${campo(pr.vueltas, 'vueltas', p.vueltas, 'inputmode="numeric"')}
         <div class="dev-filas">${boton(pr.aplicar, 'prestigio', '', 'principal')}${boton(pr.quitarMejoras, 'quitarMejoras')}</div>
+        <p class="nota">${pr.notaArbol}</p>
+        <div class="dev-filas">${boton(pr.llenarArbol, 'llenarArbol')}${RAMAS.map((r) => boton(`${r.icono} ${r.nombre}`, 'llenarArbol', r.id)).join('')}</div>
         ${campo(pr.ingresos, 'ingresosLocal', Math.floor((l.stats?.ingresosTotales ?? 0) / 100), 'inputmode="decimal"')}
         <div class="dev-filas">${boton(pr.aplicar, 'ingresosLocal')}</div>
         <p class="nota">${pr.notaPuerta}</p>
@@ -495,6 +497,10 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     quitarMejoras() {
       ganchos.aplicar(quitarMejorasPrestigio(estado()));
       decir(tx.prestigio.hechoMejoras);
+    },
+    llenarArbol(arg) {
+      ganchos.aplicar(llenarArbol(estado(), arg || null));
+      decir(tx.prestigio.hechoArbol);
     },
     probarPaso(arg) { // la pantalla de «Próxima apertura» con el local de ahora (solo se ve: no cambia la partida)
       cerrarPanel();

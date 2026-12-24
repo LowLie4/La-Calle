@@ -153,4 +153,4 @@ que cambian los ingresos, los clientes y la fama, sin contar las propinas). Comp
 6. **La 2D no se amplía:** en ella se ven los avisos, la ficha y el álbum, no el personaje.
 7. **El álbum enseña las dos líneas**, para que quien solo ha tenido restaurantes sepa que hay gente por conocer en las tiendas.
 8. **Las tiendas también tienen especiales**, pero siempre van de uno en uno (sin grupos) y no pasan por caja: al acabar la visita se van con su bolsa.
-9. **Tecla L** para el álbum («libro»). Se eligió primero la C, pero la C ya era de la foto del local y del plano de cámara de la calle: se la quedaba el álbum en todas partes y esas dos no funcionaban (0.40.11).
+9. **Tecla L** para el álbum («libro»). Se eligió primero la C, pero la C ya era de la foto del local y del plano de cámara de la calle: se la quedaba el álbum en todas partes y esas dos no funcionaban (0.42.2).

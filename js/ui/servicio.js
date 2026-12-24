@@ -3,6 +3,11 @@
 // clientes comen y se van, y el camarero recoge y limpia la mesa. Mientras no hay nada que hacer los
 // camareros esperan junto al pase.
 //
+// En cada viaje pueden encadenar mesas sin volver al pase: después de servir o de tomar nota, si hay cerca otra mesa
+// llamando van directos (y si no, recogen una sucia, que cierra el viaje porque ya llevan la bandeja llena). Las notas
+// se las guardan y entran todas juntas en la cocina al llegar al pase. Una vez por viaje todos; hasta cuatro con la
+// «Ruta combinada» del árbol de prestigio (docs/arbol-prestigio.md, 4.4).
+//
 // Es solo decoración: la simulación (js/sim) cuenta clientes por intervalo y esto solo lo escenifica. La
 // ocupación que da la simulación marca cuánta gente debería haber sentada; el resto (tiempos, grupos,
 // qué mesa) es aleatorio. Lo comparten la vista 2D del interior y la 3D, que solo dibujan el estado.
@@ -13,6 +18,7 @@
 import {
   crearCaminos, TABURETES_BARRA, geometriaTaburete, echarAAndar, andar, mirarA,
 } from './caminos.js';
+import { nivelPrestigio } from '../sim/datos/prestigio.js';
 
 // Los caminos (crearCaminos, buscar, andar…) viven en caminos.js y los comparte la tienda; se reexportan por compatibilidad.
 export { crearCaminos, TABURETES_BARRA };
@@ -29,6 +35,10 @@ export const TIEMPOS = {
 };
 export const VEL_CLIENTE = 2.1; // casillas por segundo
 export const VEL_CAMARERO = 3; // casillas por segundo
+export const MAX_PASO_ENCADENADO = 8; // casillas que se aleja un camarero, como mucho, para seguir con otra mesa
+
+/** Mesas que un camarero puede encadenar en un viaje, además de la primera: 1 siempre y una más por nivel de «Ruta combinada». */
+export const encadenesPorViaje = (local) => 1 + nivelPrestigio(local, 'ruta_combinada');
 
 
 const entre = (aleatorio, [a, b]) => a + aleatorio() * (b - a);
@@ -67,6 +77,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
   let arranque = 2;
   let eventos = []; // sucesos de este fotograma para los efectos: { tipo: 'entra' | 'pago', uid, asiento, comensales }
   let precalentando = false;
+  let encadenes = 1; // mesas de más por viaje (encadenesPorViaje)
   const mesaDeEspecial = new Map(); // id del personaje → su puesto
 
   function reiniciar(local, zonas, analisis) {
@@ -208,6 +219,36 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     return null;
   }
 
+  /** Mesa más cercana en ese estado, sin camarero y a mano desde donde está `c`: { mesa, camino } o null. */
+  function masCercana(c, estadoMesa) {
+    let mejor = null;
+    for (const m of mesas.values()) {
+      if (m.camarero || m.estado !== estadoMesa) continue;
+      const camino = caminos.entreMesas(c, m.objeto, m.asiento);
+      if (!camino || camino.length - 2 > MAX_PASO_ENCADENADO) continue; // (los dos primeros puntos son donde está)
+      if (!mejor || camino.length < mejor.camino.length) mejor = { mesa: m, camino };
+    }
+    return mejor;
+  }
+
+  /** Terminada una mesa, sigue con otra de camino si puede. Devuelve true si se ha puesto en marcha. */
+  function encadenar(c) {
+    if (c.encadenes <= 0) return false;
+    let tipo = 'nota';
+    let otra = masCercana(c, 'llamando');
+    if (!otra) { tipo = 'limpiar'; otra = masCercana(c, 'sucia'); }
+    if (!otra) return false;
+    const { tipo: hecha, mesa: m } = c.tarea;
+    if (hecha !== 'nota') m.camarero = null; // la servida ya está atendida; la de la nota sigue suya hasta el pase
+    c.encadenes--;
+    c.tarea = { tipo, mesa: otra.mesa };
+    otra.mesa.camarero = c;
+    c.vuelta = null; // volverá por el camino más corto desde donde acabe
+    echarAAndar(c, otra.camino);
+    c.fase = 'ida';
+    return true;
+  }
+
   function actualizarCamarero(c, i, dt, esperas) {
     switch (c.fase) {
       case 'libre': {
@@ -222,6 +263,8 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
           echarAAndar(c, [desdeEspera, ...ida]);
           c.bandeja = tarea.tipo === 'servir';
           c.vuelta = ida;
+          c.notas = [];
+          c.encadenes = tarea.tipo === 'limpiar' ? 0 : encadenes; // con la bandeja llena de platos sucios se va derecho al pase
           c.fase = 'ida';
         } else {
           // Espera quieto junto al pase, mirando a la sala.
@@ -251,22 +294,26 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
           m.estado = 'comiendo';
           m.reloj = entre(aleatorio, TIEMPOS.comer);
           c.bandeja = false;
+        } else if (tipo === 'nota') {
+          c.notas.push(m);
         } else if (tipo === 'limpiar') {
           c.bandeja = true; // se lleva los platos sucios
         }
-        echarAAndar(c, c.vuelta.slice().reverse());
+        if (tipo !== 'limpiar' && encadenar(c)) break;
+        echarAAndar(c, c.vuelta ? c.vuelta.slice().reverse() : [{ zona: c.zona, x: c.x, y: c.y }, ...caminos.alPase(c)]);
         c.fase = 'vuelta';
         break;
       }
       case 'vuelta':
         if (andar(c, VEL_CAMARERO, dt)) {
           const { tipo, mesa: m } = c.tarea;
-          if (tipo === 'nota') {
-            m.estado = 'esperando';
-            comandas.push({ clave: m.clave, falta: entre(aleatorio, TIEMPOS.cocinar) });
-          } else if (tipo === 'limpiar') {
-            m.estado = 'libre';
+          for (const anotada of c.notas) { // deja en la cocina todas las notas del viaje
+            anotada.estado = 'esperando';
+            anotada.camarero = null;
+            comandas.push({ clave: anotada.clave, falta: entre(aleatorio, TIEMPOS.cocinar) });
           }
+          c.notas = [];
+          if (tipo === 'limpiar') m.estado = 'libre';
           m.camarero = null;
           c.tarea = null;
           c.bandeja = false;
@@ -289,12 +336,13 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
     const esperas = caminos.esperas(Math.max(1, numCamareros));
     while (camareros.length < numCamareros) {
       const { zona, x, y } = caminos.pase;
-      camareros.push({ zona, x, y, dx: 0, dy: 1, camino: null, i: 0, fase: 'libre', tarea: null, bandeja: false, reloj: 0 });
+      camareros.push({ zona, x, y, dx: 0, dy: 1, camino: null, i: 0, fase: 'libre', tarea: null, bandeja: false, reloj: 0, notas: [], encadenes: 0 });
     }
     // Si sobran, se quitan los que están libres; los ocupados acaban lo que hacían.
     for (let k = camareros.length - 1; k >= 0 && camareros.length > numCamareros; k--) {
       if (camareros[k].fase === 'libre') camareros.splice(k, 1);
     }
+    encadenes = encadenesPorViaje(local);
     camareros.forEach((c, i) => actualizarCamarero(c, i, dt, esperas));
 
     // Llegadas: mientras haya menos gente de la que marca la ocupación, entran grupos a mesas libres.
@@ -365,6 +413,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
   const AVISOS = { carta: 'carta', llamando: 'llamando', pidiendo: 'llamando', esperando: 'esperando' };
 
   function estado(cocinando) {
+    const anotadas = new Set(camareros.flatMap((c) => c.notas)); // ya han pedido: el aviso pasa de «llamando» a «esperando»
     const vistaMesas = new Map();
     for (const m of mesas.values()) {
       vistaMesas.set(m.clave, {
@@ -374,7 +423,7 @@ export function crearServicio({ aleatorio = Math.random } = {}) {
         sentados: m.grupo.filter((c) => c.sentado).length,
         platos: m.estado === 'comiendo' ? m.grupo.length : 0,
         sucia: m.estado === 'sucia',
-        aviso: AVISOS[m.estado] ?? null,
+        aviso: anotadas.has(m) ? 'esperando' : AVISOS[m.estado] ?? null,
       });
     }
     const sucesos = eventos;

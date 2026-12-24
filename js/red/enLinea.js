@@ -11,6 +11,7 @@ import { aplicarAccion } from '../sim/acciones.js';
 import { migrarEstado } from '../sim/migraciones.js';
 import { avanzarCalle, marcarPresencia } from '../sim/sinConexion.js';
 import { ERROR_NO_ES_DE_LA_CALLE } from '../sim/expulsion.js';
+import { REGLAS_ARBOL } from '../sim/datos/prestigio.js';
 
 export const PREFIJO_CACHE = 'la-calle:calle:'; // + id de la calle (claves nuevas: no tocar la partida en solitario)
 export const MAX_POR_ENVIO = 60; // igual que MAX_ACCIONES del servidor
@@ -43,6 +44,7 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
   let faltanAcciones = false; // ¿ha dicho el servidor que no conoce alguna acción de esta web? (hasta recargar)
   const desconocidas = new Set(); // y cuáles: los tipos de esas acciones
   let versionServidor = null; // versión del estado que habla el servidor (null hasta la primera respuesta)
+  let sinArbol = false; // ¿ha contestado un servidor que no conoce el árbol del prestigio? (docs/arbol-prestigio.md, 7.3)
   let retosConfirmados = false; // ¿ha mandado ya el servidor los retos de la calle? (uno sin actualizar no los conoce: lo que prediga esta web se borra solo)
   let sinExpulsar = false; // ¿ha dicho el servidor que no conoce la operación `expulsar`? (hasta recargar)
   let fuera = null; // ya no eres de esta calle: 'expulsado' (te han quitado) o 'salida' (te has ido); no tiene vuelta atrás
@@ -111,6 +113,7 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     if (yaNoEstoy(r)) dejarla(salidaEnDuda ? 'salida' : 'expulsado');
     if (!r?.ok) return { ok: false, ...(fuera ? { fuera } : {}), error: r?.error ?? 'Error del servidor.', estadoHttp: r?.estadoHttp, sinRed: r?.sinRed };
     salidaEnDuda = false; // sigues dentro: aquella petición no llegó
+    sinArbol = !(r.arbol >= REGLAS_ARBOL);
     const siguen = new Set(r.noProcesadas ?? []);
     const estadoServidor = recibir(r.estado);
     // Esta web solo manda acciones que conoce: si el servidor no, es que está sin actualizar, tenga la versión de estado que
@@ -216,6 +219,6 @@ export function crearPartidaEnLinea({ calle, llamar, almacen, presente = () => t
     salir: (indice) => pedirSalida(indice, null, true),
     /** Miembros de la calle con su última conexión, ya pasada al reloj de este navegador. */
     miembros: () => miembros.map((m) => ({ ...m, ultimaConexion: m.ultimaConexion === null ? null : m.ultimaConexion + desfaseReloj })),
-    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo(), faltanAcciones, accionesDesconocidas: [...desconocidas], retosConfirmados, sinExpulsar, fuera }),
+    info: () => ({ calle: calle.id, codigo: calle.codigo, indice: calle.indice, pendientes: cola.length, ultimaSync, ultimoError, enviando: Boolean(enviando), versionServidor, servidorAntiguo: servidorAntiguo(), faltanAcciones, accionesDesconocidas: [...desconocidas], retosConfirmados, sinArbol, sinExpulsar, fuera }),
   };
 }

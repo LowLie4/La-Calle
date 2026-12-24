@@ -10,7 +10,7 @@ import { datosNegocio, idNegocio } from './datos/negocios.js';
 import { analizarPlano, planoInicial, MAX_CAMARAS_UTILES } from './plano.js';
 import { NIVEL_MAX_OBJETO } from './datos/objetos.js';
 import { aparienciaInicial } from './datos/apariencia.js';
-import { factorCostesPrestigio, valorPrestigio, LINEA_RESTAURANTE } from './datos/prestigio.js';
+import { factorCostesPrestigio, valorPrestigio, bonoPrestigio, LINEA_RESTAURANTE } from './datos/prestigio.js';
 
 export const DINERO_INICIAL = 2000; // 20 monedas
 export const FAMA_INICIAL = 3;
@@ -99,7 +99,9 @@ export function maxNivelObjeto(local) {
 
 /** Sueldo por día y por nivel de una mejora de personal en este local (céntimos; 0 si no es personal). */
 export function sueldoMejora(id, local) {
-  return escalar(MEJORAS[id].sueldo, multiplicadorCostes(local));
+  const sueldo = escalar(MEJORAS[id].sueldo, multiplicadorCostes(local));
+  const rebaja = bonoPrestigio(local, 'sueldos');
+  return rebaja > 0 ? escalar(sueldo, 100 - rebaja) : sueldo;
 }
 
 /** Dinero con el que se abre un local de esa categoría (y línea de negocio). */
@@ -163,26 +165,52 @@ export function cumpleRequisito(local, requiere, analisis = analizarPlano(local)
 
 /**
  * Atractivo de la fachada: crece con rendimientos decrecientes (de 0,7 hasta 1,5). Con «Nombre conocido»
- * (prestigio) sube un tanto por cien; sin esa mejora la cuenta es la de siempre.
+ * y otros nodos del árbol (prestigio) sube un tanto por cien; sin ellos la cuenta es la de siempre.
  */
 export function visibilidad(local, franja) {
   const n = local.niveles;
   const luces = franja === 'cena' || franja === 'noche' ? n.luces * 2 : n.luces;
   const puntos = n.rotulo + n.toldo + n.escaparate + luces;
   const base = 0.7 + (0.8 * puntos) / (puntos + 10);
-  const extra = valorPrestigio(local, 'nombre_conocido');
+  const extra = valorPrestigio(local, 'nombre_conocido') + bonoPrestigio(local, 'atractivo');
   return extra > 0 ? base * (1 + extra / 100) : base;
 }
 
-/** Multiplicador de lo que paga cada cliente por las propinas del prestigio (1 sin la mejora). */
+/** Multiplicador de lo que paga cada cliente por las propinas y los demás ingresos del árbol del prestigio (1 sin ninguno). */
 export function factorPropinasPrestigio(local) {
-  const extra = valorPrestigio(local, 'propinas');
+  const extra = valorPrestigio(local, 'propinas') + bonoPrestigio(local, 'ingresos');
   return extra > 0 ? 1 + extra / 100 : 1;
 }
 
 /** La distancia media del pase a las mesas frena a los camareros. */
 export function factorDistancia(distanciaMedia) {
   return 1 / (1 + 0.05 * Math.max(0, distanciaMedia - 2));
+}
+
+/** Parte del tiempo de un viaje sin distancia extra que también es andar. */
+export const PASEO_BASE = 0.3;
+
+/**
+ * Lo mismo que factorDistancia con la «Ruta combinada» del árbol: quien encadena recados se ahorra una fracción `r` (0–1) de
+ * TODO el paseo, el extra por la distancia y el que ya va en el tiempo base. Nunca pasa de 1 / (1 − r) veces lo normal y rinde
+ * más cuanto más lejos están las mesas (docs/arbol-prestigio.md, 4.2). Sin el nodo, la cuenta es la de siempre.
+ */
+export function factorRuta(distanciaMedia, r) {
+  if (!(r > 0)) return factorDistancia(distanciaMedia);
+  const paseo = 0.05 * Math.max(0, distanciaMedia - 2);
+  return 1 / (1 + paseo - r * (PASEO_BASE + paseo));
+}
+
+/** `valor` con el tanto por cien que suma un canal del árbol; sin nodos de ese canal, el mismo valor, sin tocarlo. */
+export function conBono(local, canal, valor) {
+  const b = bonoPrestigio(local, canal);
+  return b > 0 ? valor * (1 + b / 100) : valor;
+}
+
+/** Horas que sigue abierto el local sin su dueño, con las que ya le da su encargado de noche y las del árbol (24 como mucho). */
+export function horasSinDueno(local, horas) {
+  const b = bonoPrestigio(local, 'horas');
+  return Math.min(24, b > 0 ? horas + b : horas);
 }
 
 // --- Capacidad y estadísticas de cada negocio ---------------------------------------------------------
@@ -235,12 +263,12 @@ function estadisticasBase(local, analisis) {
   const n = local.niveles;
   return {
     asientos: analisis.plazas,
-    rotacion: (analisis.plazas * 5) / DURACION_COMIDA,
+    rotacion: conBono(local, 'aforo', (analisis.plazas * 5) / DURACION_COMIDA),
     // Los fuegos mejorados (factorFogones, 1 sin mejoras) cocinan más rápido.
-    velocidad: (1 + 0.1 * n.utensilios) * (1 + 0.1 * n.jefe) * analisis.factorFogones,
+    velocidad: conBono(local, 'produccion', (1 + 0.1 * n.utensilios) * (1 + 0.1 * n.jefe) * analisis.factorFogones),
     fogones: analisis.fogones,
     cocineros: 1 + n.cocinero, // el dueño también cocina
-    sala: (1 + n.camarero) * 1.2 * factorDistancia(analisis.distanciaMedia),
+    sala: conBono(local, 'servicio', (1 + n.camarero) * 1.2 * factorRuta(analisis.distanciaMedia, bonoPrestigio(local, 'ruta') / 100)),
     fregado: (1.5 * analisis.fregaderos + 2.5 * Math.min(n.friegaplatos, analisis.fregaderos)) * analisis.factorFregado,
   };
 }
@@ -261,10 +289,10 @@ export function estadisticasRestaurante(local, analisis) {
     mesas: analisis.mesas.filter((m) => m.usable).length,
     capacidad: capacidad(local, 8, analisis),
     calidad: (1 + 0.06 * Math.min(analisis.camaras, MAX_CAMARAS_UTILES) * analisis.factorCamaras) * (1 + 0.1 * n.jefe) * (1 + 0.03 * n.manteles),
-    ambiente: (20 + analisis.ambienteObjetos + 3 * n.manteles) * analisis.agobio,
+    ambiente: (20 + conBono(local, 'ambiente', analisis.ambienteObjetos) + 3 * n.manteles) * analisis.agobio,
     visibilidad: visibilidad(local, 'comida'),
     sueldoDia: sueldosDelDia(local),
-    limiteHoras: Math.min(24, 4 + 2 * n.turno_noche),
+    limiteHoras: horasSinDueno(local, 4 + 2 * n.turno_noche),
     // Multiplica lo que paga cada cliente: mesas mejoradas y propinas del prestigio (1 sin ninguna de las dos).
     propina: propinaPrestigio === 1 ? analisis.propina : analisis.propina * propinaPrestigio,
   };

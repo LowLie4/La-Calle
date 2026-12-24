@@ -1,7 +1,9 @@
 # Árbol de habilidades del prestigio · Diseño
 
-Las estrellas de prestigio 🌟 dejan de gastarse en una lista de 8 mejoras y pasan a un **árbol horizontal de 5 ramas y 30 nodos**. Documento
-para implementar por fases; no hay código todavía. Parte de `main` 0.26.0 (estado v12, motor por negocio).
+Las estrellas de prestigio 🌟 dejan de gastarse en una lista de 8 mejoras y pasan a un **árbol horizontal de 5 ramas y 30 nodos**. El diseño
+partía de `main` 0.26.0 (estado v12, motor por negocio); se ha programado sobre 0.39.4 (estado v14, con comercio, sabotajes y minijuegos).
+
+**Estado.** Hecho y completo: T1, el motor (0.40.0); T2, la vista (0.41.0), y T3, el pulido y el 3D (0.42.0). Lo que se ha decidido al programarlo y lo que ha cambiado respecto al diseño está en la [sección 13](#13-decisiones-tomadas).
 
 **Decidido por el usuario**
 
@@ -57,7 +59,7 @@ y una vuelta siguiente distinta de la anterior.
 
 ```
               COLUMNA 1               COLUMNA 2                 COLUMNA 3               COLUMNA 4
-🛎️ SERVICIO   Manos rápidas ×3 🌟4 ─┬─▶ Ruta combinada ×3 🌟5
+🛎️ SERVICIO   Manos rápidas ×3 🌟4 ─┬─▶ Ruta combinada ×3 🌟5   (en pantalla, una fila más abajo: 13)
    🌟23                             └───────────────────────────▶ Sala ágil ×3 🌟5 ─────▶ ★ Equipo de oro 🌟3 (12 en la rama)
               Fuegos vivos ×3 🌟4
               Manitas ×2 🌟2
@@ -255,7 +257,7 @@ Por eso se ha medido aparte.
 
 ### 4.4 Cómo se ve y cómo se explica
 
-**En 3D (T3)**, en `js/ui/servicio.js`, que es solo decorado y no toca la simulación. Hoy cada tarea es pase → mesa → pase. Cambio, unas 40 líneas:
+**En 3D (T3, hecho)**, en `js/ui/servicio.js`, que es solo decorado y no toca la simulación. Antes cada tarea era pase → mesa → pase. El cambio:
 
 - `crearCaminos` gana `entreMesas(desde, mesa, asiento)`: el `hastaObjeto` que ya existe, desde la casilla del camarero y **solo dentro de la misma zona**.
 - Al acabar una tarea que no sea limpiar, si le quedan encadenes, busca la mesa más cercana que esté `llamando` (a 8 casillas como mucho) y va directo. Si no hay,
@@ -263,7 +265,7 @@ Por eso se ha medido aparte.
 - Las notas se acumulan en `c.notas` y entran en cocina al llegar al pase. Hasta entonces, cada mesa sigue reservada para ese camarero.
 - Encadenes por viaje: **1 para todos** desde el principio y 2 / 3 / 4 con los niveles 1 / 2 / 3. Lo que pide el usuario se ve así ya en la primera vuelta. La cifra de
   capacidad solo cambia con el nodo.
-- `tests/servicio.test.js` usa semillas: hay que revisar sus esperas, porque cambia el orden de los viajes.
+- `tests/servicio.test.js` se queda como estaba; los viajes encadenados se comprueban en `tests/servicioCadenas.test.js`.
 
 **Textos.** En la ficha: «Llevan un plato, toman nota en la mesa de al lado y vuelven una sola vez. Cada camarero atiende a más gente, sobre todo si las mesas
 están lejos». En Local: «Camareros 13,6 · 🔁 +27 % por la ruta combinada». El consejo con la plantilla al máximo pasa a ser «ya tienes todos los camareros de esta categoría:
@@ -412,6 +414,58 @@ de noche, que se paga con monedas: ahorra recomprarlo en cada local.
 en la marisquería y un 4,9 % en el lujo (con el árbol viejo, 0,3 / 1,0 / 2,0 %). La que lo tiene vende un 67–84 % más.
 
 **Bots:** no llevan prestigio, `bonoPrestigio` devuelve 0 y no gastan números nuevos del generador.
+
+### 5.9 Medido con el motor de verdad (0.41.0)
+
+`herramientas/medir-arbol.mjs`, semillas 1–8, dificultad del 12 %. Desde 0.26 han cambiado la decoración, la ausencia y los vecinos, así que las cifras no son las de 5.4 al decimal.
+
+| Restaurante | Días | % de la 1.ª | Rango |
+|---|---:|---:|---:|
+| Primera vuelta | 49,1 | 100 % | |
+| Sin gastar nada | 55,1 | 112 % | 109–117 |
+| Árbol viejo entero | 28,2 | 57 % | 55–59 |
+| Solo los nodos nuevos | 38,7 | 79 % | 77–82 |
+| **Árbol entero** | **21,7** | **44,3 %** | **43–46** |
+| Entero, con 4 minijuegos perfectos al día | 21,6 | 44 % | 43–46 |
+| Entero, jugador que llena la sala | 16,4 | 39 % | 37–41 |
+| El mismo jugador, árbol viejo | 23,6 | 56 % | 55–58 |
+
+**Aviso:** el objetivo es para el jugador razonable y se cumple. Quien llena el local de mesas se queda en el 39 %, un punto por debajo (en 5.4 era el 41 %). Si en la práctica se hace corto,
+lo primero que hay que rebajar es `sala_agil` o `ruta_combinada`.
+
+**Comercio.** Con las mismas cifras que en el restaurante, el árbol entero dejaba la vuelta en el **34 %** (30–37 con 16 semillas): vende mucho con poco margen, así que un punto
+de ingresos o de coste de la mercancía vale allí el triple. Las 8 de siempre ya lo dejaban en el 48 % y no se tocan. Por eso los nodos nuevos llevan `valoresComercio`, que es
+lo que enseña la ficha cuando estás en una tienda:
+
+| Nodo | Restaurante | Tienda | | Nodo | Restaurante | Tienda |
+|---|---|---|---|---|---|---|
+| `manos_rapidas` | 4 / 8 / 12 | 1 / 3 / 5 | | `equipo_fiel` | 6 / 12 / 20 | 3 / 6 / 10 |
+| `ruta_combinada` | 15 / 30 / 50 | 6 / 12 / 20 | | `casa_grande` | 4 | 1 |
+| `fuegos_vivos` | 5 / 10 / 15 | 2 / 4 / 6 | | `buen_trato` | 3 / 6 / 10 | 2 / 3 / 5 |
+| `sala_agil` | 3 / 6 / 10 | 1 / 2 / 4 | | `boca_a_boca` | 2 / 4 | 1 / 2 |
+| `equipo_de_oro` | 5 | 2 | | `leyenda` | 3 | 1 |
+| `buen_ojo` | 2 / 4 / 6 | 1 / 2 / 3 | | `decorador` | 10 / 20 / 30 | 5 / 10 / 15 |
+| `buen_genero` | 3 / 6 / 10 | 1 / 2 / 3 | | `buen_gusto` / `pieza_unica` | 5 / 10 / 15 · 20 / 40 | 2 / 4 / 6 · 10 / 20 |
+
+| Comercio (`LINEA=comercio`) | Días | % de la 1.ª | Rango |
+|---|---:|---:|---:|
+| Primera vuelta | 41,5 | 100 % | |
+| Sin gastar nada | 49,3 | 119 % | 113–131 |
+| Árbol viejo entero | 20,2 | 49 % | 43–53 |
+| Solo los nodos nuevos | 40,2 | 97 % | 85–105 |
+| **Árbol entero** | **17,2** | **41,5 %** | **38–47** |
+
+Por ramas enteras, en % de la primera vuelta:
+
+| | Ninguna | Servicio | Negocio | Clientela | Aspecto | Resistencia |
+|---|---:|---:|---:|---:|---:|---:|
+| Restaurante | 112 | 96 | 55 | 96 | 120 | 112 |
+| Comercio | 119 | 112 | 45 | 111 | 118 | 119 |
+
+Resistencia no acorta la vuelta porque aquí se mide a alguien siempre presente y sin sabotajes; Aspecto, por lo que se cuenta en 5.5.
+
+En el comercio cumple, pero **sin margen por abajo**: allí no cabe ningún nodo de economía más. El jugador automático llenaba el mercadillo y se quedaba sin sitio para el segundo
+puesto en una de cada cuatro partidas; la herramienta ahora le hace guardar un mueble (`desatascar`), como haría una persona.
 
 ---
 
@@ -562,7 +616,7 @@ La placa y el gorro los ven también los vecinos. La vista 2D no se amplía; com
 ## 9. Con otras fases
 
 - **Comercio.** `estadisticas` y `limites` de `negocios/comercio.js` leen los mismos canales (tabla 3.3). `ruta_combinada` encaja sin forzar: `ritmoReposicion` ya usa `factorDistancia`, se cambia por `factorRuta`.
-  `limite.cajas` no anda, así que ahí solo cuenta `servicio`. C2 debe repetir 5.4 con el súper; si se sale del 40–50 %, se ajustan los valores del comercio, no los del árbol.
+  `limite.cajas` no anda, así que ahí solo cuenta `servicio`. Con las mismas cifras que el restaurante se salía del 40–50 %, así que los nodos nuevos tienen allí las suyas (5.9).
 - **Sabotaje.** `persiana` se aplica al **recibir**: `queda = max(6, floor(dura × (100 − b) / 100))`, y después el antigrafiti. Solo acorta, así que el tope del 1 % de daño se mantiene. `vigilancia` entra en el
   precio de `comprarDefensa`. `buen_vecino` cambia los puntos que se suman, no el ritmo al que bajan: un ritmo distinto cambiaría de golpe la mala fama ya acumulada. El coste de sabotear sale de los ingresos, así que
   quien tiene más árbol paga más, y la regla de tamaño (`razon > 5`) protege al pequeño.
@@ -629,3 +683,40 @@ Si no se dice nada, se hace lo recomendado.
    La alternativa es dar el nivel 1 a todo el mundo (≈ +7 % de capacidad de sala): cambia un poco la economía de las partidas actuales. *Recomendado: solo con prestigio, y que el consejo explique qué hacer antes (acercar las mesas al pase).*
 2. **Repartir de nuevo.** ¿Bien gratis, una vez al final de cada vuelta y un comodín? *Recomendado: sí.*
 3. **¿Cuánto debe durar llenar el árbol?** Con estos costes, unas 12 vueltas esperando 4 días: 220–265 horas reales de juego. *Recomendado: dejarlo así; es para largo y desde la vuelta 5 ya se nota.*
+
+## 13. Decisiones tomadas
+
+De las preguntas de la sección 12, siempre lo recomendado: los camareros solo mejoran con prestigio, repartir de nuevo es gratis (una vez al final de cada
+vuelta y un comodín) y los costes se quedan como estaban. Lo demás, al programarlo:
+
+**Motor (T1)**
+
+- **`ruta_combinada` se dibuja en la fila 2**, no en la 1. En la 1 su línea quedaba encima de la que va a `sala_agil` y parecía que una pedía la otra. No cambia requisitos ni costes.
+- **Repartir dos veces.** Si ya se ha repartido en esta vuelta y no queda comodín, el motivo es «Ya has repartido tus estrellas en esta vuelta: podrás hacerlo otra vez al terminar la próxima.»
+- **La persiana** nunca deja un sabotaje por debajo de 6 intervalos (`DURACION_MINIMA_PERSIANA`), media hora de juego.
+- **El aspecto elegido se conserva** al repartir de nuevo aunque ya no se tenga el nodo; para volver a elegirlo sí hace falta. Los objetos comprados con rebaja se quedan, y venderlos nunca da beneficio (hay un test).
+- **Servidor sin desplegar:** la web lo sabe por `arbol: 1` en las respuestas de `sync`. Sin él, los 22 nodos nuevos y «Repartir de nuevo» salen apagados con «El servidor aún no se ha actualizado»; los 8 de siempre se compran igual.
+- **`herramientas/medir-arbol.mjs`** repite las medidas de la sección 5 con el motor de verdad: `node herramientas/medir-arbol.mjs 1,2,3,4,5,6,7,8 nada,viejo,entero` (también `@ramas`, `@nodos`, el nombre de una rama o de un nodo, y `LINEA=comercio`).
+
+**Vista (T2)** · `js/ui/arbol.js` (diálogo) y `js/ui/modeloArbol.js` (lo que enseña, sin DOM)
+
+- **«Qué te frena» mira la preparación media real** de la carta, y la pestaña Local también: antes usaba 8 minutos fijos. Si casi nadie se va sin ser atendido, dice que falta clientela y no marca ningún nodo.
+- **Se puede comprar estando de visita** en otro local: el árbol es de la persona y no toca ningún plano.
+- **Se abre en lo que ya se puede comprar**, empezando por lo que alivia el freno. En táctil se ajusta al ancho.
+- **Atajos dentro del árbol:** `+` y `−` cambian el tamaño, `0` lo ajusta al ancho y `T` lo cierra. Intro o Espacio llevan del nodo al botón de su ficha; Esc vuelve al nodo y, otra vez, cierra.
+- **La confirmación** de las mejoras de 3 estrellas o más se olvida a los 4 segundos o al elegir otro nodo.
+- **«Pronto»:** un nodo con `listo: false` sale rayado con «Muy pronto.». Desde T3 no queda ninguno, pero el mecanismo se conserva.
+- **En Misiones** la lista de tarjetas pasa a ser un botón al árbol y el resumen de lo que llevas.
+
+**Pulido y 3D (T3)**
+
+- **Solo se encadena tras servir o tomar nota.** Quien recoge una mesa va derecho al pase con los platos sucios. Un plato servido se lleva siempre desde el pase, así que servir es
+  como mucho lo primero del viaje.
+- **La vuelta tras encadenar** es el camino más corto desde donde se acaba, no el del primer viaje al revés: si no, cruzaría por encima de los muebles.
+- **El bocadillo pasa de «!» a reloj** en cuanto se toma nota, aunque la comanda no haya llegado aún a la cocina: con viajes más largos, el «!» parecía que nadie había ido.
+- **«Colección»:** «De gala» es violeta (`#5b2a86`) en sala y cocina; «Mármol crema» es el suelo de baldosa con otro tinte; «Terciopelo», granate con zócalo dorado; «Raso violeta» y «Cristal», toldo y rótulo.
+  Cuestan entre 20 y 70 monedas en un bar y escalan con la categoría, como todo el aspecto. Los vecinos automáticos no las llevan.
+- **La placa de oro va debajo de la de categoría**, junto a la puerta. El número son los negocios nuevos abiertos (`prestigio.vueltas`) y al pasar de 99 se queda en 99.
+- **El gorro dorado** solo se ve con el uniforme de cocina de siempre: con otro color elegido, manda el elegido. En una tienda no hay cocineros y no cambia nada a la vista.
+- **Animaciones y sonidos** de la compra quedaron hechos en T2 (la línea se ilumina, el nodo bota, suena `mision` y, en el final de una rama, `categoria` con la celebración de los traspasos).
+- **Desplegar `sync` otra vez** si ya se desplegó la de T1: valida las opciones de aspecto.
