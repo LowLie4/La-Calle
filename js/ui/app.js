@@ -18,6 +18,7 @@ import { OBJETOS, nivelObjeto } from '../sim/datos/objetos.js';
 import { opcionDe, MAPA_ICONOS_LOGO } from '../sim/datos/apariencia.js';
 import { aparienciaVisible } from './aspecto.js';
 import { comprobarColocacion } from '../sim/plano.js';
+import { efectoDeColocar, textoAvisoCuello } from './avisoCuello.js';
 import {
   EPOCA_MS, MS_POR_INTERVALO, INTERVALOS_POR_DIA, MINUTOS_POR_INTERVALO, intervaloDesdeMs, diaDeIntervalo,
   franjaDeMinuto,
@@ -992,6 +993,28 @@ function objetoSeleccionado() {
   return seleccion === null ? null : local().plano.objetos.find((o) => o.uid === seleccion) ?? null;
 }
 
+/** Aviso de cuello de botella del sitio donde quedaría el mueble que se está colocando o moviendo (avisoCuello.js); '' si no hay. */
+function avisoDeColocacion() {
+  if (!modo || !raton || visitando !== null) return '';
+  const l = local();
+  const uid = modo.tipo === 'mover' ? modo.uid : null;
+  if (comprobarColocacion(l, modo.objeto, raton.zona, raton.x, raton.y, modo.rot, uid)) return '';
+  const efecto = efectoDeColocar(l, { tipo: modo.objeto, zona: raton.zona, x: raton.x, y: raton.y, rot: modo.rot, uid });
+  return textoAvisoCuello(efecto, T.limites);
+}
+
+/** Con el ratón: pone o quita el aviso sin repintar la barra, y solo cuando cambia la casilla o el giro. */
+function actualizarAvisoColocacion() {
+  const el = $('estado-edicion').querySelector('.aviso-cuello');
+  if (!el) return;
+  const clave = modo && raton ? `${raton.zona},${raton.x},${raton.y},${modo.rot}` : '';
+  if (clave === el.dataset.clave) return;
+  el.dataset.clave = clave;
+  const texto = avisoDeColocacion();
+  el.textContent = texto;
+  el.hidden = !texto;
+}
+
 function girar() {
   if (modo) { modo.rot = modo.rot ? 0 : 1; actualizarEdicion(); return; }
   const o = objetoSeleccionado();
@@ -1083,12 +1106,15 @@ function actualizarEdicion() {
     const nombre = OBJETOS[modo.objeto].nombre;
     const verbo = modo.tipo === 'mover' ? 'Moviendo' : 'Colocando';
     if (!tactil) {
-      el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · clic para dejarlo · <kbd>R</kbd> girar · <kbd>Esc</kbd> terminar</span>`;
+      el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · clic para dejarlo · <kbd>R</kbd> girar · <kbd>Esc</kbd> terminar</span><span class="aviso-cuello" role="status" hidden></span>`;
+      actualizarAvisoColocacion();
       return;
     }
     // Con el dedo: se toca una casilla para ver dónde quedaría (el fantasma) y se confirma con el botón o tocándola otra vez.
     const motivo = raton ? comprobarColocacion(local(), modo.objeto, raton.zona, raton.x, raton.y, modo.rot, modo.uid ?? null) : 'Toca una casilla';
+    const aviso = raton && !motivo ? avisoDeColocacion() : '';
     el.innerHTML = `<span>${verbo}: <b>${nombre}</b> · ${raton ? (motivo ?? 'toca la casilla otra vez o confirma') : 'toca una casilla del local'}</span>
+      ${aviso ? `<span class="aviso-cuello" role="status">${escapar(aviso)}</span>` : ''}
       <button class="boton" data-edicion="confirmar" ${raton && !motivo ? '' : 'disabled'}>✔ ${modo.tipo === 'mover' ? 'Mover aquí' : 'Colocar aquí'}</button>
       <button class="boton secundario" data-edicion="girar">↻ Girar</button>
       <button class="boton secundario" data-edicion="cancelar">✕ Cancelar</button>`;
@@ -1194,8 +1220,8 @@ function alHacerClic(ev) {
 }
 
 for (const lienzo of [$('calle'), $('interior3d')]) {
-  lienzo.addEventListener('mousemove', (ev) => { if (!dispositivo.tactil()) raton = casillaBajo(ev); });
-  lienzo.addEventListener('mouseleave', () => { if (!dispositivo.tactil()) raton = null; }); // con el dedo, el fantasma se queda al tocar un botón
+  lienzo.addEventListener('mousemove', (ev) => { if (!dispositivo.tactil()) { raton = casillaBajo(ev); if (modo) actualizarAvisoColocacion(); } });
+  lienzo.addEventListener('mouseleave', () => { if (!dispositivo.tactil()) { raton = null; if (modo) actualizarAvisoColocacion(); } }); // con el dedo, el fantasma se queda al tocar un botón
   lienzo.addEventListener('contextmenu', (ev) => {
     if (modo) { ev.preventDefault(); terminarModo(); }
     else if (dispositivo.tactil() && vistaActual === 'interior') ev.preventDefault(); // el toque largo no abre el menú del navegador

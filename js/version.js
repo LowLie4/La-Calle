@@ -1,7 +1,16 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.40.8';
+export const VERSION = '0.40.10';
 
 export const CHANGELOG = [
+  {
+    version: '0.40.10',
+    fecha: '2026-12-24',
+    cambios: [
+      'Al colocar o mover un mueble, si ahí empeora lo que frena a tu local, la barra de arriba lo avisa antes de dejarlo: «Tus camareros ya frenan: así la capacidad pasaría de 9.5 a 9.2. La distancia media al pase pasa de 6.4 a 6.9 casillas». Se calcula con las mismas cifras de la pestaña Local y sin tocar nada hasta que hagas clic.',
+      'Pasa sobre todo con las mesas lejos del pase cuando ya tienes todos los camareros de la categoría: una mesa más puede dejarte con menos capacidad que antes. En las tiendas todavía no avisa.',
+      'Solo cambia lo que se ve: la simulación y el servidor son los mismos, y las partidas guardadas no cambian.',
+    ],
+  },
   {
     version: '0.40.8',
     fecha: '2026-12-23',

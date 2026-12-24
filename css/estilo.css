@@ -142,6 +142,8 @@ body.tactil .insignia-prestigio { min-height: 2.75rem; }
   body.con-ventana .estado-edicion { left: calc((100vw - var(--ancho-ventana) - 24px) / 2); }
 }
 .estado-edicion .boton { padding: 0.3rem 0.7rem; }
+.estado-edicion .aviso-cuello { flex-basis: 100%; text-align: center; color: #ffd27a; font-size: 0.86rem; font-weight: 600; }
+.estado-edicion .aviso-cuello[hidden] { display: none; }
 .estado-edicion.visitando { background: rgba(47, 74, 110, 0.92); }
 .estado-edicion kbd { background: rgba(255, 255, 255, 0.15); color: #fff; border-color: rgba(255, 255, 255, 0.3); }
 /* Nivel del mueble elegido (★ por nivel) y lo que da */
