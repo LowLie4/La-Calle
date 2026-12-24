@@ -164,6 +164,7 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
 - **La distribución cuenta**:
   - una mesa sin camino libre desde la puerta y desde el pase de la cocina se marca en rojo y no se usa;
   - cuanto más lejos del pase están las mesas, más tardan los camareros;
+    al colocar o mover un mueble, la barra de arriba avisa si ahí bajaría la capacidad («Tus camareros ya frenan: de 9.5 a 9.2»), con las cifras de la pestaña Local (`js/ui/avisoCuello.js`);
   - con más de 0,5 plazas por casilla de sala, la gente come agobiada y baja el ambiente.
 - **La calle**: hay cinco vecinos (barato y rápido, cocina de autor, casa de comidas, para turistas y bar de tapas)
   que compran y suben precios con las mismas reglas que tú, también mientras no juegas. Lo que gana un local lo pierde
