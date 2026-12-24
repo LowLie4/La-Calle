@@ -33,6 +33,8 @@ jobs:
           # La clave anónima de Supabase es pública (va en el navegador); los datos los protege la RLS.
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          # Clave pública de los avisos con el juego cerrado (docs/avisos.md). Sin ella, esa parte queda apagada.
+          VITE_VAPID_PUBLICA: ${{ vars.VAPID_PUBLICA }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

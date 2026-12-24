@@ -1,4 +1,4 @@
-# Gráficos de la calle en 3D (0.40.4)
+# Gráficos de la calle en 3D (0.40.7)
 
 Todo lo de este documento es **visual**: no toca `js/sim`, ni el servidor, ni lo guardado, ni la economía. Cada cosa vive en su
 módulo de `js/ui/calle3d/` (y la foto, en `js/ui/fotoLocal.js`); `vistaCalle3d.js` solo las coordina. Las partes sin three.js

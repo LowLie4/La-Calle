@@ -1,9 +1,9 @@
 // Versión del juego y registro de cambios (lo más reciente, primero).
-export const VERSION = '0.40.4';
+export const VERSION = '0.40.7';
 
 export const CHANGELOG = [
   {
-    version: '0.40.4',
+    version: '0.40.7',
     fecha: '2026-12-23',
     cambios: [
       'La calle en 3D, con más vida y más bonita (solo se ve; no cambia la economía ni lo guardado). Con lluvia, el asfalto y las aceras se mojan, salen charcos con los reflejos de las farolas y los rótulos y se ven las gotas en el suelo; al parar de llover, se seca despacio.',
@@ -14,6 +14,29 @@ export const CHANGELOG = [
       'Foto de la calle: botón 📷 (o la tecla V) hace una foto de lo que ves con un marco con el nombre del local, la fecha y «La Calle»; la descargas en PNG o la compartes si tu dispositivo lo permite.',
       'En calidad baja casi todo lo nuevo se apaga (sin charcos, palomas, perros ni gato); en media y alta crece sin pasar de unos pocos objetos por tipo. Con «reducir movimiento» no hay gotas en el suelo ni hojas cayendo.',
       'Modo desarrollador: nueva sección «Gráficos de la calle» para forzar la temporada y el tiempo (lluvia, nieve, despejado), dejar la nieve o el suelo mojado de golpe y probar el plano y la foto.',
+    ],
+  },
+  {
+    version: '0.40.6',
+    fecha: '2026-12-23',
+    cambios: [
+      'Avisos: el juego puede avisarte con una notificación cuando lo tienes en otra pestaña. Te han gastado una broma, un vecino te la ha arreglado, te proponen una alianza, hay mensajes en el chat, ya puedes subir de categoría o tu local ha cerrado sin ti.',
+      'Vienen apagados: se activan en Ajustes → Avisos, donde se elige de qué te avisa, el horario de silencio (de 23:00 a 08:00 si no lo cambias) y se prueban. El navegador solo pide permiso al pulsar el botón.',
+      'No molestan: como mucho uno de cada tipo cada varios minutos, juntando lo que haya llegado. Nunca dicen quién te ha gastado la broma ni lo que pone en un mensaje. Al pulsarlos se abre el juego por donde toca.',
+      'También con el juego cerrado (bromas, ayudas, alianzas y chat de las calles con amigos), cuando el servidor los tenga activados; mientras no, Ajustes lo dice y siguen llegando los demás. En iPhone y iPad hace falta instalar el juego.',
+      'Para el dueño del proyecto: hay una tabla nueva en la base de datos y hay que volver a desplegar Supabase. Las claves y los pasos están en docs/avisos.md. La simulación y las partidas guardadas no cambian.',
+    ],
+  },
+  {
+    version: '0.40.5',
+    fecha: '2026-12-23',
+    cambios: [
+      'Interior del local más vivo (restaurante y comercio, solo en 3D). Los clientes reaccionan al pagar con un globo: 😋 contento, ❤️ encantado, 😐 o 😠. La cara sale de la reseña real que le toca a ese cobro o, si no hay, de la valoración media del último tramo; sin datos no se pone ninguna. En el restaurante, quien lleva mucho esperando en la mesa pone 😐 y, si la valoración real también es mala, 😠.',
+      'Propinas que vuelan: al cobrar, unas monedas saltan del cliente a la barra (o a la caja en el comercio) y un «+X» sube y se desvanece, con la propina aparte cuando la hay; las altas llevan destello. Sustituye al «+X» y a las monedas de antes: el cobro se dibuja una sola vez.',
+      'Cocina viva: vapor sobre fogones, paellera y freidora solo mientras se cocina, una llama sutil en el horno, chispas al quedar listo un plato y vapor del café en la barra; en el comercio, destellos al reponer un estante y el «bip» de la caja.',
+      'Al subir de categoría o abrir un negocio nuevo salen chispas de colores y un breve zoom al local; cualquier tecla, clic o toque lo cancela.',
+      'Foto del local: botón 📷 (o tecla C) dentro del local. Hace una postal con marco (nombre del local, fecha y «La Calle») que se puede descargar en PNG o compartir.',
+      'Ajustes: «Efectos del local» y «Plano de cámara al subir de categoría» (en sí por defecto). Con calidad baja lo nuevo es mínimo (sin partículas) y con «reducir movimiento» del sistema no hay partículas, ni vuelo de monedas, ni zoom. Sin cambios en la simulación ni en el servidor.',
     ],
   },
   {

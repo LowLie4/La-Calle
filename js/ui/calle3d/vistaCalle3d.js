@@ -1434,7 +1434,8 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
   }
   /**
    * Foto de la calle con marco (fotoLocal.js): lo que se ve ahora, sin las marcas de selección ni la estrella. `nombre`: lo que
-   * se escribe en el pie (por defecto, el local elegido o el tuyo). Devuelve { blob, nombreFichero, nombreLocal, ancho, alto }.
+   * se escribe en el pie (por defecto, el local elegido o el tuyo). Devuelve el PNG (Blob), como la vista del interior, para el
+   * diálogo compartido (panelFotoLocal.js).
    */
   function foto({ nombre = null, fecha = new Date() } = {}) {
     const e = escenaActual;
@@ -1443,7 +1444,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSo
     const ocultos = [...Object.values(marcas), estrella, ...popups.map((x) => x.sprite)].filter(Boolean);
     const antes = ocultos.map((o) => o.visible);
     return capturarFoto(renderer, escena, camara, {
-      nombreLocal, fecha, renderizar: renderizarFotograma,
+      nombre: nombreLocal, fecha, renderizar: renderizarFotograma,
       antes: () => { for (const o of ocultos) o.visible = false; },
       despues: () => ocultos.forEach((o, i) => { o.visible = antes[i]; }),
     });

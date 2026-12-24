@@ -1,4 +1,4 @@
-// Gráficos de la calle en 3D (0.40.4): solo la lógica pura que se separó en módulos sin DOM ni three.js.
+// Gráficos de la calle en 3D (0.40.7): solo la lógica pura que se separó en módulos sin DOM ni three.js.
 //  - temporada.js: el calendario de temporadas, la elegida con el ajuste y la forzada del modo desarrollador;
 //  - presupuesto.js: los topes por calidad (baja = mínimo o apagado) y el ajuste «Vida en la calle»;
 //  - trafico.js: coches sin colisionar, parada ante el paso de peatones, aparición, palomas y perros;
@@ -29,7 +29,6 @@ import {
   poseEnPlano, limitarPose, planoPresentacion, planoCelebracion, crearReproductor, DURACION_PRESENTACION, DURACION_REDUCIDO,
   leerPresentacion, guardarPresentacion, presentacionVista, marcarPresentacionVista, CLAVE_PRESENTACION,
 } from '../js/ui/calle3d/camaraCine.js';
-import { nombreFichero, fechaLarga, disposicionMarco, puedeCompartir } from '../js/ui/fotoLocal.js';
 import { EFECTOS } from '../js/ui/sonido.js';
 import { T } from '../js/textos.js';
 
@@ -479,52 +478,7 @@ test('cámara: la presentación se enseña una vez por sesión y se puede apagar
   assert.equal(leerPresentacion(m), false);
 });
 
-// ---------- Foto ----------
-test('foto: el nombre del fichero lleva el local y la fecha, sin tildes ni símbolos', () => {
-  const f = fecha(2026, 12, 3);
-  assert.equal(nombreFichero('El Rincón de la Esquina', f), 'la-calle-el-rincon-de-la-esquina-2026-12-03.png');
-  assert.equal(nombreFichero('', f), 'la-calle-2026-12-03.png');
-  assert.equal(nombreFichero('¡¡¡???', f), 'la-calle-2026-12-03.png');
-  assert.equal(nombreFichero(undefined, f), 'la-calle-2026-12-03.png');
-  const largo = nombreFichero('x'.repeat(200), f);
-  assert.ok(largo.length < 70 && largo.endsWith('-2026-12-03.png'));
-  assert.match(nombreFichero('Bar "Pepe" / Niño & Co.', f), /^la-calle-bar-pepe-nino-co-2026-12-03\.png$/);
-});
-
-test('foto: la fecha sale en español, siempre', () => {
-  assert.equal(fechaLarga(fecha(2026, 12, 23)), '23 de diciembre de 2026');
-  assert.equal(fechaLarga(fecha(2027, 1, 1)), '1 de enero de 2027');
-  assert.equal(fechaLarga(fecha(2027, 9, 9)), '9 de septiembre de 2027');
-});
-
-test('foto: las medidas del marco dejan sitio para el pie y no pasan del máximo', () => {
-  for (const [w, h] of [[800, 450], [1600, 900], [3840, 2160], [360, 640], [10, 10]]) {
-    const d = disposicionMarco(w, h, 2400);
-    assert.ok(d.foto.w <= 2400 && d.foto.h <= 2400);
-    assert.ok(Math.abs(d.foto.w / d.foto.h - w / h) < 0.02, `${w}x${h} conserva la proporción`);
-    assert.equal(d.foto.x, d.margen);
-    assert.equal(d.foto.y, d.margen);
-    assert.ok(d.lienzo.w === d.foto.w + 2 * d.margen);
-    assert.ok(d.lienzo.h > d.foto.h + d.margen + 40, 'cabe el pie con el texto');
-    assert.equal(d.pie.y, d.foto.y + d.foto.h);
-    assert.ok(d.pie.y + d.pie.alto <= d.lienzo.h + 0.5, 'el pie cabe dentro del lienzo');
-    assert.ok(d.margen >= 14);
-  }
-  assert.equal(disposicionMarco(800, 450, 2400).escala, 1, 'si cabe, no se reduce');
-  assert.ok(disposicionMarco(4800, 2700, 2400).escala < 1);
-  assert.ok(disposicionMarco(0, 0).foto.w >= 1, 'una medida cero no rompe nada');
-});
-
-test('foto: compartir solo si el navegador sabe compartir archivos', () => {
-  class Archivo { constructor(partes, nombre, opciones) { this.nombre = nombre; this.type = opciones?.type; } }
-  assert.equal(puedeCompartir(undefined, Archivo), false);
-  assert.equal(puedeCompartir({}, Archivo), false);
-  assert.equal(puedeCompartir({ share() {} }, Archivo), false, 'sin canShare');
-  assert.equal(puedeCompartir({ share() {}, canShare: () => false }, Archivo), false);
-  assert.equal(puedeCompartir({ share() {}, canShare: (d) => d.files.length === 1 && d.files[0].type === 'image/png' }, Archivo), true);
-  assert.equal(puedeCompartir({ share() {}, canShare() { throw new Error('boom'); } }, Archivo), false);
-  assert.equal(puedeCompartir({ share() {}, canShare: () => true }, null), false, 'sin File');
-});
+// La foto (nombre del fichero, fecha, marco y compartir) se prueba en tests/graficosLocal.test.js: la calle usa el mismo módulo.
 
 // ---------- Textos, ajustes, botones y documentos ----------
 test('textos: los de la calle en 3D y los del modo desarrollador existen', () => {
@@ -558,11 +512,11 @@ test('interfaz: los botones 🎬 y 📷, los tres ajustes y las teclas están en
   for (const accion of ['temporadaCalle', 'climaCalle', 'nieveYa', 'sueloMojado', 'cineCalle', 'fotoCalle']) assert.ok(dev.includes(`${accion}()`), accion);
 });
 
-test('módulos: la vista de la calle usa los módulos nuevos y fotoLocal.js exporta lo prometido', () => {
+test('módulos: la vista de la calle usa los módulos nuevos y fotoLocal.js sigue exportando lo que usa la calle', () => {
   const vista = leer('js/ui/calle3d/vistaCalle3d.js');
   for (const modulo of ['climaCalle', 'decoracionTemporada', 'particulasTemporada', 'vehiculos', 'animales', 'camaraCine', 'fotoLocal']) assert.ok(vista.includes(`${modulo}.js`), modulo);
   const foto = leer('js/ui/fotoLocal.js');
-  for (const nombre of ['capturarFoto', 'descargarFoto', 'compartirFoto', 'mostrarFoto']) assert.match(foto, new RegExp(`export (async )?function ${nombre}`));
+  for (const nombre of ['capturarFoto', 'descargarFoto', 'compartirFoto']) assert.match(foto, new RegExp(`export (async )?function ${nombre}`));
   assert.ok(existsSync(new URL('../docs/graficos.md', import.meta.url)), 'docs/graficos.md');
   assert.doesNotMatch(foto, /preserveDrawingBuffer\s*:\s*true/, 'la captura no necesita preserveDrawingBuffer');
 });

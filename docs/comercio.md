@@ -1350,7 +1350,7 @@ Versión 0.39.3. No es del comercio, pero las decisiones se apuntan aquí. Los n
 
 ## 18. Decisiones tomadas en los gráficos de la calle
 
-Versión 0.40.4. No es del comercio, pero las decisiones se apuntan aquí; el detalle (qué hay, topes por calidad y decisiones) está en
+Versión 0.40.7. No es del comercio, pero las decisiones se apuntan aquí; el detalle (qué hay, topes por calidad y decisiones) está en
 [`graficos.md`](graficos.md).
 
 - **Todo es visual:** no se toca `js/sim` ni el servidor. Las temporadas salen de la fecha real del navegador (el juego no tiene calendario).
