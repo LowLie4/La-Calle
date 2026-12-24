@@ -22,6 +22,7 @@ import {
   NEUTRO, efectosSabotaje, analisisConSabotaje, factorMalaFama, pasarSabotajes,
 } from './sabotajes.js';
 import { factorVecindad } from './vecinos.js';
+import { factorPromo, mediaComentada, pasarEspeciales } from './especiales.js';
 import { asegurarReto, factorRetos, anotarReto } from './retos.js';
 import { diaDeIntervalo, minutoDelDia, franjaDeMinuto, INTERVALOS_POR_DIA } from './tiempo.js';
 
@@ -120,6 +121,8 @@ export function simularIntervalo(estado) {
     if (sab !== NEUTRO) { analisis = analisisConSabotaje(sab, analisis); atraccion *= sab.atraccion; }
     if (reputacion !== 1) atraccion *= reputacion;
     if (vecindad !== 1) atraccion *= vecindad;
+    const promo = factorPromo(local, i); // un cliente especial lo ha enseñado por ahí (especiales.js): 1 si no
+    if (promo !== 1) atraccion *= promo;
     return { local, mercado, stats, pedidos, persona, analisis, atraccion, sab };
   });
 
@@ -205,7 +208,7 @@ export function simularIntervalo(estado) {
     // El dinero puede quedar en negativo (deuda): los sueldos se pagan aunque no haya caja y se compensa con los ingresos.
 
     if (r.clientes > 0) {
-      const media = r.sumaValoraciones / r.clientes;
+      const media = mediaComentada(local, i, r.sumaValoraciones / r.clientes); // lo que cuente un cliente especial (especiales.js)
       local.fama += ((media - local.fama) * r.clientes) / (r.clientes + negocio.pesoFama);
     }
     let resto = 0;
@@ -237,6 +240,8 @@ export function simularIntervalo(estado) {
     pasarSabotajes(estado, local, i);
     return r;
   });
+  // 4. Clientes especiales (especiales.js), si la calle los tiene: llegan, se van y dejan lo suyo.
+  if (estado.barrio.especiales) pasarEspeciales(estado, i, datos, resultados);
   anotarReto(estado, resultados, i, franja, cumplidas);
   return resultados;
 }

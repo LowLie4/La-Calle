@@ -58,6 +58,8 @@ import { destinoDeBusqueda } from '../avisos/logica.js';
 import { crearControlador } from './minijuegos/controlador.js';
 import { crearPanelSabotajes } from './panelSabotajes.js';
 import { crearPanelVecinos } from './panelVecinos.js';
+import { crearPanelEspeciales, ACCION_ESTRENAR } from './panelEspeciales.js';
+import { especialesDentro, especialesEnLaCalle, estrellasAlSalir } from './especialesVista.js';
 import { crearPanelAnfitrion } from './panelAnfitrion.js';
 import { textoBoton, textoHecho, relacionCon } from './textosVecinos.js';
 import { visualDeLocal } from './sabotajeVisual.js';
@@ -170,7 +172,7 @@ if (calleGuardada) {
     avisoSalida = avisoFuera(r.fuera, calleGuardada.nombre);
     try { almacen.removeItem(CLAVE_MODO); } catch { /* da igual */ }
   }
-  for (const x of r?.rechazadas ?? []) avisosInicio.push(`⚠️ El servidor no aceptó un cambio: ${x.motivo}`);
+  for (const x of r?.rechazadas ?? []) if (x.accion?.tipo !== ACCION_ESTRENAR) avisosInicio.push(`⚠️ El servidor no aceptó un cambio: ${x.motivo}`);
   if (!estado) {
     enLinea = null;
     avisosInicio.push(r?.fuera ? avisoSalida : `No se pudo entrar en la calle «${calleGuardada.nombre}» (${r?.error ?? 'el servidor no responde'}). Juegas en solitario.`);
@@ -245,6 +247,7 @@ let visitando = null; // índice del local que se está visitando por dentro (so
 let sabotajes = null; // diálogos y avisos de los sabotajes entre jugadores (js/ui/panelSabotajes.js); se crea más abajo
 let anfitrion = null; // diálogo de ceder el anfitrión (js/ui/panelAnfitrion.js); se crea más abajo
 let vecinos = null; // diálogo y avisos de buen vecino (js/ui/panelVecinos.js); se crea más abajo
+let especiales = null; // clientes especiales: avisos, ficha fija y álbum (js/ui/panelEspeciales.js); se crea más abajo
 let avisos = null; // avisos del navegador (js/ui/panelAvisos.js); se crea más abajo
 let ultimoErrorAccion = null; // por qué rechazó la última acción el simulador (el diálogo de sabotear lo enseña dentro)
 const local = () => estado.locales[estado.jugador];
@@ -331,12 +334,13 @@ function revisarResenas(enDirecto) {
   if (!nuevas.length) return;
   ultimaResena = nuevas[nuevas.length - 1].intervalo;
   const malas = nuevas.filter((r) => r.estrellas <= 2);
+  const corrientes = nuevas.filter((r) => !r.especial); // las de los clientes especiales las cuenta y las dibuja su panel
   if (malas.length && !(ventanaAbierta && pestana === 'opiniones')) avisoResena = true;
   if (enDirecto) {
-    const peor = malas[malas.length - 1];
+    const peor = malas.filter((r) => !r.especial).at(-1);
     if (peor) registrar(`💬 Reseña de ${estrellasTexto(peor.estrellas)}: «${textoResena(peor, idLinea(local()))}» — ${autorResena(peor)}`);
     const hasta = Date.now() + 45000;
-    colaResenas = [...colaResenas.filter((c) => c.hasta > Date.now()), ...nuevas.map((r) => ({ r, hasta }))].slice(-3);
+    colaResenas = [...colaResenas.filter((c) => c.hasta > Date.now()), ...corrientes.map((r) => ({ r, hasta }))].slice(-3);
   }
 }
 
@@ -528,7 +532,7 @@ const noConoce = (info, tipo) => Boolean(info?.accionesDesconocidas?.includes(ti
 /** Lo que la pestaña Calle y Local necesitan saber de la red para los sabotajes y para quitar gente (js/ui/paneles.js). */
 function opcionesSabotaje() {
   const info = enLinea?.info();
-  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinReglaRetos: noConoce(info, 'configurarRetos'), retosConfirmados: Boolean(info?.retosConfirmados), sinExpulsar: motivoSinExpulsar(info) };
+  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinReglaRetos: noConoce(info, 'configurarRetos'), retosConfirmados: Boolean(info?.retosConfirmados), sinExpulsar: motivoSinExpulsar(info), sinEspeciales: noConoce(info, ACCION_ESTRENAR) };
 }
 
 function renderPanel(forzar = false) {
@@ -818,6 +822,7 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'salirCalle') expulsion.salir();
   else if (accion === 'cederAnfitrion') anfitrion?.abrir();
   else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' });
+  else if (accion === 'albumEspeciales') especiales?.abrir();
   else if (accion === 'jugarArreglo') sabotajes.jugarArreglo(); // el minijuego de arreglo (gratis); la reseña falsa se desmiente también desde Opiniones
 });
 
@@ -1338,6 +1343,7 @@ document.addEventListener('keydown', (ev) => {
     if (idPestana !== 'chat' || enLinea) alternarPestana(idPestana);
   } else if (tecla === 'f') alternarPantallaCompleta();
   else if (tecla === 'b' && minijuegos.bolitaVisible()) minijuegos.abrir();
+  else if (tecla === 'c') especiales?.abrir(); // el álbum de clientes especiales
   else if (tecla === 'm' && !(vistaActual === 'interior' && seleccion !== null)) sonido.alternar(); // con un mueble elegido, M lo mueve
   else if (tecla === 'e') cambiarVista();
   else if (tecla === 'c' && vistaActual === 'interior' && vista3d) hacerFotoDelLocal();
@@ -1462,6 +1468,7 @@ async function sincronizarAhora() {
     renderPanel();
   }
   for (const x of r.rechazadas ?? []) {
+    if (x.accion?.tipo === ACCION_ESTRENAR) continue; // la manda sola la web: un servidor sin actualizar no la conoce y no viene nadie
     registrar(`⚠️ El servidor no aceptó un cambio: ${x.motivo}`);
     avisar(`El servidor no aceptó un cambio: ${x.motivo}`);
   }
@@ -1725,9 +1732,11 @@ function fotograma() {
   sabotajes?.actualizar(ahora); // sabotajes: avisos nuevos, aviso fijo del HUD y cuenta atrás
   vecinos?.actualizar(); // buen vecino: avisos nuevos (una propuesta, una ayuda…) y su diálogo
   anfitrion?.actualizar(); // diálogo de ceder el anfitrión
+  especiales?.actualizar(); // clientes especiales: quién llega, quién se va, la ficha y el álbum
   const l = local();
   const stats = estadisticasLocal(l);
   const minuto = minutoActual(ahora);
+  const horaCalle = (ahora - EPOCA_MS) / MS_POR_INTERVALO; // en intervalos, con decimales
   const ocupacion = stats.capacidad > 0 ? Math.min(1, ultimoResumen.clientes / stats.capacidad) : 0;
   if (seleccion !== null && !objetoSeleccionado()) { seleccion = null; actualizarEdicion(); }
   sonido.ambiente(visitando !== null && vistaActual === 'interior' ? 0.3 : ocupacion);
@@ -1759,6 +1768,8 @@ function fotograma() {
       cobro: editable && ultimoResumen.porCliente > 0 ? { porCliente: ultimoResumen.porCliente, factor: stats.propina ?? 1, valoracion: ultimoResumen.valoracion ?? null } : null,
       bolita: editable ? minijuegos.bolitaVisible() : null, // minijuegos de ayuda: la burbuja sobre quien pide ayuda
       visual: visualDeLocal(estado, visto, estado.intervalo), // sabotaje y defensas del local que se ve (capa 3D aparte, fuera de la firma)
+      especiales: especialesDentro(estado, estado.locales.indexOf(visto), horaCalle), // clientes especiales que están dentro
+      estrellasAlSalir: (id) => estrellasAlSalir(estado, estado.locales.indexOf(visto), id),
     });
   } else {
     vistaCalle().dibujar(performance.now(), {
@@ -1769,6 +1780,7 @@ function fotograma() {
       afluencia: curvaEnMinuto(Math.floor(minuto)) * Math.min(1, estado.barrio.fama / 3),
       retos: visualRetos(estado), // reto de calle: guirnaldas del premio y estatua del «Alma de la calle»
       evento: estado.barrio.evento?.id ?? null, // evento de calle: lluvia, banderines, calor… (vistaCalle3d)
+      especiales: especialesEnLaCalle(estado, horaCalle), // clientes especiales que van o vienen por la acera
       locales: estado.locales.map((x, k) => {
         const s = k === estado.jugador ? stats : estadisticasLocal(x);
         const c = k === estado.jugador ? ultimoResumen.clientes : (clientesUltimos[k] ?? 0);
@@ -1820,7 +1832,7 @@ const contextoVecindario = {
   red: () => {
     const info = enLinea?.info();
     return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinVecinos: ['echarMano', 'recomendar', 'alianza'].some((tipo) => noConoce(info, tipo)),
-      sinCeder: noConoce(info, 'cederAnfitrion'), retosConfirmados: Boolean(info?.retosConfirmados), sinRed: Boolean(info?.ultimoError) };
+      sinCeder: noConoce(info, 'cederAnfitrion'), sinEspeciales: noConoce(info, ACCION_ESTRENAR), retosConfirmados: Boolean(info?.retosConfirmados), sinRed: Boolean(info?.ultimoError) };
   },
   clave: () => (sesionDev.activa() ? 'desarrollo' : enLinea ? calleGuardada.id : 'solo'),
   avisar,
@@ -1832,6 +1844,7 @@ const contextoVecindario = {
 sabotajes = crearPanelSabotajes(contextoVecindario);
 vecinos = crearPanelVecinos(contextoVecindario); // buen vecino (js/ui/panelVecinos.js; docs/sabotaje.md, sección 15)
 anfitrion = crearPanelAnfitrion(contextoVecindario); // ceder el anfitrión (docs/sabotaje.md, sección 17)
+especiales = crearPanelEspeciales({ ...contextoVecindario, visitando: () => visitando !== null, celebrar: () => vista3d?.celebrar() }); // docs/clientes-especiales.md
 // Nieve de Navidad (solo en temporada, 1 dic – 6 ene): ajuste «la-calle:nieve» con efecto inmediato en la calle en 3D.
 if (enTemporadaNavidena()) {
   $('nieve-campo').hidden = false;
@@ -1870,6 +1883,7 @@ function reiniciarSeguimiento() {
   sabotajes?.reiniciar(); // otra partida: se vuelve a mirar qué sabotajes estaban ya anunciados
   vecinos?.reiniciar();
   anfitrion?.reiniciar();
+  especiales?.reiniciar();
   revisarMisiones(false);
   revisarDiarias();
   anunciarEvento(false);

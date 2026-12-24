@@ -162,6 +162,11 @@ function enganchar(hueso, pieza, pos) {
   return pieza;
 }
 
+/** Cuelga una pieza hecha por código de un hueso del personaje ('head', 'torso', 'arm-left'…), con medidas en casillas. */
+export function colgar(p, hueso, pieza, pos) {
+  return enganchar(p.userData.huesos[hueso], pieza, pos);
+}
+
 function malla(g, m) {
   const x = new THREE.Mesh(g, m);
   x.castShadow = true;
@@ -172,9 +177,10 @@ function malla(g, m) {
  * Crea un personaje con modelo. Devuelve un grupo con la misma interfaz que crearPersonaje de personajes.js
  * (userData.bandeja para los camareros) más userData.modelo = true. Lo animan sentar/animar* de personajes.js.
  * colorUniforme (opcional, del aspecto del local): tiñe el gorro y el delantal del cocinero y el delantal del camarero.
+ * modelo (opcional): un modelo concreto del reparto en vez del que toque por la semilla (los clientes especiales).
  */
-export function crearPersonajeModelo(tipo, semilla = 0, colorUniforme = null) {
-  const nombre = modeloPara(tipo, semilla);
+export function crearPersonajeModelo(tipo, semilla = 0, colorUniforme = null, modelo = null) {
+  const nombre = plantillas.has(modelo) ? modelo : modeloPara(tipo, semilla);
   const plantilla = plantillas.get(nombre);
   const g = new THREE.Group();
   const cuerpo = clonarConEsqueleto(plantilla.escena);

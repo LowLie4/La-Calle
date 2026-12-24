@@ -23,6 +23,7 @@
 // del servidor), si tiene js/sim/negocios/comercio.js; y los `puerta-*` (el paso de una línea a otra), si deja elegirla al prestigiar:
 // con uno anterior, salen como «no aplicable». `minijuegos-comercio` (los cuatro minijuegos propios del comercio, 0.37.0), solo con
 // código que los tenga. `bots-comercio-*` (los vecinos que se pasan al comercio), igual.
+// Los `especiales-*` (clientes especiales, 0.40.9), si tiene js/sim/especiales.js: son los únicos que los estrenan.
 // `calle-ocho-*` (calles de más de 6 locales, 0.39.3), si tiene js/sim/datos/calle.js. `bots-comercio-servidor` y los
 // `expulsion-servidor-*` cambiaron en la 0.39.3 sin que cambie el motor: en ellos se une gente a una calle de 6, que ahora crece a 8 (docs/supabase.md, «Calles de 8 locales»).
 // `reto-*` (los retos de calle, 0.40.8), si tiene js/sim/retos.js. En los demás escenarios con varias personas (CON_PERSONAS) los retos
@@ -103,6 +104,7 @@ export async function cargarCodigo(raiz) {
     Object.assign(modulos, { comercio: 'js/sim/negocios/comercio.js', dNegocios: 'js/sim/datos/negocios.js' });
   }
   if (existsSync(join(raiz, 'js/sim/datos/calle.js'))) modulos.dCalle = 'js/sim/datos/calle.js'; // desde la 0.39.3
+  if (existsSync(join(raiz, 'js/sim/especiales.js'))) Object.assign(modulos, { especiales: 'js/sim/especiales.js', dEspeciales: 'js/sim/datos/especiales.js' }); // desde la 0.40.9
   if (existsSync(join(raiz, 'js/sim/retos.js'))) Object.assign(modulos, { retos: 'js/sim/retos.js', dRetos: 'js/sim/datos/retos.js' }); // desde la 0.40.8
   for (const [clave, ruta] of Object.entries(modulos)) m[clave] = await import(pathToFileURL(join(raiz, ruta)).href);
   return m;
@@ -988,6 +990,57 @@ ESCENARIOS['calle-ocho-servidor'] = async (m, observar) => {
   }
 };
 
+// Clientes especiales (docs/clientes-especiales.md): los estrena la acción y pasan por un restaurante y por una tienda, con ausencias largas.
+for (const [nombre, semilla, tienda] of [['especiales-motor-s1', 1, null], ['especiales-motor-s7', 7, null], ['especiales-comercio-s3', 3, 1]]) {
+  ESCENARIOS[nombre] = (m, observar) => {
+    let e = nueva(m, semilla, 5);
+    if (tienda !== null) ponerTienda(m, e, 0, tienda);
+    e = jugarDias(m, e, 2, m.politicas.razonable, observar);
+    for (let n = 0; n < 2; n++) { // la segunda vez no hace nada
+      const r = m.acciones.aplicarAccion(e, { tipo: 'estrenarEspeciales' });
+      observar('estrenar', r);
+      e = r.estado;
+    }
+    for (let tanda = 0; tanda < 4; tanda++) {
+      e = jugarDias(m, e, 5, m.politicas.razonable, observar);
+      const r = m.estado.avanzar(e, e.intervalo + DIA * 2 + 17);
+      observar(`ausencia ${tanda}`, r);
+      e = r.estado;
+      for (const linea of ['restaurante', 'comercio']) observar(`mañana ${linea}`, m.especiales.visitasDelDia(e, m.tiempo.diaDeIntervalo(e.intervalo) + 1, linea));
+      for (const p of Object.values(m.dEspeciales.ESPECIALES)) {
+        if (p.linea === (tienda === null ? 'restaurante' : 'comercio')) observar(`prueba ${p.id}`, m.especiales.pasarPrueba(e.locales[0], p, 'comida'));
+      }
+    }
+  };
+}
+
+// Y a través del servidor: dos personas (una con tienda) que entran a ratos, estrenan los especiales y juegan.
+ESCENARIOS['especiales-servidor'] = async (m, observar) => {
+  const almacen = m.servidor.crearAlmacenMemoria();
+  const azar = azarDe(402);
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  let t = m.tiempo.EPOCA_MS + 390 * 24 * 3600000;
+  const crear = await m.servidor.atender(almacen, 'ana', { op: 'crear', nombreCalle: 'Calle', nombreLocal: 'Casa Ana', bots: 3 }, t, 402);
+  const calle = crear.calle.id;
+  await m.servidor.atender(almacen, 'beto', { op: 'unirse', codigo: crear.calle.codigo, nombreLocal: 'Tienda Beto' }, t);
+  ponerTienda(m, almacen.calles.get(calle).estado, (await almacen.miembro(calle, 'beto')).indice, 1);
+  for (let k = 0; k < 400; k++) {
+    t += elegir([20000, 60000, 300000, 900000, 7200000]);
+    const u = elegir(['ana', 'beto']);
+    const { indice } = await almacen.miembro(calle, u);
+    const datos = m.dNegocios.datosNegocio(almacen.calles.get(calle).estado.locales[indice]);
+    const ahora = m.tiempo.intervaloDesdeMs(t);
+    const { codigo, ...r } = await m.servidor.atender(almacen, u, {
+      op: 'sincronizar', calle, presente: azar() < 0.8, acciones: [
+        ...(k % 50 === 5 ? [{ tipo: 'estrenarEspeciales' }] : []),
+        { tipo: 'comprarMejora', id: elegir(datos.idsMejoras) }, { tipo: 'investigarPlato', id: elegir(datos.idsProductos) },
+      ].map((accion) => ({ intervalo: ahora - elegir([0, 1, 30]), accion })),
+    }, t);
+    observar(`sincronizar ${k} ${u}`, r);
+  }
+  observar('final', almacen.calles.get(calle).estado);
+};
+
 // ---------- Retos de calle (0.40.8) ----------
 
 /** Escenarios de antes de los retos en los que hay dos personas o más: se miden con los retos apagados. */
@@ -1132,6 +1185,7 @@ if (process.argv[1] && resolve(process.argv[1]) === esta) {
     if (nombre.startsWith('reto-') && !m.retos) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene retos de calle)`); continue; }
     if (nombre.startsWith('anfitrion-') && !m.anfitrion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe ceder el anfitrión)`); continue; }
     if (nombre.startsWith('expulsion-') && !m.expulsion) { console.log(`${nombre.padEnd(20)} no aplicable (este código no sabe quitar gente de la calle)`); continue; }
+    if (nombre.startsWith('especiales-') && !m.especiales) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene clientes especiales)`); continue; }
     if (nombre.startsWith('comercio-') && !m.comercio) { console.log(`${nombre.padEnd(20)} no aplicable (este código no tiene comercios)`); continue; }
     if (nombre.startsWith('puerta-') && !m.prestigio.puedeElegirLinea) { console.log(`${nombre.padEnd(20)} no aplicable (este código no deja elegir línea al prestigiar)`); continue; }
     if (nombre.startsWith('bots-comercio-') && !m.bots.pasarAlComercio) { console.log(`${nombre.padEnd(20)} no aplicable (los vecinos de este código no abren comercios)`); continue; }

@@ -11,6 +11,9 @@ import { crearPersonaje, sentar, animarAndar, animarQuieto, animarComensal, anim
 import { crearCarro, crearCesta, crearBolsa } from './modelosComercio.js';
 import { construirAmbienteComercio, AMBIENTES_TIENDA } from './ambienteComercio.js';
 import { cargarPersonajes, crearPersonajeModelo } from './personajesModelo.js';
+import { crearEspecial, sentarEspecial } from './personajesEspeciales.js';
+import { caraDe } from '../especialesVista.js';
+import { ESPECIALES } from '../../sim/datos/especiales.js';
 import { aparienciaVisible } from '../aspecto.js';
 import { lineaDe, LINEA_COMERCIO } from '../../sim/datos/prestigio.js';
 import { crearCapaSabotajeInterior } from './capaSabotajeInterior.js';
@@ -572,6 +575,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   const cajerosMallas = [], reponedoresMallas = [];
   const avisosTienda = new Map(); // uid del mueble → sprite «📦» (le queda poco género)
   const avisosCliente = new Map(); // id del cliente → sprite «❓» (no encontró lo que buscaba)
+  const iconosEspeciales = new Map(); // «personaje|icono» → sprite sobre un cliente especial
   let lineaVista = null; // línea del local que se está dibujando: al cambiar se vacían los personajes de la otra
   let repartoPrevio = null; // turno del último reparto visto (para oír llegar el camión)
   let resumenTienda = null;
@@ -599,6 +603,30 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     capaPersonajes.add(p);
     return p;
   }
+
+  /** Un cliente especial (personajesEspeciales.js) donde iría un cliente cualquiera: mismas animaciones, su propio aspecto. */
+  function nuevoEspecial(c) {
+    const conModelo = personajesConModelo && calidad !== 'baja';
+    const p = crearEspecial(c.especial, c.miembro ?? 0, conModelo);
+    p.traverse((o) => { if (o.isMesh && o !== p.userData.aro) o.castShadow = ajustes().sombrasPersonajes; });
+    p.userData.aro.castShadow = false;
+    p.userData.clave = claveDePersonajes('cliente');
+    capaPersonajes.add(p);
+    return p;
+  }
+
+  /** El icono del personaje sobre su cabeza (solo el primero del grupo) y, al irse, la cara con la que se va. */
+  function ponerIconoEspecial(c, p, d, t, vistos) {
+    if (c.miembro > 0) return;
+    const estrellas = c.saliendo ? d.estrellasAlSalir?.(c.especial) ?? null : null;
+    const icono = estrellas === null ? ESPECIALES[c.especial].icono : caraDe(estrellas);
+    const clave = `${c.especial}|${icono}`;
+    const sp = spriteIcono(iconosEspeciales, clave, icono, 0.52);
+    sp.position.set(p.position.x, 1.12 + Math.abs(Math.sin(t * (estrellas === null ? 1.8 : 5))) * 0.06, p.position.z);
+    sp.visible = true;
+    vistos.add(clave);
+  }
+  const ocultarIconosEspeciales = (vistos) => { for (const [clave, sp] of iconosEspeciales) if (!vistos.has(clave)) sp.visible = false; };
 
   function personajeDe(lista, i, tipo, semilla) {
     if (!lista[i] || lista[i].userData.semilla !== semilla || lista[i].userData.clave !== claveDePersonajes(tipo)) {
@@ -668,9 +696,9 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
   }
 
   function vaciarPersonajes() {
-    for (const sp of [...bocadillos.values(), ...avisosTienda.values(), ...avisosCliente.values()]) sp.material.dispose();
+    for (const sp of [...bocadillos.values(), ...avisosTienda.values(), ...avisosCliente.values(), ...iconosEspeciales.values()]) sp.material.dispose();
     for (const hijo of [...capaPersonajes.children]) if (hijo !== spriteBolita) capaPersonajes.remove(hijo); // la bolita de los minijuegos se queda
-    mallasClientes.clear(); platos.clear(); bocadillos.clear(); avisosTienda.clear(); avisosCliente.clear();
+    mallasClientes.clear(); platos.clear(); bocadillos.clear(); avisosTienda.clear(); avisosCliente.clear(); iconosEspeciales.clear();
     esperas.clear(); platosPrevios = null; reacciones.vaciar();
     cocineros.length = 0; camarerosMallas.length = 0; cajerosMallas.length = 0; reponedoresMallas.length = 0;
     servicioT.reiniciar();
@@ -689,7 +717,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     const llenado = forzado.llenado === null ? d.llenado : Object.fromEntries(Object.keys(d.llenado ?? {}).map((k) => [k, forzado.llenado]));
     const est = servicioT.actualizar({
       local, zonas: zonasActuales, analisis: d.analisis, ocupacion: d.ocupacion, cajeros: d.cajeros ?? 0, reponedores: d.reponedores ?? 0,
-      maxClientes: ajustes().clientesTienda, llenado,
+      maxClientes: ajustes().clientesTienda, llenado, especiales: d.especiales,
     }, dt);
     for (const e of est.eventos) sucesoTienda(e, d);
     // El camión de reparto: cuando cambia el turno del último reparto (la simulación lo apunta en local.reparto).
@@ -718,13 +746,13 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     for (const [uid, sp] of avisosTienda) if (!conAviso.has(uid)) sp.visible = false;
 
     // Clientes: andando (con su cesta o su carro), mirando el género con el brazo estirado, en la cola o pagando.
-    const vivos = new Set();
+    const vivos = new Set(), especialesVistos = new Set();
     for (const c of est.clientes) {
       vivos.add(c.id);
       let p = mallasClientes.get(c.id);
       if (!p || p.userData.clave !== claveDePersonajes('cliente')) {
         if (p) capaPersonajes.remove(p);
-        p = nuevoPersonaje('cliente', c.semilla);
+        p = c.especial ? nuevoEspecial(c) : nuevoPersonaje('cliente', c.semilla);
         mallasClientes.set(c.id, p);
       }
       p.visible = true;
@@ -734,7 +762,8 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       if (c.andando) { if (c.pose === 'empujar') animarPose(p, 'empujar', t); else animarAndar(p, t); }
       else if (c.pose) animarPose(p, c.pose, t);
       else animarQuieto(p, t);
-      if (c.aviso) {
+      if (c.especial) ponerIconoEspecial(c, p, d, t, especialesVistos);
+      else if (c.aviso) {
         const sp = spriteIcono(avisosCliente, c.id, c.aviso, 0.36);
         sp.position.set(p.position.x, 0.98 + Math.abs(Math.sin(t * 5)) * 0.04, p.position.z);
         sp.visible = true;
@@ -747,6 +776,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       const sp = avisosCliente.get(id);
       if (sp) { capaPersonajes.remove(sp); sp.material.dispose(); avisosCliente.delete(id); }
     }
+    ocultarIconosEspeciales(especialesVistos);
 
     // Cajeros detrás de su caja y reponedores yendo y viniendo con la caja de género.
     const poner = (lista, mallas, tipo, semilla, ponerEstado) => {
@@ -841,7 +871,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     };
     const est = servicio.actualizar({
       local, zonas: zonasActuales, analisis: d.analisis, ocupacion: d.ocupacion,
-      camareros: d.camareros, cocineros: d.cocineros, maxComensales: ajustes().comensales,
+      camareros: d.camareros, cocineros: d.cocineros, maxComensales: ajustes().comensales, especiales: d.especiales,
     }, dt);
     for (const e of est.eventos) sucesoDeServicio(e, d);
     const porEstado = {};
@@ -858,7 +888,7 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
     };
 
     // Clientes: andando por la sala o sentados en su asiento.
-    const vivos = new Set();
+    const vivos = new Set(), especialesVistos = new Set();
     for (const c of est.clientes) {
       const o = objetos3d.get(c.mesa);
       const s = o?.asientos[c.asiento];
@@ -867,24 +897,27 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
       let p = mallasClientes.get(c.id);
       if (!p || p.userData.clave !== claveDePersonajes('cliente')) {
         if (p) capaPersonajes.remove(p);
-        p = nuevoPersonaje('cliente', c.semilla);
+        p = c.especial ? nuevoEspecial(c) : nuevoPersonaje('cliente', c.semilla);
         mallasClientes.set(c.id, p);
       }
       p.visible = true;
       if (c.sentado) {
         p.position.copy(s.posicion);
         p.rotation.y = s.angulo;
-        sentar(p, s.altura);
+        if (c.especial) sentarEspecial(p, s.altura); else sentar(p, s.altura);
         animarComensal(p, t);
       } else {
         enMundo(c, p.position);
         p.rotation.y = Math.atan2(c.dx, c.dy);
+        if (c.especial) p.userData.aro.visible = true;
         animarAndar(p, t);
       }
+      if (c.especial) ponerIconoEspecial(c, p, d, t, especialesVistos);
     }
     for (const [id, p] of mallasClientes) {
       if (!vivos.has(id)) { capaPersonajes.remove(p); mallasClientes.delete(id); }
     }
+    ocultarIconosEspeciales(especialesVistos);
 
     // Platos en la mesa mientras comen y hasta que el camarero la recoge; bocadillos con el aviso.
     const platosVistos = new Set();
@@ -1464,6 +1497,14 @@ export function crearVista3D(canvas, { base = './', calidad = 'media', alEvento 
 
   /** Suceso del servicio: cobro (monedas y «+X» sobre la mesa) o cliente que entra (solo sonido). */
   function sucesoDeServicio(e, d) {
+    if (e.tipo === 'especial_sale') { // un cliente especial se levanta: monedas si se va contento (el aviso y el sonido son de panelEspeciales.js)
+      const o = objetos3d.get(e.uid);
+      if (o && (d.estrellasAlSalir?.(e.id) ?? 0) >= 4) {
+        const { w, h } = dimensiones(o.objeto.tipo, o.objeto.rot);
+        lanzarMonedas(o.objeto.x + w / 2, (o.alturaMesa ?? 0.8) + 0.1, origen[o.objeto.zona] + o.objeto.y + h / 2, 6);
+      }
+      return;
+    }
     if (e.tipo === 'pago') {
       const o = objetos3d.get(e.uid);
       if (o) {
