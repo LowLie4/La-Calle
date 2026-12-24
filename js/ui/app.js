@@ -37,7 +37,7 @@ import { textoResena, autorResena, estrellasTexto, resenaBreve } from './textosR
 import { crearVistaCalle, disposicionCalle } from './vistaCalle.js';
 import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
-import { redDisponible, modoPrueba } from '../red/config.js';
+import { redDisponible, modoPrueba, CLAVE_AVISOS_PUSH } from '../red/config.js';
 import { obtenerConexion, vuelveDeEntrar } from '../red/conexion.js';
 import { crearPartidaEnLinea, conPresencia } from '../red/enLinea.js';
 import { crearPanelExpulsion } from './panelExpulsion.js';
@@ -52,6 +52,8 @@ import { abrirPasoALinea, accionPrestigio, htmlEstilos, datosEstilos } from './p
 import { idLinea, textosDe, datosMejora, nombreFranja, categoriaConArticulo } from './negocio.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
+import { crearPanelAvisos } from './panelAvisos.js';
+import { destinoDeBusqueda } from '../avisos/logica.js';
 import { crearControlador } from './minijuegos/controlador.js';
 import { crearPanelSabotajes } from './panelSabotajes.js';
 import { crearPanelVecinos } from './panelVecinos.js';
@@ -107,6 +109,10 @@ const parametrosSinUnirse = () => location.search.slice(1).split('&').filter((x)
     history.replaceState(history.state, '', `${location.pathname}${resto ? `?${resto}` : ''}${location.hash}`);
   }
 }
+// ---------- Abierto desde un aviso (?aviso=PESTAÑA&calle=ID, lo pone public/sw.js) ----------
+const { destino: destinoAviso, busqueda: busquedaSinAviso } = destinoDeBusqueda(location.search);
+if (destinoAviso) history.replaceState(history.state, '', `${location.pathname}${busquedaSinAviso}${location.hash}`);
+
 function leerInvitacion() {
   if (!redDisponible) return null;
   try {
@@ -230,6 +236,7 @@ let visitando = null; // índice del local que se está visitando por dentro (so
 let sabotajes = null; // diálogos y avisos de los sabotajes entre jugadores (js/ui/panelSabotajes.js); se crea más abajo
 let anfitrion = null; // diálogo de ceder el anfitrión (js/ui/panelAnfitrion.js); se crea más abajo
 let vecinos = null; // diálogo y avisos de buen vecino (js/ui/panelVecinos.js); se crea más abajo
+let avisos = null; // avisos del navegador (js/ui/panelAvisos.js); se crea más abajo
 let ultimoErrorAccion = null; // por qué rechazó la última acción el simulador (el diálogo de sabotear lo enseña dentro)
 const local = () => estado.locales[estado.jugador];
 
@@ -1252,7 +1259,7 @@ $('vol-efectos').addEventListener('input', (ev) => sonido.volumenEfectos(ev.targ
 $('vol-efectos').addEventListener('change', () => sonido.efecto('cobro')); // para oír cómo suena
 $('ver-creditos').addEventListener('click', () => $('creditos').showModal());
 $('cerrar-ventana').addEventListener('click', cerrarVentana);
-$('abrir-ajustes').addEventListener('click', () => { dev.actualizarAjustes(); $('ajustes').showModal(); });
+$('abrir-ajustes').addEventListener('click', () => { dev.actualizarAjustes(); avisos.actualizarAjustes(); $('ajustes').showModal(); });
 
 // ---------- Pantalla completa ----------
 function alternarPantallaCompleta() {
@@ -1304,8 +1311,12 @@ function guardarAhora() {
 }
 setInterval(guardarAhora, 10000);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) guardarAhora();
-  else {
+  if (document.hidden) {
+    guardarAhora();
+    chat?.establecerAbierto(false); // lo que llegue ahora queda sin leer
+    avisos?.alOcultar();
+  } else {
+    avisos?.alVolver();
     if (ponerAlDia(ahoraJuego())) renderPanel();
     if (enLinea) programarSync(300);
     if (chat) { renderPanel(); programarChat(300); }
@@ -1318,6 +1329,7 @@ document.addEventListener('visibilitychange', () => {
 // sincronizan enseguida.
 const SYNC_VISIBLE = 8000; // ms
 const SYNC_OCULTA = 60000;
+const SYNC_OCULTA_AVISO = 20000; // oculta, entre una sincronización y la que pide el aviso de un vecino
 const syncCada = () => (document.hidden ? SYNC_OCULTA : SYNC_VISIBLE);
 let temporizadorSync = 0;
 function programarSync(ms = 1500) {
@@ -1387,6 +1399,7 @@ async function sincronizarAhora() {
     }
     comprobarCambioDeDia(diaAntes);
     contarNovedades();
+    avisos?.revisar(estado);
     guardarAhora();
     renderPanel();
   }
@@ -1421,12 +1434,12 @@ if (enLinea) {
     llamar: (p) => conexionCalle.llamar(p),
     almacen,
     alCambiar: () => { if (ventanaAbierta && pestana === 'chat') panelChat.actualizar(); renderPanel(); },
-    alLlegar: () => sonido.efecto('mensaje'), // pitido suave de un mensaje de otro con el chat cerrado (si no estás en silencio)
+    alLlegar: (nuevos) => { sonido.efecto('mensaje'); avisos?.mensajes(nuevos.length); }, // pitido suave de un mensaje de otro con el chat cerrado (si no estás en silencio)
   });
 }
 /** Un vecino avisa de que hay mensajes nuevos: se pregunta enseguida (con un poco de azar). */
 function alMensajeDeVecino() {
-  if (!chat || document.hidden) return;
+  if (!chat || (document.hidden && !avisos?.activo())) return;
   programarChat(100 + Math.floor(Math.random() * 400));
 }
 
@@ -1434,8 +1447,10 @@ function alMensajeDeVecino() {
 let avisosRecibidos = 0;
 function alAvisoDeVecino() {
   avisosRecibidos += 1;
-  if (!enLinea || document.hidden) return; // oculta: ya se sincronizará al volver
-  programarSync(500 + Math.floor(Math.random() * 1000));
+  if (!enLinea || (document.hidden && !avisos?.activo())) return; // oculta: ya se sincronizará al volver
+  // Oculta y con los avisos activados también se mira, pero sin prisa: cada sincronización trae la calle entera.
+  const espera = document.hidden ? Math.max(0, (enLinea.info().ultimaSync ?? 0) + SYNC_OCULTA_AVISO - Date.now()) : 0;
+  programarSync(500 + espera + Math.floor(Math.random() * 1000));
 }
 
 function actualizarIndicadorRed(texto = null) {
@@ -1575,6 +1590,8 @@ $('contenido').addEventListener('click', (ev) => {
     });
   } else if (tipo === 'salir') {
     operacionAmigos(async (conexion) => {
+      // Antes de salir, porque hace falta la sesión; si el servidor no contesta, se sale igual.
+      await Promise.race([avisos.alSalirDeCuenta().catch(() => {}), new Promise((res) => setTimeout(res, 4000))]);
       await conexion.salir();
       amigos.sesion = null;
       amigos.calles = null;
@@ -1899,7 +1916,31 @@ pintarControles();
 
 // ---------- App instalable y modo sin conexión ----------
 const instalacion = crearInstalacion({ bloque: $('instalar-bloque'), boton: $('instalar-app'), ayuda: $('instalar-ayuda'), avisar: (t) => avisar(t, 4000) });
-registrarServiceWorker({ avisar });
+const registroSw = registrarServiceWorker({ avisar });
+
+// ---------- Avisos del navegador (js/ui/panelAvisos.js; docs/avisos.md) ----------
+/** Lleva a lo que cuenta un aviso pulsado: abrir es una pestaña o 'arreglo' (la broma que tienes); calle, de cuál es (o null). */
+function abrirDesdeAviso({ abrir, calle }) {
+  if (sesionDev.activa()) return;
+  $('ajustes').close();
+  if (calle && calle !== (enLinea ? calleGuardada.id : null)) {
+    cambiarPestana('amigos');
+    avisar(T.avisos.otraCalle, 6000);
+  } else if (abrir === 'arreglo') {
+    if (!sabotajes.abrirArreglo()) cambiarPestana('calle'); // ya no está, o hay otro diálogo delante: que vea qué ha pasado
+  } else cambiarPestana(abrir);
+}
+avisos = crearPanelAvisos({
+  ventana: window, documento: document, almacen, contenedor: $('avisos-ajustes'), registro: registroSw,
+  clavePublica: redDisponible && !modoPrueba ? CLAVE_AVISOS_PUSH : '',
+  conexion: obtenerConexion,
+  leerEstado: () => estado,
+  ahora: ahoraJuego,
+  calle: () => (enLinea ? calleGuardada.id : null),
+  pruebas: () => sesionDev.activa(),
+  abrir: abrirDesdeAviso,
+});
+
 $('version').textContent = `La Calle v${VERSION}`;
 $('teclas-pestanas').textContent = String(Math.min(9, TECLAS_PESTANAS.length));
 $('ayuda-chat').hidden = !redDisponible;
@@ -1928,3 +1969,4 @@ requestAnimationFrame(fotograma);
 // Al volver de entrar con el enlace o con Google, o al llegar con un enlace de invitación: abrir la pestaña
 // Amigos (y que Supabase recoja la sesión). Con invitación, el código ya va puesto en «Unirte con un código».
 if (redDisponible && (vuelveDeEntrar() || leerInvitacion())) cambiarPestana('amigos');
+if (destinoAviso) abrirDesdeAviso(destinoAviso);

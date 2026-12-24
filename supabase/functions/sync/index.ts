@@ -5,6 +5,8 @@
 import postgres from 'npm:postgres@3';
 import { atender, ErrorServidor } from '../_shared/servidor/sync.js';
 import { crearAlmacenPostgres } from '../_shared/servidor/almacenPostgres.js';
+import { crearAvisador } from '../_shared/servidor/avisos.js';
+import { enviarPush, importarClavesVapid } from '../_shared/servidor/webPush.js';
 
 const URL_SUPABASE = Deno.env.get('SUPABASE_URL') ?? '';
 const CLAVE_ANONIMA = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
@@ -20,6 +22,33 @@ const CABECERAS = {
 // Una conexión por instancia: se reutiliza entre peticiones mientras la instancia siga viva.
 const sql = postgres(URL_BD, { max: 3, prepare: false, idle_timeout: 20, onnotice: () => {} });
 const almacen = crearAlmacenPostgres(sql);
+
+// Avisos con el juego cerrado (docs/avisos.md): solo si están las claves VAPID entre los secretos de la función. Sin ellas, o si no
+// valen, no hay avisador y todo lo demás sigue igual.
+declare const EdgeRuntime: { waitUntil(promesa: Promise<unknown>): void } | undefined;
+const VAPID_PUBLICA = (Deno.env.get('VAPID_PUBLICA') ?? '').trim();
+const VAPID_PRIVADA = (Deno.env.get('VAPID_PRIVADA') ?? '').trim();
+const VAPID_CONTACTO = (Deno.env.get('VAPID_CONTACTO') ?? '').trim() || 'https://lowlie4.github.io/La-Calle/';
+
+async function prepararAvisador() {
+  if (!VAPID_PUBLICA || !VAPID_PRIVADA) return null;
+  try {
+    const claves = await importarClavesVapid(VAPID_PUBLICA, VAPID_PRIVADA);
+    return crearAvisador({
+      almacen,
+      publica: claves.publica,
+      enviar: (suscripcion: { endpoint: string; p256dh: string; auth: string }, contenido: string,
+        opciones: { vida: number; tema: string; ahoraMs: number }) =>
+        enviarPush(suscripcion, contenido, { ...opciones, claves, contacto: VAPID_CONTACTO }),
+      segundoPlano: (promesa: Promise<unknown>) => { if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(promesa); },
+      alFallar: (e: unknown) => console.warn('Aviso sin enviar:', e instanceof Error ? e.message : e),
+    });
+  } catch (e) {
+    console.error('Avisos apagados, las claves VAPID no valen:', e instanceof Error ? e.message : 'error');
+    return null;
+  }
+}
+const avisador = await prepararAvisador();
 
 function responder(cuerpo: unknown, estado = 200) {
   return new Response(JSON.stringify(cuerpo), {
@@ -53,7 +82,7 @@ Deno.serve(async (peticion) => {
     } catch {
       return responder({ ok: false, error: 'JSON no válido.' }, 400);
     }
-    return responder(await atender(almacen, usuario, cuerpo));
+    return responder(await atender(almacen, usuario, cuerpo, Date.now(), null, avisador));
   } catch (e) {
     if (e instanceof ErrorServidor) return responder({ ok: false, error: e.message }, e.estadoHttp);
     console.error(e);

@@ -562,6 +562,21 @@ mueve dinero entre jugadores:
   `recomendar(local)`, `alianza(paso, local)` y `ceder(local)`.
 - **Despliegue:** hay que lanzar «Desplegar Supabase» antes de publicar la web y no se puede volver a la función anterior.
 
+## Avisos
+
+El juego puede avisarte con una notificación aunque no lo estés mirando. Vienen **apagados**: se activan en **Ajustes → 🔔 Avisos**, donde se
+elige de qué te avisa, el **horario de silencio** (de 23:00 a 08:00 por defecto) y se pueden probar.
+
+- **Con el juego abierto en segundo plano**: bromas, bromas arregladas, alianzas y recomendaciones, chat, misiones y categoría, y tu local si cierra sin ti.
+  Funciona también en solitario y no necesita nada más.
+- **Con el juego cerrado** (Web Push): bromas, ayudas, alianzas y chat de tus calles con amigos. Hace falta que el dueño del proyecto ponga unas claves
+  y despliegue el servidor; mientras no, Ajustes lo explica y lo demás sigue funcionando.
+- Como mucho uno de cada tipo cada varios minutos, sin decir quién te ha gastado una broma ni el texto de los mensajes. Al pulsarlo se abre el juego por donde toca.
+- En **iPhone y iPad** solo funcionan con el juego instalado (iOS 16.4 o posterior).
+
+Diseño, pasos para activarlos y dónde funcionan: [`docs/avisos.md`](docs/avisos.md). Código: `js/avisos/` (lógica y suscripción), `js/ui/panelAvisos.js`,
+`servidor/textoAviso.js`, `servidor/avisos.js`, `servidor/webPush.js` y los manejadores `push` y `notificationclick` de `public/sw.js`.
+
 ## Instalar el juego
 
 La Calle es una **app instalable (PWA)** y, una vez visitada, abre también sin conexión (el juego en solitario; Amigos
@@ -722,7 +737,8 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   chat de calle (`chat.js`: mensajes y no leídos; la pestaña está en `js/ui/panelChat.js`).
 - `servidor/`: núcleo del servidor, en JavaScript puro: `sync.js` (crear, unirse, sincronizar, expulsar; rehace las acciones
   y rechaza las que no valen; también `enviarMensaje` y `listarMensajes` del chat), `textoMensaje.js` (reglas del
-  texto de un mensaje, compartidas con el navegador) y `almacenPostgres.js` (lo guarda en Postgres).
+  texto de un mensaje, compartidas con el navegador), `almacenPostgres.js` (lo guarda en Postgres) y los avisos con el juego
+  cerrado (`avisos.js`, `textoAviso.js` y `webPush.js`).
 - `supabase/`: `migrations/` (tablas, RLS y funciones; los cambios de base de datos van siempre en migraciones nuevas),
   `functions/sync/` (la función Edge, en Deno) y `pruebas/` (imitación de Supabase y comprobación de permisos).
 - `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, ciclo de servicio del interior en `servicio.js` y bucle principal).
@@ -738,6 +754,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
 - `css/estilo.css`: la interfaz de juego (HUD, barra de menús, ventanas, tarjetas de mejora y catálogo).
 - Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
   `la-calle:tutorial` (progreso del tutorial), `la-calle:sonido` (silencio y volúmenes),
+  `la-calle:avisos` (avisos: activados, tipos apagados, horario de silencio y cuándo salió el último de cada tipo),
   `la-calle:minijuegos` (minijuegos de ayuda: `si` o `no`), `la-calle:desarrollo` (partida de pruebas del modo desarrollador),
   `la-calle:dev-clave` (hash de su contraseña) y `la-calle:dev-intentos` (espera tras fallar), `la-calle:modo` (calle con amigos en la que juegas), `la-calle:calle:<id>` (copia de cada calle con los cambios
   aún sin enviar) y `la-calle:chat-leido:<id de calle>` (último mensaje del chat que viste). En `sessionStorage`, `la-calle:aviso-salida` (por qué has dejado una calle, para contártelo tras recargar). No se renombran.

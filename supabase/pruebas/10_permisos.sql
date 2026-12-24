@@ -38,6 +38,15 @@ do $$ begin
 exception when check_violation then null;
 end $$;
 insert into public.mensajes (calle_id, usuario_id, texto) values ((select id from public.calles), '00000000-0000-0000-0000-00000000000a', repeat('ñ', 280));
+-- Avisos con el juego cerrado: la función Edge guarda la suscripción de cada navegador (aquí, una de Ana).
+insert into public.suscripciones_push (usuario_id, endpoint, p256dh, auth) values
+  ('00000000-0000-0000-0000-00000000000a', 'https://fcm.googleapis.com/fcm/send/ana', repeat('A', 87), repeat('A', 22));
+do $$ begin
+  insert into public.suscripciones_push (usuario_id, endpoint, p256dh, auth) values
+    ('00000000-0000-0000-0000-00000000000a', 'https://fcm.googleapis.com.malo.test/x', repeat('A', 87), repeat('A', 22));
+  raise exception 'una dirección que no es de un servicio de push debía fallar';
+exception when check_violation then null;
+end $$;
 reset role;
 
 -- Perfil automático.
@@ -113,6 +122,30 @@ do $$ begin
   raise exception 'Beto no debía poder borrar mensajes';
 exception when insufficient_privilege then null;
 end $$;
+-- Avisos: Beto crea, ve y borra sus suscripciones; no ve las de Ana, ni las crea en su nombre, ni cambia ninguna.
+insert into public.suscripciones_push (usuario_id, endpoint, p256dh, auth, apagados, silencio_desde, silencio_hasta, zona) values
+  ('00000000-0000-0000-0000-00000000000b', 'https://fcm.googleapis.com/fcm/send/beto', repeat('B', 87), repeat('B', 22), '["chat"]', 1380, 480, 'Europe/Madrid');
+do $$ begin
+  if (select count(*) from public.suscripciones_push) <> 1 then raise exception 'Beto solo debía ver su suscripción'; end if;
+end $$;
+do $$ begin
+  insert into public.suscripciones_push (usuario_id, endpoint, p256dh, auth) values
+    ('00000000-0000-0000-0000-00000000000a', 'https://fcm.googleapis.com/fcm/send/falsa', repeat('B', 87), repeat('B', 22));
+  raise exception 'Beto no debía poder crear una suscripción de Ana';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  update public.suscripciones_push set zona = 'UTC';
+  raise exception 'Beto no debía poder cambiar suscripciones';
+exception when insufficient_privilege then null;
+end $$;
+delete from public.suscripciones_push; -- RLS: solo borra la suya
+reset role;
+do $$ begin
+  if (select string_agg(endpoint, ',') from public.suscripciones_push) is distinct from 'https://fcm.googleapis.com/fcm/send/ana'
+    then raise exception 'Beto debía borrar su suscripción y solo la suya'; end if;
+end $$;
+set role authenticated;
 update public.perfiles set nombre = 'Beto el del bar' where id = '00000000-0000-0000-0000-00000000000b';
 update public.perfiles set nombre = 'pirateado' where id = '00000000-0000-0000-0000-00000000000a'; -- RLS: no toca nada
 do $$ begin
@@ -123,7 +156,7 @@ end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 do $$ begin
   if (select count(*) from public.calles) + (select count(*) from public.miembros)
-     + (select count(*) from public.mensajes) <> 0 then raise exception 'Cris no debía ver nada'; end if;
+     + (select count(*) from public.mensajes) + (select count(*) from public.suscripciones_push) <> 0 then raise exception 'Cris no debía ver nada'; end if;
   if (select count(*) from public.perfiles) <> 1 then raise exception 'Cris solo debía ver su perfil'; end if;
 end $$;
 
@@ -149,6 +182,11 @@ set role anon;
 do $$ begin
   perform count(*) from public.mensajes;
   raise exception 'anon no debía poder leer los mensajes';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  perform count(*) from public.suscripciones_push;
+  raise exception 'anon no debía poder leer las suscripciones';
 exception when insufficient_privilege then null;
 end $$;
 do $$ begin
