@@ -134,7 +134,7 @@ export function modeloLocalComercio(estado, local, stats) {
   const redondea = (x) => (x === null || x === undefined ? null : Math.round(x));
   return {
     limites: ['cajas', 'pasillos', 'reposicion', 'trastienda'].map((id) => ({
-      id, nombre: T.limites[id], valor: lim[id], frena: PARTES_COMERCIO.includes(id) && lim[id] === minimo,
+      id, nombre: T.limites[id], valor: lim[id], frena: cuello !== 'clientela' && PARTES_COMERCIO.includes(id) && lim[id] === minimo, // si lo que falta es gente, ninguna parte frena
     })),
     cuello, textoCuello: textoCuello(cuello), nombreCuello: nombreCuello(cuello),
     camion: horaCamion(local, estado.intervalo),

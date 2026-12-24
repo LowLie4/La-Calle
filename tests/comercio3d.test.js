@@ -219,6 +219,37 @@ test('una sección vacía avisa con ❓ y los muebles con poco género piden «�
   assert.ok(cajon > 0, 'sale el 📦');
 });
 
+test('la cola de la caja nunca se atasca: nadie se queda parado en la cola mientras la caja trabaja', () => {
+  // Fallo que se veía en el juego: quien iba andando a su hueco mientras el de delante pagaba llegaba a un hueco lejano y, al
+  // quedar el primero, nadie le decía que avanzara: la caja se quedaba sin pagar y todos parados detrás.
+  for (const [categoria, tipos] of [[0, ['estanteria', 'caja']], [0, ['estanteria', 'nevera', 'caja']], [2, ['estanteria', 'gondola', 'caja', 'caja']]]) {
+    for (const semilla of [1, 2, 3]) {
+      const l = tienda(categoria, tipos);
+      l.existencias = { basicos: 150, bebidas: 80, frescos: 80, congelados: 40, hogar: 40, bazar: 40 };
+      const s = crearServicioTienda({ aleatorio: crearPrng(semilla) });
+      const zonas = zonasDelLocal(l), analisis = analizarPlano(l);
+      const vistos = new Map();
+      for (let t = 0; t < 300; t += 0.1) {
+        const e = s.actualizar({ local: l, zonas, analisis, ocupacion: 1, cajeros: 1, reponedores: 0, maxClientes: 28 }, 0.1);
+        for (const c of e.clientes) {
+          const v = vistos.get(c.id);
+          if (!v || v.estado !== c.estado || Math.abs(v.x - c.x) > 0.01 || Math.abs(v.y - c.y) > 0.01) vistos.set(c.id, { estado: c.estado, desde: t, x: c.x, y: c.y });
+          else assert.ok(t - v.desde < 40, `cliente ${c.id} parado ${Math.round(t - v.desde)} s en «${c.estado}» (cat ${categoria}, semilla ${semilla})`);
+        }
+      }
+    }
+  }
+});
+
+test('el dueño también repone: con cero reponedores contratados se ve uno en la trastienda', () => {
+  const l = tienda(0);
+  l.existencias = { basicos: 10, bebidas: 10, frescos: 10, congelados: 0, hogar: 0, bazar: 0 };
+  const { estado } = simular(l, { reponedores: 0, segundos: 20 });
+  assert.equal(estado.reponedores.length, 1);
+  const con = simular(l, { reponedores: 2, segundos: 20 });
+  assert.equal(con.estado.reponedores.length, 3, 'el dueño y los dos contratados');
+});
+
 test('las colas se reparten entre varias cajas y los cajeros solo están en las atendidas', () => {
   const l = tienda(2, ['estanteria', 'nevera', 'gondola', 'caja', 'caja', 'caja_rapida']);
   l.existencias = { basicos: 150, bebidas: 80, frescos: 0, congelados: 0, hogar: 0, bazar: 0 };
