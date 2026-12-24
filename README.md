@@ -65,7 +65,13 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   paso del día a la noche. La cámara va en un raíl a lo largo de la acera: **←/→** (o **A/D**) o arrastrar la
   recorren, **Z/X** la giran un poco y la rueda (o **+/−**) acerca. Las fachadas cambian con tus mejoras (rótulo,
   toldo, guirnaldas, pizarra, terraza) y por el escaparate se ve a la gente comiendo. Clic en una fachada para ver
-  ese local en la pestaña **Calle**; doble clic en la tuya para entrar. Sin WebGL, la calle se ve en 2D.
+  ese local en la pestaña **Calle**; doble clic en la tuya para entrar. Sin WebGL, la calle se ve en 2D. Desde la
+  0.40.7 la calle tiene **más vida y más detalle** (todo es solo visual): lluvia con asfalto mojado, charcos y reflejos;
+  nieve que se acumula y se derrite; decoración de temporada (Navidad, primavera, verano, otoño y fiestas del barrio);
+  tres modelos de coche que paran en el paso de peatones, bicis, perros, palomas y un gato; un plano de presentación
+  al abrir la calle (🎬 o **C**) y una **foto con marco** (📷 o **V**) que se descarga o se comparte. Los tres ajustes
+  («Decoración de temporada», «Vida en la calle» y «Plano de presentación») están en ⚙️ Ajustes. Detalle y
+  presupuesto por calidad: [`docs/graficos.md`](docs/graficos.md).
 - **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
   **Z** y **X** giran la cámara, la rueda (o **+/−**) acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En la **Tienda** (con filtros: sala, cocina, terraza, decoración, obras, equipo, estilo y almacén) compras mesas (de 2, 4 y 6),
@@ -255,6 +261,29 @@ accesible; las pulsables miden 44 px en táctil); la opción elegida lleva ✔. 
   automáticos no cambian su estado, pero la vista les da variedad derivada de su nombre (`js/ui/aspecto.js`). Los
   materiales y texturas que se crean se liberan (`dispose`) al reconstruir la escena.
 
+## Mejoras gráficas del local
+
+Solo se ven en el **interior en 3D** (restaurante y comercio; la vista 2D no se amplía). Todo es visual: no toca `js/sim` ni el
+servidor, no cambia ni una moneda. Cada cosa es su módulo en `js/ui/interior3d/`, con tope por calidad gráfica (en **Baja** lo
+nuevo es mínimo o se apaga; el reparto está en `docs/graficos-local.md`), sin crear objetos por fotograma y liberado en el `dispose`.
+
+- **Cara de los clientes** (`reaccionesCliente.js`): al pagar, un globo con 😋 (contento), ❤️ (encantado: reseña de 5 estrellas con la
+  causa «todo bien»), 😐 o 😠. Sale de lo que ya sabe la interfaz: la **reseña real** que le toca a ese cobro o, si no hay, la valoración
+  media del último tramo simulado; sin datos no se pone ninguna. En el restaurante, quien lleva mucho esperando en la mesa pone 😐 y, si la
+  valoración real también es mala, 😠.
+- **Propinas que vuelan** (`propinas.js`): al cobrar, unas monedas saltan del cliente a la barra (o a la caja, en el comercio) y un «+X» sube
+  y se desvanece, con la propina aparte («🪙 +0,50») cuando la hay; las altas (20 % o más, o 2 monedas) llevan destello. Sustituye al «+X» y a
+  las monedas de antes (no se dibuja dos veces).
+- **Cocina viva** (`cocinaViva.js`): vapor sobre fogones, paellera y freidora solo mientras se cocina, llama sutil en el horno, chispas al
+  quedar un plato listo y vapor del café en la barra con gente; en el comercio, destellos al reponer un estante y el «bip» verde de la caja.
+- **Celebración** (`celebracionLocal.js`): al subir de categoría o abrir un negocio nuevo, chispas de colores y un breve zoom al local.
+  Cualquier tecla, clic, toque o giro de la rueda lo cancela.
+- **Foto del local**: botón 📷 (o tecla **C**) dentro del local. Captura el lienzo 3D con marco de postal (nombre del local, fecha y «La Calle») y
+  deja descargar el PNG o compartirlo con la Web Share API (`js/ui/fotoLocal.js`: `capturarFoto(renderer, escena, camara, opciones)`).
+- **Ajustes** (⚙️): «Efectos del local» (`la-calle:efectos-local`) y «Plano de cámara al subir de categoría» (`la-calle:zoom-celebracion`), en sí por
+  defecto. Con `prefers-reduced-motion` no hay partículas, ni vuelo de monedas, ni zoom, y los globos no saltan.
+- Pruebas: `tests/graficosLocal.test.js` (reacciones, topes por calidad, propina, plano de cámara, partículas y foto; sin navegador).
+
 ## Prestigio
 
 Cuando cumples las misiones del **restaurante de lujo**, la pestaña **Misiones** (sección «Prestigio», siempre visible)
@@ -357,6 +386,7 @@ y pide contraseña.
     mala fama y borra la protección. El activo y lo que le queda salen en la tabla de estadísticas. Hay también un botón por cada
     minijuego de arreglo (los diez sabotajes) para probarlos sin sabotaje. Para ver cada efecto en 3D, recíbelo desde aquí. Y los diálogos
     de sabotear y de «Buen vecino» con una vecina ficticia.
+  - 🎯 *Retos de calle*: empieza cualquiera de los doce de cero, casi conseguido, conseguido o fallado; si hace falta, añade una vecina de prueba.
   - 🧑‍🤝‍🧑 *Clientes y estadísticas*: llena las colas, trae a un cliente especial al momento (o hace que se vaya ya) y muestra en una tabla de solo lectura la fama, el ambiente, la
     capacidad y su cuello de botella, la cola, la espera, los ingresos del día y más.
   - 💾 *Partida de pruebas*: exportar e importar como texto, copiar tu partida real a la de pruebas y borrarla (con
@@ -421,6 +451,11 @@ y pide contraseña.
   ese sitio lo puede ocupar otra persona: con la calle llena, la siguiente que se una. Quien sale vuelve a su partida en solitario y puede unirse otra vez con el código,
   desde cero. El anfitrión no puede salir sin ceder antes el puesto. Hace falta desplegar la función `sync` de la 0.39.2
   ([`docs/supabase.md`](docs/supabase.md)).
+- **Retos de calle (0.40.8):** con dos personas o más, cada semana real (de lunes a lunes) la calle tiene un objetivo común, de un catálogo de
+  doce. En la pestaña Calle se ve lo que lleváis entre todos, lo que ha puesto cada uno y lo que queda. Si se consigue, dos días reales
+  con un 5 % más de gente para toda la calle y guirnaldas en 3D, y una estatua para el «Alma de la calle», quien más se pasó de su parte.
+  Si no, no se pierde nada. El anfitrión puede apagarlos en «Reglas de la calle». Hace falta desplegar la función `sync` de la 0.40.8; no hay
+  migraciones. Diseño y cifras, en [`docs/retos-de-calle.md`](docs/retos-de-calle.md).
 - En cada calle llevas un restaurante nuevo; tu partida en solitario se queda como está y puedes volver a ella.
 - Tu navegador va por delante (las compras se ven al momento) y manda cada cambio con la hora en que lo hiciste.
   El servidor lo rehace con la misma simulación: si algo no cuadra (dinero inventado, una compra imposible),
@@ -456,7 +491,7 @@ están en [`docs/clientes-especiales.md`](docs/clientes-especiales.md).
 - **Álbum «Clientes que has conocido»**: tecla `C`, o el botón de las pestañas Calle y Opiniones.
 - El extra ronda el 1 % de los ingresos. La visita no ocupa plaza ni entra en el reparto de clientes.
 - Los estrena la propia web al abrir la partida (acción `estrenarEspeciales`). En las calles con amigos hace falta desplegar la función `sync` de la
-  0.40.2; con una anterior no viene nadie y lo demás funciona igual.
+  0.40.9; con una anterior no viene nadie y lo demás funciona igual.
 
 ## Sabotaje
 
@@ -551,6 +586,21 @@ mueve dinero entre jugadores:
   desarrollo `laCalle.sabotaje`: `permitir()`, `motivo(local, id)`, `lanzar(local, id)`, `arreglar('pagar')`, `defensa(id)`, `ayudar(local)`,
   `recomendar(local)`, `alianza(paso, local)` y `ceder(local)`.
 - **Despliegue:** hay que lanzar «Desplegar Supabase» antes de publicar la web y no se puede volver a la función anterior.
+
+## Avisos
+
+El juego puede avisarte con una notificación aunque no lo estés mirando. Vienen **apagados**: se activan en **Ajustes → 🔔 Avisos**, donde se
+elige de qué te avisa, el **horario de silencio** (de 23:00 a 08:00 por defecto) y se pueden probar.
+
+- **Con el juego abierto en segundo plano**: bromas, bromas arregladas, alianzas y recomendaciones, chat, misiones y categoría, y tu local si cierra sin ti.
+  Funciona también en solitario y no necesita nada más.
+- **Con el juego cerrado** (Web Push): bromas, ayudas, alianzas y chat de tus calles con amigos. Hace falta que el dueño del proyecto ponga unas claves
+  y despliegue el servidor; mientras no, Ajustes lo explica y lo demás sigue funcionando.
+- Como mucho uno de cada tipo cada varios minutos, sin decir quién te ha gastado una broma ni el texto de los mensajes. Al pulsarlo se abre el juego por donde toca.
+- En **iPhone y iPad** solo funcionan con el juego instalado (iOS 16.4 o posterior).
+
+Diseño, pasos para activarlos y dónde funcionan: [`docs/avisos.md`](docs/avisos.md). Código: `js/avisos/` (lógica y suscripción), `js/ui/panelAvisos.js`,
+`servidor/textoAviso.js`, `servidor/avisos.js`, `servidor/webPush.js` y los manejadores `push` y `notificationclick` de `public/sw.js`.
 
 ## Instalar el juego
 
@@ -693,6 +743,8 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
     `barrio.alianzas` y `local.vecindad`, sin subir la versión.
   - `especiales.js` y `datos/especiales.js`: clientes especiales (quién viene, a qué local va, qué mira y qué deja). Estado opcional
     `barrio.especiales` y `local.especiales`, sin subir la versión.
+  - `retos.js` y `datos/retos.js`: los retos de calle de cada semana (estado opcional `barrio.retos` y `local.retos`, sin subir la versión). Sus textos,
+    en `js/ui/textosRetos.js`; la estatua, en `js/ui/calle3d/capaRetos.js`; pruebas en `tests/retosDeCalle.test.js`.
   - `datos/calle.js`: cuántos locales caben en una calle con amigos (`MAX_LOCALES`), para el servidor y la interfaz.
   - `expulsion.js`: quitar a alguien de una calle o salir de ella (su local pasa a ser un vecino automático) y quién es el anfitrión (`esAnfitrion`).
   - `bots.js` y `datos/bots.js`: los vecinos (nombres, estrategias, qué compran y el techo de inversión).
@@ -701,6 +753,8 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   cada uno con su lógica pura `*Logica.js` y probado en `tests/limpieza.test.js` y `tests/arreglos.test.js`). `js/ui/sabotajeVisual.js` y `sabotajeLienzo.js` son lo visual compartido (semilla → manchas y basura); en 3D lo dibujan
   `js/ui/calle3d/capaSabotajes.js` (calle; los constructores están en `constructoresSabotaje.js` y `constructoresSabotajeCatalogo.js`) y
   `js/ui/interior3d/capaSabotajeInterior.js` (dentro del local); `tests/sabotaje3d.test.js` comprueba su contrato.
+- `js/ui/interior3d/graficosLocal.js` (lógica pura), `particulas.js`, `reaccionesCliente.js`, `propinas.js`, `cocinaViva.js` y `celebracionLocal.js`, más `js/ui/fotoLocal.js` y
+  `js/ui/panelFotoLocal.js`: mejoras gráficas del interior (ver «Mejoras gráficas del local» y `docs/graficos-local.md`; `tests/graficosLocal.test.js`).
 - `js/ui/panelSabotajes.js` y `js/ui/textosSabotajes.js`: interfaz de los sabotajes (diálogo de sabotear, aviso y arreglo de la víctima;
   los textos puros, motivos de rechazo y novedades, comprobados en `tests/sabotajeUi.test.js`). La reseña falsa sale de la semilla
   en `js/ui/textosResenas.js` (`resenaFalsa`). `js/ui/panelVecinos.js` y `js/ui/textosVecinos.js`: el diálogo «Buen vecino» y sus textos
@@ -715,12 +769,16 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
   chat de calle (`chat.js`: mensajes y no leídos; la pestaña está en `js/ui/panelChat.js`).
 - `servidor/`: núcleo del servidor, en JavaScript puro: `sync.js` (crear, unirse, sincronizar, expulsar; rehace las acciones
   y rechaza las que no valen; también `enviarMensaje` y `listarMensajes` del chat), `textoMensaje.js` (reglas del
-  texto de un mensaje, compartidas con el navegador) y `almacenPostgres.js` (lo guarda en Postgres).
+  texto de un mensaje, compartidas con el navegador), `almacenPostgres.js` (lo guarda en Postgres) y los avisos con el juego
+  cerrado (`avisos.js`, `textoAviso.js` y `webPush.js`).
 - `supabase/`: `migrations/` (tablas, RLS y funciones; los cambios de base de datos van siempre en migraciones nuevas),
   `functions/sync/` (la función Edge, en Deno) y `pruebas/` (imitación de Supabase y comprobación de permisos).
 - `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, ciclo de servicio del interior en `servicio.js` y bucle principal).
-  - `calle3d/`: la calle en 3D (`disposicion.js`: dónde va cada local y hasta dónde se aleja la cámara; `vistaCalle3d.js`: edificios, cámara en raíl, peatones, coches, luz y efecto
-    maqueta) y sus texturas hechas por código (`texturasCalle.js`).
+  - `calle3d/`: la calle en 3D (`disposicion.js`: dónde va cada local y hasta dónde se aleja la cámara; `vistaCalle3d.js`: edificios, cámara en raíl, peatones, luz y efecto
+    maqueta) y sus texturas hechas por código (`texturasCalle.js`). Desde la 0.40.7, un módulo por cosa (ver [`docs/graficos.md`](docs/graficos.md)):
+    `climaCalle.js` y `climaReglas.js` (lluvia y nieve en el suelo), `decoracionTemporada.js` y `temporada.js`,
+    `particulasTemporada.js`, `vehiculos.js` y `trafico.js` (coches, bicis y reglas del paso de peatones), `animales.js`,
+    `camaraCine.js`, `presupuesto.js` (topes por calidad) y `geometriaPorColores.js`. La foto con marco está en `js/ui/fotoLocal.js`.
   - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su
     versión hecha por código (`modelos.js`), personajes con modelo y animaciones (`personajesModelo.js`) con los
     chibi de código de respaldo (`personajes.js`) y texturas (`texturas.js`: fotos de ambientCG con las generadas
@@ -731,6 +789,7 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
 - `css/estilo.css`: la interfaz de juego (HUD, barra de menús, ventanas, tarjetas de mejora y catálogo).
 - Claves del navegador: `la-calle:partida` (partida en solitario), `la-calle:calidad` (ajuste de gráficos),
   `la-calle:tutorial` (progreso del tutorial), `la-calle:sonido` (silencio y volúmenes),
+  `la-calle:avisos` (avisos: activados, tipos apagados, horario de silencio y cuándo salió el último de cada tipo),
   `la-calle:minijuegos` (minijuegos de ayuda: `si` o `no`), `la-calle:desarrollo` (partida de pruebas del modo desarrollador),
   `la-calle:dev-clave` (hash de su contraseña) y `la-calle:dev-intentos` (espera tras fallar), `la-calle:modo` (calle con amigos en la que juegas), `la-calle:calle:<id>` (copia de cada calle con los cambios
   aún sin enviar) y `la-calle:chat-leido:<id de calle>` (último mensaje del chat que viste). En `sessionStorage`, `la-calle:aviso-salida` (por qué has dejado una calle, para contártelo tras recargar). No se renombran.
@@ -764,7 +823,7 @@ El motor (`js/sim/`) es común y lo propio de cada tipo de negocio está en un *
   sea de la línea del local. El orden de las listas del restaurante no se toca: los bots gastan un número del
   generador aleatorio por cada id que miran.
 
-**Huella del motor.** `herramientas/huella-motor.mjs` juega 50 escenarios (con y sin vecinos, la carrera entera con
+**Huella del motor.** `herramientas/huella-motor.mjs` juega 53 escenarios (con y sin vecinos, la carrera entera con
 prestigio, todas las acciones, ausencias, servidor, migración, sabotajes, buen vecino, comercio y calle mixta…) y saca un hash de cada uno. Si coinciden con los de otra
 versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes de subir un cambio del motor:
 
@@ -772,7 +831,7 @@ versión, el restaurante da lo mismo bit a bit. Para comparar con `main` antes d
 mkdir -p /tmp/base && git archive origin/main js servidor herramientas package.json | tar -x -C /tmp/base
 node herramientas/huella-motor.mjs /tmp/base > /tmp/antes.txt
 node herramientas/huella-motor.mjs > /tmp/despues.txt
-diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código anterior, los `sabotajes-*`, los `vecinos-*`, los `comercio-*` y los `especiales-*` salen «no aplicable»)
+diff /tmp/antes.txt /tmp/despues.txt   # sin salida: idénticos (con un código anterior, los `sabotajes-*`, los `vecinos-*`, los `comercio-*` y los `especiales-*` y los `reto-*` salen «no aplicable»)
 ```
 
 ## Próximas fases

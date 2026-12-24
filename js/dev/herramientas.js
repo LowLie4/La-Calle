@@ -25,6 +25,8 @@ import { asegurarPrestigio } from '../sim/prestigio.js';
 import { asegurarOpiniones } from '../sim/resenas.js';
 import { asegurarEvento } from '../sim/eventos.js';
 import { progresoMisiones } from '../sim/misiones.js';
+import { empezarReto, olvidarEnRetos } from '../sim/retos.js';
+import { RETOS } from '../sim/datos/retos.js';
 import { minijuegosVacios } from '../sim/minijuegos.js';
 import { SABOTAJES } from '../sim/datos/sabotajes.js';
 import { DEFENSAS } from '../sim/datos/defensas.js';
@@ -223,7 +225,7 @@ export function irALocal(estado, { linea = LINEA_RESTAURANTE, categoria = 0, tod
   const nuevo = crearLocal(viejo.nombre, categoria, linea);
   nuevo.estilo = viejo.estilo;
   if (viejo.apariencia !== undefined) nuevo.apariencia = viejo.apariencia;
-  for (const k of ['prestigio', 'diaria', 'racha', 'historial', 'sabotajes', 'vecindad', 'especiales']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
+  for (const k of ['prestigio', 'diaria', 'racha', 'historial', 'sabotajes', 'vecindad', 'especiales', 'retos']) if (viejo[k] !== undefined) nuevo[k] = viejo[k];
   if (nuevo.diaria) convertirDiaria(nuevo.diaria, nuevo); // las que piden un plato que en la línea nueva no existe
   asegurarSabotajes(nuevo).activos = []; // las defensas y el sabotaje activo eran del local anterior
   nuevo.stats = statsIniciales(e.intervalo);
@@ -242,6 +244,7 @@ export function irALocal(estado, { linea = LINEA_RESTAURANTE, categoria = 0, tod
 export function fijarLocales(estado, total) {
   if (!Number.isInteger(total) || total <= estado.jugador || total > MAX_LOCALES) throw new Error(`La calle tiene de 1 a ${MAX_LOCALES} locales.`);
   const e = clon(estado);
+  for (let k = total; k < e.locales.length; k++) olvidarEnRetos(e, k);
   e.locales.length = Math.min(e.locales.length, total);
   e.registro = e.registro.filter((r) => r.local < total && (r.con === undefined || r.con < total));
   if (e.barrio.alianzas) e.barrio.alianzas = e.barrio.alianzas.filter((x) => x.a < total && x.b < total);
@@ -534,6 +537,56 @@ export function vecinoDePrueba(estado, { conCamara = false, conAlarma = false, c
   if (aliado) copia.barrio.alianzas = [{ a: indice, b: copia.jugador, desde: i, fin: null }];
   else if (propone) vecino.vecindad = { propuesta: { a: copia.jugador, intervalo: i }, propuso: i };
   return { estado: copia, indice };
+}
+
+/** Lo que se puede forzar con un reto de calle: empezarlo, dejarlo casi conseguido, conseguido o en la semana pasada. */
+export const SITUACIONES_RETO = ['empezar', 'casi', 'cumplido', 'fallido'];
+
+/**
+ * Pone en la partida de pruebas el reto `id` en esa situación (de SITUACIONES_RETO). Si no hay otra persona, añade una vecina de
+ * prueba (en una calle llena, en el sitio del último vecino). Conseguido y fallido los resuelve el motor en el intervalo siguiente.
+ */
+export function forzarReto(estado, id, situacion) {
+  if (!Object.hasOwn(RETOS, id) || !SITUACIONES_RETO.includes(situacion)) throw new Error('Ese reto no existe.');
+  let e = clon(estado);
+  if (!e.locales.some((l, k) => k !== e.jugador && !l.bot)) {
+    const { estado: conVecina, indice } = vecinoDePrueba(e);
+    const vecina = conVecina.locales[indice];
+    if (e.locales.length < MAX_LOCALES) e.locales.push(vecina);
+    else e.locales[e.locales.length - 1] = vecina;
+  }
+  e = quitarSoloRetos(e);
+  empezarReto(e, id, e.locales.map((_, k) => k).filter((k) => !e.locales[k].bot), e.intervalo);
+  const { actual } = e.barrio.retos;
+  let partes = 0;
+  for (const a of actual.aportes) partes += a.parte;
+  const lleva = { empezar: 0, casi: 0.98, cumplido: 1, fallido: 0.6 }[situacion];
+  actual.aportes.forEach((a, n) => {
+    // El primero pone algo más de su parte y el último algo menos, para que se vea quién va por delante.
+    const reparto = actual.aportes.length < 2 ? 1 : 1 + 0.2 * (1 - (2 * n) / (actual.aportes.length - 1));
+    a.suma = a.parte * lleva * reparto;
+  });
+  // El reparto de arriba no suma justo lo pedido si las partes son distintas: se ajusta en la del último.
+  const total = actual.aportes.reduce((s, a) => s + a.suma, 0);
+  const ultimo = actual.aportes.at(-1);
+  ultimo.suma = Math.max(0, ultimo.suma + actual.objetivo * lleva - total);
+  if (situacion === 'cumplido') ultimo.suma += 1; // que ningún decimal lo deje a las puertas
+  if (situacion === 'fallido') actual.semana -= 1;
+  return e;
+}
+
+function quitarSoloRetos(estado) {
+  const e = clon(estado);
+  delete e.barrio.retos;
+  return e;
+}
+
+/** Quita los retos y a la vecina de prueba de la partida de pruebas. */
+export function quitarRetos(estado) {
+  const e = quitarSoloRetos(estado);
+  const k = e.locales.findIndex((l, n) => n !== e.jugador && !l.bot && l.nombre === NOMBRE_VECINO_PRUEBA);
+  if (k === -1 || k !== e.locales.length - 1) return e; // si ya no es la última, se queda: quitarla movería a los demás de sitio
+  return fijarLocales(e, e.locales.length - 1);
 }
 
 /** Sabotaje activo del local del jugador en una línea, con lo que le queda en minutos reales. */

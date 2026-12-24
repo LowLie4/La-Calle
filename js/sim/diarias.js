@@ -81,11 +81,16 @@ export function referenciaIngresos(local, dia) {
   );
 }
 
+/** Los clientes que tiene el local en un día, como referencia: los de ayer, la mitad de su récord o el mínimo. */
+export function referenciaClientes(local, dia) {
+  return Math.max(statsDeAyer(local, dia)?.clientes ?? 0, (local.records?.mejorDiaClientes ?? 0) / 2, PISO_CLIENTES);
+}
+
 /** Genera las tres misiones del día `dia` para un local (no lo muta). */
 export function generarDiaria(local, semilla, indice, dia) {
   const prng = crearPrng(semillaDiaria(semilla, indice, dia));
   const ayer = statsDeAyer(local, dia);
-  const refClientes = Math.max(ayer?.clientes ?? 0, (local.records?.mejorDiaClientes ?? 0) / 2, PISO_CLIENTES);
+  const refClientes = referenciaClientes(local, dia);
   const refIngresos = referenciaIngresos(local, dia);
   const refValoracion = ayer ? ayer.sumaValoraciones / ayer.clientes : local.fama;
   const activos = datosNegocio(local).idsProductos.filter((id) => local.platos[id]?.desbloqueado && local.platos[id]?.activo);
@@ -173,10 +178,12 @@ export function extraRacha(dias) {
 /**
  * Suma lo de un intervalo a las misiones del día (lo llama la simulación con el resultado del local):
  * r = { clientes, ingresos, sumaValoraciones, platos: { id: raciones } }. Marca las que se cumplen y la racha.
+ * Devuelve cuántas se acaban de cumplir (las cuentan los retos de calle, retos.js).
  */
 export function anotarDiaria(local, r) {
   const d = local.diaria;
-  if (!d) return;
+  if (!d) return 0;
+  let nuevas = 0;
   const c = d.cuenta;
   c.clientes += r.clientes;
   c.ingresos += r.ingresos;
@@ -187,12 +194,14 @@ export function anotarDiaria(local, r) {
   for (const m of d.misiones) {
     if (m.hecha || !cumplida(d, m)) continue;
     m.hecha = true;
+    nuevas += 1;
     if (!local.racha) local.racha = { dias: 0, ultimoDia: null };
     if (local.racha.ultimoDia !== d.dia) {
       local.racha.dias = local.racha.ultimoDia === d.dia - 1 ? local.racha.dias + 1 : 1;
       local.racha.ultimoDia = d.dia;
     }
   }
+  return nuevas;
 }
 
 /**

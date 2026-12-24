@@ -12,7 +12,7 @@ const CAJA = { ancho: 34, alto: 11, z0: -1, z1: 12 }; // volumen con nieve alred
 const VIENTO = 0.35;
 
 const NADA = {
-  actualizar() {}, fijarActivo() {}, fijarCalidad() {}, forzar() {}, liberar() {},
+  actualizar() {}, fijarActivo() {}, fijarCalidad() {}, forzar() {}, liberar() {}, intensidad: () => 0,
   info: () => ({ temporada: false, activa: false, fase: 'despejado', intensidad: 0, copos: 0 }),
 };
 
@@ -33,12 +33,14 @@ function texturaCopo() {
 
 /**
  * escena: la escena de three.js. Opciones: calidad ('baja'|'media'|'alta'), activo (ajuste del jugador),
- * forzado (true: ignora la temporada y nieva fuerte, solo para probar). Devuelve { actualizar(evento, dt, centroX, noche),
+ * forzado (true: ignora la temporada y nieva fuerte, solo para probar; también se puede forzar después con forzar(true)). Devuelve { actualizar(evento, dt, centroX, noche),
  * fijarActivo(bool), fijarCalidad(c), forzar(true|false|null), info(), liberar() }.
  */
 export function crearNieve(escena, { calidad = 'media', activo = true, forzado = false, fecha = new Date() } = {}) {
-  if (!forzado && !enTemporadaNavidena(fecha)) return NADA;
   if (typeof document === 'undefined') return NADA;
+  // Fuera de temporada no se hace nada (ni el reloj de nevadas), salvo que se fuerce con `?nieve` o desde el modo desarrollador.
+  const enTemporada = enTemporadaNavidena(fecha);
+  let fuerza = Boolean(forzado); // true: nieva aunque no sea temporada (forzar(true)); forzar(false/null) lo quita
   const nevadas = crearNevadas();
   if (forzado) nevadas.forzar(true);
   let hay = Boolean(activo);
@@ -82,6 +84,10 @@ export function crearNieve(escena, { calidad = 'media', activo = true, forzado =
   /** lejania: 1 o más si la cámara está más lejos que en una calle de seis locales (factorLejania, disposicion.js). */
   function actualizar(evento, dt, cx, noche = 0, lejania = 1) {
     ancho = CAJA.ancho * lejania;
+    if (!enTemporada && !fuerza) { // fuera de temporada: nada que hacer
+      if (r || nivel > 0) { nivel = 0; fase = 'despejado'; liberar(); }
+      return;
+    }
     const ciclo = nevadas.avanzar(dt);
     fase = ciclo.fase;
     const objetivo = hay && evento !== 'lluvia' ? ciclo.intensidad : 0;
@@ -112,8 +118,10 @@ export function crearNieve(escena, { calidad = 'media', activo = true, forzado =
     actualizar,
     fijarActivo(v) { hay = Boolean(v); if (!hay) { nivel = 0; liberar(); } },
     fijarCalidad(c) { if (COPOS_POR_CALIDAD[c]) tope = COPOS_POR_CALIDAD[c]; },
-    forzar(v) { nevadas.forzar(v); },
-    info: () => ({ temporada: true, activa: hay, fase, intensidad: Number(nivel.toFixed(2)), copos: r ? Math.round(tope * nivel) : 0 }),
+    forzar(v) { fuerza = v === true; nevadas.forzar(v); },
+    info: () => ({ temporada: enTemporada || fuerza, activa: hay, fase, intensidad: Number(nivel.toFixed(2)), copos: r ? Math.round(tope * nivel) : 0 }),
+    /** Cuánto nieva ahora (0–1, suavizado): lo que usa el clima del suelo para acumular nieve. */
+    intensidad: () => nivel,
     liberar,
   };
 }

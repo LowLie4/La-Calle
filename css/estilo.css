@@ -200,6 +200,9 @@ body.tactil .insignia-prestigio { min-height: 2.75rem; }
 .boton-vista:hover { filter: brightness(1.08); }
 .boton-vista:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 2px 0 #5a2213; }
 .boton-vista kbd { background: rgba(255, 255, 255, 0.2); color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+.dialogo-foto { max-width: min(92vw, 40rem); }
+.dialogo-foto .foto-previa { display: block; width: 100%; height: auto; max-height: 60vh; object-fit: contain; margin: 0.6rem 0; border-radius: 10px; background: #f6ecd8; }
+.dialogo-foto .botones-dialogo .boton { min-height: 2.75rem; }
 .controles-3d {
   position: fixed; right: 0.9rem; bottom: max(0.9rem, env(safe-area-inset-bottom)); z-index: 25; display: flex; gap: 0.4rem;
 }
@@ -817,6 +820,21 @@ body.tactil.editando-plano .tutorial { display: none; }
   body.tactil.movil .estado-edicion .efecto-nivel { display: none; }
 }
 
+/* ---------- Avisos (Ajustes) ---------- */
+.avisos { margin: 0.4rem 0 1rem; }
+.avisos h3 { margin: 0 0 0.4rem; }
+.avisos .boton { min-height: 2.75rem; }
+.avisos .boton.principal { margin-top: 0.5rem; }
+.avisos fieldset { border: 2px solid var(--borde); border-radius: 12px; margin: 0.6rem 0; padding: 0.2rem 0.7rem 0.5rem; min-width: 0; }
+.avisos legend { font-size: 0.86rem; font-weight: 600; padding: 0 0.3rem; }
+.avisos .dev-check { cursor: pointer; }
+.avisos .dev-check small { display: block; color: var(--gris); font-size: 0.8rem; }
+.avisos-horas { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.92rem; }
+.avisos-horas input { font: inherit; min-height: 2.75rem; padding: 0.3rem 0.5rem; border-radius: 10px; border: 2px solid var(--borde); background: #fff; }
+.avisos-horas input:disabled { opacity: 0.5; }
+.avisos-botones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.avisos [hidden] { display: none; }
+
 /* ---------- Instalar la app (Ajustes) ---------- */
 .instalar { margin: 0.2rem 0 0.8rem; display: grid; gap: 0.4rem; }
 .instalar .nota { background: #f6ecd8; border-radius: 10px; padding: 0.5rem 0.7rem; }
@@ -1155,6 +1173,27 @@ body.modo-dev #tutorial { display: none !important; } /* la partida de pruebas n
 .regla-interruptor[aria-checked="true"] .interruptor-pista span { left: 1.35rem; }
 .regla-interruptor:disabled { opacity: 0.7; }
 .regla-calle + .regla-calle { margin-top: 0.5rem; }
+
+/* Pestaña Calle → Reto de la semana (js/ui/paneles.js, seccionReto; docs/retos-de-calle.md) */
+.reto-calle { display: flex; flex-direction: column; gap: 0.4rem; }
+.reto-calle .nota, .reto-calle p { margin: 0; }
+.reto-tarjeta { display: flex; flex-direction: column; gap: 0.4rem; background: linear-gradient(#fffaf0, #fff1dc); border: 2px solid #f0c98e; border-radius: 16px; padding: 0.6rem 0.7rem; }
+.reto-tarjeta.hecho { background: linear-gradient(#fbfdf3, #eef4da); border-color: #b9c78a; }
+.reto-tarjeta h3 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.reto-tarjeta .subseccion { margin: 0.2rem 0 0; }
+.reto-tarjeta .barra-nivel { max-width: none; }
+.reto-total { gap: 0.6rem; }
+.reto-total .barra-nivel { height: 0.9rem; }
+.reto-tarjeta.hecho .reto-total .barra-nivel span { background: linear-gradient(90deg, var(--oliva-claro), var(--oliva)); }
+.reto-cifras { font-variant-numeric: tabular-nums; }
+.reto-aportes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.reto-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.6rem; align-items: center; background: #fff; border: 2px solid var(--borde); border-radius: 12px; padding: 0.35rem 0.6rem; }
+.reto-fila.tuyo { border-color: var(--terracota); }
+.reto-quien { overflow-wrap: anywhere; }
+.reto-cantidad { font-weight: 600; font-variant-numeric: tabular-nums; }
+.reto-fila small { color: var(--gris); font-variant-numeric: tabular-nums; }
+.reto-calle p.reto-premio, .reto-calle p.reto-alma { padding: 0.45rem 0.7rem; border-radius: 12px; background: #fff3cf; border: 2px solid #ecd28a; font-weight: 600; }
+.etiqueta.alma-calle { background: linear-gradient(#ffe9a0, #f2b632); color: #4a2f04; }
 .regla-ceder { min-height: 2.75rem; align-self: flex-start; }
 .casilla-regla { display: grid; gap: 0.2rem; font-size: 0.92rem; }
 .casilla-regla input[type="checkbox"] { padding: 0; border: 0; width: 1.3rem; height: 1.3rem; accent-color: var(--terracota); vertical-align: middle; margin-right: 0.4rem; }
@@ -1361,3 +1400,8 @@ dialog.dialogo-paso { max-width: 38rem; position: relative; overflow: hidden; }
 .prestigio-reabrir .paso-espera { margin: 0.2rem 0; padding-left: 1.1rem; font-size: 0.92rem; }
 .prestigio-reabrir .prestigio-destino { margin: 0.3rem 0; }
 .icono-linea { display: inline-block; min-width: 1.2em; text-align: center; }
+
+/* ---------- Foto del local (0.40.5; js/ui/panelFotoLocal.js) ---------- */
+.dialogo-foto { max-width: min(92vw, 44rem); }
+.dialogo-foto .foto-previa { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 10px; background: #2a221d; margin: 0.5rem 0; }
+.dialogo-foto .botones-dialogo .boton { min-height: 2.75rem; }

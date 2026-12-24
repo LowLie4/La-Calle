@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { atender } from '../servidor/sync.js';
 import { crearAlmacenPostgres } from '../servidor/almacenPostgres.js';
+import { crearAvisador } from '../servidor/avisos.js';
+import { TIPOS_AVISO } from '../servidor/textoAviso.js';
 import { EPOCA_MS, MS_POR_INTERVALO } from '../js/sim/tiempo.js';
 
 const URL_BD = process.env.BD_PRUEBA;
@@ -156,6 +158,68 @@ test('chat de calle sobre Postgres: guardar, listar, límite de frecuencia y per
     await sql`delete from public.calles where id = ${c.calle.id}`;
     const [{ restan }] = await sql`select count(*)::int as restan from public.mensajes where calle_id = ${c.calle.id}`;
     assert.equal(restan, 0);
+  } finally {
+    await sql.end();
+  }
+});
+
+test('suscripciones a los avisos sobre Postgres: guardar, reservar sin carreras, enviar y borrar las muertas', { skip: !URL_BD && 'sin BD_PRUEBA' }, async () => {
+  const { default: postgres } = await import('postgres');
+  const sql = postgres(URL_BD, { max: 3, onnotice: () => {} });
+  try {
+    const [ana, beto] = [crypto.randomUUID(), crypto.randomUUID()];
+    await sql`insert into auth.users (id, email) values (${ana}, 'ana-avisos@prueba.test'), (${beto}, 'beto-avisos@prueba.test')`;
+    const almacen = crearAlmacenPostgres(sql);
+    const enviados = [];
+    const detras = [];
+    const fallos = [];
+    let codigo = 201;
+    const avisador = crearAvisador({
+      almacen, publica: 'PUBLICA', segundoPlano: (p) => detras.push(p), alFallar: (e) => fallos.push(e),
+      enviar: async (s, contenido) => { enviados.push({ a: s.usuario, endpoint: s.endpoint, ...JSON.parse(contenido) }); return codigo; },
+    });
+    const pedir = (usuario, peticion, t) => atender(almacen, usuario, peticion, t, 5, avisador);
+    const c = await pedir(ana, { op: 'crear', nombreCalle: 'Calle de los Avisos', nombreLocal: 'Casa Ana' }, T0);
+    await pedir(beto, { op: 'unirse', codigo: c.calle.codigo, nombreLocal: 'Bar Beto' }, T0);
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${beto}`;
+    const suscripcion = { endpoint, p256dh: 'B'.padEnd(87, 'A'), auth: 'C'.repeat(22) };
+    await pedir(beto, { op: 'guardarSuscripcion', suscripcion, zona: 'Europe/Madrid', silencio: { desde: 1380, hasta: 480 }, apagados: ['alianza'] }, T0);
+    const [s] = await almacen.suscripcionesDe([beto, ana]);
+    assert.deepEqual({ ...s, id: null }, { id: null, usuario: beto, ...suscripcion, zona: 'Europe/Madrid', silencio: { desde: 1380, hasta: 480 }, apagados: ['alianza'] });
+    // Repetirla la actualiza (también para quitar el silencio), sin crear otra.
+    await pedir(beto, { op: 'guardarSuscripcion', suscripcion, zona: 'UTC' }, T0 + 1000);
+    const suyas = await almacen.suscripcionesDe([beto]);
+    assert.deepEqual(suyas.map((x) => [x.id, x.zona, x.silencio, x.apagados]), [[s.id, 'UTC', null, []]]);
+    // Reservar es atómico: de varias a la vez, solo una.
+    const reservas = await Promise.all([1, 2, 3].map(() => almacen.reservarAviso(s.id, 'broma', T0, 1000)));
+    assert.equal(reservas.filter(Boolean).length, 1);
+    assert.equal(await almacen.reservarAviso(s.id, 'broma', T0 + 999, 1000), false);
+    assert.equal(await almacen.reservarAviso(s.id, 'broma', T0 + 1000, 1000), true);
+    // Un mensaje de Ana avisa a Beto, sin su texto.
+    await pedir(ana, { op: 'enviarMensaje', calle: c.calle.id, texto: 'secreto' }, T0 + 60000);
+    await Promise.all(detras);
+    assert.deepEqual(fallos, []);
+    assert.deepEqual(enviados.map((e) => [e.a, e.tipo, e.calle]), [[beto, 'chat', c.calle.id]]);
+    // Si el servicio de push dice que ya no existe, se borra.
+    codigo = 410;
+    await pedir(ana, { op: 'enviarMensaje', calle: c.calle.id, texto: 'otro' }, T0 + 60000 + TIPOS_AVISO.chat.espera);
+    await Promise.all(detras);
+    assert.deepEqual(await almacen.suscripcionesDe([beto]), []);
+    // El mismo navegador con otra cuenta: pasa a la última. Tope por persona y borrado de la propia.
+    const datos = { ...suscripcion, zona: 'UTC', apagados: [], silencio: null };
+    await almacen.guardarSuscripcion(beto, datos, T0, 10);
+    await almacen.guardarSuscripcion(ana, datos, T0 + 1, 10);
+    assert.deepEqual([(await almacen.suscripcionesDe([beto])).length, (await almacen.suscripcionesDe([ana])).length], [0, 1]);
+    for (let n = 0; n < 3; n++) await almacen.guardarSuscripcion(ana, { ...datos, endpoint: `${endpoint}-${n}` }, T0 + 2 + n, 2);
+    assert.deepEqual((await almacen.suscripcionesDe([ana])).map((x) => x.endpoint).sort(), [`${endpoint}-1`, `${endpoint}-2`]);
+    await almacen.borrarSuscripcion(beto, `${endpoint}-1`);
+    assert.equal((await almacen.suscripcionesDe([ana])).length, 2, 'nadie borra la de otro');
+    await almacen.borrarSuscripcion(ana, `${endpoint}-1`);
+    assert.equal((await almacen.suscripcionesDe([ana])).length, 1);
+    // La tabla no admite otros servidores, y borrar la cuenta borra lo suyo.
+    await assert.rejects(almacen.guardarSuscripcion(ana, { ...datos, endpoint: 'https://malo.test/x' }, T0, 10), { code: '23514' });
+    await sql`delete from auth.users where id = ${ana}`;
+    assert.deepEqual(await almacen.suscripcionesDe([ana]), []);
   } finally {
     await sql.end();
   }

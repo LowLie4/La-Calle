@@ -130,7 +130,8 @@ Quien crea la calle ocupa siempre el índice 0 (`crear` en `servidor/sync.js`) y
 anfitrión, sin columnas nuevas. **Desde la 0.32.1 puede ceder el puesto** a otro jugador (sección 17): quién lo es lo dice siempre
 `anfitrionDe(estado)` (`js/sim/anfitrion.js`), nunca `indice === 0`.
 
-- Acción `configurarCalle { sabotajes: true | false }`, solo para el anfitrión.
+- Acción `configurarCalle { sabotajes: true | false }`, solo para el anfitrión. (Los retos de calle tienen su propio interruptor y su
+  propia acción, `configurarRetos`: [`retos-de-calle.md`](retos-de-calle.md).)
 - Al **apagar**: inmediato, y se borran los sabotajes activos de todos. Para volver a **encender** hay que esperar 288 int., para
   que nadie lo use como escudo de quita y pon.
 - Se anuncia en las novedades: «El anfitrión permite los sabotajes en la calle» / «…ha acabado con las gamberradas».

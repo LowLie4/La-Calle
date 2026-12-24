@@ -37,7 +37,7 @@ import { textoResena, autorResena, estrellasTexto, resenaBreve } from './textosR
 import { crearVistaCalle, disposicionCalle } from './vistaCalle.js';
 import { crearVistaInterior, objetoEn, geometria } from './vistaInterior.js';
 import { zonasDelLocal } from '../sim/plano.js';
-import { redDisponible, modoPrueba } from '../red/config.js';
+import { redDisponible, modoPrueba, CLAVE_AVISOS_PUSH } from '../red/config.js';
 import { obtenerConexion, vuelveDeEntrar } from '../red/conexion.js';
 import { crearPartidaEnLinea, conPresencia } from '../red/enLinea.js';
 import { crearPanelExpulsion } from './panelExpulsion.js';
@@ -52,6 +52,8 @@ import { abrirPasoALinea, accionPrestigio, htmlEstilos, datosEstilos } from './p
 import { idLinea, textosDe, datosMejora, nombreFranja, categoriaConArticulo } from './negocio.js';
 import { crearDispositivo } from './dispositivo.js';
 import { crearInstalacion, registrarServiceWorker } from './instalacion.js';
+import { crearPanelAvisos } from './panelAvisos.js';
+import { destinoDeBusqueda } from '../avisos/logica.js';
 import { crearControlador } from './minijuegos/controlador.js';
 import { crearPanelSabotajes } from './panelSabotajes.js';
 import { crearPanelVecinos } from './panelVecinos.js';
@@ -61,8 +63,14 @@ import { crearPanelAnfitrion } from './panelAnfitrion.js';
 import { textoBoton, textoHecho, relacionCon } from './textosVecinos.js';
 import { visualDeLocal } from './sabotajeVisual.js';
 import { textoResultado, duracionReal } from './textosSabotajes.js';
+import { visualRetos } from './textosRetos.js';
 import { ESPERA_REGLA } from '../sim/datos/sabotajes.js';
 import { enTemporadaNavidena, leerNieve, guardarNieve } from './calle3d/nieve.js';
+import { leerDecoracion, guardarDecoracion } from './calle3d/temporada.js';
+import { leerVida, guardarVida } from './calle3d/presupuesto.js';
+import { leerPresentacion, guardarPresentacion } from './calle3d/camaraCine.js';
+import { CLAVE_EFECTOS, CLAVE_ZOOM_CELEBRACION, leerAjuste, guardarAjuste } from './interior3d/graficosLocal.js';
+import { crearPanelFotoLocal } from './panelFotoLocal.js';
 import { MINIJUEGOS_UI } from './minijuegos/index.js';
 import { recompensaMinijuego, motivoNoMinijuego } from '../sim/minijuegos.js';
 import { motivoNoSabotear, sabotajeActivo, sabotajesPermitidos } from '../sim/sabotajes.js';
@@ -107,6 +115,10 @@ const parametrosSinUnirse = () => location.search.slice(1).split('&').filter((x)
     history.replaceState(history.state, '', `${location.pathname}${resto ? `?${resto}` : ''}${location.hash}`);
   }
 }
+// ---------- Abierto desde un aviso (?aviso=PESTAÑA&calle=ID, lo pone public/sw.js) ----------
+const { destino: destinoAviso, busqueda: busquedaSinAviso } = destinoDeBusqueda(location.search);
+if (destinoAviso) history.replaceState(history.state, '', `${location.pathname}${busquedaSinAviso}${location.hash}`);
+
 function leerInvitacion() {
   if (!redDisponible) return null;
   try {
@@ -200,6 +212,7 @@ const hayWebGL = (() => {
 (hayWebGL ? import('./interior3d/vista3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
   try {
     vista3d = m.crearVista3D($('interior3d'), { base: import.meta.env?.BASE_URL ?? './', calidad,
+      efectos: leerAjuste(almacen, CLAVE_EFECTOS), zoomCelebracion: leerAjuste(almacen, CLAVE_ZOOM_CELEBRACION), // mejoras gráficas del local (0.40.5)
       alEvento: (t) => sonido.efecto(SONIDO_DE_EVENTO[t] ?? 'campanilla') });
   } catch (e) {
     console.info('Sin WebGL: el interior se verá en 2D.', e?.message ?? e);
@@ -210,7 +223,11 @@ const hayWebGL = (() => {
 let calle3d = null;
 (hayWebGL ? import('./calle3d/vistaCalle3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
   try {
-    calle3d = m.crearVistaCalle3D($('calle3d'), { base: import.meta.env?.BASE_URL ?? './', calidad });
+    calle3d = m.crearVistaCalle3D($('calle3d'), {
+      base: import.meta.env?.BASE_URL ?? './', calidad,
+      alSonido: (nombre) => sonido.efecto(nombre), // claxon lejano, ladridos y aleteo de palomas, con el volumen de los efectos
+      almacen, sesion: window.sessionStorage,
+    });
   } catch (e) {
     console.info('Sin WebGL: la calle se verá en 2D.', e?.message ?? e);
   }
@@ -230,6 +247,7 @@ let sabotajes = null; // diálogos y avisos de los sabotajes entre jugadores (js
 let anfitrion = null; // diálogo de ceder el anfitrión (js/ui/panelAnfitrion.js); se crea más abajo
 let vecinos = null; // diálogo y avisos de buen vecino (js/ui/panelVecinos.js); se crea más abajo
 let especiales = null; // clientes especiales: avisos, ficha fija y álbum (js/ui/panelEspeciales.js); se crea más abajo
+let avisos = null; // avisos del navegador (js/ui/panelAvisos.js); se crea más abajo
 let ultimoErrorAccion = null; // por qué rechazó la última acción el simulador (el diálogo de sabotear lo enseña dentro)
 const local = () => estado.locales[estado.jugador];
 
@@ -325,10 +343,12 @@ function revisarResenas(enDirecto) {
   }
 }
 
+let ultimaResenaSacada = null; // la reseña que acaba de dar `sacarResena` (null si no había ninguna): la vista 3D le pone cara al cliente
 /** Texto breve de la próxima reseña pendiente (lo pide la vista 3D cuando un cliente paga y se va). */
 function sacarResena() {
   while (colaResenas.length && colaResenas[0].hasta < Date.now()) colaResenas.shift();
   const c = colaResenas.shift();
+  ultimaResenaSacada = c ? c.r : null;
   return c ? resenaBreve(c.r, idLinea(local())) : null;
 }
 
@@ -426,7 +446,8 @@ function contarNovedades() {
   const nuevas = estado.registro.filter((r) => r.intervalo > ultimaNovedad);
   if (!nuevas.length) return;
   ultimaNovedad = nuevas[nuevas.length - 1].intervalo;
-  for (const r of nuevas.filter((x) => x.local !== estado.jugador).slice(-4)) registrar(`${iconoNovedad(r) || '🏪'} ${textoNovedad(estado, r)}`);
+  // En una calle con amigos, un reto conseguido lo cuenta ya su propio aviso (avisosDeRetos).
+  for (const r of nuevas.filter((x) => (x.tipo === 'reto' ? !enLinea || sesionDev.activa() : x.local !== estado.jugador)).slice(-4)) registrar(`${iconoNovedad(r) || '🏪'} ${textoNovedad(estado, r)}`);
 }
 
 function ponerAlDia(ahora) {
@@ -447,7 +468,8 @@ function ponerAlDia(ahora) {
     const r = avanzar(estado, objetivo);
     estado = r.estado;
     ultimoResumen = { clientes: r.resumen.clientes / r.resumen.intervalos, ingresos: r.resumen.ingresos,
-      porCliente: r.resumen.clientes > 0 ? r.resumen.ingresos / r.resumen.clientes : 0 };
+      porCliente: r.resumen.clientes > 0 ? r.resumen.ingresos / r.resumen.clientes : 0,
+      valoracion: r.resumen.clientes > 0 ? r.resumen.valoracionMedia : null }; // estrellas medias del tramo: la cara de quien paga
     if (vistaActual !== 'interior' && r.resumen.ingresos > 0) sonido.efecto('cobro'); // en el interior suena cada cobro de mesa
     const clientesPorLocal = clientesHoy(estado).map((d, k) => d.clientes - (d.dia === antes[k]?.dia ? antes[k].clientes : 0));
     clientesUltimos = clientesPorLocal.map((c) => c / r.resumen.intervalos);
@@ -509,7 +531,7 @@ const noConoce = (info, tipo) => Boolean(info?.accionesDesconocidas?.includes(ti
 /** Lo que la pestaña Calle y Local necesitan saber de la red para los sabotajes y para quitar gente (js/ui/paneles.js). */
 function opcionesSabotaje() {
   const info = enLinea?.info();
-  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinExpulsar: motivoSinExpulsar(info), sinEspeciales: noConoce(info, ACCION_ESTRENAR) };
+  return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinCeder: noConoce(info, 'cederAnfitrion'), sinReglaRetos: noConoce(info, 'configurarRetos'), retosConfirmados: Boolean(info?.retosConfirmados), sinExpulsar: motivoSinExpulsar(info), sinEspeciales: noConoce(info, ACCION_ESTRENAR) };
 }
 
 function renderPanel(forzar = false) {
@@ -674,6 +696,7 @@ function mensajeExito(accion, nuevo) {
       return op ? `🎨 ${T.aspecto.campos[accion.campo]}: ${op.nombre.toLowerCase()}.` : null;
     }
     case 'configurarCalle': return accion.sabotajes ? T.sabotaje.regla.hechoSi : T.sabotaje.regla.hechoNo;
+    case 'configurarRetos': return accion.activos ? T.retos.regla.hechoSi : T.retos.regla.hechoNo;
     case 'cederAnfitrion': return `👑 ${T.anfitrion.hecho(nuevo.locales[accion.objetivo]?.nombre ?? T.anfitrion.alguien)}`;
     case 'comprarDefensa': return `🛡️ Has comprado: ${DEFENSAS[accion.id]?.nombre.toLowerCase() ?? 'una defensa'}.`;
     case 'sabotear': {
@@ -697,7 +720,11 @@ const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto'
 const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'personalizar', 'comprarDefensa', 'arreglarSabotaje']);
 function sonidoDeAccion(tipo, accion = null) {
   if (tipo === 'arreglarSabotaje' && accion?.modo === 'minijuego') return; // arreglarlo jugando no cuesta nada: ya suena el «limpio» del minijuego
-  if (tipo === 'subirCategoria' || tipo === 'prestigiar') { sonido.efecto('categoria'); vista3d?.celebrar(); }
+  if (tipo === 'subirCategoria' || tipo === 'prestigiar') {
+    sonido.efecto('categoria');
+    vista3d?.celebrar({ nivel: true }); // con chispas y plano de cámara
+    if (vistaActual === 'calle') calle3d?.celebrar(); // plano de celebración: un acercamiento a tu local en la calle
+  }
   else if (tipo === 'mejorarPrestigio' || tipo === 'recomendar' || tipo === 'cederAnfitrion' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
@@ -790,6 +817,7 @@ $('contenido').addEventListener('click', (ev) => {
   else if (accion === 'reclamarDiaria') ejecutar({ tipo: 'reclamarDiaria', id });
   else if (accion === 'comprarDefensa') ejecutar({ tipo: 'comprarDefensa', id });
   else if (accion === 'reglaSabotajes') cambiarReglaSabotajes(b.dataset.valor === 'si');
+  else if (accion === 'reglaRetos') cambiarReglaRetos(b.dataset.valor === 'si');
   else if (accion === 'salirCalle') expulsion.salir();
   else if (accion === 'cederAnfitrion') anfitrion?.abrir();
   else if (accion === 'arreglarSabotaje') ejecutar({ tipo: 'arreglarSabotaje', uid: Number(b.dataset.uid), modo: 'pagar' });
@@ -801,6 +829,12 @@ $('contenido').addEventListener('click', (ev) => {
 function cambiarReglaSabotajes(activar) {
   if (!activar && !window.confirm(T.sabotaje.regla.confirmarApagar(duracionReal(ESPERA_REGLA)))) return;
   ejecutar({ tipo: 'configurarCalle', sabotajes: activar });
+}
+
+/** Interruptor de los retos de calle (js/sim/retos.js). Apagar pide confirmación: se pierde el reto a medias y tiene espera. */
+function cambiarReglaRetos(activar) {
+  if (!activar && !window.confirm(T.retos.regla.confirmarApagar(duracionReal(ESPERA_REGLA)))) return;
+  ejecutar({ tipo: 'configurarRetos', activos: activar });
 }
 
 // Subir de categoría: se pide confirmación con un diálogo del juego, porque se empieza de cero.
@@ -1030,6 +1064,8 @@ function actualizarEdicion() {
   $('interior3d').hidden = !en3d;
   $('calle3d').hidden = !calleEn3d;
   $('controles-3d').hidden = !(en3d || calleEn3d);
+  for (const b of $('controles-3d').querySelectorAll('[data-solo="calle"]')) b.hidden = !calleEn3d; // 🎬 solo en la calle
+  $('foto-local').hidden = !(en3d || calleEn3d); // la foto (📷) en cualquiera de las dos vistas 3D
   $('calidad').value = calidad;
   $('cambiar-vista').innerHTML = vistaActual === 'calle'
     ? '🚪 Entrar al local <kbd>E</kbd>' : '🏙️ Salir a la calle <kbd>E</kbd>';
@@ -1189,21 +1225,35 @@ for (const lienzo of [$('calle'), $('interior3d')]) {
   lienzo.addEventListener('click', alHacerClic);
 }
 
+// Foto del local (js/ui/fotoLocal.js y panelFotoLocal.js): el botón 📷 de los controles de cámara y la tecla C, solo dentro del local en 3D.
+const panelFoto = crearPanelFotoLocal({ avisar, sonido });
+function hacerFotoDelLocal() {
+  if (vistaActual === 'interior' && vista3d) panelFoto.abrir(vista3d, (visitando !== null ? estado.locales[visitando] : local())?.nombre || T.nombrePorDefecto);
+}
 $('controles-3d').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-camara]');
   if (!b) return;
   const orden = b.dataset.camara;
   const enInterior = vistaActual === 'interior';
+  if (orden === 'foto') { if (enInterior) hacerFotoDelLocal(); else hacerFotoCalle(); b.blur(); return; }
   if (orden === 'acercar' || orden === 'alejar') {
     // Mismos pasos que el zoom del teclado: en el interior el factor >1 acerca; en la calle, la distancia <1 acerca.
     if (enInterior) vista3d?.acercar(orden === 'acercar' ? 1.25 : 0.8);
     else calle3d?.acercar(orden === 'acercar' ? 0.8 : 1.25);
     return;
   }
+  if (orden === 'cine') { calle3d?.cinematica(); b.blur(); return; }
   const sentido = orden === 'izquierda' ? -1 : 1;
   if (enInterior) vista3d?.girar(sentido);
   else calle3d?.girar(sentido);
 });
+
+/** Foto de la calle (botón 📷, tecla V y modo desarrollador): el mismo diálogo que la del local (panelFotoLocal.js). */
+async function hacerFotoCalle() {
+  if (!calle3d || vistaActual !== 'calle') return false;
+  panelFoto.abrir(calle3d, local()?.nombre || T.nombrePorDefecto);
+  return true;
+}
 $('calidad').addEventListener('change', (ev) => {
   calidad = ev.target.value;
   try { almacen.setItem(CLAVE_CALIDAD, calidad); } catch { /* sin espacio: no pasa nada */ }
@@ -1244,7 +1294,7 @@ $('vol-efectos').addEventListener('input', (ev) => sonido.volumenEfectos(ev.targ
 $('vol-efectos').addEventListener('change', () => sonido.efecto('cobro')); // para oír cómo suena
 $('ver-creditos').addEventListener('click', () => $('creditos').showModal());
 $('cerrar-ventana').addEventListener('click', cerrarVentana);
-$('abrir-ajustes').addEventListener('click', () => { dev.actualizarAjustes(); $('ajustes').showModal(); });
+$('abrir-ajustes').addEventListener('click', () => { dev.actualizarAjustes(); avisos.actualizarAjustes(); $('ajustes').showModal(); });
 
 // ---------- Pantalla completa ----------
 function alternarPantallaCompleta() {
@@ -1270,10 +1320,13 @@ document.addEventListener('keydown', (ev) => {
   else if (tecla === 'c') especiales?.abrir(); // el álbum de clientes especiales
   else if (tecla === 'm' && !(vistaActual === 'interior' && seleccion !== null)) sonido.alternar(); // con un mueble elegido, M lo mueve
   else if (tecla === 'e') cambiarVista();
+  else if (tecla === 'c' && vistaActual === 'interior' && vista3d) hacerFotoDelLocal();
   else if (tecla === 'r' && vistaActual === 'interior') girar();
   else if (tecla === 'm' && vistaActual === 'interior') moverSeleccion();
   else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'interior' && vista3d) vista3d.girar(tecla === 'z' ? -1 : 1);
   else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'calle' && calle3d) calle3d.girar(tecla === 'z' ? -1 : 1);
+  else if (tecla === 'c' && vistaActual === 'calle' && calle3d) { if (!ev.repeat) calle3d.cinematica(); } // plano de cámara 🎬
+  else if (tecla === 'v' && vistaActual === 'calle' && calle3d) { if (!ev.repeat) hacerFotoCalle(); } // foto de la calle 📷
   else if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || tecla === 'a' || tecla === 'd') && vistaActual === 'calle' && calle3d) {
     ev.preventDefault();
     calle3d.desplazar(ev.key === 'ArrowLeft' || tecla === 'a' ? -1 : 1);
@@ -1296,8 +1349,12 @@ function guardarAhora() {
 }
 setInterval(guardarAhora, 10000);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) guardarAhora();
-  else {
+  if (document.hidden) {
+    guardarAhora();
+    chat?.establecerAbierto(false); // lo que llegue ahora queda sin leer
+    avisos?.alOcultar();
+  } else {
+    avisos?.alVolver();
     if (ponerAlDia(ahoraJuego())) renderPanel();
     if (enLinea) programarSync(300);
     if (chat) { renderPanel(); programarChat(300); }
@@ -1310,6 +1367,7 @@ document.addEventListener('visibilitychange', () => {
 // sincronizan enseguida.
 const SYNC_VISIBLE = 8000; // ms
 const SYNC_OCULTA = 60000;
+const SYNC_OCULTA_AVISO = 20000; // oculta, entre una sincronización y la que pide el aviso de un vecino
 const syncCada = () => (document.hidden ? SYNC_OCULTA : SYNC_VISIBLE);
 let temporizadorSync = 0;
 function programarSync(ms = 1500) {
@@ -1379,6 +1437,7 @@ async function sincronizarAhora() {
     }
     comprobarCambioDeDia(diaAntes);
     contarNovedades();
+    avisos?.revisar(estado);
     guardarAhora();
     renderPanel();
   }
@@ -1414,12 +1473,12 @@ if (enLinea) {
     llamar: (p) => conexionCalle.llamar(p),
     almacen,
     alCambiar: () => { if (ventanaAbierta && pestana === 'chat') panelChat.actualizar(); renderPanel(); },
-    alLlegar: () => sonido.efecto('mensaje'), // pitido suave de un mensaje de otro con el chat cerrado (si no estás en silencio)
+    alLlegar: (nuevos) => { sonido.efecto('mensaje'); avisos?.mensajes(nuevos.length); }, // pitido suave de un mensaje de otro con el chat cerrado (si no estás en silencio)
   });
 }
 /** Un vecino avisa de que hay mensajes nuevos: se pregunta enseguida (con un poco de azar). */
 function alMensajeDeVecino() {
-  if (!chat || document.hidden) return;
+  if (!chat || (document.hidden && !avisos?.activo())) return;
   programarChat(100 + Math.floor(Math.random() * 400));
 }
 
@@ -1427,8 +1486,10 @@ function alMensajeDeVecino() {
 let avisosRecibidos = 0;
 function alAvisoDeVecino() {
   avisosRecibidos += 1;
-  if (!enLinea || document.hidden) return; // oculta: ya se sincronizará al volver
-  programarSync(500 + Math.floor(Math.random() * 1000));
+  if (!enLinea || (document.hidden && !avisos?.activo())) return; // oculta: ya se sincronizará al volver
+  // Oculta y con los avisos activados también se mira, pero sin prisa: cada sincronización trae la calle entera.
+  const espera = document.hidden ? Math.max(0, (enLinea.info().ultimaSync ?? 0) + SYNC_OCULTA_AVISO - Date.now()) : 0;
+  programarSync(500 + espera + Math.floor(Math.random() * 1000));
 }
 
 function actualizarIndicadorRed(texto = null) {
@@ -1568,6 +1629,8 @@ $('contenido').addEventListener('click', (ev) => {
     });
   } else if (tipo === 'salir') {
     operacionAmigos(async (conexion) => {
+      // Antes de salir, porque hace falta la sesión; si el servidor no contesta, se sale igual.
+      await Promise.race([avisos.alSalirDeCuenta().catch(() => {}), new Promise((res) => setTimeout(res, 4000))]);
       await conexion.salir();
       amigos.sesion = null;
       amigos.calles = null;
@@ -1673,6 +1736,10 @@ function fotograma() {
       oscuridad: minuto < 7 * 60 || minuto > 21 * 60 ? 1 : 0,
       textoCobro: editable && ultimoResumen.porCliente > 0 ? (n) => `+${formatearMonedas(Math.round(ultimoResumen.porCliente * n))}` : null,
       resenaAlSalir: editable ? sacarResena : null,
+      datosResena: editable ? () => (ultimaResenaSacada ? { estrellas: ultimaResenaSacada.estrellas, causa: ultimaResenaSacada.causa } : null) : null, // la de arriba, en datos
+      // Lo real de un cobro para las reacciones y las propinas de la vista 3D (js/ui/interior3d/graficosLocal.js): céntimos por cliente,
+      // el multiplicador de propina del local y la valoración media del último tramo.
+      cobro: editable && ultimoResumen.porCliente > 0 ? { porCliente: ultimoResumen.porCliente, factor: stats.propina ?? 1, valoracion: ultimoResumen.valoracion ?? null } : null,
       bolita: editable ? minijuegos.bolitaVisible() : null, // minijuegos de ayuda: la burbuja sobre quien pide ayuda
       visual: visualDeLocal(estado, visto, estado.intervalo), // sabotaje y defensas del local que se ve (capa 3D aparte, fuera de la firma)
       especiales: especialesDentro(estado, estado.locales.indexOf(visto), horaCalle), // clientes especiales que están dentro
@@ -1685,6 +1752,7 @@ function fotograma() {
       elegido: localElegido,
       encima: localEncima,
       afluencia: curvaEnMinuto(Math.floor(minuto)) * Math.min(1, estado.barrio.fama / 3),
+      retos: visualRetos(estado), // reto de calle: guirnaldas del premio y estatua del «Alma de la calle»
       evento: estado.barrio.evento?.id ?? null, // evento de calle: lluvia, banderines, calor… (vistaCalle3d)
       especiales: especialesEnLaCalle(estado, horaCalle), // clientes especiales que van o vienen por la acera
       locales: estado.locales.map((x, k) => {
@@ -1738,7 +1806,7 @@ const contextoVecindario = {
   red: () => {
     const info = enLinea?.info();
     return { enLinea: Boolean(enLinea) && !sesionDev.activa(), servidorAntiguo: servidorSinSabotajes(info), sinVecinos: ['echarMano', 'recomendar', 'alianza'].some((tipo) => noConoce(info, tipo)),
-      sinCeder: noConoce(info, 'cederAnfitrion'), sinEspeciales: noConoce(info, ACCION_ESTRENAR), sinRed: Boolean(info?.ultimoError) };
+      sinCeder: noConoce(info, 'cederAnfitrion'), sinEspeciales: noConoce(info, ACCION_ESTRENAR), retosConfirmados: Boolean(info?.retosConfirmados), sinRed: Boolean(info?.ultimoError) };
   },
   clave: () => (sesionDev.activa() ? 'desarrollo' : enLinea ? calleGuardada.id : 'solo'),
   avisar,
@@ -1854,7 +1922,48 @@ const dev = crearDesarrollador({
     },
     probarPaso: ({ linea }) => abrirPasoALinea({ origen: local(), destino: { linea, categoria: 0 }, prueba: true }), // «Próxima apertura»: solo se ve, no cambia la partida
     probarAnfitrion: () => anfitrion.abrirPrueba(), // y el de ceder el anfitrión
+    // Gráficos de la calle en 3D (solo se ven allí): { temporada } | { clima } | { nieve } | { humedad } | { cine } | { foto }. Devuelve false si no hay calle en 3D.
+    vistaCalle: (op) => {
+      if (!calle3d) return false;
+      if (op.temporada !== undefined) calle3d.forzarTemporada(op.temporada);
+      if (op.clima !== undefined) calle3d.forzarClima(op.clima);
+      if (op.nieve !== undefined) calle3d.acumularNieve(op.nieve);
+      if (op.humedad !== undefined) calle3d.mojarSuelo(op.humedad);
+      if (op.cine || op.foto) {
+        if (vistaActual !== 'calle') cambiarVista('calle'); // desde el interior, a la calle
+        if (op.cine) setTimeout(() => calle3d.cinematica(), 200);
+        if (op.foto) setTimeout(hacerFotoCalle, 300);
+      }
+      return true;
+    },
   },
+});
+// Ajustes de la calle en 3D: decoración de temporada, vida en la calle y plano de presentación (claves la-calle:temporada, :vida-calle y :presentacion).
+for (const [id, leer, guardar, aplicar] of [
+  ['decoracion-ajuste', leerDecoracion, guardarDecoracion, (si) => calle3d?.fijarDecoracion(si)],
+  ['vida-ajuste', leerVida, guardarVida, (si) => calle3d?.fijarVida(si)],
+  ['presentacion-ajuste', leerPresentacion, guardarPresentacion, (si) => calle3d?.fijarPresentacion(si)],
+]) {
+  $(id).value = leer(almacen) ? 'si' : 'no';
+  $(id).addEventListener('change', (ev) => {
+    guardar(almacen, ev.target.value === 'si');
+    aplicar(ev.target.value === 'si');
+    ev.target.blur();
+  });
+}
+
+// Mejoras gráficas del local (0.40.5): efectos (reacciones, propinas, cocina viva, celebración) y el plano de cámara de la celebración.
+$('efectos-local-ajuste').value = leerAjuste(almacen, CLAVE_EFECTOS) ? 'si' : 'no';
+$('zoom-celebracion-ajuste').value = leerAjuste(almacen, CLAVE_ZOOM_CELEBRACION) ? 'si' : 'no';
+$('efectos-local-ajuste').addEventListener('change', (ev) => {
+  guardarAjuste(almacen, CLAVE_EFECTOS, ev.target.value === 'si');
+  vista3d?.fijarEfectos({ activado: ev.target.value === 'si' });
+  ev.target.blur();
+});
+$('zoom-celebracion-ajuste').addEventListener('change', (ev) => {
+  guardarAjuste(almacen, CLAVE_ZOOM_CELEBRACION, ev.target.value === 'si');
+  vista3d?.fijarEfectos({ zoom: ev.target.value === 'si' });
+  ev.target.blur();
 });
 $('minijuegos-ajuste').value = minijuegos.activado() ? 'si' : 'no';
 $('minijuegos-ajuste').addEventListener('change', (ev) => {
@@ -1882,7 +1991,31 @@ pintarControles();
 
 // ---------- App instalable y modo sin conexión ----------
 const instalacion = crearInstalacion({ bloque: $('instalar-bloque'), boton: $('instalar-app'), ayuda: $('instalar-ayuda'), avisar: (t) => avisar(t, 4000) });
-registrarServiceWorker({ avisar });
+const registroSw = registrarServiceWorker({ avisar });
+
+// ---------- Avisos del navegador (js/ui/panelAvisos.js; docs/avisos.md) ----------
+/** Lleva a lo que cuenta un aviso pulsado: abrir es una pestaña o 'arreglo' (la broma que tienes); calle, de cuál es (o null). */
+function abrirDesdeAviso({ abrir, calle }) {
+  if (sesionDev.activa()) return;
+  $('ajustes').close();
+  if (calle && calle !== (enLinea ? calleGuardada.id : null)) {
+    cambiarPestana('amigos');
+    avisar(T.avisos.otraCalle, 6000);
+  } else if (abrir === 'arreglo') {
+    if (!sabotajes.abrirArreglo()) cambiarPestana('calle'); // ya no está, o hay otro diálogo delante: que vea qué ha pasado
+  } else cambiarPestana(abrir);
+}
+avisos = crearPanelAvisos({
+  ventana: window, documento: document, almacen, contenedor: $('avisos-ajustes'), registro: registroSw,
+  clavePublica: redDisponible && !modoPrueba ? CLAVE_AVISOS_PUSH : '',
+  conexion: obtenerConexion,
+  leerEstado: () => estado,
+  ahora: ahoraJuego,
+  calle: () => (enLinea ? calleGuardada.id : null),
+  pruebas: () => sesionDev.activa(),
+  abrir: abrirDesdeAviso,
+});
+
 $('version').textContent = `La Calle v${VERSION}`;
 $('teclas-pestanas').textContent = String(Math.min(9, TECLAS_PESTANAS.length));
 $('ayuda-chat').hidden = !redDisponible;
@@ -1911,3 +2044,4 @@ requestAnimationFrame(fotograma);
 // Al volver de entrar con el enlace o con Google, o al llegar con un enlace de invitación: abrir la pestaña
 // Amigos (y que Supabase recoja la sesión). Con invitación, el código ya va puesto en «Unirte con un código».
 if (redDisponible && (vuelveDeEntrar() || leerInvitacion())) cambiarPestana('amigos');
+if (destinoAviso) abrirDesdeAviso(destinoAviso);

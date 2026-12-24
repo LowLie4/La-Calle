@@ -22,6 +22,7 @@
 //     escribió hace menos de esperaMs, y no se guarda nada; es una sola operación para que no haya carreras)
 //   listarMensajes(calleId, { desde, limite }) → [{ id, usuario, indice, nombre, texto, creado (ms) }]  (los `limite`
 //     últimos con id > desde, del más viejo al más nuevo)
+//   y las de las suscripciones de los avisos con el juego cerrado (servidor/avisos.js)
 import { crearEstado, statsIniciales, VERSION_ESTADO } from '../js/sim/estado.js';
 import { aplicarEnLocal, inversionBase } from '../js/sim/acciones.js';
 import { crearLocal } from '../js/sim/local.js';
@@ -32,6 +33,7 @@ import { MAX_LOCALES } from '../js/sim/datos/calle.js';
 import { anotar, crearBots, MAX_REGISTRO } from '../js/sim/bots.js';
 import { migrarEstado } from '../js/sim/migraciones.js';
 import { limpiarMensaje } from './textoMensaje.js';
+import { atenderAvisos, OPERACIONES_AVISOS, sucesosDeAcciones, suscripcionesEnMemoria } from './avisos.js';
 import { prestigioInicial } from '../js/sim/datos/prestigio.js';
 import { estrenarSabotajes, vistaParaVecino } from '../js/sim/sabotajes.js';
 import { convertirEnBot, ERROR_NO_ES_DE_LA_CALLE, esAnfitrion, sitioDejado } from '../js/sim/expulsion.js';
@@ -262,7 +264,7 @@ function abrirLocalSiHaceFalta(estado, indice, nombre) {
   return estado;
 }
 
-async function sincronizar(almacen, usuario, { calle, acciones = [], presente = true }, ahoraMs, nombreNuevo = null) {
+async function sincronizar(almacen, usuario, { calle, acciones = [], presente = true }, ahoraMs, nombreNuevo = null, avisador = null) {
   if (typeof calle !== 'string' || !calle) throw malaPeticion('Falta la calle.');
   const ahora = intervaloDesdeMs(ahoraMs);
   let lista = null;
@@ -287,6 +289,8 @@ async function sincronizar(almacen, usuario, { calle, acciones = [], presente = 
         ...r.rechazadas.map(({ n, motivo }) => ({ ...lista[n], aceptada: false, motivo })),
       ].map(({ intervalo, accion, aceptada, motivo }) => ({ intervalo, accion, aceptada, motivo }));
       if (registro.length) await almacen.registrarAcciones(calle, usuario, registro);
+      // Con todo guardado, se avisa a quien le afecte (no se espera ni puede fallar).
+      avisador?.lanzar(calle, usuario, sucesosDeAcciones(r.estado, m.indice, r.aceptadas.map((n) => lista[n].accion)), ahoraMs);
       return {
         ok: true, calle: { id: calle, indice: m.indice }, version: leido.version + 1, estado: vistaPara(r.estado, m.indice),
         rechazadas: r.rechazadas, noProcesadas: r.noProcesadas, pendiente: r.pendiente,
@@ -363,12 +367,13 @@ function vistaMensaje(f, indice, mio) {
   return { id: f.id, indice, nombre: f.nombre ?? null, texto: f.texto, creado: f.creado, mio };
 }
 
-async function enviarMensaje(almacen, usuario, { calle, texto }, ahoraMs) {
+async function enviarMensaje(almacen, usuario, { calle, texto }, ahoraMs, avisador) {
   const m = await miembroDe(almacen, usuario, calle);
   const limpio = limpiarMensaje(texto);
   if (!limpio.ok) throw malaPeticion(limpio.error);
   const guardado = await almacen.guardarMensaje(calle, usuario, limpio.texto, ahoraMs, ESPERA_MENSAJE_MS);
   if (!guardado) throw new ErrorServidor(429, 'Vas muy rápido, espera un momento.');
+  avisador?.lanzar(calle, usuario, [{ para: 'todos', tipo: 'chat', que: 'mensajes' }], ahoraMs);
   return {
     ok: true,
     mensaje: vistaMensaje({ id: guardado.id, nombre: guardado.nombre, texto: limpio.texto, creado: guardado.creado }, m.indice, true),
@@ -391,21 +396,24 @@ async function listarMensajes(almacen, usuario, { calle, desde, limite }) {
  *         | { op: 'sincronizar', calle, acciones: [{ intervalo, accion }], presente? } | { op: 'calles' }
  *         | { op: 'expulsar', calle, objetivo (índice del local; el propio: salir de la calle), nombre? }
  *         | { op: 'enviarMensaje', calle, texto } | { op: 'listarMensajes', calle, desde?, limite? }
+ *         | las de los avisos (OPERACIONES_AVISOS, servidor/avisos.js)
+ * avisador: quien manda los avisos con el juego cerrado (crearAvisador), o null si el servidor no los tiene activados.
  * Devuelve { ok: true, ... } o lanza ErrorServidor. crear, unirse y sincronizar devuelven también
  * miembros: [{ indice, nombre, ultimaConexion }] y horaServidor (ms), para saber quién está conectado; expulsar, lo mismo
  * que sincronizar (o { ok, calle, salida: true } si quien se va es uno mismo).
  * enviarMensaje devuelve { ok, mensaje } y listarMensajes { ok, mensajes: [{ id, indice, nombre, texto, creado, mio }] }.
  */
-export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), semilla = null) {
+export async function atender(almacen, usuario, peticion, ahoraMs = Date.now(), semilla = null, avisador = null) {
   if (!usuario) throw new ErrorServidor(401, 'Tienes que entrar con tu cuenta.');
   if (!peticion || typeof peticion !== 'object') throw malaPeticion('Petición vacía.');
+  if (OPERACIONES_AVISOS.includes(peticion.op)) return atenderAvisos(almacen, usuario, peticion, ahoraMs, avisador, malaPeticion);
   switch (peticion.op) {
     case 'crear': return crear(almacen, usuario, peticion, ahoraMs, semilla ?? crypto.getRandomValues(new Uint32Array(1))[0]);
     case 'unirse': return unirse(almacen, usuario, peticion, ahoraMs);
-    case 'sincronizar': return sincronizar(almacen, usuario, peticion, ahoraMs);
+    case 'sincronizar': return sincronizar(almacen, usuario, peticion, ahoraMs, null, avisador);
     case 'expulsar': return expulsar(almacen, usuario, peticion, ahoraMs);
     case 'calles': return { ok: true, calles: await almacen.callesDe(usuario) };
-    case 'enviarMensaje': return enviarMensaje(almacen, usuario, peticion, ahoraMs);
+    case 'enviarMensaje': return enviarMensaje(almacen, usuario, peticion, ahoraMs, avisador);
     case 'listarMensajes': return listarMensajes(almacen, usuario, peticion);
     default: throw malaPeticion('Operación desconocida.');
   }
@@ -418,6 +426,7 @@ export function crearAlmacenMemoria() {
   const calles = new Map();
   const copia = (x) => structuredClone(x);
   return {
+    ...suscripcionesEnMemoria(),
     calles,
     async crearCalle({ nombre, codigo, creadaPor, estado }) {
       for (const c of calles.values()) if (c.codigo === codigo) throw { duplicado: true };

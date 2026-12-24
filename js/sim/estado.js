@@ -24,6 +24,7 @@ import { estrenarSabotajes, reglaSabotajes } from './sabotajes.js';
 //     la versión: son opcionales y, si faltan, nadie ha hecho nada (docs/sabotaje.md, sección 15). Lo mismo el
 //     anfitrión cedido (anfitrion.js): estado.barrio.anfitrion y .cesion; si faltan, el anfitrión es el local 0. Y los clientes
 //     especiales (especiales.js): estado.barrio.especiales y local.especiales; si faltan, no viene ninguno.
+//     Y los retos de calle (retos.js): estado.barrio.retos y local.retos, solo en calles con dos personas o más.
 // 14: línea de comercio (solo en sus locales: local.existencias, local.reservas, local.reparto, stats.hoy.pedidas y
 //     .vendidas y records.mejorSurtido; negocios/comercio.js). Un restaurante no cambia.
 export const VERSION_ESTADO = 14;

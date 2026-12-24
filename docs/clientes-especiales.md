@@ -2,7 +2,7 @@
 
 Personajes con nombre, aspecto y manías que se dejan caer por la calle. Eligen un local, se quedan una hora de juego y se fijan en **tres cosas concretas**.
 Si las encuentran, dejan propina y una reseña de 5 estrellas; si no, una mala. Quien vuelve contento varias veces seguidas se hace **cliente fiel**.
-Hecho en la 0.40.2 sobre `main` 0.39.4 (estado v14, sin cambio de versión).
+Hecho en la 0.40.9 sobre `main` 0.39.4 (estado v14, sin cambio de versión).
 
 **Tiempo.** 1 intervalo = 5 minutos de juego = 6,25 s reales; 1 día = 288 intervalos = 30 min reales.
 

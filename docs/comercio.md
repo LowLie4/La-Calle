@@ -1347,3 +1347,13 @@ Versión 0.39.3. No es del comercio, pero las decisiones se apuntan aquí. Los n
 - **La cámara se aleja más solo en las calles de 7 y 8.** Las de 6 o menos se ven exactamente igual.
 - **La vista 2D no se amplía:** los locales de los vecinos salen más estrechos, sin más cambios.
 - **Herramienta de desarrollador** para poner la calle de pruebas a 1, 6, 7 u 8 locales: sin ella, ver los ocho edificios pediría ocho cuentas.
+
+## 18. Decisiones tomadas en los gráficos de la calle
+
+Versión 0.40.7. No es del comercio, pero las decisiones se apuntan aquí; el detalle (qué hay, topes por calidad y decisiones) está en
+[`graficos.md`](graficos.md).
+
+- **Todo es visual:** no se toca `js/sim` ni el servidor. Las temporadas salen de la fecha real del navegador (el juego no tiene calendario).
+- **Tres ajustes nuevos** (Decoración de temporada, Vida en la calle y Plano de presentación), todos Sí por defecto, con claves nuevas.
+- **En calidad baja** casi todo lo nuevo se apaga; el tope de bichos es por calle, no por local (con 8 locales no hay más).
+- **Teclas C (plano de cámara) y V (foto)**, libres hasta ahora. La foto sale con marco y se puede descargar o compartir.

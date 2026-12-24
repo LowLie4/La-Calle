@@ -15,8 +15,11 @@ import {
   textoResumenAvance, INTERVALOS_POR_HORA, listaEventos, forzarEvento, llenarClientes, filasEstadisticas,
   traerEspecial, despedirEspeciales,
   forzarSabotaje, quitarSabotaje, alternarDefensa, fijarMalaFama, borrarProteccion, textoSabotaje,
+  forzarReto, quitarRetos, SITUACIONES_RETO,
 } from '../dev/herramientas.js';
 import { SABOTAJES, IDS_SABOTAJES } from '../sim/datos/sabotajes.js';
+import { IDS_RETOS } from '../sim/datos/retos.js';
+import { datosReto } from './textosRetos.js';
 import { DEFENSAS, IDS_DEFENSAS } from '../sim/datos/defensas.js';
 import { defensaLista } from '../sim/sabotajes.js';
 import { exportarTexto, importarTexto } from '../dev/sandbox.js';
@@ -25,7 +28,7 @@ import { idNegocio } from '../sim/datos/negocios.js';
 
 const tx = T.desarrollador;
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eventos', 'sabotajes', 'clientes', 'guardado'];
+const SECCIONES = ['local', 'dinero', 'desbloquear', 'prestigio', 'tiempo', 'eventos', 'graficos', 'sabotajes', 'retos', 'clientes', 'guardado'];
 const REFRESCO_MS = 1000;
 
 /** Número escrito por una persona («1 000», «2,5»): NaN si no lo es. */
@@ -48,7 +51,7 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
   const cuerpo = $('dev-panel-contenido');
   const dialogoClaveEl = $('dev-clave');
   const abiertas = new Set(['local']); // secciones desplegadas (se recuerdan entre aperturas)
-  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false, especial: '' };
+  const vals = { linea: null, categoria: null, todo: false, exacto: '', cantidad: '1', unidad: 'horas', hora: '12:00', hoy: '', manana: '', texto: '', conCamara: false, vecinoCamara: false, vecinoAlarma: false, vecinoAliado: false, vecinoBroma: true, vecinoPropone: false, sinFrotar: false, temporadaCalle: 'auto', climaCalle: 'auto', reto: IDS_RETOS[0], especial: '' };
   let temporizador = 0;
   let ocupado = false;
 
@@ -229,6 +232,8 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     const ev = tx.eventos;
     const sa = tx.sabotajes;
     const g = tx.guardado;
+    const gr = tx.graficos;
+    const opcionesDe = (mapa, actual) => Object.entries(mapa).map(([k, t]) => `<option value="${k}"${k === actual ? ' selected' : ''}>${esc(t)}</option>`).join('');
     return [
       seccion('local', tx.secciones.local, `
         <label class="campo">${tx.local.linea}
@@ -283,6 +288,13 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <h4>${ev.minijuegos}</h4>
         <p class="nota">${ev.notaMinijuegos}</p>
         <div class="dev-filas">${IDS_MINIJUEGOS.map((id) => boton(`${MINIJUEGOS_UI[id].icono} ${esc(MINIJUEGOS_UI[id].titulo)}`, 'minijuego', id)).join('')}</div>`),
+      seccion('graficos', tx.secciones.graficos, `
+        <p class="nota">${gr.nota}</p>
+        <label class="campo">${gr.temporada}<select data-campo="temporadaCalle">${opcionesDe(gr.temporadas, vals.temporadaCalle)}</select></label>
+        <div class="dev-filas">${boton(gr.poner, 'temporadaCalle', '', 'principal')}</div>
+        <label class="campo">${gr.clima}<select data-campo="climaCalle">${opcionesDe(gr.climas, vals.climaCalle)}</select></label>
+        <div class="dev-filas">${boton(gr.poner, 'climaCalle', '', 'principal')}${boton(gr.nieveYa, 'nieveYa')}${boton(gr.sinNieve, 'sinNieve')}${boton(gr.sueloMojado, 'sueloMojado')}</div>
+        <div class="dev-filas">${boton(gr.cine, 'cineCalle')}${boton(gr.foto, 'fotoCalle')}</div>`),
       seccion('sabotajes', tx.secciones.sabotajes, `
         <p class="nota">${sa.nota}</p>
         <label class="dev-check"><input type="checkbox" data-campo="conCamara"${vals.conCamara ? ' checked' : ''}> ${sa.conCamara}</label>
@@ -310,6 +322,11 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
         <h4>${sa.anfitrionTitulo}</h4>
         <p class="nota">${sa.anfitrionNota}</p>
         <div class="dev-filas">${boton(sa.probarAnfitrion, 'probarAnfitrion', '', 'principal')}</div>`),
+      seccion('retos', tx.secciones.retos, `
+        <p class="nota">${tx.retos.nota}</p>
+        <label class="campo">${tx.retos.reto}<select data-campo="reto">${IDS_RETOS.map((id) => `<option value="${id}"${id === vals.reto ? ' selected' : ''}>${datosReto(id).icono} ${esc(datosReto(id).nombre)}</option>`).join('')}</select></label>
+        <div class="dev-filas">${SITUACIONES_RETO.map((s) => boton(tx.retos[s], 'reto', s)).join('')}</div>
+        <div class="dev-filas">${boton(tx.retos.quitar, 'quitarRetos')}</div>`),
       seccion('clientes', tx.secciones.clientes, `
         <div class="dev-filas">${boton(tx.clientes.llenar, 'llenarClientes', '', 'principal')}</div>
         <h4>${T.especiales.desarrollador.titulo}</h4>
@@ -533,6 +550,35 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
       ganchos.aplicar(nuevo);
       decir(tx.eventos.hechoHoy(nombreEvento(id)));
     },
+    // Gráficos de la calle en 3D (la vista lo hace en app.js con `ganchos.vistaCalle`): solo se ven en la vista de la calle.
+    temporadaCalle() {
+      if (!ganchos.vistaCalle?.({ temporada: vals.temporadaCalle })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoTemporada(tx.graficos.temporadas[vals.temporadaCalle] ?? vals.temporadaCalle));
+    },
+    climaCalle() {
+      if (!ganchos.vistaCalle?.({ clima: vals.climaCalle === 'auto' ? null : vals.climaCalle })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoClima(tx.graficos.climas[vals.climaCalle] ?? vals.climaCalle));
+    },
+    nieveYa() {
+      if (!ganchos.vistaCalle?.({ nieve: 1 })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoNieve);
+    },
+    sinNieve() {
+      if (!ganchos.vistaCalle?.({ nieve: 0 })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoSinNieve);
+    },
+    sueloMojado() {
+      if (!ganchos.vistaCalle?.({ humedad: 1 })) throw new Error(tx.graficos.sinCalle3d);
+      decir(tx.graficos.hechoSuelo);
+    },
+    cineCalle() {
+      cerrarPanel(); // se ve mejor sin el panel delante
+      if (!ganchos.vistaCalle?.({ cine: true })) { abrirPanel(); decir(tx.graficos.sinCalle3d, true); }
+    },
+    fotoCalle() {
+      cerrarPanel();
+      if (!ganchos.vistaCalle?.({ foto: true })) { abrirPanel(); decir(tx.graficos.sinCalle3d, true); }
+    },
     eventoManana() {
       const id = vals.manana === '' ? null : vals.manana;
       const { estado: nuevo, programado } = forzarEvento(estado(), { manana: id }, sesion.ajustes().programado);
@@ -562,6 +608,14 @@ export function crearDesarrollador({ $, sesion, gestor, reloj, minijuegos, ganch
     sinProteccion() {
       ganchos.aplicar(borrarProteccion(estado()));
       decir(tx.sabotajes.hechoProteccion);
+    },
+    reto(situacion) {
+      ganchos.aplicar(forzarReto(estado(), vals.reto, situacion));
+      decir(tx.retos.hecho[situacion](datosReto(vals.reto).nombre));
+    },
+    quitarRetos() {
+      ganchos.aplicar(quitarRetos(estado()), { reiniciar: true }); // puede que ya no esté el local que se miraba
+      decir(tx.retos.quitado);
     },
     defensa(id) {
       const nuevo = alternarDefensa(estado(), id);

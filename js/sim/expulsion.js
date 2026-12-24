@@ -14,6 +14,7 @@ import { NOMBRES_BOTS } from './datos/bots.js';
 import { olvidarEnSabotajes } from './sabotajes.js';
 import { olvidarEnVecindad } from './vecinos.js';
 import { olvidarEnEspeciales } from './especiales.js';
+import { olvidarEnRetos } from './retos.js';
 import { mezclarSemilla } from './prng.js';
 
 const SAL_EXPULSION = 0xad105; // distingue esta semilla de la de los vecinos con los que empezó la calle
@@ -56,6 +57,7 @@ export function convertirEnBot(estado, indice) {
   olvidarEnSabotajes(estado, indice, estado.intervalo);
   olvidarEnVecindad(estado, indice);
   olvidarEnEspeciales(estado, indice);
+  olvidarEnRetos(estado, indice);
   for (const r of estado.registro) {
     if (r.local === indice) r.nombre ??= nombre;
     if (r.con === indice) r.nombreCon ??= nombre;
