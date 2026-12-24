@@ -65,7 +65,13 @@ que esa termine y publica el build encima, y deja un aviso para que cambies la f
   paso del día a la noche. La cámara va en un raíl a lo largo de la acera: **←/→** (o **A/D**) o arrastrar la
   recorren, **Z/X** la giran un poco y la rueda (o **+/−**) acerca. Las fachadas cambian con tus mejoras (rótulo,
   toldo, guirnaldas, pizarra, terraza) y por el escaparate se ve a la gente comiendo. Clic en una fachada para ver
-  ese local en la pestaña **Calle**; doble clic en la tuya para entrar. Sin WebGL, la calle se ve en 2D.
+  ese local en la pestaña **Calle**; doble clic en la tuya para entrar. Sin WebGL, la calle se ve en 2D. Desde la
+  0.40.7 la calle tiene **más vida y más detalle** (todo es solo visual): lluvia con asfalto mojado, charcos y reflejos;
+  nieve que se acumula y se derrite; decoración de temporada (Navidad, primavera, verano, otoño y fiestas del barrio);
+  tres modelos de coche que paran en el paso de peatones, bicis, perros, palomas y un gato; un plano de presentación
+  al abrir la calle (🎬 o **C**) y una **foto con marco** (📷 o **V**) que se descarga o se comparte. Los tres ajustes
+  («Decoración de temporada», «Vida en la calle» y «Plano de presentación») están en ⚙️ Ajustes. Detalle y
+  presupuesto por calidad: [`docs/graficos.md`](docs/graficos.md).
 - **Entra al local** (tecla **E**) para verlo por dentro: un diorama en 3D con las paredes de delante recortadas.
   **Z** y **X** giran la cámara, la rueda (o **+/−**) acerca y arrastrando se desplaza. En **Ajustes** (⚙️) eliges calidad baja,
   media o alta (sombras, luces, cuántos clientes se dibujan y si los suelos y paredes usan las texturas de ambientCG). Sin WebGL, el interior se ve en 2D desde arriba. En la **Tienda** (con filtros: sala, cocina, terraza, decoración, obras, equipo, estilo y almacén) compras mesas (de 2, 4 y 6),
@@ -742,8 +748,11 @@ node herramientas/huella-motor.mjs   # hash de una batería de partidas, para de
 - `supabase/`: `migrations/` (tablas, RLS y funciones; los cambios de base de datos van siempre en migraciones nuevas),
   `functions/sync/` (la función Edge, en Deno) y `pruebas/` (imitación de Supabase y comprobación de permisos).
 - `js/ui/`: interfaz (paneles, vista 2D de la calle, planta 2D del interior de reserva, ciclo de servicio del interior en `servicio.js` y bucle principal).
-  - `calle3d/`: la calle en 3D (`disposicion.js`: dónde va cada local y hasta dónde se aleja la cámara; `vistaCalle3d.js`: edificios, cámara en raíl, peatones, coches, luz y efecto
-    maqueta) y sus texturas hechas por código (`texturasCalle.js`).
+  - `calle3d/`: la calle en 3D (`disposicion.js`: dónde va cada local y hasta dónde se aleja la cámara; `vistaCalle3d.js`: edificios, cámara en raíl, peatones, luz y efecto
+    maqueta) y sus texturas hechas por código (`texturasCalle.js`). Desde la 0.40.7, un módulo por cosa (ver [`docs/graficos.md`](docs/graficos.md)):
+    `climaCalle.js` y `climaReglas.js` (lluvia y nieve en el suelo), `decoracionTemporada.js` y `temporada.js`,
+    `particulasTemporada.js`, `vehiculos.js` y `trafico.js` (coches, bicis y reglas del paso de peatones), `animales.js`,
+    `camaraCine.js`, `presupuesto.js` (topes por calidad) y `geometriaPorColores.js`. La foto con marco está en `js/ui/fotoLocal.js`.
   - `interior3d/`: vista 3D del interior con three.js: escena, cámara y editor (`vista3d.js`), modelos con su
     versión hecha por código (`modelos.js`), personajes con modelo y animaciones (`personajesModelo.js`) con los
     chibi de código de respaldo (`personajes.js`) y texturas (`texturas.js`: fotos de ambientCG con las generadas

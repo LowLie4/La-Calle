@@ -21,6 +21,18 @@ import { crearAmbienteEvento } from './ambienteEvento.js';
 import { crearNieve } from './nieve3d.js';
 import { crearCapaSabotajes } from './capaSabotajes.js';
 import { leerNieve } from './nieve.js';
+import { crearClimaCalle } from './climaCalle.js';
+import { crearDecoracionTemporada } from './decoracionTemporada.js';
+import { crearParticulasTemporada } from './particulasTemporada.js';
+import { crearVehiculos } from './vehiculos.js';
+import { crearAnimales } from './animales.js';
+import { elegirTemporada, leerDecoracion, colorCopa } from './temporada.js';
+import { presupuestoCalle, leerVida } from './presupuesto.js';
+import { puedeCruzar, esperaAleatoria } from './trafico.js';
+import {
+  crearReproductor, planoPresentacion, planoCelebracion, limitarPose, leerPresentacion, presentacionVista, marcarPresentacionVista,
+} from './camaraCine.js';
+import { capturarFoto } from '../fotoLocal.js';
 import { opcionDe, MAPA_ICONOS_LOGO, MAPA_COLORES_LOGO } from '../../sim/datos/apariencia.js';
 
 const ALTO_PB = 2.0; // planta baja (el restaurante)
@@ -54,7 +66,6 @@ const ESTILOS = {
 const PAREDES_ALTAS = ['#e9d9bb', '#d8b59a', '#e4cfa8', '#cdb79a', '#eadfca', '#d9c2a2', '#e2c9b0', '#d6c3a8'];
 const PERSIANAS = ['#5a6b3a', '#2f5d8a', '#7a4a24', '#3f6e4e', '#8a5a3a'];
 const COLORES_TOLDO = [['#c0583a', '#f3ead8'], ['#3f6e4e', '#f3ead8'], ['#d9a23a', '#f3ead8'], ['#2f5d8a', '#f3ead8'], ['#8a2f5a', '#f6e6ee'], ['#1f1f1f', '#d9b25a']];
-const COLORES_COCHE = ['#c0583a', '#2f5d8a', '#e9e4da', '#3f6e4e', '#d9a23a', '#4a4a50'];
 const ROPA = ['#4a6fa5', '#c0583a', '#6b7a3a', '#8a5a9a', '#d9a23a', '#3a8a8a', '#7a4a24', '#a53a4a'];
 const PIEL = ['#f1c9a5', '#e0ac85', '#c68a62', '#8d5a3b', '#f5d6bd'];
 
@@ -110,9 +121,35 @@ function crearPeon(semilla) {
   return g;
 }
 
-/** Lanza un error si el navegador no puede crear un contexto WebGL. */
-export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {}) {
+/**
+ * Lanza un error si el navegador no puede crear un contexto WebGL.
+ * Opciones: base (ruta de los recursos), calidad, alSonido(nombre) (claxon, ladrido… con el volumen de efectos del juego),
+ * almacen (localStorage: ajustes «Decoración de temporada», «Vida en la calle» y «Plano de presentación»), sesion (sessionStorage:
+ * la presentación solo se enseña una vez por sesión).
+ */
+export function crearVistaCalle3D(canvas, { base = './', calidad = 'media', alSonido = () => {}, almacen = null, sesion = null } = {}) {
   const ajustes = () => CALIDADES_CALLE[calidad] ?? CALIDADES_CALLE.media;
+  const memoria = almacen ?? (() => { try { return window.localStorage; } catch { return null; } })();
+  const memoriaSesion = sesion ?? (() => { try { return window.sessionStorage; } catch { return null; } })();
+  // Ajustes de la calle en 3D: decoración de temporada, vida extra (bicis, animales, sonidos) y plano de presentación.
+  let decorar = leerDecoracion(memoria);
+  let vida = leerVida(memoria);
+  let presentacionActiva = leerPresentacion(memoria);
+  let temporadaForzada = 'auto'; // modo desarrollador: 'auto' | 'ninguna' | una de TEMPORADAS
+  let climaForzado = null; // modo desarrollador: null | 'lluvia' | 'nieve' | 'despejado'
+  // prefers-reduced-motion: sin cosas que caen, vuelan o se mueven de forma llamativa.
+  const consultaMovimiento = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let reducido = Boolean(consultaMovimiento?.matches);
+  const alCambiarMovimiento = (ev) => { reducido = ev.matches; };
+  consultaMovimiento?.addEventListener?.('change', alCambiarMovimiento);
+  // Presupuesto de lo nuevo según la calidad; con la vida extra apagada no hay bicis, animales ni sonidos.
+  let presActual = null;
+  function calcularPresupuesto() {
+    const b = presupuestoCalle(calidad);
+    presActual = vida ? b : { ...b, bici: false, perros: 0, palomas: 0, gato: false, sonidoAmbiente: false };
+  }
+  calcularPresupuesto();
+  const presupuesto = () => presActual;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -142,6 +179,16 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     forzado: typeof location !== 'undefined' && new URLSearchParams(location.search).has('nieve'),
   });
 
+  // Clima del suelo y los tejados (mojado, charcos, nieve acumulada), decoración de temporada, hojas, vehículos y animales.
+  const clima = crearClimaCalle({ presupuesto });
+  const decoracion = crearDecoracionTemporada({ presupuesto });
+  const particulas = crearParticulasTemporada(escena, { presupuesto });
+  const vehiculos = crearVehiculos({ escena, presupuesto, cochesMax: () => ajustes().coches, carriles: { acera: ACERA, calzada: CALZADA } });
+  const animales = crearAnimales({ escena, presupuesto, alSonido: (n) => { if (vida && presActual.sonidoAmbiente) alSonido(n); } });
+  let temporada = null; // la que se dibuja ahora (temporada.js)
+  let tFecha = -1e9; // cuándo se miró la fecha por última vez (ms)
+  let temporadaBase = null;
+
   // ---------- Cámara en raíl ----------
   const camara = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 160);
   const deseo = { x: 0, giro: 0.2, distancia: 25 };
@@ -151,8 +198,12 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   let centrado = false;
   const objetivo = new THREE.Vector3();
 
+  // Plano cinemático (camaraCine.js): mientras dura, manda sobre la cámara; cualquier tecla, clic o toque lo cancela.
+  const cine = crearReproductor();
+  let planoEnCurso = false;
+
   function colocarCamara(dt) {
-    const k = dt > 0 ? Math.min(1, dt * 8) : 1;
+    const k = planoEnCurso ? 0 : dt > 0 ? Math.min(1, dt * 8) : 1;
     actual.x += (deseo.x - actual.x) * k;
     actual.giro += (deseo.giro - actual.giro) * k;
     actual.distancia += (deseo.distancia - actual.distancia) * k;
@@ -269,6 +320,9 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   let nocturnos = []; // [{ material, intensidad, local }] cuya emisión depende de la noche (y, con `local`, del apagón de ese local)
   let ventanasEncendibles = []; // [{ malla, umbral }] ventanas de viviendas que se encienden de noche
   let estrella = null;
+  // Puntos de la calle donde se engancha lo nuevo (clima, decoración de temporada y animales); se rellenan al construir.
+  let anclas = { locales: [], techos: [], balcones: [], farolas: [], arboles: [], rotulos: [], superficies: [] };
+  let pasoDePeatones = null; // paso de peatones delante de tu local: { x, ancho, ocupada }
 
   cargarModelos(base).then((n) => { modelosListos = n > 0; firma = ''; });
   cargarPersonajes(base).then(() => { firma = ''; });
@@ -383,6 +437,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
         caja(0.17, 0.74, 0.04, persiana, x - 0.36, y, 0.03, { sombra: false });
         caja(0.17, 0.74, 0.04, persiana, x + 0.36, y, 0.03, { sombra: false });
         if (hash(semilla * 7 + f * 3 + c) < 0.7) { // balcón de forja
+          anclas.balcones.push({ x, y: y - 0.385 }); // la losa por arriba (nieve, regalos, flores y calabazas)
           caja(0.86, 0.05, 0.34, losa, x, y - 0.41, 0.17);
           plano(0.84, 0.32, forja, x, y - 0.24, 0.34);
           plano(0.32, 0.32, forja, x - 0.42, y - 0.24, 0.17, { rotY: Math.PI / 2 });
@@ -406,6 +461,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       grupo.add(d);
     }
     if (hash(semilla * 9) < 0.5) caja(0.03, 0.9, 0.03, mat({ color: '#444' }), x0 + ancho * 0.55, techo + 0.45, -0.8, { sombra: false });
+    anclas.techos.push({ x0, ancho, techo });
     return techo;
   }
 
@@ -635,6 +691,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const yRot = grande ? ALTO_PB - 0.34 : ALTO_PB - 0.29;
     const icono = ap.logo && ap.logo.icono !== 'ninguno' && Object.hasOwn(MAPA_ICONOS_LOGO, ap.logo.icono) ? MAPA_ICONOS_LOGO[ap.logo.icono] : null;
     caja(anchoRotulo + 0.08, altoRot + 0.06, 0.06, madera, x0 + w / 2, yRot, 0.03, { sombra: false });
+    anclas.rotulos.push({ x: x0 + w / 2, ancho: anchoRotulo });
     if (icono) {
       // Con logo, el rótulo cede su extremo izquierdo a un cuadrado con el icono sobre el color elegido.
       const colorLogo = Object.hasOwn(MAPA_COLORES_LOGO, ap.logo.color) ? MAPA_COLORES_LOGO[ap.logo.color].color : MAPA_COLORES_LOGO.base.color;
@@ -740,6 +797,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
 
     const numPisos = 1 + ((h.indice * 5 + 1) % 3 === 0 ? 0 : 1);
     const techo = pisos(x0, w, numPisos, PAREDES_ALTAS[h.indice % PAREDES_ALTAS.length], h.indice + 1);
+    anclas.locales.push({ indice: h.indice, x0, ancho: w, techo, xPuerta, mp, xVentana0, xVentana1, yVentana1, tieneToldo: n.toldo > 0 });
 
     // Caja invisible para saber qué local hay bajo el ratón.
     const g = new THREE.BoxGeometry(w, techo, FONDO + 1.2);
@@ -780,6 +838,7 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     caja(0.16, 0.22, 0.16, farol, x, 2.22, z - 0.36, { sombra: false });
     caja(0.22, 0.05, 0.22, hierro, x, 2.35, z - 0.36, { sombra: false });
     farolas.push(new THREE.Vector3(x, 2.1, z - 0.36));
+    anclas.farolas.push({ x, z, yTop: 2.375, zTop: z - 0.36 });
   }
 
   function construirArbol(x, z, semilla) {
@@ -789,9 +848,12 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     t.position.set(x, 0.55, z);
     t.castShadow = true;
     grupo.add(t);
-    const copa = new THREE.IcosahedronGeometry(0.62 + hash(semilla) * 0.2, 1);
+    const radio = 0.62 + hash(semilla) * 0.2;
+    const copa = new THREE.IcosahedronGeometry(radio, 1);
     desechables.push(copa);
-    const c = new THREE.Mesh(copa, mat({ color: ['#4f7a3a', '#5d8a41', '#3f6e3a'][semilla % 3], flatShading: true }));
+    // En otoño y primavera las copas cambian de color (temporada.js); si no, los verdes de siempre.
+    const c = new THREE.Mesh(copa, mat({ color: colorCopa(temporada, semilla) ?? ['#4f7a3a', '#5d8a41', '#3f6e3a'][semilla % 3], flatShading: true }));
+    anclas.arboles.push({ x, y: 1.45, z, radio, semilla });
     c.position.set(x, 1.45, z);
     c.castShadow = true;
     grupo.add(c);
@@ -805,6 +867,8 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     nocturnos = [];
     ventanasEncendibles = [];
     farolas = [];
+    anclas = { locales: [], techos: [], balcones: [], farolas: [], arboles: [], rotulos: [], superficies: [] };
+    pasoDePeatones = null;
     grupo = new THREE.Group();
     escena.add(grupo);
     estrella = null;
@@ -820,19 +884,23 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     // Suelo: acera, bordillo, calzada, acera de enfrente y lo que hay más allá.
     suelo(xa, ACERA + CALZADA + ACERA_ENFRENTE, largo, 30, mat({ color: '#6f8a5a' }), -0.02);
     suelo(xa, -FONDO - encuadre.trasera, largo, encuadre.trasera, mat({ color: '#9a8f80' }), -0.02);
-    suelo(xa, -0.02, largo, ACERA + 0.02, superficie('acera', largo, ACERA, texturaAcera(), largo / 2, ACERA / 2), 0.0);
+    const matAcera = superficie('acera', largo, ACERA, texturaAcera(), largo / 2, ACERA / 2);
+    const matAsfalto = superficie('asfalto', largo, CALZADA, texturaAsfalto(), largo / 3, CALZADA / 3);
+    const matEnfrente = superficie('acera', largo, ACERA_ENFRENTE, texturaAcera(), largo / 2, ACERA_ENFRENTE / 2);
+    anclas.superficies.push(matAcera, matAsfalto, matEnfrente); // se mojan con la lluvia (climaCalle.js)
+    suelo(xa, -0.02, largo, ACERA + 0.02, matAcera, 0.0);
     caja(largo, 0.08, 0.14, mat({ color: '#b8ad9a' }), xa + largo / 2, 0.04, ACERA - 0.07, { sombra: false });
-    suelo(xa, ACERA, largo, CALZADA, superficie('asfalto', largo, CALZADA, texturaAsfalto(), largo / 3, CALZADA / 3), -0.01);
+    suelo(xa, ACERA, largo, CALZADA, matAsfalto, -0.01);
     caja(largo, 0.08, 0.14, mat({ color: '#b8ad9a' }), xa + largo / 2, 0.04, ACERA + CALZADA + 0.07, { sombra: false });
-    suelo(xa, ACERA + CALZADA, largo, ACERA_ENFRENTE,
-      superficie('acera', largo, ACERA_ENFRENTE, texturaAcera(), largo / 2, ACERA_ENFRENTE / 2), 0.0);
+    suelo(xa, ACERA + CALZADA, largo, ACERA_ENFRENTE, matEnfrente, 0.0);
     // Línea discontinua y paso de cebra delante de tu local.
     const raya = mat({ color: '#f2efe6' });
     for (let x = xa + 1; x < xa + largo; x += 2.4) suelo(x, ACERA + CALZADA / 2 - 0.05, 1.2, 0.1, raya, 0.005);
     const tuyo = huecos.find((h) => h.indice === e.jugador);
     if (tuyo) {
-      const cebra = mat({ map: textura(texturaCebra(), 1, (CALZADA - 0.3) / 2), transparent: true, depthWrite: false });
-      suelo(tuyo.x0 + tuyo.ancho * 0.81 - 0.8, ACERA + 0.15, 1.6, CALZADA - 0.3, cebra, 0.006);
+      const matCebra = mat({ map: textura(texturaCebra(), 1, (CALZADA - 0.3) / 2), transparent: true, depthWrite: false });
+      suelo(tuyo.x0 + tuyo.ancho * 0.81 - 0.8, ACERA + 0.15, 1.6, CALZADA - 0.3, matCebra, 0.006);
+      pasoDePeatones = { x: tuyo.x0 + tuyo.ancho * 0.81, ancho: 1.6, ocupada: false };
     }
 
     edificios = huecos.map((h) => construirLocal(e.locales[h.indice], h));
@@ -874,6 +942,16 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
 
     // Sol: cubre la parte de la calle que se ve.
     ajustarSombras(factorLejania(actual.distancia));
+
+    // Lo nuevo de esta versión se engancha a los puntos que se han ido apuntando: clima, decoración y gato.
+    const registrar = (o) => desechables.push(o);
+    clima.construir(grupo, registrar, {
+      geom: { ACERA, CALZADA, ACERA_ENFRENTE }, xa, largo, superficies: anclas.superficies, techos: anclas.techos, balcones: anclas.balcones,
+      farolas: anclas.farolas, arboles: anclas.arboles, rotulos: anclas.rotulos,
+    });
+    decoracion.construir(grupo, registrar, temporada, anclas);
+    animales.colocarGato(anclas.locales);
+    vehiculos.reiniciar();
   }
 
   function ajustarSombras(lejania) {
@@ -894,32 +972,40 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     marcas[clave] = m;
   }
 
-  // ---------- Peatones, clientes y coches ----------
-  let peatones = []; // { p, x, z, v, destino, entrando }
+  // ---------- Peatones, clientes y vehículos ----------
+  // Peatón: { p, x, z, v, destino, entrando, limite, zona ('cerca' | 'lejos': a qué acera), cruce (cruzando por la cebra), intentoCruce, perro }.
+  let peatones = [];
   const pendientes = new Map(); // índice de local → clientes que van a entrar
   let popups = [];
-  let coches = [];
   let semillaPeaton = 1;
+  const perrosPaseando = []; // se reutiliza cada fotograma
+  const duenoTmp = { x: 0, z: 0, sentido: 1 };
+  const amenazasPalomas = [null, null]; // [peatones, vehículos]: de quién huyen las palomas
 
   /** Media anchura (en x) de lo que ve la cámara a la altura de la acera, más un margen. */
   function mediaVista() {
     return Math.tan((camara.fov * Math.PI) / 360) * actual.distancia * camara.aspect + 2;
   }
 
-  function nuevoPeaton(destino = null, dentroDeLaVista = false) {
+  const zonaNueva = () => (pasoDePeatones && presActual.cruces > 0 && Math.random() < 0.18 ? 'lejos' : 'cerca');
+
+  function nuevoPeaton(destino = null, dentroDeLaVista = false, zona = 'cerca') {
     const a = ajustes();
     const vista = mediaVista();
     const izquierda = Math.random() < 0.5;
     const x = dentroDeLaVista ? actual.x + (Math.random() * 2 - 1) * vista : actual.x + (izquierda ? -vista : vista);
     const p = gente('cliente', semillaPeaton++);
-    const z = 0.55 + Math.random() * (ACERA - 1.0);
+    const z = zona === 'lejos' ? ACERA + CALZADA + 0.4 + Math.random() * (ACERA_ENFRENTE - 0.8) : 0.55 + Math.random() * (ACERA - 1.0);
     p.position.set(x, 0, z);
     grupo.add(p);
     const v = (izquierda ? 1 : -1) * (0.9 + Math.random() * 0.45);
     p.rotation.y = v > 0 ? Math.PI / 2 : -Math.PI / 2;
-    const pe = { p, x, z, v, destino, entrando: 0, limite: vista + 3 };
-    if (peatones.length < a.peatones + 12) peatones.push(pe);
-    else grupo.remove(p);
+    const pe = { p, x, z, v, destino, entrando: 0, limite: vista + 3, zona, cruce: null, intentoCruce: false, perro: null };
+    if (peatones.length < a.peatones + 12) {
+      peatones.push(pe);
+      // Algunos paseantes llevan un perro (si la calidad y el ajuste «Vida en la calle» lo permiten).
+      if (destino === null && zona === 'cerca' && Math.random() < 0.12) pe.perro = animales.nuevoPerro({ x, z, sentido: v > 0 ? 1 : -1 }, semillaPeaton);
+    } else grupo.remove(p);
     return pe;
   }
 
@@ -927,20 +1013,34 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const a = ajustes();
     const objetivoN = Math.round(3 + (a.peatones - 3) * afluencia);
     const paseando = peatones.filter((x) => x.destino === null).length;
-    if (!peatones.length && objetivoN > 0) for (let i = 0; i < objetivoN; i++) nuevoPeaton(null, true); // la acera ya tiene gente
-    else if (paseando < objetivoN && Math.random() < dt * 2.5) nuevoPeaton();
+    if (!peatones.length && objetivoN > 0) for (let i = 0; i < objetivoN; i++) nuevoPeaton(null, true, zonaNueva()); // la acera ya tiene gente
+    else if (paseando < objetivoN && Math.random() < dt * 2.5) nuevoPeaton(null, false, zonaNueva());
     for (const [indice, n] of pendientes) {
       if (n < 1) continue;
       const ed = edificios.find((x) => x.indice === indice);
       if (!ed) { pendientes.delete(indice); continue; }
       pendientes.set(indice, n - 1);
-      const libre = peatones.find((x) => x.destino === null && Math.abs(x.x - ed.puerta) < 8 && Math.sign(ed.puerta - x.x) === Math.sign(x.v));
+      const libre = peatones.find((x) => x.destino === null && !x.cruce && !x.perro && x.zona === 'cerca' && Math.abs(x.x - ed.puerta) < 8 && Math.sign(ed.puerta - x.x) === Math.sign(x.v));
       if (libre) libre.destino = ed.puerta;
       else nuevoPeaton(ed.puerta);
     }
+    let cruzando = 0;
+    for (const pe of peatones) if (pe.cruce) cruzando++;
+    const vehs = vehiculos.lista();
     for (const pe of peatones) {
       const { p } = pe;
-      if (pe.destino !== null) {
+      if (pe.cruce) {
+        // Cruzando por el paso de cebra, de una acera a la otra.
+        const c = pe.cruce;
+        pe.z += c.dir * 1.15 * dt;
+        if ((c.dir > 0 && pe.z >= c.zFin) || (c.dir < 0 && pe.z <= c.zFin)) {
+          pe.z = c.zFin;
+          pe.zona = c.dir > 0 ? 'lejos' : 'cerca';
+          pe.cruce = null;
+          cruzando--;
+        }
+        p.rotation.y = pe.cruce ? (c.dir > 0 ? 0 : Math.PI) : pe.v > 0 ? Math.PI / 2 : -Math.PI / 2;
+      } else if (pe.destino !== null) {
         const dx = pe.destino - pe.x, dz = 0.3 - pe.z;
         const d = Math.hypot(dx, dz);
         if (d < 0.12) {
@@ -953,14 +1053,34 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
         }
       } else {
         pe.x += pe.v * dt;
+        // Al pasar por la cebra, a veces decide cruzar (si no viene nadie y no lleva perro).
+        if (pasoDePeatones && presActual.cruces > cruzando && !pe.intentoCruce && !pe.perro && Math.abs(pe.x - pasoDePeatones.x) < 0.3) {
+          pe.intentoCruce = true;
+          if (Math.random() < 0.2 && puedeCruzar(pasoDePeatones, vehs)) {
+            const dir = pe.zona === 'cerca' ? 1 : -1;
+            pe.cruce = { dir, zFin: dir > 0 ? ACERA + CALZADA + 0.45 + Math.random() * 0.8 : 0.6 + Math.random() * (ACERA - 1.2) };
+            pe.x = pasoDePeatones.x + (Math.random() - 0.5) * 0.9;
+            cruzando++;
+          }
+        }
       }
       p.position.set(pe.x, 0, pe.z);
       if (p.userData.peon) p.userData.cuerpo.position.y = Math.abs(Math.sin((t + p.userData.fase) * 9)) * 0.03;
       else animarAndar(p, t);
     }
-    const fuera = (pe) => pe.entrando >= 1 || Math.abs(pe.x - actual.x) > mediaVista() + 5;
-    for (const pe of peatones) if (fuera(pe)) grupo.remove(pe.p);
+    if (pasoDePeatones) pasoDePeatones.ocupada = cruzando > 0;
+    const vista = mediaVista();
+    const fuera = (pe) => pe.entrando >= 1 || Math.abs(pe.x - actual.x) > vista + 5;
+    for (const pe of peatones) if (fuera(pe)) { grupo.remove(pe.p); animales.quitarPerro(pe.perro); pe.perro = null; }
     peatones = peatones.filter((pe) => !fuera(pe));
+    // Los perros van tras su dueño.
+    perrosPaseando.length = 0;
+    for (const pe of peatones) {
+      if (!pe.perro) continue;
+      duenoTmp.x = pe.x; duenoTmp.z = pe.z; duenoTmp.sentido = pe.v > 0 ? 1 : -1;
+      animales.moverPerro(pe.perro, duenoTmp, dt, t);
+      perrosPaseando.push(pe.perro);
+    }
 
     for (const pu of popups) {
       pu.vida -= dt;
@@ -973,53 +1093,6 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       pu.sprite.material.dispose();
     }
     popups = popups.filter((x) => x.vida > 0);
-  }
-
-  function crearCoche(semilla) {
-    const g = new THREE.Group();
-    const color = COLORES_COCHE[semilla % COLORES_COCHE.length];
-    const pintura = mat({ color, roughness: 0.35, metalness: 0.3 });
-    const cristal = mat({ color: '#2d3a48', roughness: 0.2 });
-    caja(1.5, 0.32, 0.72, pintura, 0, 0.3, 0, { padre: g });
-    caja(0.8, 0.26, 0.64, cristal, -0.1, 0.58, 0, { padre: g });
-    caja(0.74, 0.04, 0.6, pintura, -0.1, 0.72, 0, { padre: g });
-    const rueda = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 12);
-    desechables.push(rueda);
-    const goma = mat({ color: '#1d1d1d' });
-    for (const [x, z] of [[-0.48, 0.36], [0.48, 0.36], [-0.48, -0.36], [0.48, -0.36]]) {
-      const r = new THREE.Mesh(rueda, goma);
-      r.rotation.x = Math.PI / 2;
-      r.position.set(x, 0.15, z);
-      g.add(r);
-    }
-    const faro = nocturno(mat({ color: '#fff6d8', emissive: '#fff1c0' }), 3);
-    caja(0.04, 0.08, 0.16, faro, 0.76, 0.34, 0.22, { padre: g, sombra: false });
-    caja(0.04, 0.08, 0.16, faro, 0.76, 0.34, -0.22, { padre: g, sombra: false });
-    caja(0.04, 0.08, 0.14, mat({ color: '#a0201a', emissive: '#a0201a', emissiveIntensity: 0.6 }), -0.76, 0.34, 0.24, { padre: g, sombra: false });
-    caja(0.04, 0.08, 0.14, mat({ color: '#a0201a', emissive: '#a0201a', emissiveIntensity: 0.6 }), -0.76, 0.34, -0.24, { padre: g, sombra: false });
-    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    grupo.add(g);
-    return g;
-  }
-
-  function actualizarCoches(dt, afluencia) {
-    const a = ajustes();
-    const objetivoN = Math.max(1, Math.round(a.coches * (0.3 + 0.7 * afluencia)));
-    if (coches.length < objetivoN && Math.random() < dt * 0.4) {
-      const sentido = Math.random() < 0.5 ? 1 : -1;
-      const g = crearCoche(Math.floor(Math.random() * 1000));
-      const x = actual.x - sentido * (mediaVista() + 3);
-      const z = sentido > 0 ? ACERA + 1.05 : ACERA + CALZADA - 1.05;
-      g.rotation.y = sentido > 0 ? 0 : Math.PI;
-      coches.push({ g, x, z, v: sentido * (2.6 + Math.random() * 1.2) });
-    }
-    for (const c of coches) {
-      c.x += c.v * dt;
-      c.g.position.set(c.x, 0, c.z);
-    }
-    const fuera = (c) => Math.abs(c.x - actual.x) > mediaVista() + 6;
-    for (const c of coches) if (fuera(c)) grupo.remove(c.g);
-    coches = coches.filter((c) => !fuera(c));
   }
 
   // ---------- Ratón: arrastrar recorre la calle; la rueda acerca ----------
@@ -1082,10 +1155,50 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   let ultimo = 0;
   let escenaActual = null;
   const raycaster = new THREE.Raycaster();
+  const vecTmp = new THREE.Vector3();
+  let proximoClaxon = esperaAleatoria(Math.random, 40, 120);
+
+  /** Calcula qué temporada toca ahora (la fecha, el ajuste del jugador y lo que fuerce el modo desarrollador). */
+  function recalcularTemporada() {
+    temporada = elegirTemporada({ fecha: new Date(), forzada: temporadaForzada, activa: decorar });
+  }
+  recalcularTemporada();
+
+  // ---------- Plano cinemático ----------
+  let presentacionComprobada = false;
+  const poseActual = () => ({ x: deseo.x, giro: deseo.giro, distancia: deseo.distancia });
+
+  /** Al abrir la calle por primera vez en la sesión (y si el ajuste lo permite): el barrido de presentación. */
+  function comprobarPresentacion() {
+    if (presentacionComprobada || !edificios.length) return;
+    presentacionComprobada = true;
+    if (!presentacionActiva || reducido || presentacionVista(memoriaSesion)) return;
+    marcarPresentacionVista(memoriaSesion);
+    cine.iniciar(planoPresentacion(poseActual(), { distMax }));
+  }
+
+  function avanzarPlano(dt) {
+    if (!cine.activo()) { planoEnCurso = false; return; }
+    const r = cine.avanzar(dt);
+    const pose = limitarPose(r.pose, { raiL, giroMax: GIRO_MAX, distMin: DIST_MIN, distMax });
+    actual.x = pose.x; actual.giro = pose.giro; actual.distancia = pose.distancia;
+    planoEnCurso = !r.terminado;
+  }
+
+  // Cualquier tecla, clic, toque o rueda cancela el plano (la cámara vuelve sola al encuadre de siempre).
+  const cancelarPlano = (ev) => {
+    if (!cine.activo() || ev?.repeat) return;
+    cine.cancelar();
+    planoEnCurso = false;
+  };
+  window.addEventListener('keydown', cancelarPlano, true);
+  window.addEventListener('pointerdown', cancelarPlano, true);
+  window.addEventListener('touchstart', cancelarPlano, { capture: true, passive: true });
+  window.addEventListener('wheel', cancelarPlano, { capture: true, passive: true });
 
   function firmaDe(e) {
     const a = ajustes();
-    return [calidad, e.jugador, modelosListos, a.modelos && personajesListos(), texturasPBRListas(),
+    return [calidad, temporada, vida, e.jugador, modelosListos, a.modelos && personajesListos(), texturasPBRListas(),
       ...e.locales.map((l) => [l.nombre, l.estilo, JSON.stringify(l.apariencia ?? null), l.niveles.rotulo, l.niveles.toldo, l.niveles.escaparate, l.niveles.luces,
         l.categoria ?? 0, l.niveles.manteles > 0, l.mesas, l.terrazaMesas, l.linea ?? 'r', l.niveles.carritos ?? 0].join(','))].join('|');
   }
@@ -1139,25 +1252,38 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     const t = ahoraMs / 1000;
     renderer.info.reset();
     ajustarTamano();
+    if (ahoraMs - tFecha > 30000) { tFecha = ahoraMs; recalcularTemporada(); } // la fecha se mira de vez en cuando
     const f = firmaDe(e);
     if (f !== firma) {
-      for (const pe of peatones) grupo.remove(pe.p);
+      for (const pe of peatones) { grupo.remove(pe.p); animales.quitarPerro(pe.perro); }
       peatones = [];
-      coches = [];
       construir(e);
       firma = f;
     }
+    comprobarPresentacion();
+    avanzarPlano(dt);
     colocarCamara(dt);
     const lejania = factorLejania(actual.distancia);
     escena.fog.near = NIEBLA[0] * lejania;
     escena.fog.far = NIEBLA[1] * lejania;
     const noche = iluminar(e.minuto);
-    ambiente.actualizar(e.evento ?? null, dt, actual.x, { hemi, sol, renderer, noche, lejania });
-    nieve.actualizar(e.evento ?? null, dt, actual.x, noche, lejania);
+    // El tiempo que se ve: el evento de calle del día (o lo que fuerce el modo desarrollador) y, en las fiestas del barrio, los banderines.
+    let evento = e.evento ?? null;
+    if (climaForzado === 'lluvia') evento = 'lluvia';
+    else if ((climaForzado === 'nieve' || climaForzado === 'despejado') && evento === 'lluvia') evento = null;
+    if (!evento && temporada === 'fiestas') evento = 'fiesta';
+    ambiente.actualizar(evento, dt, actual.x, { hemi, sol, renderer, noche, lejania });
+    nieve.actualizar(evento, dt, actual.x, noche, lejania);
+    const tiempo = clima.actualizar(dt, {
+      lluvia: evento === 'lluvia', nevando: nieve.intensidad(), calor: evento === 'calor', noche, cx: actual.x, lejania, reducido, cielo: escena.background,
+    });
+    decoracion.actualizar(t, noche, reducido);
+    particulas.actualizar(dt, temporada, actual.x, lejania, reducido, noche);
     sabotajes3d.actualizar(edificios, e.locales, t, dt);
 
     // Comensales visibles según la ocupación de cada local (solo se animan los que están cerca de la vista).
-    const rango = mediaVista() + 3;
+    const vista = mediaVista();
+    const rango = vista + 3;
     for (const ed of edificios) {
       const oc = e.locales[ed.indice]?.ocupacion ?? 0;
       const cerca = Math.abs(ed.x0 + ed.ancho / 2 - actual.x) < rango;
@@ -1177,7 +1303,15 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       });
     }
     actualizarPeatones(dt, t, e.afluencia);
-    actualizarCoches(dt, e.afluencia);
+    vehiculos.actualizar(dt, { cx: actual.x, vista, afluencia: e.afluencia, cebra: pasoDePeatones, vida, noche, nieveMob: tiempo.nieveMobiliario });
+    amenazasPalomas[0] = peatones;
+    amenazasPalomas[1] = vehiculos.lista();
+    animales.actualizar(dt, t, { cx: actual.x, vista, noche, amenazas: amenazasPalomas, reducido, lluvia: evento === 'lluvia', nieveTecho: tiempo.nieve, perros: perrosPaseando });
+    proximoClaxon -= dt; // un claxon lejano de vez en cuando (con el volumen de los efectos)
+    if (proximoClaxon <= 0) {
+      proximoClaxon = esperaAleatoria(Math.random, 80, 200);
+      if (vida && presActual.sonidoAmbiente && vehiculos.lista().length) alSonido('claxon');
+    }
 
     for (const [clave, m] of Object.entries(marcas)) {
       const ed = e[clave] !== null && e[clave] !== undefined ? edificios.find((x) => x.indice === e[clave]) : null;
@@ -1192,9 +1326,14 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
     // Sombras centradas en lo que se ve.
     if (sol.castShadow) ajustarSombras(lejania);
 
+    renderizarFotograma();
+  }
+
+  /** Dibuja la escena en el lienzo (con el efecto maqueta si está activo). La usan el bucle y la foto. */
+  function renderizarFotograma() {
     if (destino) {
       // Efecto maqueta: enfocado a la altura del objetivo; más desenfoque cuanto más cerca.
-      const p = objetivo.clone().project(camara);
+      const p = vecTmp.copy(objetivo).project(camara);
       matMaqueta.uniforms.foco.value = Math.min(0.8, Math.max(0.2, (p.y + 1) / 2));
       matMaqueta.uniforms.fuerza.value = (3 + 7 * Math.max(0, 1 - (actual.distancia - DIST_MIN) / (DIST_MAX - DIST_MIN))) * renderer.getPixelRatio();
       renderer.setRenderTarget(destino);
@@ -1256,9 +1395,83 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   function fijarCalidad(nueva) {
     if (!CALIDADES_CALLE[nueva] || nueva === calidad) return;
     calidad = nueva;
+    calcularPresupuesto();
     nieve.fijarCalidad(nueva);
     sabotajes3d.fijarCalidad(nueva);
     aplicarCalidad();
+  }
+
+  // ---------- Ajustes y modo desarrollador ----------
+  /** Ajuste «Decoración de temporada». */
+  function fijarDecoracion(si) { decorar = Boolean(si); recalcularTemporada(); }
+  /** Ajuste «Vida en la calle»: bicis y motos, perros, palomas, gato, claxon y ladridos. */
+  function fijarVida(si) { vida = Boolean(si); calcularPresupuesto(); firma = ''; }
+  /** Ajuste «Plano de presentación» al abrir la calle. */
+  function fijarPresentacion(si) { presentacionActiva = Boolean(si); }
+  /** Modo desarrollador: fuerza la temporada ('auto' | 'ninguna' | navidad | primavera | verano | otono | fiestas). */
+  function forzarTemporada(id) { temporadaForzada = id || 'auto'; recalcularTemporada(); }
+  /** Modo desarrollador: fuerza el tiempo (null | 'lluvia' | 'nieve' | 'despejado'). */
+  function forzarClima(v) {
+    climaForzado = v || null;
+    nieve.forzar(climaForzado === 'nieve' ? true : climaForzado === 'lluvia' || climaForzado === 'despejado' ? false : null);
+  }
+  /** Modo desarrollador: deja la nieve acumulada (0–1) de golpe; también la humedad del suelo con fijarHumedad. */
+  const acumularNieve = (v) => clima.fijarNieve(v);
+  const mojarSuelo = (v) => clima.fijarHumedad(v);
+
+  // ---------- Cámara cinemática y foto ----------
+  /** Plano de presentación (botón 🎬): un barrido suave hasta el encuadre actual. Con movimiento reducido, uno mínimo. */
+  function cinematica() {
+    cine.iniciar(planoPresentacion(poseActual(), { distMax, reducido }));
+    return true;
+  }
+  /** Plano de celebración: se acerca al local (índice de estado.locales) y vuelve. No hace nada si no hay edificio. */
+  function celebrar(indice = null) {
+    const ed = edificios.find((x) => x.indice === (indice ?? escenaActual?.jugador));
+    if (!ed) return false;
+    cine.iniciar(planoCelebracion(poseActual(), ed.x0 + ed.ancho / 2, { distMin: DIST_MIN, reducido }));
+    return true;
+  }
+  /**
+   * Foto de la calle con marco (fotoLocal.js): lo que se ve ahora, sin las marcas de selección ni la estrella. `nombre`: lo que
+   * se escribe en el pie (por defecto, el local elegido o el tuyo). Devuelve el PNG (Blob), como la vista del interior, para el
+   * diálogo compartido (panelFotoLocal.js).
+   */
+  function foto({ nombre = null, fecha = new Date() } = {}) {
+    const e = escenaActual;
+    const indice = e ? (e.elegido ?? e.jugador) : null;
+    const nombreLocal = nombre ?? (e && indice !== null ? e.locales[indice]?.nombre ?? '' : '');
+    const ocultos = [...Object.values(marcas), estrella, ...popups.map((x) => x.sprite)].filter(Boolean);
+    const antes = ocultos.map((o) => o.visible);
+    return capturarFoto(renderer, escena, camara, {
+      nombre: nombreLocal, fecha, renderizar: renderizarFotograma,
+      antes: () => { for (const o of ocultos) o.visible = false; },
+      despues: () => ocultos.forEach((o, i) => { o.visible = antes[i]; }),
+    });
+  }
+
+  /** Libera todo lo que creó la vista (geometrías, materiales, texturas, renderer y oyentes). */
+  function liberar() {
+    window.removeEventListener('keydown', cancelarPlano, true);
+    window.removeEventListener('pointerdown', cancelarPlano, true);
+    window.removeEventListener('touchstart', cancelarPlano, true);
+    window.removeEventListener('wheel', cancelarPlano, true);
+    consultaMovimiento?.removeEventListener?.('change', alCambiarMovimiento);
+    cine.cancelar();
+    for (const pe of peatones) animales.quitarPerro(pe.perro);
+    peatones = [];
+    vehiculos.liberar();
+    animales.liberar();
+    particulas.liberar();
+    decoracion.liberar();
+    clima.liberar();
+    nieve.liberar();
+    escena.remove(grupo);
+    for (const x of desechables) x.dispose();
+    desechables = [];
+    destino?.dispose();
+    destino = null;
+    renderer.dispose();
   }
   function ignorarClic() {
     const r = arrastrado;
@@ -1278,8 +1491,18 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
       distanciaMax: distMax,
       raiL: { ...raiL },
       peatones: peatones.length,
-      coches: coches.length,
+      coches: vehiculos.info().coches,
+      vehiculos: vehiculos.info(),
+      cruzando: peatones.filter((x) => x.cruce).length,
       maqueta: Boolean(destino),
+      temporada,
+      decoracion: decoracion.info(),
+      particulas: particulas.info(),
+      clima: clima.info(),
+      animales: animales.info(),
+      plano: cine.plano()?.nombre ?? null,
+      reducido,
+      vida,
       llamadas: renderer.info.render.calls,
       triangulos: renderer.info.render.triangles,
       ambiente: ambiente.info(),
@@ -1289,5 +1512,8 @@ export function crearVistaCalle3D(canvas, { base = './', calidad = 'media' } = {
   }
 
   aplicarCalidad();
-  return { dibujar, alIntervalo, localEn, pantallaDeLocal, girar, desplazar, acercar, centrarEn, fijarCalidad, ignorarClic, info, nieve, escena: () => escenaActual };
+  return {
+    dibujar, alIntervalo, localEn, pantallaDeLocal, girar, desplazar, acercar, centrarEn, fijarCalidad, ignorarClic, info, nieve, escena: () => escenaActual,
+    fijarDecoracion, fijarVida, fijarPresentacion, forzarTemporada, forzarClima, acumularNieve, mojarSuelo, cinematica, celebrar, foto, liberar,
+  };
 }

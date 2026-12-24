@@ -12,6 +12,8 @@
 //       marco = true               false: solo la imagen del lienzo, sin postal
 //       formato = 'image/png'      tipo del archivo
 //       antes() / despues()        para esconder lo que no debe salir (fantasmas del editor…) y volver a ponerlo
+//       renderizar()               dibuja el fotograma completo si la vista tiene pasadas extra (el efecto maqueta de la calle);
+//                                  por defecto, renderer.render(escena, camara)
 //     }
 //   nombreArchivoFoto(nombre, fecha) → 'la-calle-el-rincon-2026-12-23.png'
 //   descargarFoto(blob, nombreArchivo) → baja el archivo
@@ -98,11 +100,11 @@ function aBlob(lienzo, formato) {
 
 /** Fotografía lo que ve la cámara ahora: devuelve el PNG (con marco de postal salvo `marco: false`). Ver opciones arriba. */
 export async function capturarFoto(renderer, escena, camara, opciones = {}) {
-  const { nombre = 'Mi local', fecha = new Date(), lema = 'La Calle', marco = true, formato = 'image/png', antes, despues } = opciones;
+  const { nombre = 'Mi local', fecha = new Date(), lema = 'La Calle', marco = true, formato = 'image/png', antes, despues, renderizar } = opciones;
   antes?.();
   let copia;
   try {
-    renderer.render(escena, camara); // el buffer de WebGL se borra tras presentarse: se dibuja y se copia en el mismo turno
+    if (renderizar) renderizar(); else renderer.render(escena, camara); // el buffer de WebGL se borra tras presentarse: se dibuja y se copia en el mismo turno
     const lienzo = renderer.domElement;
     copia = document.createElement('canvas');
     copia.width = lienzo.width; copia.height = lienzo.height;

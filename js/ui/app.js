@@ -63,6 +63,9 @@ import { visualDeLocal } from './sabotajeVisual.js';
 import { textoResultado, duracionReal } from './textosSabotajes.js';
 import { ESPERA_REGLA } from '../sim/datos/sabotajes.js';
 import { enTemporadaNavidena, leerNieve, guardarNieve } from './calle3d/nieve.js';
+import { leerDecoracion, guardarDecoracion } from './calle3d/temporada.js';
+import { leerVida, guardarVida } from './calle3d/presupuesto.js';
+import { leerPresentacion, guardarPresentacion } from './calle3d/camaraCine.js';
 import { CLAVE_EFECTOS, CLAVE_ZOOM_CELEBRACION, leerAjuste, guardarAjuste } from './interior3d/graficosLocal.js';
 import { crearPanelFotoLocal } from './panelFotoLocal.js';
 import { MINIJUEGOS_UI } from './minijuegos/index.js';
@@ -217,7 +220,11 @@ const hayWebGL = (() => {
 let calle3d = null;
 (hayWebGL ? import('./calle3d/vistaCalle3d.js') : Promise.reject(new Error('el navegador no tiene WebGL'))).then((m) => {
   try {
-    calle3d = m.crearVistaCalle3D($('calle3d'), { base: import.meta.env?.BASE_URL ?? './', calidad });
+    calle3d = m.crearVistaCalle3D($('calle3d'), {
+      base: import.meta.env?.BASE_URL ?? './', calidad,
+      alSonido: (nombre) => sonido.efecto(nombre), // claxon lejano, ladridos y aleteo de palomas, con el volumen de los efectos
+      almacen, sesion: window.sessionStorage,
+    });
   } catch (e) {
     console.info('Sin WebGL: la calle se verá en 2D.', e?.message ?? e);
   }
@@ -706,7 +713,11 @@ const ACCIONES_MUEBLE = new Set(['comprarObjeto', 'colocarObjeto', 'moverObjeto'
 const ACCIONES_GASTO = new Set(['comprarMejora', 'investigarPlato', 'personalizar', 'comprarDefensa', 'arreglarSabotaje']);
 function sonidoDeAccion(tipo, accion = null) {
   if (tipo === 'arreglarSabotaje' && accion?.modo === 'minijuego') return; // arreglarlo jugando no cuesta nada: ya suena el «limpio» del minijuego
-  if (tipo === 'subirCategoria' || tipo === 'prestigiar') { sonido.efecto('categoria'); vista3d?.celebrar({ nivel: true }); } // con chispas y plano de cámara
+  if (tipo === 'subirCategoria' || tipo === 'prestigiar') {
+    sonido.efecto('categoria');
+    vista3d?.celebrar({ nivel: true }); // con chispas y plano de cámara
+    if (vistaActual === 'calle') calle3d?.celebrar(); // plano de celebración: un acercamiento a tu local en la calle
+  }
   else if (tipo === 'mejorarPrestigio' || tipo === 'recomendar' || tipo === 'cederAnfitrion' || (tipo === 'alianza' && accion?.paso === 'aceptar')) sonido.efecto('mision');
   else if (tipo === 'mejorarObjeto') sonido.efecto('mision'); // el mueble rebota con estrellas en vista3d.js
   else if (ACCIONES_MUEBLE.has(tipo)) sonido.efecto('colocar');
@@ -1038,7 +1049,8 @@ function actualizarEdicion() {
   $('interior3d').hidden = !en3d;
   $('calle3d').hidden = !calleEn3d;
   $('controles-3d').hidden = !(en3d || calleEn3d);
-  $('foto-local').hidden = !en3d; // la foto del local solo dentro del local
+  for (const b of $('controles-3d').querySelectorAll('[data-solo="calle"]')) b.hidden = !calleEn3d; // 🎬 solo en la calle
+  $('foto-local').hidden = !(en3d || calleEn3d); // la foto (📷) en cualquiera de las dos vistas 3D
   $('calidad').value = calidad;
   $('cambiar-vista').innerHTML = vistaActual === 'calle'
     ? '🚪 Entrar al local <kbd>E</kbd>' : '🏙️ Salir a la calle <kbd>E</kbd>';
@@ -1208,17 +1220,25 @@ $('controles-3d').addEventListener('click', (ev) => {
   if (!b) return;
   const orden = b.dataset.camara;
   const enInterior = vistaActual === 'interior';
-  if (orden === 'foto') { hacerFotoDelLocal(); b.blur(); return; }
+  if (orden === 'foto') { if (enInterior) hacerFotoDelLocal(); else hacerFotoCalle(); b.blur(); return; }
   if (orden === 'acercar' || orden === 'alejar') {
     // Mismos pasos que el zoom del teclado: en el interior el factor >1 acerca; en la calle, la distancia <1 acerca.
     if (enInterior) vista3d?.acercar(orden === 'acercar' ? 1.25 : 0.8);
     else calle3d?.acercar(orden === 'acercar' ? 0.8 : 1.25);
     return;
   }
+  if (orden === 'cine') { calle3d?.cinematica(); b.blur(); return; }
   const sentido = orden === 'izquierda' ? -1 : 1;
   if (enInterior) vista3d?.girar(sentido);
   else calle3d?.girar(sentido);
 });
+
+/** Foto de la calle (botón 📷, tecla V y modo desarrollador): el mismo diálogo que la del local (panelFotoLocal.js). */
+async function hacerFotoCalle() {
+  if (!calle3d || vistaActual !== 'calle') return false;
+  panelFoto.abrir(calle3d, local()?.nombre || T.nombrePorDefecto);
+  return true;
+}
 $('calidad').addEventListener('change', (ev) => {
   calidad = ev.target.value;
   try { almacen.setItem(CLAVE_CALIDAD, calidad); } catch { /* sin espacio: no pasa nada */ }
@@ -1289,6 +1309,8 @@ document.addEventListener('keydown', (ev) => {
   else if (tecla === 'm' && vistaActual === 'interior') moverSeleccion();
   else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'interior' && vista3d) vista3d.girar(tecla === 'z' ? -1 : 1);
   else if ((tecla === 'z' || tecla === 'x') && vistaActual === 'calle' && calle3d) calle3d.girar(tecla === 'z' ? -1 : 1);
+  else if (tecla === 'c' && vistaActual === 'calle' && calle3d) { if (!ev.repeat) calle3d.cinematica(); } // plano de cámara 🎬
+  else if (tecla === 'v' && vistaActual === 'calle' && calle3d) { if (!ev.repeat) hacerFotoCalle(); } // foto de la calle 📷
   else if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || tecla === 'a' || tecla === 'd') && vistaActual === 'calle' && calle3d) {
     ev.preventDefault();
     calle3d.desplazar(ev.key === 'ArrowLeft' || tecla === 'a' ? -1 : 1);
@@ -1875,8 +1897,36 @@ const dev = crearDesarrollador({
     },
     probarPaso: ({ linea }) => abrirPasoALinea({ origen: local(), destino: { linea, categoria: 0 }, prueba: true }), // «Próxima apertura»: solo se ve, no cambia la partida
     probarAnfitrion: () => anfitrion.abrirPrueba(), // y el de ceder el anfitrión
+    // Gráficos de la calle en 3D (solo se ven allí): { temporada } | { clima } | { nieve } | { humedad } | { cine } | { foto }. Devuelve false si no hay calle en 3D.
+    vistaCalle: (op) => {
+      if (!calle3d) return false;
+      if (op.temporada !== undefined) calle3d.forzarTemporada(op.temporada);
+      if (op.clima !== undefined) calle3d.forzarClima(op.clima);
+      if (op.nieve !== undefined) calle3d.acumularNieve(op.nieve);
+      if (op.humedad !== undefined) calle3d.mojarSuelo(op.humedad);
+      if (op.cine || op.foto) {
+        if (vistaActual !== 'calle') cambiarVista('calle'); // desde el interior, a la calle
+        if (op.cine) setTimeout(() => calle3d.cinematica(), 200);
+        if (op.foto) setTimeout(hacerFotoCalle, 300);
+      }
+      return true;
+    },
   },
 });
+// Ajustes de la calle en 3D: decoración de temporada, vida en la calle y plano de presentación (claves la-calle:temporada, :vida-calle y :presentacion).
+for (const [id, leer, guardar, aplicar] of [
+  ['decoracion-ajuste', leerDecoracion, guardarDecoracion, (si) => calle3d?.fijarDecoracion(si)],
+  ['vida-ajuste', leerVida, guardarVida, (si) => calle3d?.fijarVida(si)],
+  ['presentacion-ajuste', leerPresentacion, guardarPresentacion, (si) => calle3d?.fijarPresentacion(si)],
+]) {
+  $(id).value = leer(almacen) ? 'si' : 'no';
+  $(id).addEventListener('change', (ev) => {
+    guardar(almacen, ev.target.value === 'si');
+    aplicar(ev.target.value === 'si');
+    ev.target.blur();
+  });
+}
+
 // Mejoras gráficas del local (0.40.5): efectos (reacciones, propinas, cocina viva, celebración) y el plano de cámara de la celebración.
 $('efectos-local-ajuste').value = leerAjuste(almacen, CLAVE_EFECTOS) ? 'si' : 'no';
 $('zoom-celebracion-ajuste').value = leerAjuste(almacen, CLAVE_ZOOM_CELEBRACION) ? 'si' : 'no';
